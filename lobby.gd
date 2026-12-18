@@ -23,10 +23,48 @@ var font := ThemeDB.fallback_font
 var bold := FontVariation.new()
 var buttons: Array[Rect2] = []
 
+var web_loader
+var gallery
+var loading_started: int
+var story := Button.new()
+
 func _ready():
  if OS.get_cmdline_user_args().has("--test"):
   get_tree().change_scene_to_file.call_deferred(WORLD)
   return
+ if OS.has_feature("web"):
+  web_loader = JavaScriptBridge.get_interface("KadavuLoading")
+ story.name = "StoryMode"
+ story.text = "Story Mode"
+ story.disabled = true
+ story.focus_mode = Control.FOCUS_NONE
+ story.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ story.alignment = HORIZONTAL_ALIGNMENT_LEFT
+ story.add_theme_font_override("font",bold)
+ story.add_theme_font_size_override("font_size",26)
+ story.add_theme_color_override("font_disabled_color",Color("b7c5bc"))
+ var panel = StyleBoxFlat.new()
+ panel.bg_color = Color("102c2bdd")
+ panel.content_margin_left = 30
+ panel.set_corner_radius_all(7)
+ panel.set_border_width_all(1)
+ panel.border_color = Color("d6ddbf38")
+ story.add_theme_stylebox_override("disabled",panel)
+ var badge = Label.new()
+ badge.text = "Coming soon"
+ badge.position = Vector2(228,17)
+ badge.add_theme_font_size_override("font_size",17)
+ badge.add_theme_color_override("font_color",GOLD)
+ var pill = StyleBoxFlat.new()
+ pill.bg_color = Color("ffd68419")
+ pill.set_corner_radius_all(16)
+ pill.content_margin_left = 14
+ pill.content_margin_right = 14
+ pill.content_margin_top = 5
+ pill.content_margin_bottom = 5
+ badge.add_theme_stylebox_override("normal",pill)
+ story.add_child(badge)
+ add_child(story)
  Engine.max_fps = 60
  bold.base_font = font
  bold.variation_embolden = 0.7
@@ -44,6 +82,13 @@ func text_at(p, label, px, tint=CREAM, strong=false):
 
 func _draw():
  buttons.clear()
+ if busy:
+  if gallery:
+   var elapsed = (Time.get_ticks_msec()-loading_started)/1000. if motion else 0.
+   gallery.paint(self,elapsed,progress,status)
+  else:
+   draw_rect(Rect2(Vector2.ZERO,size),INK)
+  return
  var wide = size.x / size.y
  var portrait = wide < 1.1
  var image_size = ART.get_size()
@@ -69,6 +114,10 @@ func _draw():
  else:
   draw_rect(Rect2(0,0,left+510*scale_ui,size.y),Color("03151644"))
  draw_set_transform(Vector2(left,top),0,Vector2.ONE*scale_ui)
+ story.visible = not help_open
+ story.position = Vector2(left,top)+Vector2(65,544)*scale_ui
+ story.size = Vector2(385,69)
+ story.scale = Vector2.ONE*scale_ui
  if help_open:
   draw_rect(Rect2(26,84,464,735),Color("081e1ef5"))
   text_at(Vector2(56,151),"Controls",38,GOLD,true)
@@ -81,17 +130,10 @@ func _draw():
  draw_line(Vector2(71,412),Vector2(128,412),GOLD,1.5)
  text_at(Vector2(149,419),"K E R A L A    /    1 9 8 4",18,GOLD,true)
  draw_line(Vector2(386,412),Vector2(442,412),GOLD,1.5)
- if busy:
-  text_at(Vector2(68,545),status,24,CREAM,true)
-  text_at(Vector2(387,545),"%d%%" % roundi(progress*100),20,GOLD)
-  draw_rect(Rect2(68,575,382,7),Color("fff0cc44"))
-  draw_rect(Rect2(68,575,382*progress,7),GOLD)
-  text_at(Vector2(68,642),"Press M to find your way around.",19)
- else:
-  menu_button(0,493,"Continue" if returning else "Start Game",left,top,scale_ui)
-  menu_button(1,575,"Controls",left,top,scale_ui)
-  menu_button(2,657,"Motion     On" if motion else "Motion     Off",left,top,scale_ui)
-  if not status.is_empty():text_at(Vector2(67,778),status,17,GOLD)
+ menu_button(0,462,"Continue" if returning else "Start Game",left,top,scale_ui)
+ menu_button(1,626,"Controls",left,top,scale_ui)
+ menu_button(2,708,"Motion     On" if motion else "Motion     Off",left,top,scale_ui)
+ if not status.is_empty():text_at(Vector2(67,812),status,17,GOLD)
  text_at(Vector2(68,844),"MVP     /     22.3.2",16,Color("ccdbcc"))
 
 func menu_button(idx,y,label,left,top,k):
@@ -152,6 +194,7 @@ func activate():
 func stage(label:String, fraction:float):
  status = label
  progress = fraction
+ if web_loader:web_loader.progress(label,fraction)
  queue_redraw()
  # Let the overlay render before the next batch of synchronous scene work.
  await get_tree().process_frame
@@ -159,12 +202,19 @@ func stage(label:String, fraction:float):
 
 func failed(message):
  busy = false
+ if web_loader:web_loader.hide()
  status = message
  queue_redraw()
 
 func start_game():
  if busy:return
  busy = true
+ story.hide()
+ loading_started = Time.get_ticks_msec()
+ if web_loader:
+  web_loader.show(motion)
+ elif not gallery:
+  gallery = preload("res://postcards.gd").new()
  mouse_default_cursor_shape = CURSOR_ARROW
  await stage("Opening the map",0.)
  var scene:PackedScene
@@ -208,4 +258,5 @@ func start_game():
  await stage("Welcome to Kadavu",1.0)
  tree.paused = false
  tree.current_scene = village
+ if web_loader:web_loader.hide()
  get_parent().queue_free()

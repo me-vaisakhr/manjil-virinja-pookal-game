@@ -5,44 +5,208 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Manjil Virinja Pookal · 1984</title>
 <meta name="theme-color" content="#092021">
+<link rel="icon" type="image/svg+xml" href="hibiscus.svg">
+<link rel="preload" as="image" href="taxi.webp">
 <style>
 *{box-sizing:border-box}
-html,body,canvas,#loading{width:100%;height:100%;margin:0;overflow:hidden;background:#081b1c;color:#ffedcb}
+:root{--gold:#ffcd77;--paper:#fff2d4;--edge:clamp(20px,5.4vw,126px);--foot:clamp(86px,14vh,150px)}
+html,body,canvas,#loading{height:100%;width:100%;margin:0;overflow:hidden;background:#061c1d;color:var(--paper)}
+body{font:500 clamp(15px,1.22vw,24px)/1.45 system-ui,sans-serif}
 canvas{display:block;outline:none;touch-action:none}
-#loading{position:fixed;inset:0;display:grid;align-items:center;background:linear-gradient(90deg,#06161977,transparent 65%),url(chayakada.webp) center/cover}
-section{margin-left:4vw;width:min(28vw,52vh);font:600 clamp(13px,1.1vw,21px)/1.5 system-ui,sans-serif}
-img{width:100%;display:block;margin:0 auto 8%}
-progress{display:block;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:#fbe3bb44;margin:1em 0}
-progress::-webkit-progress-bar{background:transparent}
-progress::-webkit-progress-value{background:#ffc468}
-progress::-moz-progress-bar{background:#ffc468}
-small{font-size:.82em;color:#d8dace}
-button{cursor:pointer;border:none;font:inherit;border-radius:6px;padding:.6em 1.6em;background:#ffcc71;color:#102322;margin-top:1em}
-@media(max-aspect-ratio:1/1){#loading{background-position:70% center;box-shadow:inset 0 -60vh 35vh #03181bee;align-items:end}section{margin:0 auto 12vh;width:80vw}}
+#loading{position:fixed;inset:0;isolation:isolate;font-variant-numeric:tabular-nums}
+#loading[hidden],[hidden]{display:none!important}
+article,article>img,article:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+article{opacity:0;overflow:hidden}
+article:first-child{opacity:1}
+article>img{object-fit:cover;object-position:68% center}
+article:after{content:"";background:linear-gradient(0deg,#04191b 1%,#03191bed 10%,transparent 52%),linear-gradient(90deg,#041a1bee,#061d20a6 30%,transparent 64%)}
+header,footer,nav,.caption{position:absolute;z-index:1}
+header,footer{left:var(--edge);right:var(--edge)}
+header{top:5vh;display:flex;align-items:flex-start;justify-content:space-between}
+header img{width:clamp(130px,min(18vw,32vh),390px);filter:drop-shadow(0 4px 12px #001a1d77)}
+.place,.tag{font-size:clamp(11px,.9vw,17px);font-weight:750;letter-spacing:.22em;text-transform:uppercase}
+.place{background:#062426d6;display:flex;align-items:center;gap:10px;padding:10px 15px;border:1px solid #ffefcf38;border-radius:24px}
+.place svg{width:1.4em;stroke:var(--gold)}
+.caption{bottom:calc(var(--foot) + clamp(42px,8vh,130px));left:var(--edge);max-width:min(44vw,810px);text-shadow:0 2px 14px #031619}
+.tag{display:flex;align-items:center;gap:14px;color:var(--gold)}
+.tag:before{content:"";width:2.8em;height:2px;background:currentColor}
+h1{font:700 clamp(38px,min(5.7vw,10vh),116px)/1.07 Georgia,serif;letter-spacing:-.045em;margin:.2em 0}
+p{font-weight:500;max-width:39ch;margin:0;text-wrap:pretty;color:#fff7e6}
+.tip{margin-top:1.25em;display:flex;align-items:center;gap:.8em;font-size:.9em;font-weight:600}
+kbd{display:grid;place-items:center;background:#ffedc9;color:#0a2626;box-shadow:0 3px #b58b53;font:800 1em system-ui;border-radius:5px;width:1.9em;height:1.8em;text-shadow:none}
+nav{right:var(--edge);bottom:calc(var(--foot) + 8vh);display:flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid #fff5dd54;border-radius:40px;background:#061e20c9}
+button{display:grid;place-items:center;cursor:pointer;color:var(--paper);width:42px;height:42px;border:none;background:transparent;border-radius:50%}
+button:hover,button:focus-visible{color:var(--gold);background:#ffda8e24}
+button:focus-visible{outline:2px solid var(--gold)}
+button svg{width:22px;height:22px}
+svg{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2;fill:none}
+#counter{font-weight:650;letter-spacing:.06em;font-size:14px;min-width:64px;text-align:center}
+#counter span{color:var(--gold)}
+footer{bottom:max(4.7vh,20px)}
+.track{height:5px;background:#fdf0c842;position:relative;border-radius:8px;--loaded:0%}
+.track:before{content:"";display:block;height:100%;width:var(--loaded);background:var(--gold);border-radius:inherit;transition:width .22s linear}
+.track img{position:absolute;bottom:3px;left:clamp(0%,calc(var(--loaded) - 24px),100% - 48px);width:48px;transition:left .22s linear}
+.info{display:flex;align-items:center;gap:.85em;margin-top:.8em;font-size:clamp(14px,1.1vw,22px);font-weight:650}
+#status{margin-right:auto}
+#bytes{color:#cedcd2;font-weight:500;font-size:.9em}
+#percent{color:var(--gold);font-size:1.25em;font-weight:800}
+#retry{background:var(--gold);color:#062224;border-radius:6px;width:auto;white-space:nowrap;padding:0 18px;font:inherit}
+@media(max-aspect-ratio:11/10){
+ header{top:4vh}.place{font-size:10px;letter-spacing:.1em;padding:7px 10px}
+ article:after{background:linear-gradient(0deg,#04191b 2%,#03191be8 28%,transparent 75%)}
+ article>img{height:75%;object-position:71% center}
+ .caption{max-width:none;right:var(--edge);bottom:calc(20vh + 66px)}
+ nav{left:var(--edge);right:auto;bottom:18vh}
+ h1{font-size:clamp(32px,8vw,60px)}
+ .info{gap:8px;font-size:13px}
+}
+@media(max-height:540px){
+ header{top:3vh}header img{width:21vh}
+ .caption{bottom:28vh;font-size:13px}.tag{font-size:10px}h1{font-size:8vh}
+ .tip{margin-top:.7em}nav{bottom:28vh}footer{bottom:4vh}.info{margin-top:4px;font-size:12px}
+ .track img{width:36px}.place{padding:5px 12px}
+}
+@media(prefers-reduced-motion:reduce){.track img,.track:before{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Manjil Virinja Pookal"></canvas>
-<div id="loading"><section>
-<img src="title.webp" alt="Manjil Virinja Pookal">
-<div id="status" role="status">Getting ready for the monsoon…</div>
-<progress aria-label="Game download" max="100"></progress>
-<small>Best played with a keyboard and mouse.</small>
-<button hidden onclick="location.reload()">Try again</button>
-</section></div>
+<div id="loading">
+<div id="gallery"></div>
+<header>
+ <img src="title.webp" alt="Manjil Virinja Pookal">
+ <div class="place"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Kadavu · 1984</div>
+</header>
+<nav aria-label="Game highlights">
+ <button id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+ <div id="counter"></div>
+ <button id="next" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+ <button id="toggle" aria-label="Pause slideshow"><svg viewBox="0 0 24 24"><path id="symbol" d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
+</nav>
+<footer>
+ <div class="track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><img src="bus.svg" alt=""></div>
+ <div class="info"><span id="status" role="status">Preparing the journey…</span><span id="bytes"></span><span id="percent">0%</span>
+ <button id="retry" hidden onclick="location.reload()">Try again</button></div>
+</footer>
+</div>
+<script id="features" type="application/json">[
+  {"image":"taxi","tag":"On the road","title":"Take the wheel","detail":"Borrow an Ambassador taxi and follow the winding roads through Kadavu.","key":"V","action":"Switch to the driver’s view"},
+  {"image":"river","tag":"By the water","title":"Cast a line","detail":"Borrow Mani’s rod at the north end of the jetty. Watch the float for a bite.","key":"E","action":"Reel in when the float dips"},
+  {"image":"mango","tag":"Village games","title":"Mango season","detail":"Find the tree east of the banyan. You have five pebbles and a golden mango to aim for.","key":"T","action":"Start Mango Toss near a tree"},
+  {"image":"chayakada","tag":"Tea run","title":"Meet Rajan","detail":"Step into the chayakada and take your first tea order. Three neighbours are waiting.","key":"E","action":"Talk to Rajan at the counter"}
+]
+</script>
+<script id="gallery-code">// Animate on the compositor so the pictures can change even during synchronous WASM work.
+window.KadavuLoading = (() => {
+  const byId = id => document.getElementById(id);
+  const overlay = byId('loading'), gallery = byId('gallery');
+  const track = overlay.querySelector('.track');
+  const cards = JSON.parse(byId('features').textContent);
+  const interval = 5800, duration = interval * cards.length;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const animations = [];
+  let paused = reduce.matches, current = -1, timer;
+  const pages = cards.map((card, i) => {
+    const page = document.createElement('article');
+    page.innerHTML = '<img alt=""><div class="caption"><div class="tag"></div><h1></h1><p></p><div class="tip"><kbd></kbd><span></span></div></div>';
+    const image = page.querySelector('img');
+    image.fetchPriority = i ? 'low' : 'high';
+    image.src = card.image+'.webp';
+    for (const [selector, key] of Object.entries({'.tag':'tag', h1:'title', p:'detail', kbd:'key', span:'action'})) {
+      page.querySelector(selector).textContent = card[key];
+    }
+    gallery.appendChild(page);
+    const fraction = 1/cards.length, fade = 750/duration;
+    // All slides share one timeline. The incoming picture fades up before the old one disappears.
+    const timing = {duration, iterations:Infinity, delay:(i-cards.length)*interval};
+    animations.push(page.animate([
+      {opacity:1,offset:0},{opacity:1,offset:fraction-fade},
+      {opacity:0,offset:fraction},{opacity:0,offset:1-fade},{opacity:1,offset:1}
+    ],timing));
+    animations.push(image.animate([
+      {transform:'scale(1.015)',offset:0},{transform:'scale(1.065)',offset:fraction},
+      {transform:'scale(1)',offset:1-fade},{transform:'scale(1.015)',offset:1}
+    ],timing));
+    return page;
+  });
+  const index = () => Math.floor((animations[0].currentTime || 0)/interval)%cards.length;
+  function count() {
+    const slide = index();
+    if (current === slide) return;
+    current = slide;
+    const number = n => String(n).padStart(2,'0');
+    byId('counter').innerHTML = '<span>'+number(slide+1)+'</span> / '+number(cards.length);
+    pages.forEach((page,i) => page.setAttribute('aria-hidden',String(i!==slide)));
+  }
+  function seek(i) {
+    for (const a of animations) a.currentTime = ((i + cards.length)%cards.length)*interval;
+    count();
+  }
+  function sync() {
+    clearInterval(timer);
+    for (const a of animations) paused || overlay.hidden ? a.pause() : a.play();
+    if (!paused && !overlay.hidden) timer = setInterval(count,150);
+    byId('toggle').setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');
+    byId('symbol').setAttribute('d',paused?'M7 5l11 7-11 7Z':'M8 5v14M16 5v14');
+    count();
+  }
+  byId('prev').onclick = () => seek(index()-1);
+  byId('next').onclick = () => seek(index()+1);
+  byId('toggle').onclick = () => {
+    paused = !paused;
+    if (paused) seek(index());
+    sync();
+  };
+  window.addEventListener('keydown', event => {
+    if (overlay.hidden || !['ArrowRight','ArrowLeft'].includes(event.key)) return;
+    event.preventDefault();
+    seek(index()+(event.key==='ArrowRight'?1:-1));
+  });
+  function progress(label, value, bytes='') {
+    const percent = Math.min(100, Math.max(0,value*100));
+    if (byId('status').textContent !== label) byId('status').textContent = label;
+    byId('percent').textContent = Math.floor(percent)+'%';
+    byId('bytes').textContent = bytes;
+    track.style.setProperty('--loaded',percent+'%');
+    track.setAttribute('aria-valuenow',String(Math.floor(percent)));
+  }
+  sync();
+  return {
+    progress,
+    show(motion) {
+      paused = paused || !motion || reduce.matches;
+      progress('Opening the map',0);
+      overlay.hidden = false;
+      seek(index()+1);
+      sync();
+    },
+    hide() {
+      overlay.hidden = true;
+      sync();
+      byId('canvas').focus();
+    },
+    error(message) {
+      byId('status').textContent = message;
+      byId('bytes').hidden = byId('percent').hidden = track.hidden = true;
+      byId('retry').hidden = false;
+    }
+  };
+})();
+</script>
 <script src="index.js"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":189759528,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const bar = document.querySelector('progress'), note = document.querySelector('#status');
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":189771164,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-747b208e91c58282.bin';
-const compressedSize = Number('76190836');
-let engineBytes = 0, downloaded = 0;
+const packURL = 'assets-e591851f6cbc5b3e.bin';
+const compressedSize = Number('76217611');
+let engineBytes = 0, downloaded = 0, failed = false;
 function update() {
+  if (failed) return;
   const total = compressedSize + config.fileSizes['index.wasm'];
   const done = Math.min(total, downloaded + engineBytes);
-  bar.value = done * 100 / total;
-  note.textContent = done < total ? 'Loading  ·  '+Math.floor(done/1048576)+' / '+Math.ceil(total/1048576)+' MB' : 'Opening the tea shop…';
+  const label = done < total ? 'Downloading game' : 'Opening the lobby';
+  const mb = bytes => (bytes/1048576).toFixed(1);
+  window.KadavuLoading.progress(label,done/total,mb(done)+' / '+mb(total)+' MB');
 }
 async function loadVillage(engine) {
   const res = await fetch(packURL);
@@ -73,17 +237,12 @@ async function boot() {
   const engine = new Engine(config);
   await Promise.all([engine.init(config.executable),loadVillage(engine)]);
   await engine.start({args:['--main-pack','index.pck']});
-  document.querySelector('#loading').remove();
-  document.querySelector('canvas').focus();
+  window.KadavuLoading.hide();
 }
 boot().catch(err=>{
   console.error(err);
-  update=()=>{};
-  note.textContent=err.message || 'Could not load the game.';
-  bar.hidden=true;
-  bar.style.display='none';
-  document.querySelector('small').hidden=true;
-  document.querySelector('button').hidden=false;
+  failed = true;
+  window.KadavuLoading.error(err.message || 'Could not load the game.');
 });
 </script>
 </body>

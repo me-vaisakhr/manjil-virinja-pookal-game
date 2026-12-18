@@ -17,8 +17,18 @@ const scope = {
   }
 }
 scope.window = scope
+let progress = 0
+scope.KadavuLoading = {
+  progress(label, fraction) {
+    assert.ok(fraction >= progress && fraction <= 1)
+    progress = fraction
+  }
+}
 vm.createContext(scope)
 vm.runInContext(read('index.js').toString(), scope)
-vm.runInContext(shell + 'loadVillage(new Engine(config))', scope)
-  .then(() => console.log('Godot accepted the complete game pack.'))
+vm.runInContext(shell + 'engineBytes=config.fileSizes["index.wasm"];loadVillage(new Engine(config))', scope)
+  .then(() => {
+    assert.equal(progress, 1)
+    console.log('Godot accepted the complete game pack at 100% progress.')
+  })
   .catch(error => { console.error(error); process.exitCode = 1 })

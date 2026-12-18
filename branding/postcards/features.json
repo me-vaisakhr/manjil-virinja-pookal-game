@@ -1,0 +1,6 @@
+[
+  {"image":"taxi","tag":"On the road","title":"Take the wheel","detail":"Borrow an Ambassador taxi and follow the winding roads through Kadavu.","key":"V","action":"Switch to the driver’s view"},
+  {"image":"river","tag":"By the water","title":"Cast a line","detail":"Borrow Mani’s rod at the north end of the jetty. Watch the float for a bite.","key":"E","action":"Reel in when the float dips"},
+  {"image":"mango","tag":"Village games","title":"Mango season","detail":"Find the tree east of the banyan. You have five pebbles and a golden mango to aim for.","key":"T","action":"Start Mango Toss near a tree"},
+  {"image":"chayakada","tag":"Tea run","title":"Meet Rajan","detail":"Step into the chayakada and take your first tea order. Three neighbours are waiting.","key":"E","action":"Talk to Rajan at the counter"}
+]
