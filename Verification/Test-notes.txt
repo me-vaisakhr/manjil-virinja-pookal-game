@@ -1,0 +1,15 @@
+KADAVU MONSOON 9    /    CONTACT CHECKS
+
+The comparison samples 31 points during entry, and 31 during exit, across the Ambassador, Padmini, Bajaj and Tata. The comparison covers 248 poses per build in the stepping and seating phase with an open doorway. The reported number counts poses where at least one triangle of the selected body region crosses a vehicle mesh. Touching a handle or cushion may be intentional.
+
+                          Monsoon 8     Monsoon 9
+Head                          24             0
+Upper arm                     88             0
+Forearm or hand              152             2
+Shin                         124             0
+
+The two remaining hand contacts sampled here are on the auto's upright. Seat upholstery, floor and foot contacts remain, including contact with the lorry seat back. This check excludes clothing, hinge travel, terrain variation, fingers between samples and motion outside these paths. It cannot prove that every angle is free of clipping.
+
+The separate door tests exercise both directions for five positions, including both sides of the jeep. They check hand-target distance at full grasp, first motion, passage angle and final latching. These are target errors within an articulated model. Individual finger contact, joint limits and forces are approximations.
+
+To compare the included data, run python3 compare.py exact8.csv exact9.csv in Verification. With bash, clang++, Godot 4.7.2 and Python 3, run GAME=.. bash exact.sh rerun 30 to regenerate the second dataset from the parent Godot project. The test utilities are independent of the game.

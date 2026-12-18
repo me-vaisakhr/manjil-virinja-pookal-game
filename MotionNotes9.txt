@@ -1,0 +1,144 @@
+KADAVU MONSOON 9    /    RIDERS AND VEHICLES
+
+The game uses model-specific geometry and shared procedural motion. The profiles give local coordinates for the roof edge, sill, footwell, cushion, treads and bars. The live transforms supply the vehicle angle, curb position, turning door and seat frame. Shoulder and leg reach are solved from the moving rig. An unfamiliar model needs a new fit profile. The character also blends to a smaller scale while boarding to fit the stylized cabins. Different character proportions, steep verges and low roofs are still difficult cases.
+
+Opening the door now takes a reach, a pull and a step back. Closing from inside includes a lean toward the moving grip. The outside return follows the edge. The door angle and hand target share a timed path. Final motion after release, latching and the sound effects are authored. The controls do not use a free-swinging physical hinge, finger forces or obstacle sensing. The auto has no side door. The bus has its own service-door logic.
+
+The bus wheel arch had a flat backing and a floor section through the tyre envelope. Both are cut back. The slender protective mud flap remains. The lorry stripes now move with the cab door. The rickshaw has a wider opening, re-positioned upright and revised rear wheel housings.
+
+The optional preview shows game poses and meshes with a separate studio camera, lights and a sampled sound mix. The inertial motion shot makes a controlled start, bend and stop with a camera attached to the jeep. The coordinates for the speed and body response are taken from that motion. The game world has roads, water, traffic and changing light.
+ 
+Monsoon 9    /    How the passengers respond to motion
+
+The game estimates acceleration by tracking each vehicle's change in world velocity at a point 52 cm above its origin. It resolves this acceleration along the current vehicle axes. Passengers lean outward in a bend even when speed stays constant. The back of the seat limits rearward motion when accelerating, and braking lets the torso move farther forward. A separate damped response lets the head settle after the shoulders. A driver braces against the controls and moves less. Vertical motion adds a small nod. A vehicle reappearing at the start of a route resets this history.
+
+The hips remain on the seat. The game restores the planted leg transforms and solves the hands against the wheel or lap. For the fixed traffic passengers and crew, the torso and head rotate at separate pivots while the seat and control contacts remain attached to the model. The amount of motion differs between drivers and passengers. These are procedural approximations tuned for the game. They do not simulate muscle forces, individual seat springs, collisions or injury.
+
+The 12 automated inertia checks in inertia_checks.gd include acceleration at +4 m/s², braking at −4 m/s², stopping, a bump 43 mm high, a steady turn at 6 m/s on a 12 m radius, anchor stability, and resetting at a route boundary. The reference response before individual scaling is about 3° back at +4 m/s², 7° forward under −4 m/s² braking, and 5.3° outwards during the turn. At 30, 60 and 120 updates per second, the simulated turn angle agreed within 0.004 rad. A separate mesh sweep tested 990 seated and paddling poses under deliberately high lateral and longitudinal inputs.
+
+For the mesh sweep, each of ten seating or paddling conditions was sampled at 33 lateral positions and three pitch values. The test covered Balan, Devaki, the player in four road vehicles and a bus, and the paddler at three effort levels. The input pitch values were −0.055, +0.150 and +0.065 radians before occupant scaling, with roll reaching ±0.124 radians. Raising the right hand slightly and freeing the left elbow from the shoulder towel eliminated the sampled forearm and hand crossings of the lap and upper garment. This checks selected poses and garment geometry only. Other body parts and door, seat and vehicle contacts require separate checks.
+
+
+KADAVU MONSOON 9    /    CONTACT CHECKS
+
+The comparison samples 31 points during entry, and 31 during exit, across the Ambassador, Padmini, Bajaj and Tata. The comparison covers 248 poses per build in the stepping and seating phase with an open doorway. The reported number counts poses where at least one triangle of the selected body region crosses a vehicle mesh. Touching a handle or cushion may be intentional.
+
+                          Monsoon 8     Monsoon 9
+Head                          24             0
+Upper arm                     88             0
+Forearm or hand              152             2
+Shin                         124             0
+
+The two remaining hand contacts sampled here are on the auto's upright. Seat upholstery, floor and foot contacts remain, including contact with the lorry seat back. This check excludes clothing, hinge travel, terrain variation, fingers between samples and motion outside these paths. It cannot prove that every angle is free of clipping.
+
+The separate door tests exercise both directions for five positions, including both sides of the jeep. They check hand-target distance at full grasp, first motion, passage angle and final latching. These are target errors within an articulated model. Individual finger contact, joint limits and forces are approximations.
+
+To compare the included data, run python3 compare.py exact8.csv exact9.csv in Verification. With bash, clang++, Godot 4.7.2 and Python 3, run GAME=.. bash exact.sh rerun 30 to regenerate the second dataset from the parent Godot project. The test utilities are independent of the game.
+
+
+KADAVU / WRIST AND CLOTH CHECK
+33 samples per case. Each count describes how many poses had at least one detected triangle crossing between a forearm or hand and the specified garment. Both sides tested. The upper-body garment includes the torso, collar, waistband, shoulder towel or sari drape. The lap is the wrap mesh reconstructed with the same equation as the vertex shader. Numerical samples do not cover every transition, steering angle, view or fabric variation.
+
+                                   Lap              Upper garment
+                             V8        V9             V8        V9
+Balan, jeep                  33         0              0         0
+Devaki, vallam               10         0             33         0
+Taxi passenger               33         0              0         0
+Auto passenger                0         0              0         0
+Lorry passenger               0         0              0         0
+Padmini passenger             0         0              0         0
+Bus passenger                33         0             33         0
+Paddler at rest               0         0             33         0
+Paddler, light strokes        0         0             33         0
+Paddler, full strokes         0         0             33         0
+
+Camera perspective in the screenshot can make the lower hand and the mundu appear to overlap. In the sampled poses the real paddler issue was higher up. The forearm holding the T-grip crossed the shirt. The updated shoulder follows that reach and the elbow stays forward. Passengers now have their own articulated wrist and a palm target based on the thigh, including a counterbalance when the boat rolls.
+
+Checked in Godot 4.7.2 headless. The V9 integration was sampled at 17:38 IST, 17 December 2026.
+
+
+Movement references carried forward from Monsoon 8
+
+
+The following studies inform timing, joint paths and points of support. They concern real people and modern movement studies. Vehicle history and Kerala-specific design references are listed separately.
+
+Car seats and door openings
+Susana C. F. Fernandes (2023), Vehicles 5, 1505–1531. Observations of 49 older and pre-senior car users. Figure 11 diagrams a two-leg exit with torso rotation. Figures A1 and A2 show raised entries and a sedan. Figure A6 marks areas of hand support. These illustrations are licensed CC BY 4.0 by the author.
+https://www.mdpi.com/2624-8921/5/4/82
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g0A1-550.jpg
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g0A2-550.jpg
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g0A6-550.jpg
+https://creativecommons.org/licenses/by/4.0/
+
+Foot placement and weight transfer
+Jiang et al. (2025), Frontiers in Bioengineering and Biotechnology 13, 1695631. Figure 1 separates the supporting leg’s load and lift from the other leg’s clearance and placement. This illustration informs the stair sequence. The bus's own mesh determines tread heights.
+https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2025.1695631/full
+https://www.frontiersin.org/files/Articles/1695631/xml-images/fbioe-13-1695631-g001.webp
+
+Canoe boarding
+Paddle Canada, Lake Canoe Introduction Tandem Skills Resource Manual, Dock Launch. A reference for keeping low and bracing one hand while placing a foot close to the middle of the boat.
+https://manuals.paddlecanada.com/en/canoe/lake-canoe/resource-manual/lake-canoe-introduction-tandem-skills-resource-manual/
+
+Fernandes, alternate full-size images (CC BY 4.0)
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g0A1.png
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g0A2.png
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g0A6.png
+Figure 11, 12-stage exit
+https://mdpi-res.com/vehicles/vehicles-05-00082/article_deploy/html/images/vehicles-05-00082-g011-550.jpg
+
+Paddle Canada. Lake Canoe Introduction Tandem Skills Resource Manual, © 1998–2026 Paddle Canada. Link to these for comparison. No CC license found.
+Shore landing https://manuals.paddlecanada.com/img/XjFmB-0OpZ-290.jpeg
+Forward stroke https://manuals.paddlecanada.com/img/TWqtm5xkwl-352.jpeg
+
+Kadavu V8 • Jeep and road vehicle boarding
+
+Motion reference, observational research
+Identifying car ingress movement strategies before and after total knee replacement
+https://pmc.ncbi.nlm.nih.gov/articles/PMC8130714/
+https://www.mdpi.com/2624-8921/5/4/82
+https://pubmed.ncbi.nlm.nih.gov/20797693/
+Support and torso strategies informed the animation. The jeep uses a step, fixed post, rotated trunk and independent feet. Lower cars use a first leg into the footwell, then a pivot near the cushion while the second leg follows. On exit the outboard foot moves first. Clips were authored locally. No joint measurements or motion capture files are copied.
+
+Truck cab access
+https://uwaterloo.ca/centre-of-research-expertise-for-the-prevention-of-musculoskeletal-disorders/resources/fact-sheets-and-handouts/tip-sheet-entering-and-exiting-cabs
+https://media.nrspp.org.au/wp-content/uploads/2024/07/06001954/3-points-of-contact-QF-v2.pdf
+The lorry uses consecutive lower and upper tread placements, and a pair of cab-frame reaches.
+
+Anchor coordinates taken from Kadavu V7 coachwork.py, including Type 24 scale conversion. Right-hand jeep driver, left-hand passenger. Vehicle transforms are evaluated each frame so contacts follow the suspension.
+
+Bus steps | V8 motion research
+
+1979 study of a bus entrance mock-up and 200 older and disabled subjects, first step and assist-rail use.
+https://www.tandfonline.com/doi/abs/10.1080/00140137908924602
+
+1993 passenger experiments with entrances and seats (Transport Research International Documentation). Basis for separate high step, lower step rhythm and handhold transfer.
+https://trid.trb.org/View/711001
+
+Measuring foot placement and clearance during stair descent, Gait & Posture 33(3), 2011. Distinguishes heel clearance and foot overhang, passing versus landing.
+https://pubmed.ncbi.nlm.nih.gov/21232960/
+
+Kunzler et al., 2017. Ascent measured against the toe, descent against the heel. Used this distinction for clearance checks instead of testing ankle centers alone.
+https://journals.humankinetics.com/downloadpdf/journals/jpah/14/7/article-p532.pdf#page=4
+
+Agha et al., Applied Ergonomics 91, 2021. Nosing shape and toe/heel path.
+https://pubmed.ncbi.nlm.nih.gov/33212365/
+
+These links describe biomechanics and accessibility, not a recorded performance or frame data. Motion is a new procedural animation. Vehicle measurements are from coachwork.py. The ankle targets are 61 mm above each contact surface before actor scaling, accounting for the slipper. Painted nose strips top at .3995, .5935 and .7875 m. The deck top .8915 m. Hand anchor on door pole (1.132,1.384,.601), opposite hand on inboard pole (.442,1.81,1.502). Seat top 1.324 m with hips .101 actor units above. Bench model has no armrests. Hands approach the knees during sitting.
+
+
+
+Kadavu Monsoon 8 — right-side single-blade canoe stroke
+
+Technique references
+Paddle Canada, Canoe Strokes Resource Document, Forward with Power, page 6
+https://paddlemb.clickonce.ca/files/canoe%20school/strokes_resource_document_june_2012.pdf#page=6
+Paddle Canada, Moving Water Canoe Introduction Solo Skills Resource Manual
+https://manuals.paddlecanada.com/print/en/canoe/moving-water-canoe/resource-manual/moving-water-canoe-introduction-solo-skills-resource-manual/
+American Canoe Association / AAPAR, Paddle Safe — Paddle Smart, canoe strokes, pages 23–24
+https://www.americancanoe.org/resource/resmgr/sei-educational_resources/Paddle_Safe_-_Paddle_Smart.pdf#page=23
+
+These are technique guides. There are no copied animation tracks. The procedural stroke leads with the right shoulder, catches ahead of the knees, draws the blade aft as the torso unwinds and starts slicing out near the hip. The lower hand rises and the blade rolls almost 85° for the return. Reversing starts near the hip and traverses the loop backward. The game’s wide hull and grip placement require a more slanted shaft than a narrow solo canoe. The local rail crossing is solved first. The actual paddle.kv mesh reaches 1.910 m below its T-grip centre, with another 23 mm above it. The lower grip is 490 mm down the shaft.
+
+Drive force is applied only in the immersed power interval. The hull coasts against resistance through the recovery. Cadence ranges from 43 to 52 strokes per minute at full effort. Input is damped on start, release, braking and reversal. Force falls with speed and the loaded canoe accelerates more slowly. The coefficients are tuned for play, with a simplified drag law and an assisted start. A 120 Hz integration of the unobstructed scalar speed model averaged 3.06 m/s at sustained full input, with 144 N average game thrust over the last 20 seconds of a 30-second run. These figures describe the game only.
+
+

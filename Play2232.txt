@@ -1,0 +1,397 @@
+KADAVU 1984   /   MONSOON 22.3.2   /   A village in Kerala
+A stand-alone Godot 4.7.2 game for macOS
+
+Unzip the folder. Open Kadavu-Monsoon-22.3.2.app to play. No installer, network connection or account is needed. The app has a local ad hoc signature and is not notarized by Apple. If macOS prevents launch, use the source copy in the Godot archive. Import project.godot in Godot 4.7.2 and press F5.
+
+First launch
+
+Close the earlier version before playing. Monsoon 22.3.2 uses the same save as 22.3 and 22.3.1. If you are upgrading from an earlier release, the game imports your latest supported save and keeps the original. Version 21.1 did not save a jeep location or an active school lift. If it saved a disabled jeep and an unfinished school job, you can choose “Resume with Balan by the road” to reconstruct the ride with a serviced jeep on a nearby verge. Choose the second option to continue on foot. The ₹3 is earned only after Balan steps out at school.
+
+Mango Toss
+
+The player crouches to pick up a pebble, points with the left hand and shifts weight onto the back leg. Watch the short step forward as the throwing hand draws back. The hips turn ahead of the shoulders, the rear heel rises and the right arm extends overhead to release the pebble. The arm follows through across the body as the player regains balance.
+
+The moving dots show the projected arc. The white dot shows where the pebble would be at the chosen flight time, assuming a clear path. A closer mango or a wall can intercept the shot. Range accounts for headwind. Use A and D for crosswind. A short gold trail follows the pebble after it leaves the fingers. A mango can roll after landing, especially on uneven ground. Wait for the diamond, then walk over and collect it.
+
+1. Open M and zoom in on the mango trees. Try the tree east of the banyan beyond the blue jeep. Walk within a few paces on dry ground with your hands empty. Stow your umbrella with 4. Press T when “Mango Toss” appears. You have five pebbles, or fewer if you clear the tree first.
+2. Tab and Q switch targets in either direction. A white circle marks your target. Look for a second, gold ring for the bonus. If you see a trunk in the way, try Space to switch between a low throw and a lob. The lob stays in the air longer and drifts farther.
+3. You can tap or hold A and D to shift your aim. Start by aiming against the wind. Use the dotted flight path to align the white dot and the fruit, then press E as the moving marker crosses the green band. A strong gust or a throw released too early or late can miss. The next pebble is picked up automatically.
+4. Hit the fruit you selected for 100 points. A different fruit is worth 40. Add 50 for the gold mango and 30 for throws at least 4.3 metres from release. Consecutive direct hits add another 25 points per link. A miss or an unintended hit breaks the streak. Timing speeds up and the challenge amplifies the village breeze as you progress.
+5. Esc leaves a round. Your best completed score and fallen fruit persist. A round in progress ends on reload. Walk up to each fallen mango and press E to pick it up. Score alone never adds fruit or cash. Try another tree when you run out. Picked mangoes grow back on the next game day.
+6. For free play, press E at the tree to pick up a pebble. The same controls work with normal wind. Tab and Q also cycle through perched mynas in daylight. A close pass sends them flying and they return after a short time. Birds award no points.
+
+On the road
+
+• While driving or riding, press comma (,) to signal left, period (.) to signal right or slash (/) for hazard lights. Tap the same key again to switch off. A turn signal cancels when you straighten after turning. Hazards stay on until you cancel them or leave the vehicle.
+• Hold Space to brake. The red stop lights brighten even during the day and stay steady while the amber signals flash. Look above the speedometer to check the lights from inside the cab.
+• The white reverse lights come on when the running vehicle shifts into R. In automatic mode, hold S to brake and shift into reverse at a stop. In manual mode, use J to shift down through neutral into R, then W to back up. Hold Space to stop. Brake lights and indicators work independently while reversing.
+• In the dark, the reverse lights also light the ground behind your vehicle. The scooter and Bullet are walked back by foot and have no reverse gear.
+• Traffic signals before turns and lane changes. Hailed drivers signal left when pulling over and right when rejoining traffic.
+
+• Rain beads and trails collect on the windows of covered vehicles while you ride. Wiper sweeps clear the windscreen as the rain builds.
+• In a motor vehicle, V switches to the driver’s view. Press 8 to toggle live rear views. The two sides refresh in turn to limit rendering work.
+• In a taxi or auto you are driving, press 9 to start the hire meter, 9 again to stop, and 9 once more to clear. This manual meter does not award money. When you ride as a passenger, the first kilometre costs ₹1 and each additional kilometre started costs ₹1. Press E to request a stop and freeze the fare. Route 12 has a flat ₹1 ticket.
+
+• Pick a destination with M, or take a trip with G. Follow the turquoise arrows along the left lane. The top display shows the next turn and remaining route distance. The gold marker still points straight to the objective. Near a destination, walk or pull over to the marked spot. A missed turn recalculates the route.
+• An active trip takes priority over an older pin. Placing a new pin overrides the trip route. Clear it on the map with Backspace, Delete or right-click to resume the trip directions.
+• If the jeep will not move, stop fully. Turn off a running engine with I. Use U in the driver’s seat or beside the jeep, even with the bonnet shut. If the engine is hotter than 85°C, let it cool first. Use O if you want to inspect it. Close the bonnet and doors before driving. E gets in, I starts the engine and W accelerates.
+• On Balan’s school lift, R recovers a stuck jeep with Balan aboard. It does not erase damage. Press U if necessary. G while stopped offers continue, restart and cancel. Restart or cancel brings you and the jeep to the banyan. On foot, Q next to a waiting Balan also lets you recall a misplaced jeep.
+• At the school gate, leave enough room on the passenger side, hold Space to stop completely, and press Q. If Balan cannot open the door safely, move forward a little and try again. He walks toward the school after he steps down. Other pedestrians try clear paths around parked vehicles, yielding if there is no safe gap.
+
+Other village controls
+
+• Walk to either side of a house gate and press E to open or close it. Give the panels room to fold. The game remembers which gates you changed.
+• Hail with Q on the verge. Drivers look for a safe stop with the passenger door within 20 metres of the pickup point. Try a clearer stretch if traffic cannot pull over.
+
+• Choose “Inspect purchase in 3D” on a shop receipt. On foot, press I then 5 to inspect any item you still carry. Drag to turn, scroll or use + and − to zoom, and Shift-drag to pan. Q and E switch items. R resets the view. Esc returns to the previous menu. Haircuts and food eaten on the spot do not go into your bag.
+• Press Z on a motorcycle, scooter or auto to cycle through hand controls, foot controls and the road. The Bullet has separate views of the gear and brake pedals. Press V to leave a detail view.
+• On foot, press 7 with a leather watch equipped to lift your wrist. Press it again to lower it. The watch lowers itself after four seconds. While riding or driving, 7 shows a readable dial without releasing the grips or wheel. If you need a watch, visit the watch stall or use K.
+• Shop watches, the clock tower, wall clocks and wristwatches use the same minute as the HUD. The coloured marker on the dial shows twelve.
+• After hailing, follow the marker off the road. The driver checks the whole path into the bay for a parked vehicle. Press Q again to cancel an active pickup. If a driver has already begun pulling over, they finish the curve and rejoin when clear. Press E at the door to talk.
+• F3 (fn + F3 on some Mac keyboards) toggles FPS, mean and peak frame time for a short interval, and draw calls. Traffic uses less geometry when a queue builds. Active vehicles and the closest cars keep their full models.
+• Press Shift + N to check the audio. Enter repeats the engine and horn sample. N toggles mute. Passing engines now fade between sources. A peak limiter and a larger audio buffer help prevent distortion and short dropouts.
+
+Exploring the village
+
+Press I while on foot to open your bag, see your catch and supplies, or find shops, animals and fishing spots. Select a destination with the number keys or a click. The arrows route you along roads, while the gold marker points to your errand. M opens the map. Pick another destination or clear the pin to stop following an animal. Use E when the prompt appears. Esc leaves a menu.
+
+New games start with ₹50. The first import from an edition before 21 raises smaller balances to ₹50 and preserves larger ones. Your spending carries over on future visits. Prices are fictional gameplay values.
+
+West Bazaar
+
+Follow the signs west from Kadavu Junction to the counters facing the bus turning ground. The row runs from the grocery to the vehicle workshop. Shutters close when the shopkeepers go home. These are walk-up stalls, with service from the pavement.
+
+• Choose an item at a counter to examine it before buying or selling. You can go back without spending anything.
+• The grocery sells cotton thread, rods, the daily paper, rice, dal and curry spices. Cook kanji with rice or use dal, spices and fresh okra together at the home kitchen. Sambar cooks first if you have all three ingredients.
+• The produce counter sells okra, mangoes and bananas. Eat fruit from I or offer some to the animals.
+• Buy and sell karimeen and chickens from 6 AM to 6 PM. The fish you catch count regardless of where you caught them. Use, share or sell fish before sleeping. Chicken and tackle stay in your bag.
+• The textile, footwear and watch shops dress your character. Return to the same shop to wear something you own free of charge. K still allows free customisation. The barber offers a side part, short crop or shave.
+• Park the jeep, motorbike, scooter or a borrowed vehicle inside the marked workshop bay and walk up to the mechanic. A service is ₹2 or ₹6 with damage repair. The existing U service controls remain available.
+
+Riverbank and hen yard
+
+The easy start is at the north end of the jetty. Borrow Mani’s rod with E and press E again when the float goes under. For a homemade rod, take a fallen branch with B beside a mango tree and buy ₹1 thread at the grocery. Use E on a clear riverbank to tie and cast it. You can also buy a ready rod for ₹6. After striking, alternate holding and releasing E to keep tension in the green band. Slack, high tension and missed bites can lose a fish. Esc puts the tackle away.
+
+Look for hens near the well or Meena’s store. If you have a banana, press E to scatter feed. A fed hen pauses longer and gives you extra time. Press E near a hen to start. Hold A or D (or the left and right arrows) to line up the gold marker with your reach. Press E when it turns green to scoop her up. If you miss, follow her next move and try again before time runs out. Esc leaves the chase. Caught birds leave the yard for the day.
+
+Neighbours and home
+
+Find the dog on the verge near the chayakada. E pets him, or shares a fish if you have one. Q lets you pet him while keeping your fish. Let him settle or walk away to cancel. You can watch, feed or stroke the other animals depending on their species, whether they are awake and what you have with you.
+
+Neighbours can stop to exchange a few lines, then go on with their day. Approach and press E to chat, hear about an errand or get directions. Conversations are written, with subtitles.
+
+Use E by the paper at the tea shop to read, sit or take the free daily copy. J reads a carried copy. At the kitchen stove or a lit brass lamp on the veranda, open J and select Burn to consume one copy. Walking away releases the camera. The fire stays on the paper.
+
+At the courtyard well, press E. Give your character time to reach the rope, lower the bucket and haul up the water. Water and energy are awarded once the bucket is set down. Use E by the hibiscus to water it.
+
+Village controls
+
+W A S D walks. Hold Shift while moving to run. Releasing Shift returns to walking. Pace accounts for your character’s height, stamina, indoor space and flooded fields.
+
+First walk through Kadavu
+
+Find the round aal thara beside the jeep. Approach from the tea shop side or the fields and press E to sit. Gopi reads the paper or watches the road. While seated, Q talks to him if he’s there. E gets up. The two cinema posters are on the wooden board beside the chayakada doorway.
+
+Zoom in on M for mango trees. Start at the tree beyond the jeep, east of the banyan. Put away your umbrella with 4 and finish any tea round first. Stand on dry ground within a few steps of the trunk. Press T for Mango Toss or E for free play. Use Tab or Q to change targets, A and D to aim, Space to toggle a lob, E to throw or Esc to leave. Walk up to a fallen mango at the gold diamond and press E to collect it. A trunk or wall can stop the throw. Picked fruit returns on a later day.
+
+Look east of the banyan for the striped squirrel. Use E to watch it or leave a mango. Visit Manju, the ginger cat, by Home with a fish from the landing. Lakshmi grazes between the shop and Home. Kannan, the ox, is south of the paddy. Approach gently and press E to stroke the cat or cattle. For grass, stand near the animal’s muzzle. A sleeping or recently fed animal may decline food.
+
+Find the switchboard just inside the entrance at home or in the tea shop, store, school and post office. E switches the room lights. At the tea shop, X switches the ceiling fan.
+
+Walk to the rice beside the jetty. E harvests a ripe strip for ₹3, plants an empty one, weeds growing rice or lets you inspect it. Remain in place until the action finishes. Open the sluice if the water is too high to transplant. A crop takes 12 game hours, reduced by 90 minutes when weeded. Use ] to change the clock rate. Leela works her own nursery. Eleven additional beds extend beyond the central plots. Look for herons flushing to another bed, dragonflies pausing on reeds, kites overhead and fireflies after dusk.
+
+Roadside pickups and equipment
+
+Q hails a passing driver. Follow the marker and wait for the vehicle to pull clear before boarding. Allow extra space on narrow roads. The pickup can be a block away. Drivers can rest between jobs or park at their destination when their shift ends. Look at a vehicle and press 5 to follow its work.
+
+Park a borrowed Ambassador taxi or Padmini. From the rear, use B to open or close the boot. E opens the luggage menu for up to six mangoes. Beside a parked jeep or either auto, B rolls the padutha on that side. Inside, press 6 while stationary for both curtains. Roll up the driver's side before stepping out.
+
+Impacts while driving can scuff panels, cost grip or power and disable a severely damaged engine. Dry roadsides raise dust. Hard hits may spark, smoke or briefly catch fire. Park, switch off with I when necessary and use U for service. U also works beside the jeep or at the wheel with the ignition off. Damage is persistent. The system covers player-driven motor vehicles. It does not deform metal or simulate NPC-only crash damage.
+
+F3 shows current frame rate, sampled frame time and draw calls. On a Mac keyboard you may need fn + F3. Distant traffic uses lighter versions of the same models. Adaptive shadows shorten when frame times rise.
+
+Try a lift with Chacko
+Look at a lorry and press 5. His current job, destination, distance and next task appear together. M shows the driver and his destination. Click a label to set directions. Press 5 again to stop following. You can also use 5 while riding. Ask the driver about the road with Q.
+
+Driving controls
+Use Y and Tab to choose a vehicle, then E to drive. In a cab press V for the driver's view. Press Z once for hands and controls, twice for the footwell and again to return. V also exits the detail view. Turn with A and D, give it throttle with W and brake with S. T selects manual gears. J shifts down and K shifts up. The clutch is assisted. The autos use their own handlebar controls. On foot Z still folds a mundu.
+
+You can watch the driver while riding as a passenger, including in the Kerala Roadways lorry. Passenger rides estimate the driver's gear from speed and braking. Distant traffic uses simpler seated models. Drivers work at roadside bays. A completed job may change the next route. Cargo changes on the vehicle, while paperwork, fare handovers and many passenger jobs are represented by timed steps and status text.
+
+To sit up front in a Matador, hail a van with Q, approach the left side and press E. Choose 1 for the front seat or 2 for the bench. Choose 3 to ask about the road or 4 to take the wheel.
+
+Route 12
+Open M and press B to trace the bus route. The round trip runs 5.33 km, with 18 calls at 13 named stops. It serves Kadavu, Vadakkekara, Malakkadavu, Kurinjimedu, Kallumala, Chembakam, Kottappadi, Vallakkadavu, Thekkekara, Kanjiraveli and Vettukad. Several stops are served in both directions. The service repeats after a full trip. Press E beside a route board and choose to wait if the next bus is far away. Waiting advances the clock. At the steps press E to pay ₹1. On the bus press B to ring for the next stop and E to step down when the gate opens. Look for Kesavan travelling from Vadakkekara to check the produce tally in Kallumala and Sheela going from Vallakkadavu to sort estate slips in Vettukad.
+
+An unattended bicycle
+The first blocked driver looks for a dry, safe verge and a clear walking route. The helper steps down, moves the bicycle and returns. On a bus, Jose helps while the driver stays in the cab. Keep the walking path clear. Occupied bicycles and powered vehicles stay where they are. Other drivers yield, pass or reverse when possible. If no safe path exists, a queue may still need your help.
+
+Rajan’s shop
+Look for the painted Malayalam fascia, rolled blinds and worn green counter. Listen to the radio, watch the samovar steam, and check for fresh pazhampori in the afternoon. The shop and village names are artistic interpretations of 1980s Kerala.
+
+Follow a villager
+Look at someone and press 5 when their name appears. The panel shows what they are doing and what comes next. Keep following on foot or in a vehicle. Press 5 again to stop. Your gold errand marker stays separate. Try following Joseph’s rice lorry to a roadside bay, or watch Unni and Latha after school. The ] key speeds up the clock. Class and rest at home happen offscreen. Background lorries work between stops on established routes. Loading is shown by changes in cargo. There are no porters moving individual sacks. A tracked regional walker can finish the current shift even if you move beyond the village.
+
+Rajan’s chayakada   /   5 AM to 8 PM
+
+Walk up the steps on the right of the shop as you face the counter. Inside, approach the back of the wooden bench nearest the door and press E at “Sit down and order”. Rajan comes over to take your order. Give people room to pass in the doorway. If the kitchen is busy, wait for Rajan to finish serving the previous order.
+
+Click an item on the slate, press its number, or use the arrows and Enter. Press Space to speed up service. The E key during chaya adi skips the pour and leaves your order in progress. After Rajan sets the glass or plate down, press E to take it and eat or drink. V changes the viewing angle. When you finish, press E to order again or Esc to get up.
+
+At the street counter press E and choose “Order food or drinks” or “Watch Rajan pull tea”. The latter also leaves you a drink you can take. A 150 ml serving of milk tea passes between the steel tumbler and glass three times. The delivery flask for Leela remains a separate errand.
+
+The first milk tea each game day is on the house. Water is always free. Later glasses of chaya, kattan chaya and individual snacks are ₹1 each. From 5 AM to 11 AM, order dosa or two idlis with sambar and coconut chutney for ₹2. From 11 AM to 3 PM the rice meal is ₹3. From 3 PM to 8 PM Rajan serves pazhampori for ₹1. Those hours and prices are gameplay choices.
+
+Use E near a jar or the hanging bunch on either side of the shop. Pick a biscuit, murukku, ari unda or banana, then E to eat. Press E to finish or Esc to leave. Both displays draw from the same six portions of each snack, replenished each game day. Cash, stock and energy settle with your final bite or sip. Leaving early cancels your serving. Your purse and the remaining portions appear on the slate. E also works at the menu board and wall radio. The small jars by the stove are kitchen props.
+
+Mary and Suma stop for meals. Unni and Latha can take a snack break after school. Look at a villager and press 5 to follow their current job. A hungry visitor waits for a clear passage, sits at the second table, orders and eats before returning to their route. Other walkers can take packed-food breaks. Drivers and shopkeepers do not have individual meal schedules in this version.
+
+River crossing
+Walk into the river away from the jetty rails. For an easy first crossing, head east from the tea shop, just north of the Kadavu landing. Use the same movement keys through the shallows. Deep water starts a breaststroke and releasing the keys treads water. Hold Shift for a stronger stroke. Walk back out at a low bank. Saving midstream brings you back to dry ground. The moored canoe and bridge piers are solid.
+
+In a motor vehicle, approach the water slowly. The display reports the depth at the wettest wheel. Reverse out with S in automatic before the engine stalls. If you flood it, press R to recover on dry ground, then I to restart. If no spot is clear, recovery returns you to the tea shop except during the school lift. Water depths and drivetrain values are tuned for play. Keep the pedal bicycle on land.
+
+Explore the village
+
+At the post office, walk out through the veranda. The camera eases under the eaves. Drag to look up at the sky, use the arrows to orbit or press V for the view through your character’s eyes. C changes distance. Walking, riding and driving use clearance tests for nearby roofs, walls and canopies.
+
+Press ] to cycle the village clock between 1×, 6× and 30×. A normal day takes about 100 real minutes. You can stay out past 9 PM and midnight without losing your current ride or leaving the road. Moon phase, sky colour, sun, stars, drifting clouds and automatic lights follow the village clock. Sleep in your own bed for the next fresh round of errands.
+
+Press 4 on foot to open or fold the umbrella. It also stows while you use your hands, enter a vehicle or go indoors. The handle follows the hand and the canopy yields to the wind. Rain triggers umbrellas for people walking outdoors.
+
+Press Shift + N or click Audio by the clock. The playback check plays a starter, engine and horn without moving your character. Left and right change only the game’s output device. Up and down adjust game volume. Enter repeats the test and Esc returns to the previous screen. If you have muted the game, choose Enable & play to listen. The meters show the signal in the game, before the final speaker volume. The output follows the Mac’s default on each fresh launch. In the garage, select a motor vehicle, press I to hear it rev or B to sound the horn.
+
+Press N for sound. A previous mute setting carries over. For a listening test stand by the road, wait for the bus or walk beside a passing auto. Change seats or start a drive. The stereo mix follows nearby traffic, weather, river, village activity and the time of day. It uses original synthesised engine loops and procedural effects. Traffic RPM is estimated from speed and gearing. The closest vehicles get priority in the audio mix. Pausing, opening a menu or switching apps quiets the game.
+
+Routines
+
+At night Rajan and the other shopkeepers go off duty. The tea shop is open from 5 AM to 8 PM, the store from 7 AM to 8 PM, school from 8 AM to 5 PM and the post office from 9 AM to 5 PM. Night traffic includes goods vehicles, a taxi and Route 12. Most people are off the streets at 3 AM. Residents on a break or asleep are offscreen. When you meet a stranger they usually continue walking. Familiar people may offer one brief greeting. Talking with E is still available during their rounds.
+
+After switching apps, walking resumes when you return. Driving remains paused until you resume with P. To try the weather, sit in a vehicle in a monsoon shower and press V to see through the windows. Open bikes and boats stay exposed.
+
+Take a drive
+
+Press Y and Tab to select a vehicle, then E to drive. The dashboard and on-screen dial show road speed. Press V to look around inside. Press T to select manual gears, then J to shift down or K to shift up. Use B for the horn. Moving controls are specific to the vehicle, including gear levers, twist grips and the Bullet’s foot shift. L overrides automatic lamps. Shift + L restores automatic operation in low light and rain.
+
+After driving a car, van, bus, lorry or auto, stop, park with E and stand beside the vehicle. O opens its bonnet, service flap or grille. Press U when open to service the vehicle, then O to close it. The Jeep uses its existing bonnet. A motorcycle uses U after you stop and switch off. Components are representative models. The service action replenishes consumables together. The game does not simulate repairs to individual mechanical parts.
+
+Try walking to the school to see a thatched hut, or walk to your home through its open gate. There are 191 gated houses and 29 huts. These new houses are exteriors. Walk inside the original quest buildings for a room with activities. The cast now includes 176 additional scheduled residents, with a pool of nearby characters drawn from their routes. Daytime is busiest. Drivers work on a network of 22 paths, with transfers between compatible stretches of road. Quiet stretches of road and overnight gaps remain possible.
+
+Walking into a person now lets you slide past or step away. Vehicle hulls block contact with other traffic and move around obstructions where there is room. Vehicle collisions are protective stops, braking, steering and rigid-body contacts. There is no bodywork destruction or injury system. Very tight corners, door animations and unusual traffic blockages can still cause clipping or queues.
+
+Character studio
+
+Press K on foot. Drag the model to turn it or tilt the view. Scroll to switch between full body and portrait. The Idle, Walk and Run controls let you inspect your clothes in motion. In Motion, turn on Talk to see facial expressions or play a gesture. Your manner, favourite gesture and gesture level also affect the character out in the village.
+
+Select a tab and click the arrows, sliders and swatches. To pick an exact colour, click a # field, type six hexadecimal digits and press Enter. Age affects greying and facial lines. Build switches between adults and children. Ages 6–17 use height ranges that change with age. Select Boy for shirt and shorts or Girl for a top, skirt and twin plaits. The clothes, hair, colours, face and manner stay editable. The children Unni and Latha walk in the village.
+
+In Dress, choose the lower garment first. The sari includes a blouse, pleats and a mundani that falls from the shoulder. Rotate the model to see it from behind. Salwar and churidar start with a kameez. Drape lets you remove the dupatta.
+
+Mundu and lungi fall to the ankles. On foot press Z to tuck the cloth up to the knee or release it again. You can also switch Madakki kuthu in Drape. A plain or checked lungi keeps your chosen dye through a fold. The melmundu is an option for these wraps. Trousers leave the shoulder clear.
+
+Drape includes Shirtless at home for adult men. Switch tabs to return to the outdoor preview. At your own house U toggles this preference and V switches camera. The outdoor look returns as you leave. Other indoor locations keep the shirt.
+
+Press B in the studio to compare a breeze, monsoon gusts and still air. This preview leaves the village weather alone. In the game wind varies gradually in space and time. Hair and cloth respond at loose edges. Indoors the force fades. The animation combines procedural deformation with joint poses.
+
+Along the river, two houses now stand farther inland and another has moved to clear its neighbour. Foundations are graded to meet the bank. The district map uses the same house positions. Older saves inside a shifted house resume clear of the steps.
+
+Save in any of three slots to store a whole look. Wear brings that slot back into the studio. Undo also reverses an overwritten slot. Apply look keeps the character and all slot edits. Esc discards everything since opening the studio. These edits are local to your game.
+
+Keyboard alternatives
+Tab or Shift Tab changes tabs. Up and Down select a row. Left and Right change the value. A and D turn the preview. 1 and 2 change the zoom. 3 changes the motion. Space shuffles a look. Z undoes the last change. Enter applies.
+
+The preview uses the actual procedural rig. Height is a scale relative to the default adult. The walking camera and stride follow that scale. The collision capsule stays the same for village entrances. Vehicle seating and hand contacts limit the height range inside cabs. Cloth and gestures are animated procedurally. Deep bends and unusual combinations can still show small intersections. Talking is an expressive motion timed to dialogue, without voice or phoneme tracking.
+
+Explore the district
+
+Press M for the map. Pick a name or click on the map to set a destination. The solid line follows roads and bridges. Dashes are estimates of the distance from the road to your position or pin. The compass points to the pin. The route does not model live traffic, fences or off-road hazards. Use the wheel to zoom and drag to pan. Tab shows the district, Space centres on you and V shows Kadavu. Right-click or press Delete to clear the pin. Press M again to drive.
+
+For a first trip, select Vettukad. From Kadavu head east over the bridge and follow the marked roads south. The world spans 1.8 by 1.92 km, with about 19.4 km of roads, five bridges, ten landings and 25 named junctions. Roads end in marked turnarounds at the outer wall. You can leave the roads on firm ground. Flooded plots, trees, buildings, other vehicles, steep slopes and riverbanks still block vehicles. The new settlements are places to explore. Quest interiors remain in Kadavu.
+
+The roster has 57 road drivers and one scheduled bus. The drivers follow planned routes, slow for bends, queue at crossings, look for space to pass, and can reverse to make room. A blocked intersection may still require you to move. Both coaches have hinged half-height gates. On the KSRTC bus the single entrance is behind the rear axle on the left. The private bus has its own entrance farther forward. Stand clear while the gate opens. The crew operates the gate automatically. There is no separate hand animation for the latch.
+
+Play in the village
+
+Press Y for the garage. Press Tab for all 15 vehicles. Click a name or use the arrows and Enter. Press E to take the wheel, ride or paddle. You can also select Drive or Paint with the mouse. For a quick first trip, choose the Padmini, press E and follow the road. Press V for a driver’s view. If the game pauses when switching between apps, press Esc to resume.
+
+The garage shortcut puts you in a real village vehicle. A traffic vehicle starts on a clear stretch of road. The jeep, bicycle, canoe and motorcycles use their current locations. On foot you can instead hail a driver with Q, meet them on the passenger side, speak with E and choose 3 at a stop. Choose 1 to remain a passenger. Pick either bus in the garage to drive it, or use Enter to change the Route 12 service while it is in NPC hands.
+
+Driving the cars, lorries, autos, buses and van
+
+W accelerates. S slows, then reverses in automatic. A and D steer. Hold Space to brake. Press T for manual shifting. J shifts down through neutral and reverse, K shifts up. In manual, W powers the selected gear, S brakes. The clutch and hill starts are assisted. Use I for ignition, L for headlights and B for the horn. To refill, charge and cool the engine, stop, switch it off with I and press U. Press I again to restart.
+
+When stopped use X to open or close a fitted cab door. On either bus, line up with a Route 12 stop and press X for the passenger door. Leave room on the left. Allow passengers to finish on the steps before closing. Press E to park on level ground with space at the side. Use E again to get back in. Walking more than 23 metres away hands the vehicle back to its route once space is available. You can also switch from one of these ten vehicles to another through the garage when stationary. Step out of other vehicles before choosing a different one. R recovers you at the tea shop.
+
+Paint and wear
+
+Press P inside the garage. Authentic restores the original finish. R shuffles the displayed model and F shuffles all 15. Shift+A restores all originals. Taxi and KSRTC colours stay recognisable when shuffled. Use [ and ] to move between vehicles. Click a part and choose a swatch, or use the up and down arrows for parts and left and right for colours. H accepts a six-digit RGB hex code without #. Confirm the code with Enter. W cycles through original, sun-faded and road-worn. Z undoes an edit.
+
+Enter saves the preview to the village and the next session. Esc cancels the batch. The starting colours are original until you change them. The second yellow auto gets its own variation in shuffle mode. Custom changes apply to all instances of the model. The paintable parts depend on the vehicle. Road wear adds faded colour and dust over the existing patina.
+
+What is simulated
+
+The ten drivable models use forces at the axles, engine torque, gears, braking grip, suspension travel, weight and road grade. They share a numerical vehicle model with individual tuning. The jeep uses Godot wheel physics. Both powered two-wheelers use assisted balance, suspension and tyre traction. The bicycle can coast, and holding S walks it back. A passenger changes the vallam’s response to each stroke.
+
+These are gameplay approximations. The mechanical values and colours are illustrative. Fuel use and battery drain are accelerated. Collisions stop or block movement. There is no crash deformation, impact transfer between vehicles or full parts simulation. NPCs follow route curves. The ten driver handovers switch directly to the seated driver. Parking and the current driving position are temporary. Fuel, engine condition and saved colours survive reloading.
+
+Both two-wheelers start on the verge by the tea shop, marked by gold dots on the local map. Walk to one until its name appears, press E and wait for mounting to finish. W applies throttle. Use A or D to steer, S to brake and ease backwards at walking speed, or Space for a hard stop. I switches the ignition, L toggles the headlight and V changes the riding camera. With the machine stopped and the engine off, U refills the tank. The four-speed gearbox starts in assisted mode. T selects manual shifting with J to change down and K to change up. The HUD shows the current mode and gear, engine speed and petrol. Park clear of traffic on a level verge and press E. R returns both bikes to the starting verge. Saved parking positions load on the next game. A bike being ridden at save time returns to the starting spot on reload.
+
+The blue scooter has a step-through mount. The Bullet rider swings a leg over the saddle. The rider grips the turning bars, puts a foot down at a stop and leans into a turn. The bikes have different torque curves, gears and synthesized engine sounds. Balance and clutch operation are assisted. The ground and collision model is simplified. Large obstacles stop the bike. There is no crash or injury simulation. To keep the feet on the ground the leg rig can stretch and the folded cloth can intersect the saddle. Some character-to-vehicle contacts are approximate.
+
+Passenger movement
+
+To watch the motion, press G to find Balan at the jeep, then offer him a lift with Q and 1. Wait for him to sit and pull his door shut. Use E to take the wheel and I to start. Accelerate with W, turn with A or D and brake with Space. Turn the camera towards Balan to watch him lean and settle. His head follows his shoulders with a slight delay. In a traffic vehicle, use V for an inside view. Each chassis tracks its own acceleration.
+
+To operate a parked jeep door, stand on that side and press X. It stays open. Use X again on the same side to shut it. E can board through an already open driver's door. Shut an unattended passenger door before trying to drive. In the inspection viewer, X still previews door travel directly.
+
+Hailing a taxi, car or lorry leaves its door closed. E, followed by your dialogue choice, starts the full reaching and boarding sequence. The rider steps past the open door, sits, reaches out and pulls the inner handle. Press E while travelling to ask for a stop. Once stopped, press E again to exit. The auto has an open side. On Route 12 the entrance follows the coach you selected.
+
+See MotionNotes9.txt for the movement research, verification limits and remaining contact issues.
+
+Carry a passenger
+On foot outside, press G to cycle through Balan’s school run, Devaki’s crossing, the Route 12 bus and regular errands. Follow the gold marker and stand beside the person or vehicle. Use Q to offer a ride and 1 to accept or 2 to decline. Allow the passenger to settle before boarding with E.
+
+Balan waits by the blue jeep near the banyan. Drive to the school gate. Hold Space to stop, leave room beside the passenger door, then press Q to let him out. He pays ₹3 after stepping out.
+
+Devaki waits at the Kadavu jetty. She takes the rear bench, which changes the loaded canoe’s handling. Paddle north under the road bridge to Post road. Use Space to slow down and E to moor. She pays ₹2 after landing. Stop elsewhere and she will stay aboard. Reboard with E.
+
+Only one of these jobs can be active at once. Completed trips save and become available again the next morning. The school lift resumes after reloading. Other unfinished rides reset. Taking a passenger is optional. Use E directly to travel alone.
+
+Janaki and Ramesh take the bus between stops. Give them room on the steps. Once aboard, use B to request the next stop. Jose acknowledges the bell. Use E when stopped with the door open and the steps clear.
+
+Inspect the vehicles
+Press Y in the village. Keys 1 through 8 select the taxi, car, auto, lorry, bus, jeep, bicycle or vallam. Left and right change the vehicle. Drag with the left mouse button to orbit. Scroll or use minus and equals to zoom. Use up and down to adjust height. C cycles between left, rear, right, front, overhead and free orbit. V looks inside vehicles with cabins. Drag to look around the cabin and press V again to return. X opens fitted doors. On the jeep, O raises the bonnet. R resets this view. Esc or Y returns to the village. Inspection pauses village time and uses a separate copy of each model. Doors on the road still use the regular boarding controls. See Vehicle-references.txt for the period sources and the creative changes.
+
+Try a ride
+On a fresh game press Q near the starting road. Salim normally waits a few metres ahead for the first 13 seconds. Follow the marker to the passenger side. Press E to talk, then 1 to board, 2 to talk or take a parcel, or 3 to drive. A taxi or auto costs ₹1. A car, Matador or lorry offers a free lift. Ride along the driver’s existing route. Use Q to chat, V to see inside, and drag to look around. Press E to request a stop, then E again when the exit is clear. The driver looks for a place to stop. R returns you to the tea shop if needed. Drivers and the bus conductor can also call out to you. Chacko in the lorry has a delivery for Meena worth ₹3 once each day.
+
+At a bus stop, approach the steps on the left. Use E to speak to Jose and 1 to buy a ticket. Wait for a stop and an open door before getting off with E.
+
+On a new save, you start on the verge next to Rajan’s chayakada. Hold W to walk toward the tea counter, press E when Rajan’s prompt appears and choose 1 to fill the flask. The gold marker guides you from person to person. The tea stays hot for about three minutes of active play. Visit Rajan again if it cools.
+
+W A S D       Walk relative to the camera
+Shift         Run or swim faster
+5             Follow a villager or driver, or stop following
+Left drag     Turn the camera. Arrow keys also work.
+Right click   Lock or release the camera
+Scroll or C   Zoom or change camera distance
+E             Interact, board, dismount or strike a fish
+1 to 4        Choose a conversation option
+Esc           Close a menu, cancel fishing or release the mouse
+M             District map and directions. B toggles Route 12 on the map.
+Z             In a cab, cycle between controls, footwell and road.
+H             Help
+P             Pause or resume
+F             Full screen
+N             Mute
+
+V             First-person view on foot or inside a road vehicle
+Q             Hail a driver or talk during a ride
+X             Open or close the nearest jeep door while parked
+B             Ring the bicycle bell or request the next bus stop
+G             Choose a trip on foot or a landing in the canoe
+R             Recover a wet vehicle or return to the tea shop if stuck
+
+Press M to find the blue jeep east of the banyan. Walk up and press E, then I to start. Accelerate with W. Press S to slow down and reverse. Steer with A and D. Hold Space until stopped, then press E to park. Leave room to step out. The tyres have less grip in rain. Watch for taxis, cars, autorickshaws, lorries and the maroon bus. All 15 garage entries are playable.
+
+Wait until the door finishes closing to drive. The jeep starts in automatic. Use I for ignition, L for headlights and T to switch modes. In manual mode press J to shift down, K to shift up. The sequence is reverse, neutral and four forward gears. W applies throttle, S brakes. Stop before reversing. The clutch is assisted. The engine can stall if you pull away in a high gear. Use I to restart it.
+
+When parked, stand beside the jeep and press O to open the bonnet. U replenishes fuel, coolant and battery charge as a free prototype shortcut. Close with O or E. The dashboard shows RPM, gear, temperature, fan state and battery level. Leaving the lights on drains the battery. The fan cycles with temperature. This system applies to the blue jeep. Background drivers follow the road network and react to obstacles.
+
+Borrow the cycle beside the tea shop. W and S pedal or reverse, A and D steer. Hold Space to brake before pressing E to park. At the jetty, stand on the planks and press E to board. Paddle with W or back up with S. Hold A or D to turn and Space to slow down. Drag to orbit the paddler. The river continues under the raised road bridge. Aim for the middle between the bridge supports. The two buoy lines mark the playable limits. Turn before the floats or back away with S.
+
+G aboard the canoe cycles through the ten destinations. You can land at any of them regardless of the selected destination. Press M and Tab to see the whole river. Approach the planks slowly, hold Space, then press E to tie up. Press E from that same landing to reboard. The outer landings are exploration stops. The canoe returns to Kadavu at dawn or if you use R while aboard.
+
+Walk up the steps on the right as you face either shop. Look for a kettle and table inside Rajan’s shop. Buy a banana at the store and approach the hens near the well. Press E to scatter food, then back away. You can also share a fish with the village dog. Try the blackboard inside the school and the letter counter inside the post office.
+
+Use E at your front door, walk in, then approach the radio, bed or stove. Rooms switch to first person. Outside, light the lamp, draw water from the well or water the hibiscus.
+
+Plant three rows beside Leela. If the field floods, head for the sluice, open it and let the water drain. Pick up a letter from the post office over the bridge and take it to the school. At the north end of the jetty, press E to cast and E again when the float dips. Sell your fish or cook supper at home. Rest at the banyan or sleep at home. The next morning brings new chores. Your money carries over.
+
+The game saves locally in the Kadavu 1984 user folder under monsoon223.json. On first launch it looks for your Monsoon 22.2 save (monsoon222.json), then your Monsoon 22.1 save (monsoon221.json), then your Monsoon 22 save (monsoon22.json), then your Monsoon 21.1 save (monsoon211.json), then your Monsoon 21 save (monsoon21.json), then your Monsoon 20 save (monsoon20.json), then your Monsoon 19 save (monsoon19.json), then your Monsoon 18 save (monsoon18.json), then your Monsoon 17 save (monsoon17.json), then your Monsoon 16.1 save (monsoon161.json), then Monsoon 16 (monsoon16.json), Monsoon 15, Monsoon 14, Monsoon 13, Monsoon 12, Monsoon 11, Monsoon 10, Monsoon 9, Monsoon 8, Monsoon 7, Monsoon 6, Heritage 5, Junction 4 save, River 3 save or the older Monsoon 2 save if available. It leaves that original file intact. The jeep reloads parked, close to its last position when clear. If you were driving, you start on foot by its door.
+
+This is a stylized 3D prototype. People and traffic follow defined routes. The traffic may queue, especially around the bridge. Only the home, tea shop, store, school and post office have interiors. Some objects are decorative. Vehicle, animal and weather behaviour is approximate.
+
+For developers, run godot --headless --path . --fixed-fps 60 --quit-after 5000 -- --test from the source folder to run the gameplay checks. The tests run without your normal save.
+
+Vehicle workshop
+The Godot source archive includes 16 editable GLBs inside Workshop13, including the paddle. Import a model through Blender’s glTF importer. The game loads compact .kv meshes from fleet. Named parts are separate so scripts can target door, wheel, head and steering pivots. The engine, signals, bicycle pedals, player and paddle animation are fitted at runtime. The vehicle geometry is original, with approximate proportions. The GLBs carry geometry, vertex colours and baked shading. Godot adds the surface maps, lights, controls and character rig. The models are stylized. Seat transitions follow scripted paths. The driver conversations are written choices.
+
+To change the generated geometry, edit the appropriate body script listed in coachwork.py and run python3 coachwork.py from the project directory with meshio4.py beside it. This rebuilds fleet/ and writes GLB reference files in Workshop13. Use python3 wear.py --all --workshop Workshop13 to apply the final road dust and oxide colours. Make a copy of edits before regenerating. After rebuilding the meshes, run python3 enamel_bake.py to rebuild the paint masks. Run python3 patina.py to regenerate the eight sets of colour, normal and roughness maps and the studio panorama. Run python3 equipment_bake.py to regenerate the boot panels and python3 bake_distance.py for reduced traffic meshes. Keep markings.json alongside coachwork.py for the Malayalam and English signs. To reproduce the short-range shading, first build the optional baker with clang++ -std=c++17 -O3 occlusion.cpp -o occlusion in the project directory before running coachwork.py. The runtime reads the .kv meshes, so importing a GLB into Blender alone does not change the game. The baked character motion is included in motion.gd. The optional bake_motion.py assumes the original CC0 animation files in ../cc0/GLB.
+
+Verification
+From the project directory run python3 validate_fleet.py to compare each Godot mesh against its matching GLB. It writes Fleet-checks.json. Use the supplied Verification/Motion11 tests for the sampled passenger checks. Vehicle-references.txt lists the visual sources and known differences.
+
+Additional checks
+From the project directory, run the following to exercise the new routes, seat choices, controls and bicycle clearing.
+
+godot --headless --path . --script res://reverse_checks.gd -- --test
+godot --headless --path . --script res://indicator_checks.gd -- --test
+godot --headless --path . --script res://kerb_checks.gd
+godot --headless --path . --script res://route12_checks.gd -- --test
+godot --headless --path . --script res://driver_jobs_checks.gd
+godot --headless --path . --script res://driver_controls_checks.gd
+godot --headless --path . --script res://van_checks.gd
+godot --headless --path . --script res://obstruction_checks.gd
+
+The gameplay suite includes the menu, contact points, payment and serving tests. The following standalone checks exercise diners of different ages, snack models, the kitchen, the doorway and NPC mealtimes.
+
+godot --headless --path . --script res://hunger_checks.gd
+godot --headless --path . --script res://waiter_checks.gd
+godot --headless --path . --script res://refreshments_checks.gd
+godot --headless --path . --script res://dining_checks.gd
+
+To repeat the acceleration, wading and pedestrian tests from the source folder, run these commands with Godot 4.7.2.
+
+godot --headless --path . --fixed-fps 60 --script res://power17_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://wading_fleet_checks.gd
+godot --headless --path . --script Verification/Workday/Errands.gd
+godot --headless --path . --script Verification/Workday/Staff.gd
+godot --headless --path . --script Verification/Workday/Traffic.gd -- region
+
+Run the following from the Godot source folder to reproduce the traffic scenarios. The traffic scripts use a separate test scene and disable saving.
+
+godot --headless --path . --fixed-fps 60 --script Verification/Region/qa_realtime.gd
+godot --headless --path . --fixed-fps 60 --script Verification/Region/qa_npc.gd -- fps=60
+godot --headless --path . --fixed-fps 60 --script Verification/Region/qa_npc.gd -- fps=20 first-block country
+godot --headless --path . --fixed-fps 60 --script Verification/Region/qa_negotiate.gd
+
+The first check advances the full game for three minutes. The others isolate traffic and test a blocked junction, a parked jeep and a deliberately narrow passing scenario. Clearance checks use oriented vehicle footprints. They cannot guarantee that every mirror, garment or passenger will stay clear in every possible situation.
+
+Motion credit
+The walk, jog, sprint, relaxed idle, seated idle and reach use retargeted joint data from the Quaternius Universal Animation Library, exported by KinemIQ, CC0 1.0. The paddle stroke uses a custom two-arm solver. The character rig, poses and vehicle physics are simplified.
+https://quaternius.com/packs/universalanimationlibrary.html
+https://github.com/Kinemiq/free-game-animations/releases/tag/v1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Built with Godot Engine, licensed under the MIT license.
+https://godotengine.org/license/
+https://godotengine.org/license/#third-party-licenses
+
+
+Character source
+
+The cast is built at runtime in Godot. identity.gd stores 20 character profiles and the save schema. portrait.gd, hair14.gd, tailor.gd and cast.gd build meshes and clothing. nuance.gd drives expression, gaze, breathing and small gestures. stride.gd plants the feet. wardrobe.gd is the in-game editor. The source archive includes the full game. The human rig depends on these Godot scripts and is separate from the vehicle GLBs. The studio and in-game scenes use different lighting. Individual vehicle drivers have lighter-weight colour and shape variants.
+
+
+
+
+Monsoon 22.3.2 checks in the source archive
+
+godot --headless --path . --script res://throw_motion_checks.gd
+godot --headless --path . --script res://mango_drape_checks.gd
+godot --headless --path . --script res://mango_landing_checks.gd
+godot --headless --path . --script res://orchard_drop_checks.gd
+
+godot --headless --path . --fixed-fps 60 --script res://Verification/Round22.gd -- --test
+godot --headless --path . --fixed-fps 60 --script res://mango_toss_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://groves_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://grove_profiles_checks.gd -- --test
+godot --headless --path . --fixed-fps 60 --script res://school_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://navigation_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://foot_detour_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://junction_checks.gd -- --test
+godot --headless --path . --fixed-fps 60 --script res://bodywork_checks.gd
+godot --headless --path . --fixed-fps 60 --script res://damage_checks.gd
+
+The recovery test under Verification uses an isolated copy of a 21.1 save with a disabled jeep, an unfinished lift and scooter damage. Its guard will stop if the game data directory is not under .probe-home. No player saves are supplied.

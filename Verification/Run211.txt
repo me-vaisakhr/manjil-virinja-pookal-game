@@ -1,0 +1,6 @@
+Run these commands from the project root.
+
+godot --headless --path . --max-fps 60 --quit-after 500 --script res://Verification/Capture211.gd
+godot --headless --path . --fixed-fps 60 --script res://Verification/Benchmark211.gd -- --test
+
+The capture exercises the audio mixer with five engine loops and a preview. The benchmark measures selected script execution times in microseconds, excluding rendering, physics-server work and audio output. Use F3 in the running game to see rendered frame timing.

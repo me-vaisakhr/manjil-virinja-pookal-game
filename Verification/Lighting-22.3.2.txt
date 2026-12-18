@@ -1,0 +1,228 @@
+Kadavu Monsoon 22.3.2   /   Godot 4.7.2   /   Headless verification
+
+The macOS test environment logged a certificate lookup error at startup. These tests run offline. Both processes exited successfully.
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Condition "ret != noErr" is true. Returning: ""
+   at: get_system_ca_certificates (platform/macos/os_macos.mm:1035)
+PASS jeep two rear-facing fittings separate from stop lamps
+PASS jeep slowing forward with S gives only red lamps
+PASS jeep automatic R lights both whites before moving
+PASS jeep white reverse lens
+PASS jeep night light shines down behind the bumper
+PASS jeep steady reverse and brake through hazard flash
+PASS jeep neutral cuts reverse immediately
+PASS jeep manual R illuminates at rest
+PASS jeep no reverse light on flat battery
+PASS jeep ignition off
+PASS jeep stepping out clears reverse
+PASS scooter has no reverse gear or white lamps
+PASS bullet has no reverse gear or white lamps
+PASS taxi reversing in daylight
+PASS taxi reverse off while stopped at night
+PASS taxi parked driver switches off
+PASS taxi two rear-facing fittings separate from stop lamps
+PASS taxi slowing forward with S gives only red lamps
+PASS taxi automatic R lights both whites before moving
+PASS taxi white reverse lens
+PASS taxi night light shines down behind the bumper
+PASS taxi steady reverse and brake through hazard flash
+PASS taxi neutral cuts reverse immediately
+PASS taxi manual R illuminates at rest
+PASS taxi no reverse light on flat battery
+PASS taxi ignition off
+PASS taxi stepping out clears reverse
+PASS auto reversing in daylight
+PASS auto reverse off while stopped at night
+PASS auto parked driver switches off
+PASS auto two rear-facing fittings separate from stop lamps
+PASS auto slowing forward with S gives only red lamps
+PASS auto automatic R lights both whites before moving
+PASS auto white reverse lens
+PASS auto night light shines down behind the bumper
+PASS auto steady reverse and brake through hazard flash
+PASS auto neutral cuts reverse immediately
+PASS auto manual R illuminates at rest
+PASS auto no reverse light on flat battery
+PASS auto ignition off
+PASS auto stepping out clears reverse
+PASS lorry reversing in daylight
+PASS lorry reverse off while stopped at night
+PASS lorry parked driver switches off
+PASS lorry two rear-facing fittings separate from stop lamps
+PASS lorry slowing forward with S gives only red lamps
+PASS lorry automatic R lights both whites before moving
+PASS lorry white reverse lens
+PASS lorry night light shines down behind the bumper
+PASS lorry steady reverse and brake through hazard flash
+PASS lorry neutral cuts reverse immediately
+PASS lorry manual R illuminates at rest
+PASS lorry no reverse light on flat battery
+PASS lorry ignition off
+PASS lorry stepping out clears reverse
+PASS saloon reversing in daylight
+PASS saloon reverse off while stopped at night
+PASS saloon parked driver switches off
+PASS saloon two rear-facing fittings separate from stop lamps
+PASS saloon slowing forward with S gives only red lamps
+PASS saloon automatic R lights both whites before moving
+PASS saloon white reverse lens
+PASS saloon night light shines down behind the bumper
+PASS saloon steady reverse and brake through hazard flash
+PASS saloon neutral cuts reverse immediately
+PASS saloon manual R illuminates at rest
+PASS saloon no reverse light on flat battery
+PASS saloon ignition off
+PASS saloon stepping out clears reverse
+PASS pinkauto reversing in daylight
+PASS pinkauto reverse off while stopped at night
+PASS pinkauto parked driver switches off
+PASS pinkauto two rear-facing fittings separate from stop lamps
+PASS pinkauto slowing forward with S gives only red lamps
+PASS pinkauto automatic R lights both whites before moving
+PASS pinkauto white reverse lens
+PASS pinkauto night light shines down behind the bumper
+PASS pinkauto steady reverse and brake through hazard flash
+PASS pinkauto neutral cuts reverse immediately
+PASS pinkauto manual R illuminates at rest
+PASS pinkauto no reverse light on flat battery
+PASS pinkauto ignition off
+PASS pinkauto stepping out clears reverse
+PASS matador reversing in daylight
+PASS matador reverse off while stopped at night
+PASS matador parked driver switches off
+PASS matador two rear-facing fittings separate from stop lamps
+PASS matador slowing forward with S gives only red lamps
+PASS matador automatic R lights both whites before moving
+PASS matador white reverse lens
+PASS matador night light shines down behind the bumper
+PASS matador steady reverse and brake through hazard flash
+PASS matador neutral cuts reverse immediately
+PASS matador manual R illuminates at rest
+PASS matador no reverse light on flat battery
+PASS matador ignition off
+PASS matador stepping out clears reverse
+PASS goods reversing in daylight
+PASS goods reverse off while stopped at night
+PASS goods parked driver switches off
+PASS goods two rear-facing fittings separate from stop lamps
+PASS goods slowing forward with S gives only red lamps
+PASS goods automatic R lights both whites before moving
+PASS goods white reverse lens
+PASS goods night light shines down behind the bumper
+PASS goods steady reverse and brake through hazard flash
+PASS goods neutral cuts reverse immediately
+PASS goods manual R illuminates at rest
+PASS goods no reverse light on flat battery
+PASS goods ignition off
+PASS goods stepping out clears reverse
+PASS classic reversing in daylight
+PASS classic reverse off while stopped at night
+PASS classic parked driver switches off
+PASS classic two rear-facing fittings separate from stop lamps
+PASS classic slowing forward with S gives only red lamps
+PASS classic automatic R lights both whites before moving
+PASS classic white reverse lens
+PASS classic night light shines down behind the bumper
+PASS classic steady reverse and brake through hazard flash
+PASS classic neutral cuts reverse immediately
+PASS classic manual R illuminates at rest
+PASS classic no reverse light on flat battery
+PASS classic ignition off
+PASS classic stepping out clears reverse
+PASS All eight road traffic models
+PASS bus service backing
+PASS bus service stopped
+PASS bus two rear-facing fittings separate from stop lamps
+PASS bus slowing forward with S gives only red lamps
+PASS bus automatic R lights both whites before moving
+PASS bus white reverse lens
+PASS bus night light shines down behind the bumper
+PASS bus steady reverse and brake through hazard flash
+PASS bus neutral cuts reverse immediately
+PASS bus manual R illuminates at rest
+PASS bus no reverse light on flat battery
+PASS bus ignition off
+PASS bus stepping out clears reverse
+PASS privatebus service backing
+PASS privatebus service stopped
+PASS privatebus two rear-facing fittings separate from stop lamps
+PASS privatebus slowing forward with S gives only red lamps
+PASS privatebus automatic R lights both whites before moving
+PASS privatebus white reverse lens
+PASS privatebus night light shines down behind the bumper
+PASS privatebus steady reverse and brake through hazard flash
+PASS privatebus neutral cuts reverse immediately
+PASS privatebus manual R illuminates at rest
+PASS privatebus no reverse light on flat battery
+PASS privatebus ignition off
+PASS privatebus stepping out clears reverse
+REVERSE failures = 0
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Condition "ret != noErr" is true. Returning: ""
+   at: get_system_ca_certificates (platform/macos/os_macos.mm:1035)
+PASS jeep driving stop, left, flash, right, hazards, cancellation and night brake
+PASS Flat battery stops brake and indicators
+PASS Steering at rest keeps the selected signal, including key repeat 1.0
+PASS Still flashing through a fast corner 1.0
+PASS Fast corner cancels across the heading wrap 1.0
+PASS Steering at rest keeps the selected signal, including key repeat -1.0
+PASS Still flashing through a fast corner -1.0
+PASS Fast corner cancels across the heading wrap -1.0
+PASS Brake pedal and hazards work together by day
+PASS Steady red stop lamps during the dark half of a hazard flash
+PASS Releasing the pedal leaves the hazards flashing
+PASS Stepping out clears hazards
+PASS scooter driving stop, left, flash, right, hazards, cancellation and night brake
+PASS scooter pushing back releases the brake
+PASS scooter braking while backing up lights the stop lamp
+PASS bullet driving stop, left, flash, right, hazards, cancellation and night brake
+PASS bullet pushing back releases the brake
+PASS bullet braking while backing up lights the stop lamp
+PASS taxi traffic brake by day
+PASS taxi running lights by night
+PASS taxi driving stop, left, flash, right, hazards, cancellation and night brake
+PASS auto traffic brake by day
+PASS auto running lights by night
+PASS auto driving stop, left, flash, right, hazards, cancellation and night brake
+PASS lorry traffic brake by day
+PASS lorry running lights by night
+PASS lorry driving stop, left, flash, right, hazards, cancellation and night brake
+PASS saloon traffic brake by day
+PASS saloon running lights by night
+PASS saloon driving stop, left, flash, right, hazards, cancellation and night brake
+PASS pinkauto traffic brake by day
+PASS pinkauto running lights by night
+PASS pinkauto driving stop, left, flash, right, hazards, cancellation and night brake
+PASS matador traffic brake by day
+PASS matador running lights by night
+PASS matador driving stop, left, flash, right, hazards, cancellation and night brake
+PASS goods traffic brake by day
+PASS goods running lights by night
+PASS goods driving stop, left, flash, right, hazards, cancellation and night brake
+PASS classic traffic brake by day
+PASS classic running lights by night
+PASS classic driving stop, left, flash, right, hazards, cancellation and night brake
+PASS bus service stop lights
+PASS bus reversing with no braking
+PASS bus slowing while reversing
+PASS bus driving stop, left, flash, right, hazards, cancellation and night brake
+PASS privatebus service stop lights
+PASS privatebus reversing with no braking
+PASS privatebus slowing while reversing
+PASS privatebus driving stop, left, flash, right, hazards, cancellation and night brake
+PASS All thirteen motor vehicles checked
+PASS Kerb approach signals left
+PASS Indicators stop after parking
+PASS Kerb merge signals right
+PASS Anticipate turn -1.0
+PASS No signal toward the start of an open path
+PASS Lane change signals toward the open side
+PASS Anticipate turn 1.0
+PASS No signal toward the start of an open path
+PASS Lane change signals toward the open side
+SIGNAL failures = 0
+

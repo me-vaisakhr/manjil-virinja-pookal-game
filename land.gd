@@ -1,0 +1,783 @@
+extends "res://country.gd"
+
+const Craft=preload("res://craft.gd")
+const Platforms=preload("res://route12.gd")
+var village_clock=preload("res://village_clock.gd").new()
+const UP=Vector3.UP
+const R=Vector3.RIGHT
+const Z=Vector3.BACK
+const wood=Color("603c29")
+const dark=Color("302820")
+const ivory=Color("f8e5b2")
+const brass=Color("e1ae52")
+const red=Color("a74328")
+const teal=Color("398378")
+const pale=Color("d8e1cf")
+const tar=Color("68645b")
+const bank=Color("935733")
+const green=Color("598044")
+const tile=Color("ae492b")
+const earth=Color("ad7246")
+const leaf=Color("6e943f")
+var b=Craft.new()
+var rng=RandomNumberGenerator.new()
+var walls:StaticBody3D
+var water_mat:ShaderMaterial
+var zone_marks=[]
+var sprout=[]
+var bulbs=[]
+const Woods=preload("res://woodland.gd")
+var arbor_shader:ShaderMaterial
+var wind_trees=[]
+var mango_sites=[]
+var palm_cells={}
+var env:Environment
+var sun:DirectionalLight3D
+var clock_sky:ProceduralSkyMaterial
+func rr(lo=0.0,hi=1.0): return rng.randf_range(lo,hi)
+func ground(x,z): return Vector3(x,0,z)
+func solid(x,z,w,d,h=3.2,y=0.0):
+ var shape=BoxShape3D.new()
+ shape.size=Vector3(w,h,d)
+ var obj=CollisionShape3D.new()
+ obj.shape=shape
+ obj.position=Vector3(x,y+h/2,z)
+ walls.add_child(obj)
+
+func text3(parent,pos,words,size=.012,ang=0.0,col=ivory):
+ var sign=Label3D.new()
+ var labels={"CHAYA":"ചായക്കട","STORES":"പലചരക്ക് കട","POST OFFICE":"തപാൽ ഓഫീസ്","SCHOOL":"വിദ്യാലയം","KADAVU":"കടവ്"}
+ if labels.has(words) and OS.get_name()=="macOS":
+  var ml=SystemFont.new()
+  ml.font_names=PackedStringArray(["Malayalam Sangam MN","Malayalam MN"])
+  ml.font_weight=700
+  sign.font=ml
+  sign.text=labels[words]
+ else:sign.text=words
+ sign.pixel_size=size
+ sign.font_size=48
+ sign.outline_size=3
+ sign.modulate=col
+ sign.outline_modulate=dark
+ sign.double_sided=false
+ sign.rotation.y=ang
+ parent.add_child(sign)
+ sign.position=pos
+ return sign
+
+func environment():
+ env=Environment.new()
+ env.background_mode=Environment.BG_SKY
+ env.sky=Sky.new()
+ clock_sky=ProceduralSkyMaterial.new()
+ clock_sky.sky_top_color=Color("377699")
+ clock_sky.sky_horizon_color=Color("ffe2a1")
+ clock_sky.ground_horizon_color=Color("c3b686")
+ clock_sky.sky_curve=0.23
+ clock_sky.sun_angle_max=12
+ env.sky.sky_material=clock_sky
+ env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ env.ambient_light_color=Color("d7e7ff")
+ env.ambient_light_energy=.69
+ env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+ env.tonemap_exposure=.98
+ env.tonemap_white=3.7
+ env.fog_enabled=true
+ env.fog_density=.0063
+ env.fog_light_color=Color("e1d9af")
+ env.fog_sky_affect=.18
+ env.fog_sun_scatter=.24
+ var we=WorldEnvironment.new()
+ we.environment=env
+ add_child(we)
+ sun=DirectionalLight3D.new()
+ add_child(sun)
+ sun.light_color=Color("ffdda5")
+ sun.light_energy=1.65
+ sun.shadow_enabled=true
+ sun.directional_shadow_max_distance=49
+ sun.rotation_degrees=Vector3(-36,-42,0)
+ sun.shadow_normal_bias=1.1
+ install_textures()
+ water_mat=make_water()
+
+func water(x,z,w,d,y):
+ var m=MeshInstance3D.new()
+ m.mesh=PlaneMesh.new()
+ m.mesh.size=Vector2(w,d)
+ m.mesh.subdivide_width=37 if d>30 else 26
+ m.mesh.subdivide_depth=255 if d>30 else 30
+ if d>30:
+  # Keep the moving surface inside the channel, including on the outside bends.
+  var surfaces=m.mesh.surface_get_arrays(0)
+  var verts=surfaces[Mesh.ARRAY_VERTEX]
+  for k in verts.size():
+   var tz=verts[k].z+z
+   verts[k].x=lerpf(bank_at(tz,true)-.16,bank_at(tz,false)+.16,verts[k].x/w+.5)-x
+  surfaces[Mesh.ARRAY_VERTEX]=verts
+  m.mesh=ArrayMesh.new()
+  m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,surfaces)
+  m.material_override=water_mat
+ else:
+  # Every rice bed shares the same world-space rain and foot ripples.
+  if floodbeds.is_empty():
+   m.material_override=water_mat.duplicate()
+   m.material_override.set_shader_parameter("pond",1.)
+  else:m.material_override=floodbeds[0].material_override
+  floodbeds.append(m)
+ m.position=Vector3(x,y,z)
+ m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(m)
+
+# A low laterite wall follows the countryside limit. At the end of a
+# district road, a paved turning apron and a painted board warn the driver.
+func regional_boundary():
+ for side in [-1.,1.]:
+  for ns in [true,false]:
+   var normal=(Z if ns else R)*side
+   var edge=normal*(REGION_Z if ns else REGION_X)
+   var at=edge+normal*.45
+   var tangent=R if ns else Z
+   var width=REGION_X if ns else REGION_Z
+   solid(at.x,at.z,width*2.+2. if ns else .9,.9 if ns else width*2.+2.,80.,-5.)
+   var last=Vector3.ZERO
+   for j in range(-int(width),int(width)+1,3):
+    var p=edge+tangent*j
+    p.y=tyre_height(p.x,p.z)+1.06
+    if j>-width and (not ns or j<bank_at(p.z,true) or j>bank_at(p.z,false)+3.):
+     b.face(last,p,p-UP*2.1,last-UP*2.1,Color("8d5137")*(.93 if j%2 else 1.))
+     b.rod(last,p,.119,Color("635040"))
+    last=p
+    if j> -width and j%192==0:b.flush(self)
+   for i in 5:
+    var p=edge+tangent*(road_x(i,edge.z) if ns else road_z(i,edge.x))-normal*.32
+    p.y=tyre_height(p.x,p.z)+1.37
+    b.box(p,tangent*5.9+UP*.71+normal.abs()*.11,red)
+    for h in [-1.,1.]:b.rod(p+tangent*h*2.4,p+tangent*h*2.4-UP*1.51,.065,wood)
+    text3(self,p-normal*.072,"ROAD ENDS   /   TURN HERE",.0051,atan2(-normal.x,-normal.z))
+   b.flush(self)
+
+func in_turnout(x,z):
+ return (x>=-23. and x<=8. and absf(z)>45. and absf(z)<79.) or (z>=-20. and z<=13. and ((x>=-75. and x<=-42.) or (x>=62. and x<=96.)))
+
+func terrain():
+ walls=StaticBody3D.new()
+ add_child(walls)
+ add_rolling_ground()
+ regional_boundary()
+ for k in 2:
+  for j in survey.rows.size()-1:
+   # One colour draw per bank strip keeps the village seed stable.
+   var clay=bank*rr(.78,1.08)
+   for i in 4:
+    var a=survey.section(k,j,i)
+    var q=survey.section(k,j+1,i)
+    var c=survey.section(k,j+1,i+1)
+    var d=survey.section(k,j,i+1)
+    if k==0:b.face(a,q,c,d,clay)
+    else:b.face(a,d,c,q,clay)
+ for j in 12:water(28.75,-935.+j*170.,48.,170.,-.225)
+ for mid in SPANS:
+  solid(28.75,mid,15.65,7.70,.39,DECK-.39)
+  for dx in [-1.,1.]:
+   var inner=Vector3(28.75+dx*7.81,DECK+.003,mid)
+   var outer=inner+R*dx*.65
+   outer.y=tyre_height(outer.x,mid)+.003
+   slope_piece(outer-Z*3.63,outer+Z*3.63,inner+Z*3.63,inner-Z*3.63)
+   b.face(outer-Z*3.63,outer+Z*3.63,inner+Z*3.63,inner-Z*3.63,tar)
+  b.box(Vector3(28.75,DECK-.195,mid),Vector3(15.65,.39,7.70),Color("898371"))
+  for side in [-1.,1.]:
+   var z=mid+side*3.73
+   solid(28.75,z,15.62,.26,1.0,DECK)
+   b.box(Vector3(28.75,DECK+.94,z),Vector3(15.62,.15,.22),ivory)
+   for j in 11:
+    b.box(Vector3(21.25+j*1.5,DECK+.49,z),Vector3(.19,1,.21),pale)
+   for x in [21.95,35.55]:
+    b.box(Vector3(x,.38,z-side*.53),Vector3(.84,3.6,1.08),Color("766552"))
+    solid(x,z-side*.53,.84,1.08,3.6,-1.42)
+ b.flush(self)
+ # Paddy bunds
+ for z in [6.45,17.55]:
+  for x in [8.8,16.5]:
+   water(x,z,6.9,8.5,.011)
+   for dx in [-3.58,3.58]:
+    for n in [-1.,1.]:
+     var rim=Vector3(x+dx+n*.18,.098,z)
+     var low=Vector3(x+dx+n*.36,0,z)
+     slope_piece(rim-Z*4.4,low-Z*4.4,low+Z*4.4,rim+Z*4.4)
+     b.face(rim-Z*4.4,low-Z*4.4,low+Z*4.4,rim+Z*4.4,green)
+    solid(x+dx,z,.36,8.8,.098)
+    b.box(Vector3(x+dx,.033,z),Vector3(.36,.13,8.8),leaf)
+   for dz in [-4.35,4.35]:
+    for n in [-1.,1.]:
+     var rim=Vector3(x,.082,z+dz+n*.165)
+     var low=Vector3(x,0,z+dz+n*.335)
+     slope_piece(rim-R*3.75,low-R*3.75,low+R*3.75,rim+R*3.75)
+     b.face(rim-R*3.75,low-R*3.75,low+R*3.75,rim+R*3.75,green)
+    solid(x,z+dz,7.5,.33,.082)
+    b.box(Vector3(x,.027,z+dz),Vector3(7.5,.11,.33),green)
+   b.flush(self)
+   # Paddy now owns the growing plants. Advance the original seeded
+   # scenery sequence so old saves retain the same trees and props.
+   for i in 15:
+    for j in 19:
+     for draw in (2 if z<10 and x<10 and j>=15 else 12):rng.randf()
+ for x in [6.5,8.7,10.9]:
+  for i in 24:
+   var p=Vector3(rr(-.92,.92),0,rr(-.42,.42))
+   for j in 4: b.face(p-R*.04,p+R*.04,p+Vector3(rr(-.15,.15),rr(.25,.45),rr(-.13,.13)),p,Color("b1db43"))
+  var plant=b.flush(self,Vector3(x,.03,9.6))
+  plant.visible=false
+  plant.material_override=grass_shader
+  sprout.append(plant)
+ var poles=[-44,-30,-17,-3,11,25]
+ for n in poles.size():
+  var z=poles[n]
+  var dx=4.75 if n==0 else 3.95
+  var v=Vector3(road(z)-dx,height_at(road(z)-dx,z),z)
+  solid(v.x,z,.24,.24,6,v.y)
+  b.rod(v,v+UP*6.0,.13,Color("726453"),.085)
+  b.box(v+UP*5.77,Vector3(1.42,.11,.13),dark)
+  for j in [-.55,0,.55]:
+   var q=v+UP*5.84+R*j
+   b.rod(q,q+UP*.19,.07,pale)
+   if n==poles.size()-1:continue
+   var next=poles[n+1]
+   for t in 8:
+    var a=t/8.0
+    var e=(t+1)/8.0
+    var goal=Vector3(road(next)-3.95+j,height_at(road(next)-3.95,next)+5.84,next)
+    b.rod(q.lerp(goal,a)+UP*(.2-sin(PI*a)*.58),q.lerp(goal,e)+UP*(.2-sin(PI*e)*.58),.014,dark,-1,4)
+ b.flush(self)
+
+func palm_model():
+ var d=Vector3(rr(-1,1),0,rr(-1,1))
+ var h=rr(8,14)
+ var p=Vector3.ZERO
+ for i in 15:
+  var a=(i+1)/15.0
+  var end=UP*h*a+d*sin(a*2.1)*1.6
+  b.rod(p,end,.28-.135*a,Color("78674d")*rr(.75,1.06),.26-.135*a,7)
+  b.rod(end-UP*.045,end,.275-.135*a,Color("493f2f"),-1,7)
+  p=end
+ for i in 14:
+  var a=i*2.4
+  var f=Vector3(sin(a),0,cos(a))
+  var side=f.cross(UP)
+  var length=rr(3.4,5.25)
+  var droop=rr(.4,3.6)
+  var color=Color("548634")*rr(.64,1.32)
+  var q=p
+  for j in 12:
+   var t=(j+1)/12.0
+   var end=p+f*t*length+UP*(sin(t*PI*.79)*1.5-t*t*droop+t*.36)
+   # A split rachis and separate tapering pinnae catch the breeze.
+   var rib=side*(.054*(1.05-t)+.003)
+   b.face(q-rib,q+rib,end+rib,end-rib,Color("8c983f"))
+   for k in [-1,1]:
+    var w=pow(sin(PI*t),.6)*.73+.06
+    var tail=side*w*k-UP*w*.63+f*w*.57
+    var tint=color*rr(.87,1.05)
+    for n in 2:
+     var start=q.lerp(end,n*.5)
+     var to=q.lerp(end,n*.5+.46)
+     var tip=start+tail*(1.+sin(i+j*1.8+n)*.067)
+     b.face(start,to,tip+f*.057,tip,tint*(.89+n*.12))
+   q=end
+ for i in 6: b.egg(p+Vector3(rr(-.34,.34),-.28,rr(-.34,.34)),Vector3(.19,.26,.19),Color("8a9332"),6,4)
+ return b.flush(self)
+
+func banyan():
+ # Maintain the established sequence for placement of the river palms.
+ for k in 296:rr()
+ Woods.new().banyan(self)
+
+func in_field(x,z):
+ if x>4.7 and x<20.6 and z>1.5 and z<22.5:return true
+ if absf(z)<49. or absf(z)>78.:return false
+ return (x> -50 and x< -24) or (x>9. and x<19.6 and z<64.)
+
+func near_building(x,z,margin):
+ for i in house_sites.size():
+  var at=house_sites[i]
+  var half=house_radii[i]
+  if absf(x-at.x)<half.x+margin and absf(z-at.z)<half.y+margin:return true
+ return false
+
+func trees():
+ if not arbor_shader:arbor_shader=Woods.wind()
+ var templates=[]
+ for i in 5:
+  var tree=palm_model()
+  templates.append(tree.mesh)
+  tree.queue_free()
+ for i in 132:
+  var x=rr(-53,71)
+  var z=rr(-68,65)
+  if absf(z)>42 and absf(x-28.75-reach_offset(z))<12:continue
+  if abs(x-road(z))<5 or (x>20 and x<37) or abs(z+11)<4: continue
+  if x>-18 and x<52 and abs(z)<44: continue
+  if x>37 and abs(z+22)<10 and x<56: continue
+  add_palm(templates,x,z)
+ for q in [[-5,13],[-5,-2],[-16,11],[-13,17],[-6,31],[-17,-5],[-17,-24],[-6,-26],[5,25],[13,27],[18,24],[20,-1],[20,-7],[5.3,-24.5],[17,-24],[11,-34],[37,7],[39,19],[38,-4],[40,-18],[50,-17],[52,-27],[46,28],[7,37],[17,33],[-22,22],[-22,4],[-6,42]]:
+  add_palm(templates,q[0],q[1])
+ for i in 620:
+  var p=Vector3(rr(-35,58),0,rr(-48,46))
+  if abs(p.x)<4.85 or abs(p.z+11)<4 or (p.x>4 and p.x<37 and p.z<24 and p.z>-9) or (p.x>21 and p.x<36):continue
+  if abs(p.x-road(p.z))<4.7:continue
+  if p.x<0 and min(abs(p.z-5),abs(p.z-23),abs(p.z+36))<3:continue
+  if p.x>39 and p.z<-10 and p.z>-30:continue
+  if absf(p.x-28.75-reach_offset(p.z))<8.8 or near_building(p.x,p.z,1.3):continue
+  if in_field(p.x,p.z):
+   for k in (54 if i%7==0 else 32):rr()
+   continue
+  p.y=height_at(p.x,p.z)
+  for j in 8:
+   var off=Vector3(rr(-.28,.28),rr(.17,.6),rr(-.28,.28))
+   b.face(p-R*.06,p+R*.06,p+off,p+off,leaf*rr(.64,1.3))
+  if i%7==0:
+   b.egg(p+UP*.3,Vector3(.82,.62,.71),green*.87,7,4)
+   for j in 7:b.egg(p+Vector3(rr(-.59,.59),rr(.5,.94),rr(-.49,.49)),Vector3.ONE*.1,Color("f1824c"),5,3)
+ b.flush(self).material_override=grass_shader
+ banyan()
+
+func add_palm(templates,x,z):
+ if road_distance(x,z)<4.45 or in_turnout(x,z) or near_building(x,z,1.9):return
+ var mesh=templates[rng.randi_range(0,templates.size()-1)]
+ var turn=rr(-PI,PI)
+ if in_field(x,z):return
+ var p=Vector3(x,height_at(x,z),z)
+ var cell=Vector2i(roundi(x/64.),roundi(z/64.))
+ if not palm_cells.has(cell):palm_cells[cell]={}
+ if not palm_cells[cell].has(mesh):palm_cells[cell][mesh]=[]
+ palm_cells[cell][mesh].append(Transform3D(Basis(UP,turn),p-Vector3(cell.x*64,0,cell.y*64)))
+ solid(x,z,.56,.56,4,p.y)
+
+func finish_palms():
+ for cell in palm_cells:
+  for mesh in palm_cells[cell]:
+   var instances=palm_cells[cell][mesh]
+   var mm=MultiMesh.new()
+   mm.transform_format=MultiMesh.TRANSFORM_3D
+   mm.mesh=mesh
+   mm.instance_count=instances.size()
+   for i in instances.size():mm.set_instance_transform(i,instances[i])
+   var stand=MultiMeshInstance3D.new()
+   stand.multimesh=mm
+   stand.material_override=arbor_shader
+   stand.position=Vector3(cell.x*64,0,cell.y*64)
+   stand.visibility_range_end=112.
+   stand.visibility_range_end_margin=6.
+   add_child(stand)
+ palm_cells.clear()
+
+func house(x,z,ang,paint,kind=""):
+ var center=Vector3(x,building_y(x,z),z)
+ var turn=Basis(UP,ang)
+ var sideways=abs(turn.z.x)>.5
+ var home=kind=="HOME"
+ house_sites.append(center)
+ house_radii.append(plot_radius(sideways))
+ collide_top(center,turn,8.92,6.8)
+ # Closed sides stop a capsule from entering beneath the raised floor.
+ solid(x,z,6.79 if sideways else 8.89,8.89 if sideways else 6.79,1.314,center.y-1.)
+ if kind in ["SCHOOL","POST OFFICE","STORES","CHAYA"]:
+  public_room(center,turn,Color("d6c797") if kind=="CHAYA" else paint,kind)
+ elif home:
+  for dz in [-2.48,2.48]:
+   b.box(Vector3(dz,1.67,1.50),Vector3(3.46,2.72,.22),paint)
+   solid(x+1.5,z-dz,.22,3.46,3.05)
+  for dx in [-4.1,4.1]:
+   b.box(Vector3(dx,1.67,-.8),Vector3(.2,2.72,4.7),paint)
+   solid(x-.8,z-dx,4.7,.21,3.05)
+  b.box(Vector3(0,1.67,-3.05),Vector3(8.3,2.72,.22),paint)
+  solid(x-3.05,z,.23,8.3,3.05)
+  b.box(Vector3(0,2.67,1.5),Vector3(1.6,.71,.23),paint)
+  solid(x+1.5,z,.23,1.54,.71,2.31)
+  for k in [-1,1]:b.box(Vector3(k*.79,1.4,1.6),Vector3(.115,2.2,.22),wood)
+  b.box(Vector3(0,2.37,1.6),Vector3(1.73,.14,.26),wood)
+  door_pivot=Node3D.new()
+  add_child(door_pivot)
+  door_pivot.position=center+turn*Vector3(-.73,.34,1.59)
+  var plank=Craft.new()
+  for i in 6:plank.box(Vector3(.065,1,-.119-.24*i),Vector3(.122,1.99,.236),wood*rr(.78,1.12))
+  for h in [.22,1.75]:plank.box(Vector3(.14,h,-.72),Vector3(.065,.13,1.42),dark)
+  plank.egg(Vector3(.19,1.04,-1.28),Vector3(.071,.071,.071),brass)
+  plank.flush(door_pivot).material_override=plaster
+  solid(x+1.62,z,.19,1.46,2.12,.3)
+  door_block=walls.get_child(-1)
+ else:
+  var q=center-turn.z*.8
+  solid(q.x,q.z,4.7 if sideways else 8.4,8.4 if sideways else 4.7,3.3,center.y-.15)
+  b.box(Vector3(0,1.67,-.8),Vector3(8.4,2.72,4.7),paint)
+  b.box(Vector3(0,.62,-.8),Vector3(8.45,.52,4.75),paint*.65)
+  b.box(Vector3(0,1.37,1.59),Vector3(1.45,2.14,.15),dark)
+  b.box(Vector3(.05,1.34,1.69),Vector3(1.21,1.98,.1),wood)
+ b.box(Vector3(0,-.26,0),Vector3(8.9,1.2,6.8),Color("803d2e") if kind=="CHAYA" else Color("984e35"))
+ for i in 3:
+  b.box(Vector3(0,.052*(3-i),3.53+.31*i),Vector3(2.13,.106*(3-i),.38),Color("997259"))
+ # timber rafters and detailed veranda
+ for i in 17:b.box(Vector3(i*.55-4.4,2.897,2.8),Vector3(.105,.15,2.39),wood)
+ for i in 11:b.box(Vector3(0,2.968,-3.55+i*.7),Vector3(9.48,.12,.12),wood)
+ for dx in [-4.15,-1.74,1.74,4.15]:
+  var inset=kind in ["STORES","CHAYA"] and dx==-1.74
+  b.rod(Vector3(dx,1.2 if inset else .3,3),Vector3(dx,3,3),.106,wood,.09)
+  if not inset:b.box(Vector3(dx,.51,3),Vector3(.33,.38,.33),ivory)
+  b.box(Vector3(dx,2.73,3),Vector3(.36,.21,.32),wood)
+  var foot=center+turn*Vector3(dx,0,3)
+  solid(foot.x,foot.z,.33,.33,3,foot.y)
+ for dx in ([] if kind in ["CHAYA","STORES"] else [-2.85,2.85]):
+  b.box(Vector3(dx,1.74,1.61),Vector3(1.5,1.27,.12),dark)
+  for k in 7:b.box(Vector3(dx-.6+k*.2,1.74,1.7),Vector3(.09,1.2,.12),wood)
+  b.box(Vector3(dx,1.06,1.74),Vector3(1.72,.09,.32),wood)
+ for side in [-1,1]:
+  if kind=="CHAYA" and side==-1:continue
+  for zz in [-1.95,.21]:
+   b.box(Vector3(4.22*side,1.78,zz),Vector3(.13,1.25,1.5),dark)
+   for k in 6:b.box(Vector3(4.31*side,1.8,zz-.55+k*.22),Vector3(.1,1.2,.09),wood)
+ # Hip roof with clay tile ribs.
+ b.box(UP*3,Vector3(9.6,.22,7.8),wood)
+ for side in [-1,1]:
+  var top1=Vector3(-2.5,4.93,0)
+  var top2=Vector3(2.5,4.93,0)
+  var p=Vector3(-5,3,side*4.1)
+  var r=Vector3(5,3,side*4.1)
+  if side==1:b.face(p,r,top2,top1,tile)
+  else:b.face(r,p,top1,top2,tile)
+  var peak=Vector3(side*2.5,4.93,0)
+  var start=Vector3(5*side,3,side*4.1)
+  var end=Vector3(5*side,3,-side*4.1)
+  b.face(start,end,peak,peak,tile)
+  for j in 49:
+   var t=j/48.0
+   b.rod(p.lerp(r,t),top1.lerp(top2,t),.062,tile*rr(.8,1.24),.049,5)
+   b.rod(start.lerp(end,t),peak,.058,tile*rr(.82,1.17),.026,5)
+  b.rod(start,peak,.117,red)
+  b.rod(end,peak,.117,red)
+ b.rod(Vector3(-2.6,4.96,0),Vector3(2.6,4.96,0),.12,tile)
+
+ if kind!="" and not home:
+  if kind!="CHAYA":
+   b.box(Vector3(0,2.61,3.18),Vector3(3.38,.61,.18),teal*.57)
+   b.box(Vector3(0,2.91,3.29),Vector3(3.43,.043,.03),brass)
+   text3(self,center+turn*Vector3(0,2.59,3.29),kind,.0078,ang)
+  var lamp=OmniLight3D.new()
+  lamp.light_color=Color("ffab4f")
+  lamp.light_energy=.25
+  lamp.omni_range=6
+  add_child(lamp)
+  lamp.position=center+turn*Vector3(0,2.23,2.92)
+  bulbs.append(lamp)
+  if kind in ["SCHOOL","POST OFFICE","CHAYA","STORES"]:rooms.back().porch_lamp=lamp
+ if kind=="STORES":
+  b.box(Vector3(-1.85,1.29,1.82),Vector3(3.53,1.96,.32),dark)
+  for y in [.72,1.27,1.82]:
+   b.box(Vector3(-1.9,y,2),Vector3(3.1,.085,.49),earth)
+   for i in 9:
+    b.rod(Vector3(-3+i*.32,y,2.04),Vector3(-3+i*.32,y+rr(.24,.44),2.04),.09,[brass,red,ivory,teal,leaf][i%5])
+  b.box(Vector3(-1.57,.68,3.16),Vector3(4.47,1,.57),wood)
+  b.box(Vector3(-1.57,1.15,3.16),Vector3(4.53,.1,.77),earth)
+  var goods=Craft.new()
+  for j in 6:
+   var a=Vector3(-2.7+j*.41,1.2,3.11)
+   goods.rod(a,a+UP*.49,.165,Color("cba45e"))
+   goods.rod(a+UP*.49,a+UP*.54,.18,pale)
+  var kettle_x=.34
+  goods.rod(Vector3(kettle_x,1.19,3.3),Vector3(kettle_x,1.56,3.3),.21,pale,.185)
+  goods.rod(Vector3(kettle_x,1.32,3.3),Vector3(kettle_x+.3,1.55,3.3),.07,pale,.046)
+  rooms.back().produce=goods.flush(self,center,ang)
+  rooms.back().produce.material_override=plaster
+  rooms.back().produce.visibility_range_end=101.
+  var fruit=preload("res://refreshments.gd").new().bunch(rooms.back().produce)
+  fruit.position=Vector3(-3.42,2.56,3.14)
+  b.rod(fruit.position,Vector3(-3.42,2.89,3.14),.009,earth)
+  var cabinet=center+turn*Vector3(-1.85,0,1.92)
+  solid(cabinet.x,cabinet.z,.68 if sideways else 3.53,3.53 if sideways else .68,2.34,center.y)
+  var cp=center+turn*Vector3(-1.57,0,3.16)
+  solid(cp.x,cp.z,.77 if sideways else 4.54,4.54 if sideways else .77,1.20,center.y)
+ if kind=="CHAYA" or kind=="STORES":
+  var steps=center+turn*Vector3(2.81,0,0)
+  collide_top(steps,turn,1.86,6.8)
+  for k in 3:b.box(Vector3(2.81,.052*(3-k),3.53+.31*k),Vector3(1.86,.106*(3-k),.38),Color("ad8966"))
+ for horizontal in [-4.57,4.57]:
+  for k in 10:
+   var dr=Vector3(horizontal,2.91,-3.56+.75*k)
+   b.box(dr,Vector3(.34,.125,.075),wood)
+ var building=b.flush(self,center,ang)
+ building.material_override=plaster
+ building.visibility_range_end=103.
+
+func village():
+ var finishes=[ivory,Color("bc8460"),teal,Color("db974d"),Color("d4ad6f"),Color("d09155")]
+ for q in VILLAGE_PLAN:
+  house(q[0],q[1],q[2]*PI/2,finishes[q[3]],q[4] if q.size()>4 else "")
+ # Painted stops and roadside benches.
+ for id in Platforms.BENCHES.size():
+  var near_stop=Platforms.pole(self,id)
+  b.rod(near_stop,near_stop+UP*2.63,.055,wood)
+  b.box(near_stop+UP*2.45,Vector3(1.48,.56,.1),red)
+  text3(self,near_stop+Vector3(0,2.45,.062),"BUS",.008)
+  text3(self,near_stop+Vector3(0,2.45,-.062),"BUS",.008,PI)
+  var seat=Platforms.bench(self,id)
+  b.box(seat+UP*.52,Vector3(.45,.1,2.6),wood)
+  for off in [-1,1]:
+   var foot=height_at(seat.x,seat.z+off)-seat.y-.06
+   b.box(seat+Vector3(0,(.52+foot)*.5,off),Vector3(.41,.52-foot,.15),wood)
+  solid(seat.x,seat.z,.48,2.6,.55,seat.y)
+ # Shared deck geometry and physics at each village landing.
+ for port in PORTS:
+  var side=port[1]
+  var z=port[0]
+  var x=bank_at(z,side)
+  var s=1. if side else -1.
+  solid(x+.12*s,z,2.88,2.55,.22,-.1)
+  for i in 12:
+   b.box(Vector3(x+(-1.20+i*.24)*s,.03,z),Vector3(.237,.18,2.55),wood*rr(.86,1.18))
+  # Short overhang between the posts leaves a reachable gap to the gunwale.
+  b.box(Vector3(x+1.795*s,.03,z),Vector3(.47,.18,2.25),wood*.89)
+  var foot=Vector3(x-1.8*s,0,z)
+  var ramp=Vector3(x-1.32*s,.12,z)
+  slope_piece(foot-Z*1.275,ramp-Z*1.275,ramp+Z*1.275,foot+Z*1.275)
+  b.face(foot-Z*1.275,ramp-Z*1.275,ramp+Z*1.275,foot+Z*1.275,wood)
+  for dz in [-1.22,1.22]:
+   solid(x+s*.69,z+dz,1.78,.12,.82,-.21)
+   for dx in [-.87,1.43]:
+    var at=Vector3(x+s*dx,0,z+dz)
+    b.rod(at-UP,at+UP*.65,.094,wood)
+    solid(at.x,at.z,.17,.17,.65)
+   b.rod(Vector3(x-.03*s,.51,z+dz),Vector3(x+1.44*s,.51,z+dz),.028,earth)
+  solid(x+s*1.58,z,.09,2.56,.76,-.14)
+  if port[2]!="Kadavu":
+   b.box(Vector3(x,.95,z+1.19),Vector3(1.52,.4,.09),teal)
+   text3(self,Vector3(x,.96,z+1.14),port[2],.0043,PI)
+   text3(self,Vector3(x,.96,z+1.24),port[2],.0043)
+ b.rod(Vector3(20,0,10.7),Vector3(20.5,2.3,10.9),.04,earth,.013)
+ b.box(Vector3(19.91,.76,10.68),Vector3(1.12,.41,.08),teal*.6)
+ text3(self,Vector3(19.91,.76,10.74),"KADAVU",.0045)
+ b.flush(self)
+
+func build_world():
+ arbor_shader=Woods.wind()
+ rng.seed=19840614
+ environment()
+ grade()
+ terrain()
+ village()
+ trees()
+ river_country()
+ finish_palms()
+ preload("res://scenery.gd").new().build(self)
+ Woods.new().orchard(self)
+
+
+func gardens():
+ # Banana leaves with folded midribs and natural splits.
+ # Both front plants belong behind the two-wheeler bay. Clearing the tea
+ # shop alone used to shift their trunks into the Chetak and its reset slot.
+ for pt in [[-10.15,14.3],[-10.25,12.55],[-12,13],[-7.1,15],[-6.4,-1.2],[-8,-.2],[5.2,-1.1],[16.2,-6],[17.4,-5.3],[20.1,26.2],[11,26.1],[16,28.2],[38,4],[40,6],[51,-23],[6,-24],[4.8,-31],[-7,-30],[-7,29],[-8.6,29.4],[-19,-2],[-17,-4],[-19,12],[-17,20],[38,24],[40,24]]:
+  # A 2.27 m frond can sweep another half metre with the midrib
+  # offset, split tips and wind. Keep the full canopy out of every room.
+  var base=Vector3(pt[0],0.,pt[1])
+  for site in house_sites.size():
+   var q=house_sites[site]
+   var d=Vector2(base.x-q.x,base.z-q.z)
+   var gap=d.abs()-house_radii[site]
+   if gap.x<3.05 and gap.y<3.05:
+    if gap.x>gap.y:base.x+=signf(d.x)*(3.05-gap.x)
+    else:base.z+=signf(d.y)*(3.05-gap.y)
+  base.y=height_at(base.x,base.z)
+  var crown=base+Vector3(rr(-.2,.2),rr(1.68,2.81),rr(-.13,.13))
+  b.rod(base,crown,.145,Color("859240"),.092)
+  for i in 9:
+   var dir=Vector3(sin(i*2.4),0,cos(i*2.4))
+   var side=dir.cross(UP)
+   var length=rr(1.0,2.27)
+   var drop=rr(0,1.86)
+   var old=crown
+   var tint=Color("5e9537")*rr(.73,1.25)
+   for j in 9:
+    var t=(j+1)/9.0
+    var next=crown+dir*t*length+UP*(sin(t*PI*.73)*1.15+t*.27-t*t*drop)
+    b.rod(old,next,.023,Color("a6bf57"),.018,4)
+    for k in [-1,1]:
+     var shift=(side*k-UP*.36+dir*.24)*(.31*sin(PI*pow(t,1.36))+.044)
+     b.face(old,next,next+shift,old+shift+dir*rr(.0,.072),tint*(1+.12*k))
+    old=next
+  if rr()>.47:
+   for i in 4:
+    var p=crown+Vector3(.22,-i*.138,0)
+    for j in 6:b.rod(p,p+Vector3(.16*cos(j),.12,.16*sin(j)),.054,Color("a6b536"),.028,5)
+ b.flush(self).material_override=arbor_shader if arbor_shader else grass_shader
+ for i in 440:
+  var x=rr(4.17,5.03)*(1 if rr()>.5 else -1)
+  var z=rr(-40,39)
+  if abs(z+11)<4.1 or abs(z-5)<3.8 or abs(z-23)<2.7 or abs(z+36)<2.5 or abs(z-12)<1.6 or abs(z-1)<1.3:continue
+  var p=Vector3(x+road(z),height_at(x+road(z),z),z)
+  for j in 8:
+   var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
+   b.face(p-R*.044,p+R*.044,tip,tip,leaf*rr(.56,1.28))
+ for i in 64:
+  var x=rr(22.44,23.21) if i%2 else rr(33.8,34.35)
+  var z=rr(-40,40)
+  if abs(z-12)<4 or abs(z+11)<3:continue
+  b.egg(Vector3(x,-.22,z),Vector3(.44,.016,.32),green*rr(.76,1.21),8,3)
+  if i%6==0:
+   b.egg(Vector3(x,-.136,z),Vector3(.1,.106,.09),Color("f4a9a7"),7,4)
+ b.flush(self)
+
+
+var cafe_layout={}
+var rooms=[]
+var interiors={}
+func public_room(origin,turn,paint,kind):
+ var shop=kind in ["STORES","CHAYA"]
+ var door=2.81 if shop else 0.
+ var side=absf(turn.z.x)>.5
+ var loc=func(u,v):return origin+turn*Vector3(u,.37,v)
+ var barrier=func(u,v,w,d,h):
+  var at=origin+turn*Vector3(u,0,v)
+  solid(at.x,at.z,d if side else w,w if side else d,h,origin.y)
+ rooms.append({"center":origin,"rot":turn,"kind":kind,"entry":loc.call(door,1.5)})
+ for s in [-1,1]:
+  var start=door+s*.91
+  var end=4.19*s
+  if kind=="CHAYA" and s==-1:
+   # A timber-framed serving window looks through to the front counter.
+   b.box(Vector3((start+end)*.5,.996,1.48),Vector3(absf(start-end),1.452,.18),paint)
+   b.box(Vector3((start+end)*.5,2.710,1.48),Vector3(absf(start-end),.60,.18),paint)
+   for border in [[-4.19,-1.589],[1.235,start]]:
+    b.box(Vector3((border[0]+border[1])*.5,2.066,1.48),Vector3(border[1]-border[0],.688,.18),paint)
+  else:
+   b.box(Vector3((start+end)*.5,1.64,1.48),Vector3(absf(start-end),2.74,.18),paint)
+  barrier.call((start+end)*.5,1.48,absf(start-end),.18,3.1)
+  if kind=="CHAYA" and s==-1:
+   # An actual opening on the garden side. The bars keep this wall
+   # impassable, while light and sight lines travel through the gaps.
+   b.box(Vector3(-4.12,.762,-.77),Vector3(.18,.984,4.68),paint)
+   b.box(Vector3(-4.12,2.71,-.77),Vector3(.18,.60,4.68),paint)
+   for edge in [-1,1]:
+    b.box(Vector3(-4.12,1.832,-.77+edge*1.954),Vector3(.18,1.156,.772),paint)
+  else:
+   b.box(Vector3(4.12*s,1.64,-.77),Vector3(.18,2.74,4.68),paint)
+  barrier.call(4.12*s,-.77,.18,4.68,3.1)
+  b.box(Vector3(door+s*.9,1.39,1.53),Vector3(.12,2.16,.28),wood)
+  barrier.call(door+s*.9,1.53,.12,.28,2.47)
+ b.box(Vector3(door,2.64,1.48),Vector3(1.83,.71,.21),paint)
+ b.box(Vector3(door,2.30,1.51),Vector3(1.94,.14,.31),wood)
+ b.box(Vector3(0,1.64,-3.01),Vector3(8.31,2.74,.22),paint)
+ barrier.call(0,-3.01,8.31,.22,3.)
+ var l=OmniLight3D.new()
+ add_child(l)
+ l.position=loc.call(0,-.86)+UP*1.98
+ l.omni_range=6
+ l.light_energy=1.6
+ l.light_color=Color("ffdfa2")
+ rooms.back().room_lamp=l
+ for u in [-2.72,2.72]:
+  b.rod(Vector3(u,2.97,-.81),Vector3(u,2.52,-.81),.018,dark)
+  b.rod(Vector3(u,2.53,-.81),Vector3(u,2.36,-.81),.055,ivory,.17)
+ if kind=="SCHOOL":
+  b.box(Vector3(0,1.71,-2.842),Vector3(4.45,1.49,.14),wood)
+  b.box(Vector3(0,1.71,-2.75),Vector3(4.23,1.33,.07),Color("163d39"))
+  text3(self,loc.call(0,-2.68)+UP*1.36,"7 × 8 = ?     9 × 6 = ?",.0078,PI/2)
+  interiors["Blackboard"]=loc.call(0,-2.56)
+  for s in [-1,1]:
+   for v in [-1.41,.22]:
+    b.box(Vector3(2.34*s,.993,v),Vector3(2.22,.09,.68),earth)
+    b.box(Vector3(2.34*s,.706,v+.58),Vector3(2.25,.1,.34),wood)
+    b.box(Vector3(2.34*s,1.055,v),Vector3(.49,.042,.29),ivory)
+    for u in [-.88,.88]:
+     b.box(Vector3(2.34*s+u,.66,v),Vector3(.12,.66,.48),wood)
+     b.box(Vector3(2.34*s+u,.5,v+.58),Vector3(.12,.39,.31),wood)
+    barrier.call(2.34*s,v+.22,2.23,1.14,1.05)
+  interiors["Desk"]=loc.call(-2.32,.6)
+ elif kind=="POST OFFICE":
+  for i in 5:
+   for j in 9:
+    var a=Vector3(-3.12+j*.78,.76+i*.354,-2.69)
+    b.box(a,Vector3(.756,.335,.44),wood*rr(.71,1.17))
+    b.box(a+Z*.224,Vector3(.3,.063,.015),brass)
+  b.box(Vector3(-1.91,.78,-.95),Vector3(3.71,.9,.82),wood)
+  b.box(Vector3(-1.91,1.25,-.95),Vector3(3.88,.08,.92),earth)
+  for k in 8:b.box(Vector3(-1.35,1.3+.02*k,-.95),Vector3(.36,.019,.22),ivory,Basis(UP,rr(-.12,.12)))
+  barrier.call(-1.91,-.95,3.83,.92,1.33)
+  interiors["Mail"]=loc.call(-1.12,-.58)
+  b.rod(Vector3(2.58,.34,-1.78),Vector3(2.58,1.61,-1.78),.35,red)
+  b.egg(Vector3(2.58,1.62,-1.78),Vector3(.4,.22,.4),red)
+  b.box(Vector3(2.58,1.41,-1.44),Vector3(.36,.09,.072),dark)
+  interiors["Postbox"]=loc.call(2.58,-1.39)
+  barrier.call(2.58,-1.78,.76,.76,1.85)
+  barrier.call(0,-2.69,7.1,.49,2.36)
+ elif kind=="CHAYA":
+  cafe_layout=preload("res://shop_interior.gd").new().build(self,rooms.back())
+  # Keep the garden and street seeds stable after replacing the old jars.
+  for i in 27:rr()
+ else:
+  barrier.call(0,-2.61,7.56,.58,2.40)
+  for i in 4:
+   var y=.75+.43*i
+   b.box(Vector3(0,y,-2.61),Vector3(7.56,.075,.58),wood)
+   for j in 17:
+    var p=Vector3(-3.48+.43*j,y,-2.58)
+    b.rod(p,p+UP*.315,.144,[red,teal,ivory,brass][(j+i)%4],.118)
+    b.rod(p+UP*.315,p+UP*.357,.126,dark)
+  for i in [-2.7,.24]:
+   b.box(Vector3(i,1.07,-.52),Vector3(1.66,.093,.98),earth)
+   barrier.call(i,-.52,1.66,1.0,1.12)
+   for s in [-.66,.66]:b.box(Vector3(i+s,.71,-.52),Vector3(.116,.72,.76),wood)
+   for k in 19:
+    var fruit=Vector3(i-.662+(k%7)*.221+rr(-.009,.009),1.214+rr(-.002,.001),-.809+floori(k/7.)*.286+rr(-.02,.02))
+    b.egg(fruit,Vector3(.094,.1,.096),leaf if i<0 else Color("d67727"),9,6)
+  interiors["Fruit"]=loc.call(.94,-.51)
+  interiors["Groceries"]=loc.call(-2.12,-.51)
+
+
+func river_country():
+ var palms=[]
+ for i in 4:
+  var tree=palm_model()
+  palms.append(tree.mesh)
+  tree.queue_free()
+ for sign_z in [-1.,1.]:
+  for i in 74:
+   var z=sign_z*rr(47,174)
+   var side=i%2==0
+   var near=false
+   for port in PORTS:
+    if absf(z-port[0])<4.:near=true
+   if near:continue
+   var x=bank_at(z,side)+(-1. if side else 1.)*rr(2.3,12.)
+   if road_distance(x,z)<5.7 or in_turnout(x,z) or near_building(x,z,2.1):continue
+   add_palm(palms,x,z)
+   for j in 3:
+    var root=Vector3(x+rr(-1.,1.),0,z+rr(-1.5,1.5))
+    root.y=height_at(root.x,root.z)
+    var size=Vector3(rr(.34,.98),rr(.35,1.05),.69)
+    var shade=green*rr(.7,1.15)
+    if not in_field(root.x,root.z):b.egg(root,size,shade,7,5)
+  var end=sign_z*(CHANNEL_LIMIT+1.)
+  var l=bank_at(end,true)
+  var r=bank_at(end,false)
+  b.rod(Vector3(l,.06,end),Vector3(r,.06,end),.046,wood)
+  for i in 19:
+   var at=Vector3(lerpf(l,r,i/18.),-.09,end)
+   b.egg(at,Vector3(.18,.24,.18),brass if i%2 else red,9,5)
+   if i in [2,16]:
+    b.rod(at-UP,at+UP*1.34,.079,wood)
+    b.box(at+UP*1.34,Vector3(2.35,.49,.12),red)
+    text3(self,at+UP*1.34-Z*sign_z*.07,"TURN BACK",.0054,PI if sign_z>0 else 0.)
+ for port in PORTS:
+  if absf(port[0])<70:continue
+  var x=bank_at(port[0],port[1])+(-4.9 if port[1] else 4.9)
+  var z=port[0]
+  for s in [-1,1]:
+   for j in [-1,1]:
+    b.rod(Vector3(x+s*1.8,-.28,z+j*1.6),Vector3(x+s*1.8,2.34,z+j*1.6),.088,wood)
+    solid(x+s*1.8,z+j*1.6,.16,.16,2.4)
+   b.face(Vector3(x+s*2.25,2.22,z-2),Vector3(x+s*2.25,2.22,z+2),Vector3(x,3.16,z+2),Vector3(x,3.16,z-2),tile)
+  for k in 4:
+   var p=Vector3(x+.44*k-.66,.03,z+.73)
+   b.rod(p,p+UP*.41,.182,earth,.23,12)
+   b.ring(p+UP*.4,R,Z,.23,.029,wood)
+ b.flush(self)
+

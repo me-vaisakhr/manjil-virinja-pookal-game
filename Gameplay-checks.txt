@@ -1,0 +1,1674 @@
+Godot 4.7.2    /    Kadavu Monsoon 22    /    Headless verification
+
+ROUND22
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Grove prompt in village
+PASS T enters challenge through village key handler
+PASS Tab finds bonus mango 1
+Shot 1 +150   Golden mango!
+PASS Shot resolved once through village controls
+PASS Tab finds bonus mango 2
+Shot 2 +175   Golden mango!
+PASS Shot resolved once through village controls
+PASS Tab finds bonus mango 3
+Shot 3 +200   Golden mango!
+PASS Shot resolved once through village controls
+PASS Tab finds bonus mango 4
+Shot 4 +225   Golden mango!
+PASS Shot resolved once through village controls
+PASS Tab finds bonus mango 5
+Shot 5 Close!   21 cm off   ·   too soft
+PASS Shot resolved once through village controls
+PASS Round awards points after five throws
+PASS T starts a second round
+PASS Esc returns to the village
+PASS Balan route arrows and HUD active in jeep
+
+
+MANGO_TOSS
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS discoverable challenge from grove prompt
+PASS T begins round
+PASS aim and rotate gold target 1
+PASS challenge scores fruit only
+Shot 1 +150   Golden mango!
+PASS one stone per release
+PASS gold hit through physical release
+PASS aim and rotate gold target 2
+PASS challenge scores fruit only
+Shot 2 +175   Golden mango!
+PASS one stone per release
+PASS combo increases points
+PASS aim and rotate gold target 3
+PASS challenge scores fruit only
+Shot 3 Missed   ·   aim left
+PASS one stone per release
+PASS bad aim breaks the streak
+PASS aim and rotate gold target 4
+PASS challenge scores fruit only
+Shot 4 +180   Golden mango!   ·   Long shot
+PASS one stone per release
+PASS aim and rotate gold target 5
+PASS challenge scores fruit only
+Shot 5 +175   Golden mango!
+PASS one stone per release
+PASS five stones produce a personal best
+PASS fruit needs collection and is never duplicated
+PASS reload record and harvest
+PASS start from free aim
+PASS cancel restores walking and retains record
+PASS flat throw blocked before far fruit
+PASS Space toggles lob before release
+PASS lofted stone clears the trunk
+PASS lob lands on the same mango above an obstruction
+PASS reject invalid score
+MANGO TOSS failures = 0
+
+
+GROVES
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Trees [(17.25, 0.0, -1.37), (-10.0, 0.0, -3.95), (-19.0, 0.14193, 7.4), (13.6, 0.872901, -29.0), (40.8, 0.736234, 10.0), (17.0, 0.341217, 29.6)]
+PASS mango groves distributed across village
+PASS banyan leaf fall
+PASS batched palms keep all paddy plots clear (192 trees)
+PASS mango canopies clear nearby huts
+PASS pebble pick-up prompt
+PASS reach down and aim
+PASS stone anchored to hand
+PASS cycle fruit
+PASS reverse target order
+PASS cancel without throwing
+PASS release stone
+PASS ballistic stone trajectory
+PASS separate mango flight
+PASS two damped bounces then rest
+PASS fallen fruit survives save/load
+PASS collect fallen mango
+PASS award once after pick-up
+PASS no duplicate harvest on load
+PASS fresh crop the following day
+PASS driving cancels throw
+PASS timed throw completes at 30 Hz
+PASS timed throw completes at 120 Hz
+PASS underpowered miss awards no fruit
+PASS bad horizontal aim misses the target
+PASS cycle to perched myna
+PASS startle and bank away
+PASS return to branch
+PASS no exposed birds at night
+PASS nearer mango intercepts the shot, no double award
+PASS solid barrier intercepts pebble
+PASS pooled leaves falling
+GROVES failures = 0
+
+
+GROVE_PROFILES
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Profile 108cm 6 hits, 6 on screen, 6 prompts. Worst centre error 0.01887467876077m, mean release 0.96657412871718m
+PASS all near-side fruit visible and hittable for 108 cm
+Profile 155cm 6 hits, 6 on screen, 6 prompts. Worst centre error 0.01837671361864m, mean release 1.395514583836m
+PASS all near-side fruit visible and hittable for 155 cm
+Profile 190cm 6 hits, 6 on screen, 6 prompts. Worst centre error 0.01221998222172m, mean release 1.71360023443898m
+PASS all near-side fruit visible and hittable for 190 cm
+
+
+SCHOOL
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+School checks: 29, failures: 0
+
+
+NAVIGATION
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OK all 56 district pairs
+OK tea run guidance
+OK G traces Balan at the banyan before pickup
+OK on foot return to jeep
+Left in 131 m  ·  156 m
+OK stale pin is superseded by Balan route
+OK route visible as one draw
+OK missed school turn replots the way back
+OK fresh map pin overrides automatic guidance
+OK left lane arrows point east over the deck
+OK clear pin restores mission
+OK drop off clears navigation
+OK no errand or pin leaves no path
+
+
+FOOT_DETOUR
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Pedestrian detour checks, failures 0
+
+
+JUNCTION
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS Hail Basheer while traffic waits at the crossing
+PASS Cancel future pickup without repositioning the auto or holding its bay
+PASS Basheer can take a new hail immediately after cancellation
+PASS No despawn or relocation to clear the junction
+PASS Mary walks around the parked Bullet and reaches the shelter
+PASS Parked two-wheeler does not claim crossing priority over the bus
+PASS Auto pulls in clear of the motorcycle and the player reaches its door
+PASS The pickup expires and local traffic continues through the junction
+
+
+BODYWORK
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+taxi lid faces 7158
+saloon lid faces 7424
+Auto cloth ok
+Pinkauto cloth ok
+Jeep cloth ok
+BODYWORK OK
+
+
+DAMAGE
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Vehicle damage checks 129, failures 0
+
+
+PROBE
+PASS Legacy economy, time, inventory and day
+PASS Offer without assuming the passenger
+PASS Focus loss keeps unanswered offer
+PASS Nearby restored jeep and passenger
+PASS Recovery preserves balance and other damage
+PASS U at closed bonnet on foot preserves passenger
+PASS E enters restored jeep
+PASS Ignition explains disabled engine
+PASS U from driver seat repairs disabled jeep
+PASS G school options from jeep
+PASS I starts repaired engine
+PASS Repaired jeep drives
+PASS No servicing moving jeep
+PASS Save mid-drive with Balan aboard
+PASS Reload beside jeep with Balan
+PASS R tows to shoulder without dropping Balan
+PASS Restart lift at banyan
+PASS Cancel clears trip with no fare
+PASS 21.1 save is byte-for-byte intact
+RESTORE failures = 0
+
+PACKAGED GAME
+PASS new game starts with 50 rupees
+PASS All 25 junction names resolve to the same place on the HUD and road map
+PASS Roadside names mark the village approaches
+PASS Every driver has a named workplace, an arrival task and a mapped destination
+PASS Village and regional pedestrians have mapped activities and next steps
+PASS Coach journal matches each live platform on a route over five kilometres
+PASS B toggles the bus service on the map without ringing the bell
+PASS each ambient vehicle has a reduced distant silhouette
+PASS cultivation strips and irrigated beds
+PASS mango sites and east orchard clear of starting jeep
+PASS home cat, ox, cow and squirrel present
+PASS approach open south seat at the aal thara
+PASS sit at platform height
+PASS Both shins clear the stone rim by 0.231 m, Gopi
+PASS Both shins clear the stone rim by 0.233 m, player
+PASS conversation with Gopi at the banyan
+PASS return to original walking point
+PASS pond heron opens white wings and climbs
+PASS pond heron lands in another bed and folds its wings
+PASS approaching a perched dragonfly prompts escape
+PASS fireflies take over from the daytime fliers
+PASS B takes a fallen branch at a mango tree
+PASS only one branch needed for a reusable rod
+PASS no fishing away from the jetty without thread or a rod
+PASS cast prompt on the far bank away from the village
+PASS tie one branch and one spool into a reusable rod
+PASS fishing from the east faces open water without teleporting
+PASS early strike loses fish and retrieves rig
+PASS idle angler loses the bait
+PASS pulling continuously loses the fish
+PASS balanced tension lands one fish on the east bank
+PASS balanced tension lands one fish on the west bank
+PASS catch available without banana
+PASS premature scoop spooks the bird
+PASS feeding buys time to react
+PASS a slow response lets the hen go
+PASS two dodges and a scoop add exactly one hen and clear collision
+PASS caught hen stays away until tomorrow
+PASS Esc cancels cleanly without a reward
+PASS Eight signed West Bazaar counters have distinct customer positions and road directions
+PASS Stock, shopkeepers, counter lamps and clock hands appear during business hours
+PASS Player can walk the market frontage to every solid counter, including after loading an older save
+PASS Repair bay and shops clear the bus loop and use the vehicle collision grid
+PASS Individual opening hours bring down the shutters and leave closed counters discoverable
+PASS characters and collision shapes
+PASS walk forward
+PASS counter collision
+PASS order tea from street
+PASS complete one tea round
+PASS repeat handoff blocked
+PASS rice planting
+PASS Default player walk on the dry strip is about 1.55 metres per second
+PASS Shin-deep wading leads to swimming and a water contact stroke
+PASS Resting midstream keeps the swimmer afloat
+PASS Swim right across and climb the opposite bank
+PASS Swim beneath a bridge without snapping up to road level
+PASS Shift runs across the dry bridge
+PASS Shift release returns to walking speed
+PASS 5 selects the tea vendor under the camera and explains his shift
+PASS Stop following without changing the delivery objective
+PASS Staff workday for Leela
+PASS Staff workday for Mani
+PASS Staff workday for Gopi
+PASS Staff workday for Meena
+PASS Staff workday for Postal clerk
+PASS Walking job for Sasi
+PASS Walking job for Mary
+PASS Walking job for Kannan
+PASS Walking job for Radha
+PASS Walking job for Babu
+PASS Walking job for Suma
+PASS Walking job for Unni
+PASS Walking job for Latha
+PASS Walking job for Jose
+PASS cross the bridge
+PASS school letter
+PASS start fishing
+PASS timed catch
+PASS cook supper
+PASS board canoe
+PASS paddle forward
+PASS paddle under bridge and beyond the former stop
+PASS moor at jetty
+PASS mount bicycle
+PASS cyclist holds both grips while steering
+PASS both soles follow rotating pedals through 360 degrees
+PASS pedal
+PASS prevent dismount at speed
+PASS park and dismount
+PASS boarding unavailable away from the bus door
+PASS talk to the conductor before paying
+PASS climb the bus steps before the door closes
+PASS board at stop
+PASS bus door closes before departure
+PASS reach next stop
+PASS step down on the kerb side of the bus
+PASS save and restore
+PASS daily reset
+PASS shower
+PASS tea expires
+PASS walk up the front steps without sinking or bypassing door
+PASS open the hinged door
+PASS walk inside with an unobstructed camera
+PASS walk back down the steps
+PASS shut the door from the veranda
+PASS switch on radio
+PASS switch off radio
+PASS light lamp
+PASS draw a pot of water
+PASS water flowering plant
+PASS read paper and sit
+PASS leave tea shop bench
+PASS opening sluice drains actual field
+PASS reward for closing sluice below target
+PASS rain refills paddy
+PASS birds lift off from paddy
+PASS dog accepts a fish
+PASS dog follows the player
+PASS canoe produces a wake
+PASS reset to safe ground
+PASS wave time advances
+PASS terrain height and winding road
+PASS stop follows bend
+PASS both regional approaches keep the rear axle rolling without a pivot
+PASS bus steers its front wheels through the village bends
+PASS full regional Route 12 and all 18 directional platforms
+PASS approach the closed door in third person
+PASS flooded fields send player to the drain
+PASS field work resumes after water drops
+PASS pedestrians advance along their routes
+PASS umbrellas open in the rain
+PASS gate and water level survive reload
+PASS walk through CHAYA doorway
+PASS walk through SCHOOL doorway
+PASS walk through STORES doorway
+PASS walk through POST OFFICE doorway
+PASS blackboard interaction
+PASS gradual shower onset
+PASS dog accepts fish
+PASS scatter feed for the chickens
+PASS dog and chicken grounded after moving
+PASS taxi yields to pedestrian
+PASS bus reaches regional stops in moving traffic
+PASS Each driver has a job with a usable roadside stop
+PASS A lorry finishes cargo handling in the moving village
+PASS junction priority admits traffic from all four directions
+PASS suspension settles on road
+PASS engine torque drives vehicle forward
+PASS brake force stops vehicle
+PASS driver sits on the jeep cushion below the canvas supports
+PASS park and find a safe exit
+PASS finish leaving jeep and close the door
+PASS seated pelvis stays attached during pitch, roll and stroke
+PASS both hands remain on the shaft throughout a stroke
+PASS paddle clears the gunwale and dips and lifts
+PASS no high-speed dismount at Kadavu
+PASS feet on deck at Kadavu
+PASS walk ashore at Kadavu
+PASS reboard at Kadavu
+PASS no high-speed dismount at East bank
+PASS feet on deck at East bank
+PASS walk ashore at East bank
+PASS reboard at East bank
+PASS no high-speed dismount at Post road
+PASS feet on deck at Post road
+PASS walk ashore at Post road
+PASS reboard at Post road
+PASS no high-speed dismount at Paddy bend
+PASS feet on deck at Paddy bend
+PASS walk ashore at Paddy bend
+PASS reboard at Paddy bend
+PASS no high-speed dismount at North grove
+PASS feet on deck at North grove
+PASS walk ashore at North grove
+PASS reboard at North grove
+PASS no high-speed dismount at Ferry camp
+PASS feet on deck at Ferry camp
+PASS walk ashore at Ferry camp
+PASS reboard at Ferry camp
+PASS no high-speed dismount at North crossing
+PASS feet on deck at North crossing
+PASS walk ashore at North crossing
+PASS reboard at North crossing
+PASS no high-speed dismount at Hill ferry
+PASS feet on deck at Hill ferry
+PASS walk ashore at Hill ferry
+PASS reboard at Hill ferry
+PASS no high-speed dismount at Paddy ferry
+PASS feet on deck at Paddy ferry
+PASS walk ashore at Paddy ferry
+PASS reboard at Paddy ferry
+PASS no high-speed dismount at South crossing
+PASS feet on deck at South crossing
+PASS walk ashore at South crossing
+PASS reboard at South crossing
+PASS continuous navigable channel for 1892 metres
+PASS slow before buoy line
+PASS can reverse from river boundary
+PASS flat battery blocks ignition
+PASS starter precedes ignition
+PASS alternator charge and fuel consumption
+PASS automatic shift interrupts drive
+PASS reverse interlock and neutral
+PASS reverse applies negative torque
+PASS radiator fan cools engine
+PASS loss of coolant triggers shutdown
+PASS empty tank blocks restart
+PASS open bonnet exposes parts
+PASS conductor calls to a nearby pedestrian
+PASS taxi answers a hail
+PASS taxi brakes before opening
+PASS taxi pulls out of the traffic lane
+PASS taxi stays shut until a rider takes the handle
+PASS taxi driver looks at the waiting player
+PASS taxi offers conversation and driving
+PASS taxi declines unaffordable ride
+PASS taxi charges once
+PASS taxi moves only after boarding
+PASS taxi seated with roof clearance
+PASS taxi inside passenger view
+PASS taxi conversation while travelling
+PASS taxi cannot step out in motion
+PASS taxi pulls off before the exit
+PASS taxi waits for exit input with the door latched
+PASS taxi rejects an exit inside the collider
+PASS taxi exit on safe ground
+PASS auto answers a hail
+PASS auto brakes before opening
+PASS auto pulls out of the traffic lane
+PASS auto stays shut until a rider takes the handle
+PASS auto driver looks at the waiting player
+PASS auto offers conversation and driving
+PASS auto declines unaffordable ride
+PASS auto charges once
+PASS auto moves only after boarding
+PASS auto seated with roof clearance
+PASS auto inside passenger view
+PASS auto conversation while travelling
+PASS auto cannot step out in motion
+PASS auto pulls off before the exit
+PASS auto waits for exit input with the door latched
+PASS auto rejects an exit inside the collider
+PASS auto exit on safe ground
+PASS lorry answers a hail
+PASS lorry brakes before opening
+PASS lorry pulls out of the traffic lane
+PASS lorry stays shut until a rider takes the handle
+PASS lorry driver looks at the waiting player
+PASS lorry offers conversation and driving
+PASS lorry charges once
+PASS lorry moves only after boarding
+PASS lorry seated with roof clearance
+PASS lorry inside passenger view
+PASS lorry conversation while travelling
+PASS lorry cannot step out in motion
+PASS lorry pulls off before the exit
+PASS lorry waits for exit input with the door latched
+PASS lorry rejects an exit inside the collider
+PASS lorry exit on safe ground
+PASS lorry driver initiates delivery request
+PASS accept Chacko’s parcel
+PASS deliver parcel to Meena
+PASS parcel cannot pay twice
+PASS saloon answers a hail
+PASS saloon brakes before opening
+PASS saloon pulls out of the traffic lane
+PASS saloon stays shut until a rider takes the handle
+PASS saloon driver looks at the waiting player
+PASS saloon offers conversation and driving
+PASS saloon charges once
+PASS saloon moves only after boarding
+PASS saloon seated with roof clearance
+PASS saloon inside passenger view
+PASS saloon conversation while travelling
+PASS saloon cannot step out in motion
+PASS saloon pulls off before the exit
+PASS saloon waits for exit input with the door latched
+PASS saloon rejects an exit inside the collider
+PASS saloon exit on safe ground
+PASS pinkauto answers a hail
+PASS pinkauto brakes before opening
+PASS pinkauto pulls out of the traffic lane
+PASS pinkauto stays shut until a rider takes the handle
+PASS pinkauto driver looks at the waiting player
+PASS pinkauto offers conversation and driving
+PASS pinkauto declines unaffordable ride
+PASS pinkauto charges once
+PASS pinkauto moves only after boarding
+PASS pinkauto seated with roof clearance
+PASS pinkauto inside passenger view
+PASS pinkauto conversation while travelling
+PASS pinkauto cannot step out in motion
+PASS pinkauto pulls off before the exit
+PASS pinkauto waits for exit input with the door latched
+PASS pinkauto rejects an exit inside the collider
+PASS pinkauto exit on safe ground
+PASS matador answers a hail
+PASS matador brakes before opening
+PASS matador pulls out of the traffic lane
+PASS matador stays shut until a rider takes the handle
+PASS matador driver looks at the waiting player
+PASS matador offers conversation and driving
+PASS matador charges once
+PASS matador moves only after boarding
+PASS matador seated with roof clearance
+PASS matador inside passenger view
+PASS matador conversation while travelling
+PASS matador cannot step out in motion
+PASS matador pulls off before the exit
+PASS matador waits for exit input with the door latched
+PASS matador rejects an exit inside the collider
+PASS matador exit on safe ground
+PASS goods answers a hail
+PASS goods brakes before opening
+PASS goods pulls out of the traffic lane
+PASS goods stays shut until a rider takes the handle
+PASS goods driver looks at the waiting player
+PASS goods offers conversation and driving
+PASS goods charges once
+PASS goods moves only after boarding
+PASS goods seated with roof clearance
+PASS goods inside passenger view
+PASS goods conversation while travelling
+PASS goods cannot step out in motion
+PASS goods pulls off before the exit
+PASS goods waits for exit input with the door latched
+PASS goods rejects an exit inside the collider
+PASS goods exit on safe ground
+PASS classic answers a hail
+PASS classic brakes before opening
+PASS classic pulls out of the traffic lane
+PASS classic stays shut until a rider takes the handle
+PASS classic driver looks at the waiting player
+PASS classic offers conversation and driving
+PASS classic charges once
+PASS classic moves only after boarding
+PASS classic seated with roof clearance
+PASS classic inside passenger view
+PASS classic conversation while travelling
+PASS classic cannot step out in motion
+PASS classic pulls off before the exit
+PASS classic waits for exit input with the door latched
+PASS classic rejects an exit inside the collider
+PASS classic exit on safe ground
+PASS jeep wheel meshes use suspension pivots
+PASS driver door stays open indefinitely when parked
+PASS repeat X closes driver door by hand
+PASS bicycle steers its front axle independently
+PASS paint surface maps
+PASS wood surface maps
+PASS matte surface maps
+PASS fabric surface maps
+PASS tyre surface maps
+PASS vinyl surface maps
+PASS alloy surface maps
+PASS inspection camera active
+PASS game clock pauses during inspection
+PASS taxi viewer model
+PASS taxi cabin look
+PASS taxi inspection profile
+PASS taxi opposite side
+PASS taxi overhead
+PASS taxi orbit restored
+PASS taxi FIA wheelbase
+PASS taxi display door
+PASS saloon viewer model
+PASS saloon cabin look
+PASS saloon inspection profile
+PASS saloon opposite side
+PASS saloon overhead
+PASS saloon orbit restored
+PASS saloon FIA wheelbase
+PASS saloon display door
+PASS auto viewer model
+PASS auto cabin look
+PASS auto inspection profile
+PASS auto opposite side
+PASS auto overhead
+PASS auto orbit restored
+PASS lorry viewer model
+PASS lorry cabin look
+PASS lorry inspection profile
+PASS lorry opposite side
+PASS lorry overhead
+PASS lorry orbit restored
+PASS lorry display door
+PASS bus viewer model
+PASS bus cabin look
+PASS bus inspection profile
+PASS bus opposite side
+PASS bus overhead
+PASS bus orbit restored
+PASS KSRTC rear door hinges clear of steps
+PASS jeep viewer model
+PASS 80-inch jeep wheelbase matches suspension
+PASS jeep cabin look
+PASS jeep inspection profile
+PASS jeep opposite side
+PASS jeep overhead
+PASS jeep orbit restored
+PASS jeep display door
+PASS display bonnet independent of jeep
+PASS bike viewer model
+PASS bike exterior only
+PASS bike inspection profile
+PASS bike opposite side
+PASS bike overhead
+PASS bike orbit restored
+PASS canoe viewer model
+PASS canoe exterior only
+PASS canoe inspection profile
+PASS canoe opposite side
+PASS canoe overhead
+PASS canoe orbit restored
+PASS scooter viewer model
+PASS scooter exterior only
+PASS scooter inspection profile
+PASS scooter opposite side
+PASS scooter overhead
+PASS scooter orbit restored
+PASS bullet viewer model
+PASS bullet exterior only
+PASS bullet inspection profile
+PASS bullet opposite side
+PASS bullet overhead
+PASS bullet orbit restored
+PASS pinkauto viewer model
+PASS pinkauto cabin look
+PASS pinkauto inspection profile
+PASS pinkauto opposite side
+PASS pinkauto overhead
+PASS pinkauto orbit restored
+PASS goods viewer model
+PASS goods cabin look
+PASS goods inspection profile
+PASS goods opposite side
+PASS goods overhead
+PASS goods orbit restored
+PASS goods display door
+PASS matador viewer model
+PASS matador cabin look
+PASS matador inspection profile
+PASS matador opposite side
+PASS matador overhead
+PASS matador orbit restored
+PASS Matador passenger door opens on the left
+PASS classic viewer model
+PASS classic cabin look
+PASS classic inspection profile
+PASS classic opposite side
+PASS classic overhead
+PASS classic orbit restored
+PASS classic display door
+PASS privatebus viewer model
+PASS privatebus cabin look
+PASS privatebus inspection profile
+PASS privatebus opposite side
+PASS privatebus overhead
+PASS privatebus orbit restored
+PASS private coach gate hinges clear of steps
+PASS all fifteen vehicle records available
+PASS fifteen distinct vehicle keys
+PASS Tab opens fleet catalogue
+PASS catalogue direct selection
+PASS private bus assigned to Route 12
+PASS bus transfer preserves door state and rider frame
+PASS no body swap mid-ride
+PASS restore ordinary service
+PASS viewer returns control to game
+PASS trip guide locates waiting jeep passenger
+PASS Q offers the school journey
+PASS declining a lift leaves the passenger waiting
+PASS Balan approaches the open passenger door
+PASS driver cannot cross an active boarding path
+PASS Balan sits on the left front cushion and closes his door
+PASS player can drive with a passenger
+PASS separate driver and passenger seats
+PASS no drop-off while jeep is moving
+PASS safe school drop-off pays after both feet are clear
+PASS boat passenger selects Post road
+PASS no mooring during transfer
+PASS second canoe bench occupied
+PASS guest stays seated during pitch, yaw and roll
+PASS intermediate landing keeps passenger aboard without payment
+PASS Devaki disembarks and pays at Post road
+PASS completed passenger trips survive reload
+PASS a new day restores the two trips
+PASS villager boards autonomously while bus waits
+PASS reserved seat stays clear of the player
+PASS player can request next bus stop
+PASS villager exits while the bus holds at the next stop
+PASS boarding locks input and vessel at dock 0
+PASS continuous hip path and load response at dock 0
+PASS finite camera and visible avatar at dock 0
+PASS paddler soles on slats at dock 0
+PASS paddle stows before disembarking at dock 0
+PASS boarding locks input and vessel at dock 2
+PASS continuous hip path and load response at dock 2
+PASS finite camera and visible avatar at dock 2
+PASS paddler soles on slats at dock 2
+PASS paddle stows before disembarking at dock 2
+PASS sole plants at each of three steps going down
+PASS handrail held through weight transfer going down
+PASS smooth change of support on bus going down
+PASS sole plants at each of three steps going up
+PASS handrail held through weight transfer going up
+PASS smooth change of support on bus going up
+PASS shoe sound generated
+PASS latch sound generated
+PASS wood sound generated
+PASS pull sound generated
+PASS splash sound generated
+PASS passenger boarded through complete physics loop
+PASS driver cannot power jeep during boarding
+PASS driver and passenger maintain separate seats after boarding
+PASS passenger leans into the backrest on acceleration
+PASS neck response follows the torso with a damped delay
+PASS braking moves the passenger forward
+PASS baked seat and wheel contact anchors remain fixed
+PASS inertial lean preserves independent rider gaze and attached neck
+PASS live rider pivots above hips with feet planted
+PASS riders settle to neutral after a stop
+PASS vertical road bump produces a bounded nod
+PASS next pose restores local leg and neck anchors after roll
+PASS constant-speed bend transfers weight to the outside
+PASS turn response agrees at 30, 60 and 120 Hz
+PASS route wrap resets body motion without a false impulse
+PASS taxi entry has hand contact before first hinge motion and an open passage
+PASS taxi entry keeps palm on moving fitting during grasp
+PASS taxi entry relatches without moving the opposite door
+PASS taxi exit has hand contact before first hinge motion and an open passage
+PASS taxi exit keeps palm on moving fitting during grasp
+PASS taxi exit relatches without moving the opposite door
+PASS rickshaw has a clear side opening without a hinged leaf
+PASS lorry entry has hand contact before first hinge motion and an open passage
+PASS lorry entry keeps palm on moving fitting during grasp
+PASS lorry entry relatches without moving the opposite door
+PASS lorry exit has hand contact before first hinge motion and an open passage
+PASS lorry exit keeps palm on moving fitting during grasp
+PASS lorry exit relatches without moving the opposite door
+PASS saloon entry has hand contact before first hinge motion and an open passage
+PASS saloon entry keeps palm on moving fitting during grasp
+PASS saloon entry relatches without moving the opposite door
+PASS saloon exit has hand contact before first hinge motion and an open passage
+PASS saloon exit keeps palm on moving fitting during grasp
+PASS saloon exit relatches without moving the opposite door
+PASS jeep driver entry has hand contact before first hinge motion and an open passage
+PASS jeep driver entry keeps palm on moving fitting during grasp
+PASS jeep driver entry relatches without moving the opposite door
+PASS jeep driver exit has hand contact before first hinge motion and an open passage
+PASS jeep driver exit keeps palm on moving fitting during grasp
+PASS jeep driver exit relatches without moving the opposite door
+PASS Balan entry has hand contact before first hinge motion and an open passage
+PASS Balan entry keeps palm on moving fitting during grasp
+PASS Balan entry relatches without moving the opposite door
+PASS Balan exit has hand contact before first hinge motion and an open passage
+PASS Balan exit keeps palm on moving fitting during grasp
+PASS Balan exit relatches without moving the opposite door
+PASS parked Bajaj Chetak blocks walkers
+PASS Bajaj Chetak can be approached from beside the saddle
+PASS Bajaj Chetak starts mounting
+PASS Bajaj Chetak immobile during boarding
+PASS Bajaj Chetak stand raised and engine idling
+PASS Bajaj Chetak manual upshift disengages the clutch
+PASS Bajaj Chetak manual downshift and automatic assistance
+PASS Bajaj Chetak view over the bars
+PASS Bajaj Chetak retains hands on the bars in first person
+PASS Bajaj Chetak restores the head and collar for chase view
+PASS Bajaj Chetak has a working headlamp
+PASS Bajaj Chetak ignition off suppresses throttle
+PASS Bajaj Chetak powers away, rolls and uses fuel
+PASS Bajaj Chetak cannot dismount in motion
+PASS Bajaj Chetak fork steers and chassis banks into the bend
+PASS Bajaj Chetak both hands follow turned grips
+PASS Bajaj Chetak brakes to a stop and puts a foot down
+PASS Bajaj Chetak can be walked backwards at low speed
+PASS Bajaj Chetak cannot overlap the second parked two-wheeler
+PASS Bajaj Chetak can cross by bridge only
+PASS Bajaj Chetak keeps parking off the travel lane
+PASS Bajaj Chetak avoids roadside pole
+PASS Bajaj Chetak refuels while stopped
+PASS Bajaj Chetak loses braking grip in rain
+PASS Bajaj Chetak returns to stand with an accessible seat
+PASS parked Bullet 350 blocks walkers
+PASS Bullet 350 can be approached from beside the saddle
+PASS Bullet 350 starts mounting
+PASS Bullet 350 immobile during boarding
+PASS Bullet 350 stand raised and engine idling
+PASS Bullet 350 manual upshift disengages the clutch
+PASS Bullet 350 manual downshift and automatic assistance
+PASS Bullet 350 view over the bars
+PASS Bullet 350 retains hands on the bars in first person
+PASS Bullet 350 restores the head and collar for chase view
+PASS Bullet 350 has a working headlamp
+PASS Bullet 350 ignition off suppresses throttle
+PASS Bullet 350 powers away, rolls and uses fuel
+PASS Bullet 350 cannot dismount in motion
+PASS Bullet 350 fork steers and chassis banks into the bend
+PASS Bullet 350 both hands follow turned grips
+PASS Bullet 350 brakes to a stop and puts a foot down
+PASS Bullet 350 can be walked backwards at low speed
+PASS Bullet 350 cannot overlap the second parked two-wheeler
+PASS Bullet 350 can cross by bridge only
+PASS Bullet 350 keeps parking off the travel lane
+PASS Bullet 350 avoids roadside pole
+PASS Bullet 350 refuels while stopped
+PASS Bullet 350 loses braking grip in rain
+PASS Bullet 350 returns to stand with an accessible seat
+PASS two-wheeler fuel survives save and reload
+PASS taxi drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS taxi drivetrain shifts up under load
+PASS taxi drivetrain refuses reverse while moving
+PASS taxi drivetrain builds yaw and body roll in a bend
+PASS taxi drivetrain dives under braking
+PASS taxi drivetrain stops without residual slip
+PASS taxi drivetrain selects reverse and inverts yaw
+PASS taxi drivetrain contact releases clutch
+PASS taxi drivetrain brakes longer on wet and loose surfaces
+PASS taxi drivetrain opposes gravity on inclines
+PASS taxi drivetrain holds and launches on wet bridge grade
+PASS taxi drivetrain stalls on a high gear launch
+PASS taxi drivetrain has no drive with ignition off
+PASS taxi drivetrain starter draws battery and manual neutral engages
+PASS taxi drivetrain revs in neutral and shifts into reverse
+PASS taxi drivetrain manual reverse uses throttle
+PASS taxi drivetrain cooling model appropriate to engine
+PASS taxi drivetrain saves running costs, ignores damaged state
+PASS taxi drivetrain lamps can deplete the starter battery
+PASS taxi drivetrain empty tank cuts engine and blocks restart
+PASS taxi drivetrain can restart after service
+PASS saloon drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS saloon drivetrain shifts up under load
+PASS saloon drivetrain refuses reverse while moving
+PASS saloon drivetrain builds yaw and body roll in a bend
+PASS saloon drivetrain dives under braking
+PASS saloon drivetrain stops without residual slip
+PASS saloon drivetrain selects reverse and inverts yaw
+PASS saloon drivetrain contact releases clutch
+PASS saloon drivetrain brakes longer on wet and loose surfaces
+PASS saloon drivetrain opposes gravity on inclines
+PASS saloon drivetrain holds and launches on wet bridge grade
+PASS saloon drivetrain stalls on a high gear launch
+PASS saloon drivetrain has no drive with ignition off
+PASS saloon drivetrain starter draws battery and manual neutral engages
+PASS saloon drivetrain revs in neutral and shifts into reverse
+PASS saloon drivetrain manual reverse uses throttle
+PASS saloon drivetrain cooling model appropriate to engine
+PASS saloon drivetrain saves running costs, ignores damaged state
+PASS saloon drivetrain lamps can deplete the starter battery
+PASS saloon drivetrain empty tank cuts engine and blocks restart
+PASS saloon drivetrain can restart after service
+PASS auto drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS auto drivetrain shifts up under load
+PASS auto drivetrain refuses reverse while moving
+PASS auto drivetrain builds yaw and body roll in a bend
+PASS auto drivetrain dives under braking
+PASS auto drivetrain stops without residual slip
+PASS auto drivetrain selects reverse and inverts yaw
+PASS auto drivetrain contact releases clutch
+PASS auto drivetrain brakes longer on wet and loose surfaces
+PASS auto drivetrain opposes gravity on inclines
+PASS auto drivetrain holds and launches on wet bridge grade
+PASS auto drivetrain stalls on a high gear launch
+PASS auto drivetrain has no drive with ignition off
+PASS auto drivetrain starter draws battery and manual neutral engages
+PASS auto drivetrain revs in neutral and shifts into reverse
+PASS auto drivetrain manual reverse uses throttle
+PASS auto drivetrain cooling model appropriate to engine
+PASS auto drivetrain saves running costs, ignores damaged state
+PASS auto drivetrain lamps can deplete the starter battery
+PASS auto drivetrain empty tank cuts engine and blocks restart
+PASS auto drivetrain can restart after service
+PASS pinkauto drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS pinkauto drivetrain shifts up under load
+PASS pinkauto drivetrain refuses reverse while moving
+PASS pinkauto drivetrain builds yaw and body roll in a bend
+PASS pinkauto drivetrain dives under braking
+PASS pinkauto drivetrain stops without residual slip
+PASS pinkauto drivetrain selects reverse and inverts yaw
+PASS pinkauto drivetrain contact releases clutch
+PASS pinkauto drivetrain brakes longer on wet and loose surfaces
+PASS pinkauto drivetrain opposes gravity on inclines
+PASS pinkauto drivetrain holds and launches on wet bridge grade
+PASS pinkauto drivetrain stalls on a high gear launch
+PASS pinkauto drivetrain has no drive with ignition off
+PASS pinkauto drivetrain starter draws battery and manual neutral engages
+PASS pinkauto drivetrain revs in neutral and shifts into reverse
+PASS pinkauto drivetrain manual reverse uses throttle
+PASS pinkauto drivetrain cooling model appropriate to engine
+PASS pinkauto drivetrain saves running costs, ignores damaged state
+PASS pinkauto drivetrain lamps can deplete the starter battery
+PASS pinkauto drivetrain empty tank cuts engine and blocks restart
+PASS pinkauto drivetrain can restart after service
+PASS matador drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS matador drivetrain shifts up under load
+PASS matador drivetrain refuses reverse while moving
+PASS matador drivetrain builds yaw and body roll in a bend
+PASS matador drivetrain dives under braking
+PASS matador drivetrain stops without residual slip
+PASS matador drivetrain selects reverse and inverts yaw
+PASS matador drivetrain contact releases clutch
+PASS matador drivetrain brakes longer on wet and loose surfaces
+PASS matador drivetrain opposes gravity on inclines
+PASS matador drivetrain holds and launches on wet bridge grade
+PASS matador drivetrain stalls on a high gear launch
+PASS matador drivetrain has no drive with ignition off
+PASS matador drivetrain starter draws battery and manual neutral engages
+PASS matador drivetrain revs in neutral and shifts into reverse
+PASS matador drivetrain manual reverse uses throttle
+PASS matador drivetrain cooling model appropriate to engine
+PASS matador drivetrain saves running costs, ignores damaged state
+PASS matador drivetrain lamps can deplete the starter battery
+PASS matador drivetrain empty tank cuts engine and blocks restart
+PASS matador drivetrain can restart after service
+PASS bus drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS bus drivetrain shifts up under load
+PASS bus drivetrain refuses reverse while moving
+PASS bus drivetrain builds yaw and body roll in a bend
+PASS bus drivetrain dives under braking
+PASS bus drivetrain stops without residual slip
+PASS bus drivetrain selects reverse and inverts yaw
+PASS bus drivetrain contact releases clutch
+PASS bus drivetrain brakes longer on wet and loose surfaces
+PASS bus drivetrain opposes gravity on inclines
+PASS bus drivetrain holds and launches on wet bridge grade
+PASS bus drivetrain stalls on a high gear launch
+PASS bus drivetrain has no drive with ignition off
+PASS bus drivetrain starter draws battery and manual neutral engages
+PASS bus drivetrain revs in neutral and shifts into reverse
+PASS bus drivetrain manual reverse uses throttle
+PASS bus drivetrain cooling model appropriate to engine
+PASS bus drivetrain saves running costs, ignores damaged state
+PASS bus drivetrain lamps can deplete the starter battery
+PASS bus drivetrain empty tank cuts engine and blocks restart
+PASS bus drivetrain can restart after service
+PASS privatebus drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS privatebus drivetrain shifts up under load
+PASS privatebus drivetrain refuses reverse while moving
+PASS privatebus drivetrain builds yaw and body roll in a bend
+PASS privatebus drivetrain dives under braking
+PASS privatebus drivetrain stops without residual slip
+PASS privatebus drivetrain selects reverse and inverts yaw
+PASS privatebus drivetrain contact releases clutch
+PASS privatebus drivetrain brakes longer on wet and loose surfaces
+PASS privatebus drivetrain opposes gravity on inclines
+PASS privatebus drivetrain holds and launches on wet bridge grade
+PASS privatebus drivetrain stalls on a high gear launch
+PASS privatebus drivetrain has no drive with ignition off
+PASS privatebus drivetrain starter draws battery and manual neutral engages
+PASS privatebus drivetrain revs in neutral and shifts into reverse
+PASS privatebus drivetrain manual reverse uses throttle
+PASS privatebus drivetrain cooling model appropriate to engine
+PASS privatebus drivetrain saves running costs, ignores damaged state
+PASS privatebus drivetrain lamps can deplete the starter battery
+PASS privatebus drivetrain empty tank cuts engine and blocks restart
+PASS privatebus drivetrain can restart after service
+PASS lorry drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS lorry drivetrain shifts up under load
+PASS lorry drivetrain refuses reverse while moving
+PASS lorry drivetrain builds yaw and body roll in a bend
+PASS lorry drivetrain dives under braking
+PASS lorry drivetrain stops without residual slip
+PASS lorry drivetrain selects reverse and inverts yaw
+PASS lorry drivetrain contact releases clutch
+PASS lorry drivetrain brakes longer on wet and loose surfaces
+PASS lorry drivetrain opposes gravity on inclines
+PASS lorry drivetrain holds and launches on wet bridge grade
+PASS lorry drivetrain stalls on a high gear launch
+PASS lorry drivetrain has no drive with ignition off
+PASS lorry drivetrain starter draws battery and manual neutral engages
+PASS lorry drivetrain revs in neutral and shifts into reverse
+PASS lorry drivetrain manual reverse uses throttle
+PASS lorry drivetrain cooling model appropriate to engine
+PASS lorry drivetrain saves running costs, ignores damaged state
+PASS lorry drivetrain lamps can deplete the starter battery
+PASS lorry drivetrain empty tank cuts engine and blocks restart
+PASS lorry drivetrain can restart after service
+PASS goods drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS goods drivetrain shifts up under load
+PASS goods drivetrain refuses reverse while moving
+PASS goods drivetrain builds yaw and body roll in a bend
+PASS goods drivetrain dives under braking
+PASS goods drivetrain stops without residual slip
+PASS goods drivetrain selects reverse and inverts yaw
+PASS goods drivetrain contact releases clutch
+PASS goods drivetrain brakes longer on wet and loose surfaces
+PASS goods drivetrain opposes gravity on inclines
+PASS goods drivetrain holds and launches on wet bridge grade
+PASS goods drivetrain stalls on a high gear launch
+PASS goods drivetrain has no drive with ignition off
+PASS goods drivetrain starter draws battery and manual neutral engages
+PASS goods drivetrain revs in neutral and shifts into reverse
+PASS goods drivetrain manual reverse uses throttle
+PASS goods drivetrain cooling model appropriate to engine
+PASS goods drivetrain saves running costs, ignores damaged state
+PASS goods drivetrain lamps can deplete the starter battery
+PASS goods drivetrain empty tank cuts engine and blocks restart
+PASS goods drivetrain can restart after service
+PASS classic drivetrain drives the wheels, consumes fuel and lifts the nose
+PASS classic drivetrain shifts up under load
+PASS classic drivetrain refuses reverse while moving
+PASS classic drivetrain builds yaw and body roll in a bend
+PASS classic drivetrain dives under braking
+PASS classic drivetrain stops without residual slip
+PASS classic drivetrain selects reverse and inverts yaw
+PASS classic drivetrain contact releases clutch
+PASS classic drivetrain brakes longer on wet and loose surfaces
+PASS classic drivetrain opposes gravity on inclines
+PASS classic drivetrain holds and launches on wet bridge grade
+PASS classic drivetrain stalls on a high gear launch
+PASS classic drivetrain has no drive with ignition off
+PASS classic drivetrain starter draws battery and manual neutral engages
+PASS classic drivetrain revs in neutral and shifts into reverse
+PASS classic drivetrain manual reverse uses throttle
+PASS classic drivetrain cooling model appropriate to engine
+PASS classic drivetrain saves running costs, ignores damaged state
+PASS classic drivetrain lamps can deplete the starter battery
+PASS classic drivetrain empty tank cuts engine and blocks restart
+PASS classic drivetrain can restart after service
+PASS loaded rice lorry accelerates more slowly than covered lorry and taxi
+PASS road dynamics consistent at 30 and 120 Hz
+PASS paint shop opens inside the vehicle viewer
+PASS preview is framed beside the paint drawer
+PASS fleet recolour staged without changing the save
+PASS all 15 models have deterministic colours and paint masks for their supported parts
+PASS random fleet retains taxi and KSRTC identity
+PASS fleet reset restores the original finishes
+PASS one undo reverses a whole-fleet reset
+PASS cancel clears staged paint and recentres the studio
+PASS individual shuffle leaves other models intact
+PASS hex entry and wear change only the preview
+PASS browse to another model without losing staged edits
+PASS save paints two vehicles without changing the bus on duty
+PASS malformed colour entries are ignored and wear is bounded
+PASS saved custom finishes survive a JSON round trip
+PASS taxi local paint channel body
+PASS taxi local paint channel roof
+PASS taxi local paint channel rims
+PASS taxi local paint channel seat
+PASS taxi local paint channel trim
+PASS taxi reversible wear, geometry, protected surfaces and repeated paint updates
+PASS saloon local paint channel body
+PASS saloon local paint channel roof
+PASS saloon local paint channel rims
+PASS saloon local paint channel seat
+PASS saloon local paint channel trim
+PASS saloon reversible wear, geometry, protected surfaces and repeated paint updates
+PASS auto local paint channel body
+PASS auto local paint channel roof
+PASS auto local paint channel rims
+PASS auto local paint channel seat
+PASS auto local paint channel trim
+PASS auto reversible wear, geometry, protected surfaces and repeated paint updates
+PASS lorry local paint channel body
+PASS lorry local paint channel roof
+PASS lorry local paint channel rims
+PASS lorry local paint channel seat
+PASS lorry local paint channel trim
+PASS lorry reversible wear, geometry, protected surfaces and repeated paint updates
+PASS bus local paint channel body
+PASS bus local paint channel roof
+PASS bus local paint channel rims
+PASS bus local paint channel seat
+PASS bus local paint channel trim
+PASS bus reversible wear, geometry, protected surfaces and repeated paint updates
+PASS jeep local paint channel body
+PASS jeep local paint channel roof
+PASS jeep local paint channel rims
+PASS jeep local paint channel seat
+PASS jeep local paint channel trim
+PASS jeep reversible wear, geometry, protected surfaces and repeated paint updates
+PASS bike local paint channel body
+PASS bike local paint channel rims
+PASS bike local paint channel seat
+PASS bike local paint channel trim
+PASS bike reversible wear, geometry, protected surfaces and repeated paint updates
+PASS canoe local paint channel body
+PASS canoe local paint channel seat
+PASS canoe local paint channel trim
+PASS canoe reversible wear, geometry, protected surfaces and repeated paint updates
+PASS scooter local paint channel body
+PASS scooter local paint channel rims
+PASS scooter local paint channel seat
+PASS scooter local paint channel trim
+PASS scooter reversible wear, geometry, protected surfaces and repeated paint updates
+PASS bullet local paint channel body
+PASS bullet local paint channel rims
+PASS bullet local paint channel seat
+PASS bullet local paint channel trim
+PASS bullet reversible wear, geometry, protected surfaces and repeated paint updates
+PASS pinkauto local paint channel body
+PASS pinkauto local paint channel roof
+PASS pinkauto local paint channel rims
+PASS pinkauto local paint channel seat
+PASS pinkauto local paint channel trim
+PASS pinkauto reversible wear, geometry, protected surfaces and repeated paint updates
+PASS goods local paint channel body
+PASS goods local paint channel roof
+PASS goods local paint channel rims
+PASS goods local paint channel seat
+PASS goods local paint channel trim
+PASS goods reversible wear, geometry, protected surfaces and repeated paint updates
+PASS matador local paint channel body
+PASS matador local paint channel roof
+PASS matador local paint channel rims
+PASS matador local paint channel seat
+PASS matador local paint channel trim
+PASS matador reversible wear, geometry, protected surfaces and repeated paint updates
+PASS classic local paint channel body
+PASS classic local paint channel roof
+PASS classic local paint channel rims
+PASS classic local paint channel seat
+PASS classic local paint channel trim
+PASS classic reversible wear, geometry, protected surfaces and repeated paint updates
+PASS privatebus local paint channel body
+PASS privatebus local paint channel roof
+PASS privatebus local paint channel rims
+PASS privatebus local paint channel seat
+PASS privatebus local paint channel trim
+PASS privatebus reversible wear, geometry, protected surfaces and repeated paint updates
+PASS full fleet supports all 70 paint channels
+PASS a freewheeling bicycle trades speed for height on a slope
+PASS Atlas tyres coast farther on the road than on soft ground
+PASS Atlas braking shares available traction with cornering and rain
+PASS vallam accelerates less under passenger load
+PASS vallam glides through the recovery with water drag
+PASS a planted sweep turns the stationary vallam without forward thrust
+PASS the canoe yaw rate decays after releasing the paddle
+PASS a sustained paddle brake arrests motion without accidental reversal
+PASS Bajaj Chetak takes up drive progressively through the clutch
+PASS Bajaj Chetak cuts wheel torque while shifting
+PASS Bullet 350 takes up drive progressively through the clutch
+PASS Bullet 350 cuts wheel torque while shifting
+PASS all 56 town pairs reachable by road
+PASS connected regional roads cover both sides of the river
+PASS terrain triangles match vehicle samples beyond old limits
+PASS saloon westbound crossing at -765
+PASS saloon eastbound crossing at -765
+PASS saloon westbound crossing at -365
+PASS saloon eastbound crossing at -365
+PASS saloon westbound crossing at 364
+PASS saloon eastbound crossing at 364
+PASS saloon westbound crossing at 748
+PASS saloon eastbound crossing at 748
+PASS bus westbound crossing at -765
+PASS bus eastbound crossing at -765
+PASS bus westbound crossing at -365
+PASS bus eastbound crossing at -365
+PASS bus westbound crossing at 364
+PASS bus eastbound crossing at 364
+PASS bus westbound crossing at 748
+PASS bus eastbound crossing at 748
+PASS taxi actual axle spacing and tyre count
+PASS taxi climbs and descends the bridge under engine power
+PASS taxi suspension keeps the rolling tyres on the crossing
+PASS taxi wheel animation releases to traffic without residual offsets
+PASS taxi inner tyre steers farther
+PASS taxi corner sweep stops before a narrow post
+PASS taxi reverses after contact
+PASS driving avoids flooded fields
+PASS driving avoids open water
+PASS bridge rail stops sideways travel
+PASS driving respects building footprints
+PASS old western barrier is open
+PASS old eastern barrier is open
+PASS terrain ends safely beyond the district
+PASS clear elevated crossing at -765.0
+PASS clear elevated crossing at -365.0
+PASS clear elevated crossing at -11.0
+PASS clear elevated crossing at 364.0
+PASS clear elevated crossing at 748.0
+PASS angled bumper and flank overlap detected
+PASS parallel clearance across a junction
+PASS backing away from encroaching traffic
+PASS cannot force through the other vehicle
+PASS pedestrian in the driver's path
+PASS animal in the driver's path
+PASS traffic occupied at an oblique angle
+PASS reduced grip on grass
+PASS saloon actual axle spacing and tyre count
+PASS saloon climbs and descends the bridge under engine power
+PASS saloon suspension keeps the rolling tyres on the crossing
+PASS saloon wheel animation releases to traffic without residual offsets
+PASS saloon inner tyre steers farther
+PASS saloon corner sweep stops before a narrow post
+PASS saloon reverses after contact
+PASS auto actual axle spacing and tyre count
+PASS auto climbs and descends the bridge under engine power
+PASS auto suspension keeps the rolling tyres on the crossing
+PASS auto wheel animation releases to traffic without residual offsets
+PASS auto front wheel follows the fork
+PASS auto corner sweep stops before a narrow post
+PASS auto reverses after contact
+PASS pinkauto actual axle spacing and tyre count
+PASS pinkauto climbs and descends the bridge under engine power
+PASS pinkauto suspension keeps the rolling tyres on the crossing
+PASS pinkauto wheel animation releases to traffic without residual offsets
+PASS pinkauto front wheel follows the fork
+PASS pinkauto corner sweep stops before a narrow post
+PASS pinkauto reverses after contact
+PASS matador actual axle spacing and tyre count
+PASS matador climbs and descends the bridge under engine power
+PASS matador suspension keeps the rolling tyres on the crossing
+PASS matador wheel animation releases to traffic without residual offsets
+PASS matador inner tyre steers farther
+PASS matador corner sweep stops before a narrow post
+PASS matador reverses after contact
+PASS bus actual axle spacing and tyre count
+PASS bus climbs and descends the bridge under engine power
+PASS bus suspension keeps the rolling tyres on the crossing
+PASS bus wheel animation releases to traffic without residual offsets
+PASS bus inner tyre steers farther
+PASS bus corner sweep stops before a narrow post
+PASS bus reverses after contact
+PASS privatebus actual axle spacing and tyre count
+PASS privatebus climbs and descends the bridge under engine power
+PASS privatebus suspension keeps the rolling tyres on the crossing
+PASS privatebus wheel animation releases to traffic without residual offsets
+PASS privatebus inner tyre steers farther
+PASS privatebus corner sweep stops before a narrow post
+PASS privatebus reverses after contact
+PASS lorry actual axle spacing and tyre count
+PASS lorry climbs and descends the bridge under engine power
+PASS lorry suspension keeps the rolling tyres on the crossing
+PASS lorry wheel animation releases to traffic without residual offsets
+PASS lorry inner tyre steers farther
+PASS lorry corner sweep stops before a narrow post
+PASS lorry reverses after contact
+PASS goods actual axle spacing and tyre count
+PASS goods climbs and descends the bridge under engine power
+PASS goods suspension keeps the rolling tyres on the crossing
+PASS goods wheel animation releases to traffic without residual offsets
+PASS goods inner tyre steers farther
+PASS goods corner sweep stops before a narrow post
+PASS goods reverses after contact
+PASS classic actual axle spacing and tyre count
+PASS classic climbs and descends the bridge under engine power
+PASS classic suspension keeps the rolling tyres on the crossing
+PASS classic wheel animation releases to traffic without residual offsets
+PASS classic inner tyre steers farther
+PASS classic corner sweep stops before a narrow post
+PASS classic reverses after contact
+PASS auto cab player replaces driver without duplicating pedestrian
+PASS auto cab seat, roof and moving cockpit eye
+PASS auto cab both wrists track the turning controls
+PASS auto cab original driver and steering geometry restored
+PASS pinkauto cab player replaces driver without duplicating pedestrian
+PASS pinkauto cab seat, roof and moving cockpit eye
+PASS pinkauto cab both wrists track the turning controls
+PASS pinkauto cab original driver and steering geometry restored
+PASS taxi cab player replaces driver without duplicating pedestrian
+PASS taxi cab seat, roof and moving cockpit eye
+PASS taxi cab both wrists track the turning controls
+PASS taxi cab original driver and steering geometry restored
+PASS saloon cab player replaces driver without duplicating pedestrian
+PASS saloon cab seat, roof and moving cockpit eye
+PASS saloon cab both wrists track the turning controls
+PASS saloon cab original driver and steering geometry restored
+PASS matador cab player replaces driver without duplicating pedestrian
+PASS matador cab seat, roof and moving cockpit eye
+PASS matador cab both wrists track the turning controls
+PASS matador cab original driver and steering geometry restored
+PASS lorry cab player replaces driver without duplicating pedestrian
+PASS lorry cab seat, roof and moving cockpit eye
+PASS lorry cab both wrists track the turning controls
+PASS lorry cab original driver and steering geometry restored
+PASS goods cab player replaces driver without duplicating pedestrian
+PASS goods cab seat, roof and moving cockpit eye
+PASS goods cab both wrists track the turning controls
+PASS goods cab original driver and steering geometry restored
+PASS classic cab player replaces driver without duplicating pedestrian
+PASS classic cab seat, roof and moving cockpit eye
+PASS classic cab both wrists track the turning controls
+PASS classic cab original driver and steering geometry restored
+PASS bus cab player replaces driver without duplicating pedestrian
+PASS bus cab seat, roof and moving cockpit eye
+PASS bus cab both wrists track the turning controls
+PASS bus cab original driver and steering geometry restored
+PASS privatebus cab player replaces driver without duplicating pedestrian
+PASS privatebus cab seat, roof and moving cockpit eye
+PASS privatebus cab both wrists track the turning controls
+PASS privatebus cab original driver and steering geometry restored
+PASS bus take the wheel from studio
+PASS bus one visible driver and active seat
+PASS bus no throttle with door open
+PASS bus under engine power
+PASS bus responds to steering
+PASS bus dismount interlock in motion
+PASS bus camera in driver seat
+PASS bus Z shows hands, then pedals, V restores the road camera
+PASS bus foot brake stops vehicle
+PASS bus stopped service and ignition
+PASS bus restarts
+PASS bus reversible parking
+PASS bus gets back into the same vehicle
+PASS bus returns to NPC service
+PASS taxi take the wheel from studio
+PASS taxi one visible driver and active seat
+PASS taxi no throttle with door open
+PASS taxi under engine power
+PASS taxi responds to steering
+PASS taxi dismount interlock in motion
+PASS taxi camera in driver seat
+PASS taxi Z shows hands, then pedals, V restores the road camera
+PASS taxi foot brake stops vehicle
+PASS taxi stopped service and ignition
+PASS taxi restarts
+PASS taxi reversible parking
+PASS taxi gets back into the same vehicle
+PASS taxi returns to NPC service
+PASS saloon take the wheel from studio
+PASS saloon one visible driver and active seat
+PASS saloon no throttle with door open
+PASS saloon under engine power
+PASS saloon responds to steering
+PASS saloon dismount interlock in motion
+PASS saloon camera in driver seat
+PASS saloon Z shows hands, then pedals, V restores the road camera
+PASS saloon foot brake stops vehicle
+PASS saloon stopped service and ignition
+PASS saloon restarts
+PASS saloon reversible parking
+PASS saloon gets back into the same vehicle
+PASS saloon returns to NPC service
+PASS auto take the wheel from studio
+PASS auto one visible driver and active seat
+PASS auto under engine power
+PASS auto responds to steering
+PASS auto dismount interlock in motion
+PASS auto camera in driver seat
+PASS auto Z shows hands, then pedals, V restores the road camera
+PASS auto foot brake stops vehicle
+PASS auto stopped service and ignition
+PASS auto restarts
+PASS auto reversible parking
+PASS auto gets back into the same vehicle
+PASS auto returns to NPC service
+PASS lorry take the wheel from studio
+PASS lorry one visible driver and active seat
+PASS lorry no throttle with door open
+PASS lorry under engine power
+PASS lorry responds to steering
+PASS lorry dismount interlock in motion
+PASS lorry camera in driver seat
+PASS lorry Z shows hands, then pedals, V restores the road camera
+PASS lorry foot brake stops vehicle
+PASS lorry stopped service and ignition
+PASS lorry restarts
+PASS lorry reversible parking
+PASS lorry gets back into the same vehicle
+PASS lorry returns to NPC service
+PASS pinkauto take the wheel from studio
+PASS pinkauto one visible driver and active seat
+PASS pinkauto under engine power
+PASS pinkauto responds to steering
+PASS pinkauto dismount interlock in motion
+PASS pinkauto camera in driver seat
+PASS pinkauto Z shows hands, then pedals, V restores the road camera
+PASS pinkauto foot brake stops vehicle
+PASS pinkauto stopped service and ignition
+PASS pinkauto restarts
+PASS pinkauto reversible parking
+PASS pinkauto gets back into the same vehicle
+PASS pinkauto returns to NPC service
+PASS goods take the wheel from studio
+PASS goods one visible driver and active seat
+PASS goods no throttle with door open
+PASS goods under engine power
+PASS goods responds to steering
+PASS goods dismount interlock in motion
+PASS goods camera in driver seat
+PASS goods Z shows hands, then pedals, V restores the road camera
+PASS goods foot brake stops vehicle
+PASS goods stopped service and ignition
+PASS goods restarts
+PASS goods reversible parking
+PASS goods gets back into the same vehicle
+PASS goods returns to NPC service
+PASS matador take the wheel from studio
+PASS matador one visible driver and active seat
+PASS matador no throttle with door open
+PASS matador under engine power
+PASS matador responds to steering
+PASS matador dismount interlock in motion
+PASS matador camera in driver seat
+PASS matador Z shows hands, then pedals, V restores the road camera
+PASS matador foot brake stops vehicle
+PASS matador stopped service and ignition
+PASS matador restarts
+PASS matador reversible parking
+PASS matador gets back into the same vehicle
+PASS matador returns to NPC service
+PASS classic take the wheel from studio
+PASS classic one visible driver and active seat
+PASS classic no throttle with door open
+PASS classic under engine power
+PASS classic responds to steering
+PASS classic dismount interlock in motion
+PASS classic camera in driver seat
+PASS classic Z shows hands, then pedals, V restores the road camera
+PASS classic foot brake stops vehicle
+PASS classic stopped service and ignition
+PASS classic restarts
+PASS classic reversible parking
+PASS classic gets back into the same vehicle
+PASS classic returns to NPC service
+PASS privatebus take the wheel from studio
+PASS privatebus one visible driver and active seat
+PASS privatebus no throttle with door open
+PASS privatebus under engine power
+PASS privatebus responds to steering
+PASS privatebus dismount interlock in motion
+PASS privatebus camera in driver seat
+PASS privatebus Z shows hands, then pedals, V restores the road camera
+PASS privatebus foot brake stops vehicle
+PASS privatebus stopped service and ignition
+PASS privatebus restarts
+PASS privatebus reversible parking
+PASS privatebus gets back into the same vehicle
+PASS privatebus returns to NPC service
+PASS street handover of the actual Ambassador without passenger fare
+PASS AI cannot steer the borrowed taxi
+PASS jeep starts from garage
+PASS bike starts from garage
+PASS canoe starts from garage
+PASS scooter starts from garage
+PASS bullet starts from garage
+PASS engine histories and shuffled fleet survive a real save cycle
+PASS distinct cast faces and animation seeds survive JSON
+PASS invalid profile data is bounded and frame dimensions are recomputed
+PASS K opens the character studio on foot
+PASS shuffle changes only the editable look
+PASS undo restores slots without losing the draft
+PASS cancel discards all changes including stored looks
+PASS invalid characters and incomplete hex codes do not change the shirt
+PASS six-digit mixed-case colour is committed by Enter
+PASS 155 cm preview breathes, blinks and speaks with both soles planted
+PASS 155 cm preview transitions from speech to walk and run
+PASS 190 cm preview breathes, blinks and speaks with both soles planted
+PASS 190 cm preview transitions from speech to walk and run
+PASS three independent slots recall body, outfit and motion settings
+PASS apply replaces only the avatar, preserves the prop and leaves world randomness untouched
+PASS active profile and all three looks restored from a separate save
+PASS village plan retains all 18 buildings
+PASS all foundations, verandas and approach steps clear the actual banks
+PASS surveyed terrain supports the entire village floor with no breakthrough
+PASS separate footprints relocate just the legacy saves inside rebuilt properties
+PASS site audit rejects the former underwater house and bridge overlap
+PASS outlying village roofs and walls keep the channel open
+PASS visible sloping banks match collision and wheel samples to 4 mm
+PASS dry land, shallow entry and deep water stay distinct on both banks
+PASS dry bridge decks above a swimmable river bed
+PASS water drag increases with depth and opposes motion in both directions
+PASS all 13 motors can enter shallow water and flood before the channel centre
+PASS ordinary mundu starts full length with a clear shoulder
+PASS Z toggles madakki kuthu on foot
+PASS Unni and Latha use the two school outfits
+PASS checked lungi retains the selected dye across both lengths
+PASS sari pairs a blouse, pleats and a free mundani
+PASS wind reaches the saree end and the hem together
+PASS still air fades out the wind force
+PASS trousers remove the shoulder cloth
+PASS plain coloured lungi folds independently
+PASS Salwar has a kameez and removable dupatta
+PASS Churidar has a kameez and removable dupatta
+PASS youngest boy wears shorts with scaled body and protected home outfit
+PASS girl preset fits a skirt, short top and two tied plaits
+PASS randomised child stays in age group and survives save roundtrip
+PASS U switches to home attire without losing the saved outdoor shirt
+PASS walking out restores the shirt with a single avatar
+PASS shared weather gusts strengthen in rain and subside under shelter
+PASS home compounds vary between laterite, plaster, palm weave and split bamboo
+PASS gate openings remain clear for walking between solid posts
+PASS regional compounds leave village through-roads and footpaths unobstructed
+PASS field huts stand on dry ground in Kadavu and the outer district
+PASS solid compounds and hut plinths follow terrain, with clear exits for legacy saves
+PASS parked jeep preserves its battery while manually powered lights draw current
+PASS midday sun illuminates the village and stars fade
+PASS summer sun crosses from east to west
+PASS lamps come on before the last light at dusk
+PASS midnight advances the calendar without a forced sleep or teleport
+PASS clear night sky stays visible through distant ground haze
+PASS moon, stars and weather continue smoothly across midnight
+PASS active traffic has bounded road lighting and resting drivers switch both lamp pairs off
+PASS night brake lights brighten independently of tail lamps
+PASS driver can override automatic lighting and restore it
+PASS flat battery cuts both light spill and lenses
+PASS heavy rain enables dipped lamps during the day
+PASS clear daylight releases lamps and active beams
+PASS time-lapse control cycles back to village speed
+PASS 4 raises a folded umbrella clear of the head before opening it
+PASS indoors stows the umbrella and returns the open hand
+PASS outside restores cover and tea delivery takes priority over the grip
+PASS putting away the umbrella releases the gripping hand
+PASS adult and both school walkers hold the shaft through gait and speech, releasing in dry weather
+PASS taxi live speedometer tracks rolling speed
+PASS taxi shifts and returns to steering
+PASS taxi original service panel and strut open and close
+PASS taxi restores the original painted shell
+PASS saloon live speedometer tracks rolling speed
+PASS saloon shifts and returns to steering
+PASS saloon original service panel and strut open and close
+PASS saloon restores the original painted shell
+PASS matador live speedometer tracks rolling speed
+PASS matador shifts and returns to steering
+PASS matador original service panel and strut open and close
+PASS matador restores the original painted shell
+PASS jeep live speedometer tracks rolling speed
+PASS jeep restores the original painted shell
+PASS lorry live speedometer tracks rolling speed
+PASS lorry shifts and returns to steering
+PASS lorry original service panel and strut open and close
+PASS lorry restores the original painted shell
+PASS classic live speedometer tracks rolling speed
+PASS classic shifts and returns to steering
+PASS classic original service panel and strut open and close
+PASS classic restores the original painted shell
+PASS goods live speedometer tracks rolling speed
+PASS goods shifts and returns to steering
+PASS goods original service panel and strut open and close
+PASS goods restores the original painted shell
+PASS bus live speedometer tracks rolling speed
+PASS bus shifts and returns to steering
+PASS bus original service panel and strut open and close
+PASS bus restores the original painted shell
+PASS privatebus live speedometer tracks rolling speed
+PASS privatebus shifts and returns to steering
+PASS privatebus original service panel and strut open and close
+PASS privatebus restores the original painted shell
+PASS auto live speedometer tracks rolling speed
+PASS auto shifts and returns to steering
+PASS auto original service panel and strut open and close
+PASS auto restores the original painted shell
+PASS pinkauto live speedometer tracks rolling speed
+PASS pinkauto shifts and returns to steering
+PASS pinkauto original service panel and strut open and close
+PASS pinkauto restores the original painted shell
+PASS scooter live speedometer tracks rolling speed
+PASS scooter restores the original painted shell
+PASS bullet live speedometer tracks rolling speed
+PASS bullet restores the original painted shell
+PASS parked driver's bonnet exposes refill and battery service
+PASS a closed panel returns to the original body
+PASS PCM bank has two engine ranges per motor and 21 environmental and control recordings
+PASS every idle and power loop is distinct, audible and unclipped
+PASS Five engines share peak headroom without reversing their distance balance
+PASS One nearby engine keeps its natural level
+PASS Motor smoothing wraps symmetrically across the loop seam
+PASS Out-of-band valve noise filtered before high RPM playback
+PASS traffic gear estimates climb through each vehicle’s own ratios
+PASS nearby voices attenuate and gear changes interrupt engine load
+PASS mute, pause, map, studio and help consistently silence the mixer
+PASS wet footsteps and river, rain and night layers present
+PASS lens clears eaves, fascia and signs in both directions at all four public entrances
+PASS post office camera clears the threshold without jumping between views
+PASS look up at clouds and stars without lowering the camera through the ground
+PASS pedestrian contact stops a running approach, allows sidestepping and retreat
+PASS through services cover all eight settlements
+PASS rural paths stay out of the river and driving lanes
+PASS residents reach actual compound openings and shops
+PASS markets stay populated while schoolchildren head home in the evening
+PASS walking neighbours can be greeted and carry rain gear in every settlement
+PASS all regional bodies return to the pool outside the district
+PASS returning to Kadavu recycles every regional body without duplicates
+PASS most strangers keep walking and none initiate a wave
+PASS no automatic greeting to a turned back
+PASS a familiar neighbour can signal once without the crowd waving together
+PASS Latha lifts and lowers her hand once, then disengages even with the player still 1.2 m away
+PASS immediate return cannot trigger fresh recognition
+PASS waiting out the cooldown and hovering near the greeting radius do not rearm a wave
+PASS leaving the encounter and returning after cooldown allows a new decision
+PASS a requested conversation gets a finite attentive response
+PASS a blocked pedestrian can return along the path without walking through the player
+PASS a customer waiting at the counter does not keep the shopkeeper staring
+PASS 11 sloped and turning cabins shelter driver and passenger from floor to eyes
+PASS showers stay visible beyond vehicle windows and above each roof
+PASS home, shop verandas and public interiors mask the active rain material
+PASS two-wheelers and open canoes remain exposed to rain
+PASS 3 AM shutters cover shops, room and veranda lamps go out, doors block entry
+PASS closing waits for the last visitor to step clear of the doorway
+PASS opening times vary by building, with daylight access and goods restored
+PASS 3:01 AM closes the counters, fields and local walkers including both children
+PASS the jeep, canoe and bus have no sleeping NPCs waiting at 3 AM
+PASS overnight errands point home and transactions wait for opening
+PASS Rajan opens before Meena and the post office
+PASS daytime paths and shop staff return once after dawn
+PASS 3 AM leaves late services and a reserved hail active with no sleeping colliders
+PASS morning drivers rejoin their roads clear of the player
+PASS Chaya adi begins at the counter
+PASS Tea counter close-up and player occlusion
+PASS Three separate tea pulls conserve 150 ml including liquid in flight
+PASS Rajan holds both vessels within 4 mm throughout the pour
+PASS Tea lands on the saucer with foam and camera released
+PASS Ambient customer service keeps the player in control
+PASS Skipping a pull restores hands and hero
+PASS Watching the demonstration is free
+PASS Rajan serves one waiting customer who takes three sips and returns the glass
+PASS Sold-out dosa refuses a number key and skips focus
+PASS Slate wraps past unavailable items and confirms once
+PASS Clicking the tea row only submits once
+PASS Empty shelf dismisses without ordering and restores cursor
+PASS Distinct sip, soft bite and crunchy snack sounds start and end quietly without clipping
+PASS Both chayakada benches and tabletops make physical contact at the seated and serving heights
+PASS Room, entrance, kitchen, snack displays and both serving aisles clear a standing player
+PASS Glass snack jars and hanging fruit are present on both sides of the shop
+PASS Breakfast opening and cutoff
+PASS Rajan walks to the player’s bench, then asks for the order
+PASS Unpaid dosa stays on the slate
+PASS Complimentary chaya is served in front of the seated player
+PASS The customer must take their tea even after six seconds
+PASS Drinking lowers the level in the served glass
+PASS Three sips complete the free tea exactly once
+PASS Rajan returns to the same table for a second order
+PASS Second order arrives, no advance charge
+PASS Two idlis with sambar consumed, one payment
+PASS Stand up with free hands in a clear aisle
+PASS 11 AM switches to rice meals
+PASS 3 PM brings fresh pazhampori
+PASS Watch Rajan starts a real counter order
+PASS Skipping the pour still serves a glass
+PASS Counter drink charged once after drinking
+PASS All eight displays are selectable and cancellation keeps cash and stock
+PASS A biscuit leaves the display and changes the saved count
+PASS Finish at the display without moving to the counter
+PASS Nearby hanging bananas do not block the bicycle
+PASS Closing stops an unfinished order without a charge
+PASS Rajan refills the jars at dawn
+PASS Walk up and trade at Fish & Chicken
+PASS No sale without a chicken
+PASS Fish and live bird in same bag
+PASS Sales pay once, less than buying
+PASS Close time rechecked at payment
+PASS Walk up and trade at Palacharakku Kada
+PASS Spool and readable newspaper
+PASS Walk up and trade at Fruit & Vegetables
+PASS Cookery and hen provisions share the bag
+PASS One meal consumes one set of ingredients
+PASS Walk up and trade at Textiles
+PASS Lungi changes player, repeat wear free
+PASS Walk up and trade at Sandals
+PASS Leather sandals fitted
+PASS Walk up and trade at Watches
+PASS Wristwatch fitted with working hands
+PASS All 20 fixed dials are live { "tea": 1, "tower": 4, "wrist": 27, "wall": 3, "counter": 12 }
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 12:00 AM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 3:15 AM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 6:35 AM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 11:25 AM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 11:59 AM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 12:00 PM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 3:40 PM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 6:12 PM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 11:59 PM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 12:00 AM
+PASS Worn watch, NPCs, bazaar, tower and tea clock match HUD at 12:45 AM
+PASS Walk up and trade at Barber Shop
+PASS Barber changes hairstyle
+PASS Walk up and trade at Palacharakku Kada
+PASS Insufficient cash never adds goods
+PASS Shop fishing rod upgrade
+PASS Spent cash, look and items survive reload
+PASS One time opening balance with legacy cash 0
+PASS One time opening balance with legacy cash 81
+PASS Walk up and trade at Repair Garage
+PASS Garage repairs a damaged scooter in the bay
+PASS Bag provides a mapped fish market
+PASS Track Lakshmi on the map
+PASS Manual unpin releases animal tracking
+PASS Passers-by stop and one starts a conversation
+PASS The listener answers
+PASS Pedestrians resume errands without looping
+PASS Ask a neighbour about their day
+KADAVU TEST FAILURES 0

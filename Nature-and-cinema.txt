@@ -1,0 +1,29 @@
+KADAVU 1984    /    Field notes for Monsoon 20
+
+The two chayakada bills are original miniature illustrations. The flowers, hill ridges, ship, lettering, Sree theatre and screening times were created for Kadavu. They suggest a local re-release and do not reproduce the distributors’ artwork or document a real theatre schedule.
+
+Manjil Virinja Pookkal (1980)
+https://en.wikipedia.org/wiki/Manjil_Virinja_Pookkal
+Padayottam (1982)
+https://www.navodayastudio.com/films
+
+Movement studies
+
+Indian pond heron. Brown at rest, pale wings in flight, stalking and striking in shallow water. The paths connect different paddy plots and are simplified to keep the simulation inexpensive.
+https://www.npcil.nic.in/WriteReadData/CMS/201712250515294735715Birds_of_Kaiga.pdf#page=56
+
+Dragonflies. Perching on a reed, darting and hovering with separate forewing and hindwing movement. The beat rate is stylized for common game frame rates. Fireflies use offset pulses after dusk.
+https://british-dragonflies.org.uk/wp-content/uploads/2019/05/Dragonflies-Presentation.pdf#page=47
+
+Cats. Slow blinking and posture.
+https://www.cats.org.uk/cats-blog/why-do-cats-slow-blink/
+https://www.cats.org.uk/cats-blog/why-do-cats-arch-their-back
+
+Cattle. Grazing, chewing and rest.
+https://extension.psu.edu/from-feed-to-milk-understanding-rumen-function
+https://extension.psu.edu/designing-and-building-dairy-cattle-freestalls
+
+Palm squirrel. Regional mammal reference.
+https://fishingcat.org/wp-content/uploads/2020/10/cheruvat-et-al-2006.pdf#page=121
+
+The models, animations, feeding amounts and crop times are gameplay approximations. The new wildlife uses procedural joints and simple behaviour states. The four new animals roam their home areas. The game does not simulate a complete ecosystem or an agricultural calendar.

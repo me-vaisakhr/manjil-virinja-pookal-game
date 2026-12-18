@@ -1,0 +1,194 @@
+{
+  "taxi": {
+    "vertices": 245965,
+    "triangles": 214452,
+    "parts": 13,
+    "sha256": "87f867f9cd60d630d522cb3e9c9e4b83444975f8f7c0410c6012641e21c3f7b3",
+    "bounds": [
+      4.331,
+      1.822,
+      1.739
+    ],
+    "lowest": -0.49
+  },
+  "saloon": {
+    "vertices": 253023,
+    "triangles": 222236,
+    "parts": 16,
+    "sha256": "74de38ae1620587b13582c16471b57897db8a279d86c0e373b163c2260f2d08c",
+    "bounds": [
+      3.953,
+      1.635,
+      1.584
+    ],
+    "lowest": -0.49
+  },
+  "auto": {
+    "vertices": 128516,
+    "triangles": 111020,
+    "parts": 8,
+    "sha256": "562a2ab84dfe062955beac583828f3786e0a6ce6d31ad7e880f1c2eb44e22d00",
+    "bounds": [
+      2.691,
+      1.333,
+      1.737
+    ],
+    "lowest": -0.49
+  },
+  "lorry": {
+    "vertices": 260454,
+    "triangles": 215796,
+    "parts": 13,
+    "sha256": "f1465288ea1b4f214576e6b65e909e9dee23bc4e4c9440aa35a581b1d59e2466",
+    "bounds": [
+      6.157,
+      2.531,
+      2.854
+    ],
+    "lowest": -0.49
+  },
+  "bus": {
+    "vertices": 284702,
+    "triangles": 258082,
+    "parts": 30,
+    "sha256": "8bacc2957917932b1fb7e556b7a8261fefe8a5f49b9d5312c5baebc2d53d12ce",
+    "bounds": [
+      8.806,
+      2.959,
+      3.106
+    ],
+    "lowest": 0.0
+  },
+  "jeep": {
+    "vertices": 175207,
+    "triangles": 145012,
+    "parts": 9,
+    "sha256": "20379f3ca0e4c46df2fd57556b5b52cee3c412837e21ef730c761e1126df210c",
+    "bounds": [
+      3.579,
+      1.804,
+      1.873
+    ],
+    "lowest": -0.4725
+  },
+  "bike": {
+    "vertices": 82545,
+    "triangles": 62904,
+    "parts": 8,
+    "sha256": "c2adef9ec317b8ec42e9a2b542bec94b0c11921c7fea57df36bffb0236b1582c",
+    "bounds": [
+      1.906,
+      0.728,
+      1.165
+    ],
+    "lowest": 0.0004
+  },
+  "canoe": {
+    "vertices": 229602,
+    "triangles": 151832,
+    "parts": 1,
+    "sha256": "43d1a08a96b8e1bce8ed42bb12cca394eeee40560b7c2e453a0135d417fd24f8",
+    "bounds": [
+      6.188,
+      1.167,
+      1.356
+    ],
+    "lowest": -0.216
+  },
+  "scooter": {
+    "vertices": 108646,
+    "triangles": 111906,
+    "parts": 4,
+    "sha256": "2a1339944297474909b91cd8ab9bcdf35e5774dcd2f86bea1ecd0bcb4bd56408",
+    "bounds": [
+      1.842,
+      0.748,
+      1.242
+    ],
+    "lowest": -0.0015
+  },
+  "bullet": {
+    "vertices": 125119,
+    "triangles": 124302,
+    "parts": 4,
+    "sha256": "16ffb4f4438e6b611675c44e108c626499c49cc53fbcd53962132ace310b2709",
+    "bounds": [
+      2.096,
+      0.796,
+      1.312
+    ],
+    "lowest": -0.0017
+  },
+  "pinkauto": {
+    "vertices": 168150,
+    "triangles": 143290,
+    "parts": 8,
+    "sha256": "fe6be4af22b50f5a999148c7a88f47f74c5d4f5dec89834911be93c4110fb83f",
+    "bounds": [
+      2.662,
+      1.441,
+      1.681
+    ],
+    "lowest": -0.49
+  },
+  "goods": {
+    "vertices": 333002,
+    "triangles": 270278,
+    "parts": 13,
+    "sha256": "2f0031a82e386276dae493fb381f5e2d2e87ef6d3345d847ae8c95852112afd8",
+    "bounds": [
+      6.167,
+      2.531,
+      3.112
+    ],
+    "lowest": -0.49
+  },
+  "matador": {
+    "vertices": 189026,
+    "triangles": 172288,
+    "parts": 18,
+    "sha256": "6372124f3ad1a2567b08ba398b95977b3627d56080576e8472879535338bfadb",
+    "bounds": [
+      4.598,
+      2.171,
+      2.088
+    ],
+    "lowest": -0.49
+  },
+  "classic": {
+    "vertices": 190120,
+    "triangles": 171630,
+    "parts": 13,
+    "sha256": "60f8be60479f88978727cfc73ebf84ddf433f9ab03fa211cc56c7f757d2e9b22",
+    "bounds": [
+      6.152,
+      2.568,
+      2.83
+    ],
+    "lowest": -0.49
+  },
+  "privatebus": {
+    "vertices": 321626,
+    "triangles": 280480,
+    "parts": 30,
+    "sha256": "9265aadf06d437a4282782b00953b538ff46ebcc6b4ad35d7926654cff1e71b3",
+    "bounds": [
+      8.786,
+      2.959,
+      3.25
+    ],
+    "lowest": 0.0
+  },
+  "paddle": {
+    "vertices": 6180,
+    "triangles": 3748,
+    "parts": 1,
+    "sha256": "49b96ca3c9e18bc2b9eb45d28eb2e6048f0ecdb22a2c6c7ec9583a1ad59eb629",
+    "bounds": [
+      0.062,
+      0.226,
+      1.933
+    ],
+    "lowest": -1.91
+  }
+}

@@ -1,0 +1,611 @@
+extends Control
+# North is -Z. The paper's local coordinates are independent of the stretch
+# mode, camera rotation and the size of the window containing the game.
+const EXTENT=Vector2(900.,960.)
+const SEA=Color("388b91")
+const LAND=Color("f2e7c6")
+const FOREST=Color("183c31")
+const BRICK=Color("bd4425")
+const CREAM=Color("fff7df")
+const SPICE=Color("f3b452")
+const SKETCH=Color("766448")
+const HIGHLIGHT=Color("72ddd4")
+const SIDEBAR=364.
+const MAX_ZOOM=32.
+const TAGS={"Kadavu":"Village centre","Kallumala":"Hill Produce","Puthenchantha":"Market Hall","Kayalpuram":"Coir Society","Elamkulam":"Rice Mill","Vettukad":"Estate Office","Kurisumukku":"Parish Stores","Mukkavala":"Town Hall"}
+var g
+var body:Font
+var title:Font
+var sidebar=Rect2()
+var panel_height=0.
+var centre=Vector2.ZERO
+var zoom=1.
+var pin=Vector2.INF
+var pin_name=""
+var dragging=false
+var dragged=false
+var start=Vector2.ZERO
+var original=Vector2.ZERO
+var captured=false
+var relief:Texture2D
+var places=[]
+const Settlements=preload("res://places.gd")
+var transit=false
+var bus_trace=PackedVector2Array()
+const LINE=Color("c3451c")
+var labels=[]
+var active_index=-1
+var hovered=""
+var preset=0
+var route=preload("res://atlas_route.gd").new()
+
+var navigator=preload("res://road_navigation.gd").new()
+
+func _process(dt):
+ if g and g.ready_to_play and not g.test:navigator.tick(self,dt)
+
+func setup(h):
+ g=h.g
+ body=h.body
+ title=h.title
+ mouse_filter=MOUSE_FILTER_IGNORE
+
+func planar(p):
+ return Vector2(p.x,p.z)
+func ratio():
+ return size.y*zoom/(EXTENT.y*2.)
+func paper(v):
+ return size*.5+(v-centre)*ratio()
+func real_point(v):
+ return centre+(v-size*.5)/ratio()
+func confine():
+ var limit=EXTENT*(1.-1./zoom)
+ centre=centre.clamp(-limit,limit)
+func measure(d):
+ return "%.2f km"%(d*.001) if d>=999.5 else "%d m"%roundi(d)
+func district():
+ return Settlements.nearest(g,planar(g.pos)).to_upper()
+
+func heading():
+ return Vector2(-sin(g.yaw),-cos(g.yaw))
+func zoom_at(cursor,by):
+ var before=real_point(cursor)
+ zoom=clampf(zoom*by,1.,MAX_ZOOM)
+ centre+=before-real_point(cursor)
+ preset=0 if zoom<=1. else -1
+ confine()
+ queue_redraw()
+func centre_on(i):
+ preset=i
+ zoom=[1.,13.,18.][i]
+ centre=[Vector2.ZERO,planar(g.pos),Vector2(12.,0.)][i]
+ confine()
+ queue_redraw()
+
+func choose(p,name0):
+ pin=p.clamp(-EXTENT,EXTENT)
+ if name0!=pin_name or not g.stalls.tracking or g.show_map:navigator.priority=navigator.context(g)
+ pin_name=name0
+ navigator.refresh(self,true)
+ queue_redraw()
+func clear_pin():
+ pin=Vector2.INF
+ pin_name=""
+ navigator.priority=""
+ navigator.refresh(self,true)
+ queue_redraw()
+
+func close_chart():
+ get_parent().hide()
+ dragging=false
+ if captured:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ captured=false
+
+func tab(i):
+ return Rect2(sidebar.position+Vector2(21.+i*109.,111.),Vector2(103.,39.))
+func row_height():
+ return (panel_height-428.)/maxi(1,g.districts.size())
+func row(i):
+ return Rect2(sidebar.position+Vector2(19.,208.+i*row_height()),Vector2(SIDEBAR-38.,row_height()-2.))
+func clear_box():
+ return Rect2(sidebar.end-Vector2(114.,202.),Vector2(86.,32.))
+func close_box():
+ return Rect2(sidebar.position+Vector2(SIDEBAR-70.,22.),Vector2(48.,40.))
+func zoom_box(i):
+ return Rect2(size.x-63.,size.y-119.+48.*i,43.,43.)
+
+func handle(h,e):
+ if g.viewer!=null:return false
+ if e is InputEventKey and e.pressed and not e.echo:
+  if e.keycode in [KEY_ESCAPE,KEY_M,KEY_H,KEY_F,KEY_Y,KEY_N]:return false
+  match e.keycode:
+   KEY_B:
+    transit=not transit
+    if transit:centre_on(0)
+    queue_redraw()
+   KEY_TAB,KEY_0:centre_on(0)
+   KEY_SPACE:centre_on(1)
+   KEY_V:centre_on(2)
+   KEY_EQUAL,KEY_PLUS,KEY_KP_ADD:zoom_at(size*.5,1.4)
+   KEY_MINUS,KEY_KP_SUBTRACT:zoom_at(size*.5,1./1.4)
+   KEY_BACKSPACE,KEY_DELETE:clear_pin()
+   KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN:
+    var direction={KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}
+    centre+=direction[e.keycode]*95./ratio()
+    confine()
+    queue_redraw()
+  return true
+ if not get_parent().visible or not e is InputEventMouse:return true
+ var cursor=get_global_transform_with_canvas().affine_inverse()*e.position
+ var over=Rect2(Vector2.ZERO,size).has_point(cursor)
+ var pointer=h.get_global_transform_with_canvas().affine_inverse()*e.position
+ if e is InputEventMouseMotion:
+  if dragging:
+   if start.distance_to(cursor)>4.:dragged=true
+   if dragged:
+    centre=original+(start-cursor)/ratio()
+    preset=0 if zoom==1. else -1
+    confine()
+    queue_redraw()
+  else:
+   var tag=""
+   if over:
+    for hit in places:
+     if hit[0].has_point(cursor):tag=hit[2]
+    for i in 2:
+     if zoom_box(i).has_point(cursor):tag=str(i)
+   if tag!=hovered:
+    hovered=tag
+    queue_redraw()
+  return true
+ if not (e is InputEventMouseButton):return true
+ if not e.pressed:
+  if e.button_index==MOUSE_BUTTON_LEFT and dragging:
+   dragging=false
+   if not dragged and over:
+    for hit in places:
+     if hit[0].has_point(cursor):
+      choose(hit[1],hit[2])
+      return true
+    choose(real_point(cursor),"Map pin")
+  return true
+ if e.button_index==MOUSE_BUTTON_RIGHT:
+  clear_pin()
+ elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+  zoom_at(cursor if over else size*.5,pow(1.32,clampf(e.factor,.2,2.)*(1. if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1.)))
+ elif e.button_index==MOUSE_BUTTON_LEFT:
+  if over:
+   for i in 2:
+    if zoom_box(i).has_point(cursor):
+     zoom_at(size*.5,1.5 if i==0 else 1./1.5)
+     return true
+   start=cursor
+   original=centre
+   dragging=true
+   dragged=false
+  elif close_box().has_point(pointer):
+   g.show_map=false
+   close_chart()
+  elif clear_box().has_point(pointer):
+   clear_pin()
+  else:
+   for i in 3:
+    if tab(i).has_point(pointer):centre_on(i)
+   for i in g.districts.size():
+    if row(i).has_point(pointer):
+     var d=g.districts[i]
+     choose(d[1],d[0])
+     if not Rect2(Vector2.ZERO,size).has_point(paper(pin)):centre_on(0)
+ return true
+
+# Arrow is relative to the current view even when panning inside the cab.
+# It remains separate from jobs, so a sightseeing pin never cancels an errand.
+func guidance(h):
+ if not navigator.visible_hint:return
+ var mid=h.size.x*.5
+ var ahead=navigator.heading.rotated(g.yaw)
+ var centre_arrow=Vector2(mid-112,60)
+ h.box(Rect2(mid-146,27,292,66),h.panel,16)
+ h.draw_circle(centre_arrow,20,Color("264a43"))
+ if navigator.arrived:
+  h.draw_polyline(PackedVector2Array([centre_arrow+Vector2(-9,0),centre_arrow+Vector2(-2,7),centre_arrow+Vector2(10,-7)]),HIGHLIGHT,3.,true)
+ else:arrow(h,centre_arrow,ahead,13.,HIGHLIGHT)
+ var pt=18
+ while pt>12 and h.title.get_string_size(navigator.label,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>207.:pt-=1
+ h.line_text(mid-80,54,navigator.label,pt,h.white,h.title)
+ h.line_text(mid-80,77,navigator.cue,14,HIGHLIGHT)
+
+func arrow(canvas,pt,forward,n,colour):
+ var side=forward.orthogonal()
+ canvas.draw_colored_polygon(PackedVector2Array([pt+forward*n,pt-forward*n*.73+side*n*.72,pt-forward*n*.36,pt-forward*n*.73-side*n*.72]),colour)
+
+func panel(h):
+ var clip=get_parent()
+ var height0=floorf(min(h.size.y-58.,(h.size.x-SIDEBAR-80.)*EXTENT.y/EXTENT.x,920.))
+ var width0=height0*EXTENT.x/EXTENT.y
+ var pad=(h.size-Vector2(width0+SIDEBAR,height0))*.5
+ var map_size=Vector2(width0,height0)
+ panel_height=height0
+ sidebar=Rect2(pad,Vector2(SIDEBAR,height0))
+ if not clip.visible:
+  captured=Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+  clip.show()
+  if preset==1:centre_on(1)
+  navigator.refresh(self,true)
+  queue_redraw()
+ if map_size!=size:
+  clip.position=Vector2(sidebar.end.x,pad.y)
+  clip.size=map_size
+  size=map_size
+  queue_redraw()
+ var mouse=h.get_local_mouse_position()
+ var x=pad.x+29.
+ var y=pad.y
+ var right=pad.x+SIDEBAR-29.
+ var bottom=y+height0
+ h.draw_rect(Rect2(Vector2.ZERO,h.size),Color("081e1bdc"))
+ h.box(Rect2(pad-Vector2(6.,6.),Vector2(width0+SIDEBAR+12.,height0+12.)),h.ink,11)
+ h.draw_rect(sidebar,h.ink)
+ h.line_text(x,y+40.,"KERALA   /   ROAD MAP   /   1984",14,h.gold)
+ h.line_text(x,y+84.,"Route 12" if transit else "Kadavu",38,h.white,h.title)
+ var close=close_box()
+ h.box(close,Color("416359") if close.has_point(mouse) else Color("28463d"),10)
+ for j in [-1,1]:
+  var d0=Vector2(7.,j*7.)
+  h.draw_line(close.get_center()-d0,close.get_center()+d0,h.white,2.,true)
+ for i in 3:
+  var t=tab(i)
+  h.box(t,h.gold if i==preset else Color("416359") if t.has_point(mouse) else Color("28463d"),9)
+  h.line_text(t.get_center().x,t.get_center().y+5.,["Region","Near me","Village"][i],16,h.ink if preset==i else h.white,null,true)
+ h.line_text(x,y+192.,"PLACES",14,h.mint)
+ h.line_text(right-79.,y+192.,"DISTANCE",14,h.mint)
+ var seen=-1
+ for i in g.districts.size():
+  var q=row(i)
+  var item=g.districts[i]
+  var current=item[1]==pin
+  if q.has_point(mouse):seen=i
+  if current or seen==i:h.box(q,Color("2e584e") if current else Color("233f35"),9)
+  var cp=q.get_center().y+6.
+  var fg=HIGHLIGHT if current else h.white
+  if row_height()>=43.:cp-=7.
+  h.line_text(x,cp,"%02d"%(i+1),14,h.gold)
+  h.line_text(x+36.,cp,item[0],18,fg)
+  if row_height()>=43.:h.line_text(x+36.,cp+17.,TAGS.get(item[0],""),13,h.mint)
+  var dist=measure(planar(g.pos).distance_to(item[1]))
+  h.line_text(right-body.get_string_size(dist,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x,cp,dist,16,h.mint)
+ if seen!=active_index:
+  active_index=seen
+  queue_redraw()
+ h.draw_line(Vector2(x,bottom-215.),Vector2(right,bottom-215.),Color("ffffff29"),1.)
+ if pin==Vector2.INF or pin!=navigator.destination:
+  if transit:
+   var line=g.traffic_brain.service12
+   h.line_text(x,bottom-180.,"%d calls    /    %s"%[line.order.size(),measure(line.path.get_baked_length())],17,h.gold)
+   h.line_text(x,bottom-154.,"Next   "+line.label(g) if not g.loan.coach else "Select a stop for directions.",15,h.mint)
+  elif navigator.destination!=Vector2.INF and (g.journal.target.is_empty() or pin!=Vector2.INF):
+   h.line_text(x,bottom-180.,navigator.label+"   ·   "+navigator.cue,15,HIGHLIGHT)
+   h.line_text(x,bottom-154.,"Pin paused for this trip" if pin!=Vector2.INF else "Click a place to change directions.",15,h.mint)
+  elif not g.journal.target.is_empty() and g.journal.info.has("point"):
+   g.journal.fit(h,x,bottom-180.,g.journal.target.who,16,h.white,303)
+   g.journal.fit(h,x,bottom-154.,"Heading to   "+g.journal.info.place,15,h.mint,303)
+  else:
+   h.line_text(x,bottom-180.,"Click a place for directions.",16,h.white)
+   h.line_text(x,bottom-154.,"Zoom in for smaller settlements.",15,h.mint)
+ else:
+  var a=clear_box()
+  h.line_text(x,bottom-179.,pin_name,21,HIGHLIGHT,h.title)
+  var desc=TAGS.get(pin_name,"Pinned point")+"   ·   "+measure(planar(g.pos).distance_to(pin))
+  if not route.route.is_empty():
+   desc="By road   "+measure(route.metres)
+   if route.offroad>=6.:desc+="   +   "+measure(route.offroad)+" off road"
+  h.line_text(x,bottom-153.,desc,15,h.mint)
+  h.box(a,Color("416359") if a.has_point(mouse) else Color("28463d"),8)
+  h.line_text(a.get_center().x,a.get_center().y+5.,"Clear",15,h.white,null,true)
+ for i in 4:
+  var u=Vector2(x+[7.,85.,165.,245.][i],bottom-112.)
+  if i==0:arrow(h,u,Vector2.UP,9.,HIGHLIGHT)
+  elif i==1:h.diamond(u,8,h.gold)
+  else:h.draw_circle(u,5.,Color("ff9365") if i==2 else Color("c9eee3"))
+  h.line_text(u.x+13.,u.y+5.,["You","Goal","Bus","Traffic"][i],14,h.white)
+ h.line_text(x,bottom-64.,("B   Hide bus line" if transit else "B   Route 12")+"      Scroll   Zoom     M   Close",15,h.gold)
+ h.line_text(x,bottom-34.,"Tab   Region     Space   Near me     V   Village",14,h.mint)
+
+# A shaded relief sampled from the same terrain that supports the tyres.
+# At village scale the survey is replaced by individual plots and landmarks.
+func build_relief():
+ const NX=121
+ const NY=129
+ var image=Image.create(NX,NY,false,Image.FORMAT_RGB8)
+ var high=PackedFloat32Array()
+ high.resize(NX*NY)
+ var peak=1.
+ for j in NY:
+  for i in NX:
+   var elevation=g.height_at(i*15.-EXTENT.x,j*15.-EXTENT.y)
+   high[j*NX+i]=elevation
+   peak=maxf(peak,elevation)
+ for j in NY:
+  for i in NX:
+   var k=j*NX+i
+   var relief0=high[k]
+   var directional=high[k]-high[maxi(0,j-1)*NX+maxi(0,i-1)]
+   var stain=smoothstep(.08,.83,relief0/peak)
+   var ground=LAND.lerp(Color("a4be91"),.09+stain*.89)
+   ground=ground.lerp(Color("688e66"),clampf(directional/19.,0.,.33))
+   ground=ground.lerp(CREAM,clampf(-directional/19.,0.,.35))
+   image.set_pixel(i,j,ground)
+ relief=ImageTexture.create_from_image(image)
+
+func ground_lines():
+ if not relief:build_relief()
+ var map_rect=Rect2(paper(-EXTENT),2.*EXTENT*ratio())
+ draw_texture_rect(relief,map_rect,false)
+ if zoom>3.:draw_rect(map_rect,Color(LAND,smoothstep(3.,10.,zoom)*.92))
+ var step=200 if zoom<2. else (100 if zoom<4. else (50 if zoom<9. else 10))
+ var grid=Color("3647311f")
+ for axis in 2:
+  var lo=ceili(real_point(Vector2.ZERO)[axis]/step)
+  var hi=floori(real_point(size)[axis]/step)
+  for i in range(lo,hi+1):
+   var a=Vector2.ZERO
+   a[axis]=i*step
+   a[1-axis]=-EXTENT[1-axis]
+   var b=a
+   b[1-axis]*=-1.
+   draw_line(paper(a),paper(b),grid,1.)
+ if zoom>=5.:
+  for x in [8.8,16.5]:
+   for z in [6.45,17.55]:
+    draw_rect(Rect2(paper(Vector2(x-3.53,z-4.32)),Vector2(7.06,8.64)*ratio()),Color("aabd7e"))
+  for i in g.house_sites.size():
+   var p=planar(g.house_sites[i])
+   var half=g.house_radii[i]
+   draw_rect(Rect2(paper(p-half),2.*half*ratio()),Color("bd8460"))
+   draw_line(paper(p-half*.62),paper(p+half*.62),Color("885a42"),1.5)
+
+func waterways(lo,hi,step):
+ if lo.x>90. or hi.x< -30.:return
+ var strand=PackedVector2Array()
+ var count=ceili((hi.y-lo.y)/step)
+ var left=PackedVector2Array()
+ var right=PackedVector2Array()
+ for i in range(count+1):
+  var z=minf(hi.y,lo.y+step*i)
+  var a=g.bank_at(z,true)
+  var b=g.bank_at(z,false)
+  left.append(paper(Vector2(a,z)))
+  right.append(paper(Vector2(b,z)))
+ strand.append_array(left)
+ var back=right.duplicate()
+ back.reverse()
+ strand.append_array(back)
+ draw_colored_polygon(strand,SEA)
+ draw_polyline(left,Color("265f5b"),1.25,true)
+ draw_polyline(right,Color("265f5b"),1.25,true)
+ if ratio()>=1.4:
+  for bank in [left,right]:
+   var displaced=PackedVector2Array()
+   for v in bank:displaced.append(v+Vector2(2.6 if bank==left else -2.6,0.))
+   draw_polyline(displaced,Color("77bfb6"),1.3,true)
+
+func roads(lo,hi,step):
+ var tracks=[]
+ for i in [0,1,3,4,2]:
+  for axis in 2:
+   var span=PackedVector2Array()
+   var count=ceili((hi[axis]-lo[axis])/step)
+   for j in range(count+1):
+    var t=minf(hi[axis],lo[axis]+step*j)
+    var p=Vector2(t,g.road_z(i,t)) if axis==0 else Vector2(g.road_x(i,t),t)
+    span.append(paper(p))
+   tracks.append([span,i==2])
+ for edge in [true,false]:
+  for lane in tracks:
+   var width=maxf(6.7*ratio(),5. if lane[1] else 3.)
+   var fill=Color("f6c163") if lane[1] else Color("fff7db")
+   draw_polyline(lane[0],SKETCH if edge else fill,width+(2.4 if edge else 0.),true)
+ for i in 5:
+  var z=g.road_z(i,28.75)
+  var l=paper(Vector2(g.bank_at(z,true),z))
+  var r=paper(Vector2(g.bank_at(z,false),z))
+  if (r.x<0 or l.x>size.x or l.y<0 or l.y>size.y):continue
+  if ratio()<1.:
+   var mid=(l+r)*.5
+   l=mid-Vector2(6.,0.)
+   r=mid+Vector2(6.,0.)
+  for side in [-1.,1.]:
+   var d=Vector2(0.,maxf(3.5,3.65*ratio())*side)
+   draw_line(l+d,r+d,FOREST,1.7,true)
+
+func frame_text(p,txt,sz,col=FOREST,font=null):
+ if not font:font=body
+ draw_string(font,p-Vector2(font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x*.5,0.),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,col)
+
+func north():
+ var u=Vector2(size.x-43.,48.)
+ draw_circle(u,29.,Color("fff8e2d3"))
+ draw_arc(u,29.,0.,TAU,48,Color("42594599"),1.1,true)
+ for i in 4:
+  var v=Vector2.UP.rotated(i*PI*.5)
+  var a=v.orthogonal()*4.
+  draw_colored_polygon(PackedVector2Array([u+v*(16. if i%2==0 else 13.),u-a,u+a]),BRICK if i==0 else FOREST)
+ draw_circle(u,3.,CREAM)
+ frame_text(u+Vector2(0.,-15.),"N",13)
+ var stride=200.
+ for candidate in [200.,100.,50.,25.,10.,5.]:
+  if candidate*ratio()<=120.:
+   stride=candidate
+   break
+ var a=Vector2(27.,size.y-24.)
+ var width=stride*ratio()
+ draw_rect(Rect2(a-Vector2(10.,32.),Vector2(width+20.,43.)),Color("fff8e2d9"))
+ draw_line(a,a+Vector2(width,0.),FOREST,2.)
+ for i in 2:
+  var p=a+Vector2(width*i,0.)
+  draw_line(p,p-Vector2(0.,6.),FOREST,2.)
+ frame_text(a+Vector2(width*.5,-10.),"%d m"%int(stride),14)
+ for i in 2:
+  var q=zoom_box(i)
+  draw_rect(q,FOREST if q.has_point(get_local_mouse_position()) else Color("17382ee8"))
+  var x=q.get_center()
+  draw_line(x-Vector2(8,0),x+Vector2(8,0),CREAM,2.)
+  if i==0:draw_line(x-Vector2(0,8),x+Vector2(0,8),CREAM,2.)
+
+# Choose the closest unoccupied label position and reserve the rectangle.
+# Labels live in pixels so the map remains legible at every zoom.
+func free_space(q):
+ if not Rect2(Vector2.ONE*4.,size-Vector2.ONE*8.).encloses(q):return false
+ for hit in labels:
+  if q.intersects(hit):return false
+ return true
+
+func place(p,text,category=0,strong=false):
+ var pt=paper(p)
+ if not Rect2(Vector2.ONE*5.,size-Vector2.ONE*10.).has_point(pt):return
+ var major=category==0
+ var dock=category==2
+ var font=title if major else body
+ var sz=17 if major else 14
+ var half=Vector2(7.+font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x*.5,15. if major else 12.)
+ var tone=FOREST if major else (Color("206c73") if dock else SKETCH)
+ var selected=pin==p
+ var r=5. if major else 3.6
+ draw_circle(pt,r+2.,CREAM)
+ draw_circle(pt,r,BRICK if selected or strong else tone)
+ if major:draw_circle(pt,2.,CREAM)
+ var choice=[Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(1.,-1.),Vector2(-1.,-1.),Vector2(1.,1.),Vector2(-1.,1.)]
+ if dock:choice.push_front(Vector2.LEFT if p.x<28.75+g.reach_offset(p.y) else Vector2.RIGHT)
+ for v in choice:
+  var spot=pt+v*(half+Vector2.ONE*(12. if major else 8.))
+  var rect=Rect2(spot-half,half*2.)
+  if not free_space(rect):continue
+  labels.append(rect.grow(3.))
+  places.append([rect,p,text])
+  var hover=strong or rect.has_point(get_local_mouse_position())
+  var bg=BRICK if selected else (tone if hover else Color("fff8e6e3"))
+  draw_rect(rect,bg)
+  frame_text(spot+Vector2(0.,6. if major else 5.),text,sz,CREAM if selected or hover else tone,font)
+  break
+
+func activity(p,colour,r):
+ var at=paper(planar(p))
+ if not Rect2(Vector2.ZERO,size).has_point(at):return
+ draw_circle(at,r+1.,FOREST)
+ draw_circle(at,r,colour)
+
+# Sample the actual driving line once. Zoom/pan transform the same points
+# as the roads and the clickable kerb markers, including the return lane.
+func bus_line():
+ var curve=g.traffic_brain.service12.path
+ if bus_trace.is_empty():
+  for d in range(0,ceili(curve.get_baked_length()),3):
+   bus_trace.append(planar(curve.sample_baked(float(d))))
+  if bus_trace.is_empty():return
+  bus_trace.append(bus_trace[0])
+ var line=PackedVector2Array()
+ for p in bus_trace:line.append(paper(p))
+ draw_polyline(line,CREAM,6.,true)
+ draw_polyline(line,LINE,3.,true)
+
+func special_places():
+ if not g.journal.target.is_empty() and g.journal.info.has("point"):
+  var npc=g.journal.target
+  var end=planar(g.journal.info.point)
+  var begin=planar(npc.node.global_position)
+  if paper(begin).distance_to(paper(end))>28.:
+   place(begin,npc.who.split(" · ")[0],1,true)
+  place(end,g.journal.info.place,1,true)
+  draw_arc(paper(end),9.,0.,TAU,24,Color("12635a"),2.5,true)
+ if not transit:return
+ var line=g.traffic_brain.service12
+ var primary=line.next_stop(g)
+ var seen={}
+ for i in [primary]+line.order:
+  var tag=line.name_of(i)
+  var stop=planar(line.posts[i])
+  if seen.has(tag) and paper(seen[tag]).distance_to(paper(stop))<52.:continue
+  seen[tag]=stop
+  place(stop,tag,1,true)
+  draw_circle(paper(stop),5.7,LINE)
+  draw_circle(paper(stop),3.,CREAM)
+
+func landmarks():
+ var here=paper(planar(g.pos))
+ var job=paper(planar(g.goal_pos))
+ var pin_pt=Vector2.ZERO if pin==Vector2.INF else paper(pin)
+ var goal_on=g.goal_pos.distance_to(g.pos)>1.8
+ labels=[Rect2(here-Vector2.ONE*17.,Vector2.ONE*34.),Rect2(size.x-80.,10.,75.,75.),Rect2(size.x-70.,size.y-126.,60.,125.),Rect2(13.,size.y-63.,150.,54.)]
+ places=[]
+ if goal_on:labels.append(Rect2(job-Vector2.ONE*10.,Vector2.ONE*20.))
+ if pin!=Vector2.INF:labels.append(Rect2(pin_pt-Vector2(10,25),Vector2(20,28)))
+ special_places()
+ for c in g.traffic:
+  if c.body.visible and not transit:activity(c.body.position,Color("c9eee3"),2.1 if zoom<2. else 3.6)
+ if zoom>=3.:
+  activity(g.jeep.position,Color("70bde2"),5.)
+  for m in g.riding.machines:activity(m.art.position,SPICE,4.)
+  activity(g.bicycle.position,HIGHLIGHT,4.)
+  activity(g.canoe.position,Color("74d0fb"),5.)
+ if g.bus.visible:activity(g.bus.position,Color("ff9365"),5.)
+ for i in g.districts.size():
+  var d=g.districts[i]
+  if transit or (d[0]=="Kadavu" and zoom>=7.):continue
+  place(d[1],d[0],0,i==active_index)
+ if zoom>=1. and not transit:
+  Settlements.build(g)
+  for name0 in Settlements.centres:
+   if not TAGS.has(name0):place(Settlements.centres[name0],name0,1)
+ if zoom>=6.:
+  for key in ["Rajan","Home","School","Market","Post office","Gopi","Leela"]:
+   var name0={"Rajan":"Chayakada","Gopi":"Aal thara","Leela":"Paddy"}.get(key,key)
+   place(planar(g.markers[key]),name0,1)
+  place(planar(g.bazaar.sites.market.point),"West Bazaar",1,true)
+  if zoom>=13.:
+   for pet in g.fauna.herd:place(planar(pet.root.position),pet.title,2)
+   place(planar(g.yard_dog.position),"Dog",2)
+  for tree in g.groves.orchards:
+   place(planar(tree.center),"Mango",2)
+  for key in ["Well","Sluice"]:place(planar(g.new_markers[key]),key,1)
+  place(planar(g.jeep.position),"Jeep",1)
+ if zoom>=3. or g.mode=="boat":
+  for i in g.PORTS.size():
+   var dock=g.PORTS[i]
+   place(planar(g.dock_point(i,false)),dock[2]+(" jetty" if i==0 else ""),2)
+ if goal_on:
+  var points=PackedVector2Array([job+Vector2.UP*11.,job+Vector2.RIGHT*8.,job+Vector2.DOWN*11.,job+Vector2.LEFT*8.])
+  draw_colored_polygon(points,SPICE)
+  points.append(points[0])
+  draw_polyline(points,FOREST,1.8,true)
+ if pin!=Vector2.INF:
+  var q=pin_pt-Vector2(0.,15.)
+  draw_colored_polygon(PackedVector2Array([pin_pt,q+Vector2(8.,2.),q-Vector2(8.,-2.)]),BRICK)
+  draw_circle(q,9.,BRICK)
+  draw_circle(q,4.,CREAM)
+ draw_circle(here,16.5,CREAM)
+ draw_circle(here,14.5,FOREST)
+ arrow(self,here,heading(),11.,HIGHLIGHT)
+
+func _draw():
+ if not g or size.y<=0.:return
+ ground_lines()
+ var lo=real_point(Vector2.ZERO)
+ var hi=real_point(size)
+ var step=clampf(2.7/ratio(),.4,4.)
+ waterways(lo,hi,step)
+ roads(lo,hi,step)
+ if transit:bus_line()
+ suggested_route()
+ landmarks()
+ north()
+
+func suggested_route():
+ if route.route.is_empty():return
+ var path=PackedVector2Array()
+ for p in route.route:path.append(paper(p))
+ draw_polyline(path,Color("fff7e8"),6.4,true)
+ draw_polyline(path,BRICK,3.8,true)
+ for pair in [[paper(planar(g.pos)),path[0]],[path[-1],paper(navigator.destination)]]:
+  if pair[0].distance_to(pair[1])>6.:
+   draw_dashed_line(pair[0],pair[1],BRICK,2.6,5.)

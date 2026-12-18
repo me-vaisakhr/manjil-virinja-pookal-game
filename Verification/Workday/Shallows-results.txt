@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+jeep   reverse true   recover x 23.64 to 20.17
+scooter   reverse true   recover x 22.98 to 20.26
+bullet   reverse true   recover x 23.27 to 20.26
+taxi   reverse true   recover x 22.63 to 19.18
+saloon   reverse true   recover x 22.53 to 19.16
+auto   reverse true   recover x 22.91 to 20.09
+pinkauto   reverse true   recover x 22.91 to 20.03
+matador   reverse true   recover x 22.91 to 19.13
+bus   reverse true   recover x 21.73 to 18.23
+privatebus   reverse true   recover x 21.60 to 18.23
+lorry   reverse true   recover x 22.53 to 18.23
+goods   reverse true   recover x 22.56 to 18.26
+classic   reverse true   recover x 22.45 to 18.25
+WADING FLEET   78 checks, 0 failures

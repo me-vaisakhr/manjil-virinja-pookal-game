@@ -1,0 +1,439 @@
+KADAVU   /   MONSOON 16     •     THE COMPLETE FLEET
+The village is set in 1984. All 15 designs combine practical game dimensions with model-specific details. A photograph of a restoration does not establish how an individual vehicle looked in 1984. These references are for private comparison. No source photographs are embedded in the game or the GLB assets.
+The original paint schemes use Monsoon 11 assets. The other colours are creative interpretations for gameplay. Custom colours are chosen by the player.
+
+Hindustan Ambassador Mark 4
+Follow the bonnet ridge down to the shallower, arched grille. Check the side view for the wheel liners, then the rear for the boot hinges, lettering and plate light.
+The yellow roof and taxi sign are local choices. The reference set mixes an attributed brochure with later restorations.
+Mark IV print, attributed 1986 · front — https://uk.pinterest.com/pin/hindustan-ambassador-mark-iv-1986--642114859409531472/
+Spinny · grille and indicators — https://www.spinny.com/blog/a-tribute-to-the-iconic-ambassador/
+1982 restoration · tail and shoulder — https://www.team-bhp.com/forum/modifications-accessories/56230-restoration-1982-ambassador.html
+Later Kolkata taxi · roof only — https://silverkris.singaporeair.com/inspiration/nature-adventure/sightseeing/kolkata-cabs/
+Later Kolkata taxi · rear profile — https://www.thestatesman.com/bengal/kolkatas-yellow-taxicabs-stare-at-extinction-1503371160.html
+
+Premier Padmini
+The fine grille has its own badge and borders. The sun visors sit inside the roof, and the front and rear arches now have continuous inner surfaces.
+The body borrows from the Deluxe-BE. Mint paint, trim and upholstery are interpretations.
+Deluxe-BE print · grille — https://thewire.in/culture/mumbai-taxi-fiat-padmini-bombay-kaali-peeli-taxi
+Purana Mandir, 1984 · front — https://www.imcdb.org/v001425433.html
+MotorBeam · high side view — https://www.motorbeam.com/premier-padmini-ownership-review-by-johnson/
+MotorBeam · rear quarter — https://www.motorbeam.com/premier-padmini-ownership-review-by-johnson/amp/
+CarHP · boot and lamps — https://carhp.in/cars/premier/padmini
+CarToq · later high view — https://www.cartoq.com/car-news/vehicle-renewal-fees-double-for-cars-over-20-years-old-across-india/
+
+Bajaj Type 24
+Look above the front wheel for the low lamp, vented apron and indicators. Compare the upper glass, front fork, rolled canopy edge and passenger step with the museum vehicle.
+The museum’s 1982 vehicle supplies the main silhouette. Mirrors and handrails are adjusted for the game.
+Elevated corner and seat. Science Museum Group 1982 vehicle, later photograph. © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0 — https://collection.sciencemuseumgroup.org.uk/objects/co24588
+Front, wiper and lamp. Science Museum Group 1982 vehicle, later photograph. © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0 — https://collection.sciencemuseumgroup.org.uk/objects/co24588/bajaj-autoriksha-model-type-24
+Left flank and mudguard. Science Museum Group 1982 vehicle, later photograph. © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0 — https://collection.sciencemuseumgroup.org.uk/objects/co24588/bajaj-autoriksha-model-type-24
+Later 1987 Bajaj in Kottayam. Side elevation and fender flare. Manorama, 23 June 2022. This specific vehicle postdates the 1984 village. — https://www.manoramaonline.com/automobile/features/2022/06/23/1987-model-bajaj-auto-in-kottayam.html
+
+Kerala Roadways
+The bonnet narrows towards the wire grille. The lamp reflectors sit on raised stalks. Check the door badge and lettering and the space between the twin rear tyres and load bed.
+The cab follows the supplied front photograph. The blue timber bed, ropes and canvas are reconstructed.
+Supplied photo · KRS front view
+Manorama, 2023 · preserved 1210D front — https://www.manoramaonline.com/automobile/features/2023/04/08/fiftytwo-year-old-tata-1210-lorry-using-in-cinemas.html
+Undated Indian truck · rope lacing, Pinterest — https://www.pinterest.com/pin/634092822511084513/
+
+KSRTC ordinary bus
+The paired vents above the grille, headlamp surrounds, destination boards, upper wiper and low steel panels follow the service photos. Look for the stepped arches and rear artwork.
+Later KSRTC photos guide the livery. The period film shows an example of the body style. The single kerbside entrance behind the rear wheels follows the requested arrangement. I could not establish the hinge style on this exact service. The outward hinge, fleet number, route and lighthouse illustration are game choices.
+Deshabhimani · later Kerala bus profile — https://english.deshabhimani.com/deshabhimani-english-/kerala-news/ksrtc-kattakkada-moozhiyar-fast-passenger-60-years-felicitation-87882
+Aanavandi archive · front and luggage rack — https://www.aanavandi.com/blog/ksrtc-oldies-a-tribute-to-aanavandi/
+Native Planet, 2014 · Palakkad bus rear — https://www.nativeplanet.com/travel-guide/pristine-palakkad-places-visit-000577-pg1.html
+Auroville Archives 133924 · another bus roof — https://web.auroville-archives.org/ark/64641/133924?configure%5BhitsPerPage%5D=100&hierarchicalMenu%5Bcategories.lvl0%5D=Matrimandir&page=1
+Ashok Leyland Comet in Panchavadi Palam, 1984 · IMCDb — https://www.imcdb.org/v001616948.html
+
+Mahindra CJ-3B
+Seven pressed slots sit between guarded lamps. Look for the bumper shackles, folded wing edges, five-lug rims, locking hubs and tailgate fittings.
+Related Willys examples help fill gaps in the Mahindra photos. Blue paint, the half doors and the arrangement of the spare and can are specific to the game.
+Willys CJ-3B. Elevated three-quarter view of hood hinges, raised roof bows and canvas. MotorTrend. — https://www.motortrend.com/features/1403-1953-cj-3b-universal-jeep-encyclopedia
+Related Willys CJ-3B. Frontal wing curvature, lamp spacing. Team-BHP. — https://www.team-bhp.com/forum/4x4-vehicles/62899-1964-willys-cj3b-2.html
+Willys CJ-3B frontal and rear elevations. The Jeep Database. Related factory layout, not the exact Mahindra. — https://www.jeepdatabase.com/cj3b
+Willys CJ-3B side profile with canvas. The Jeep Database. Related factory layout, not the exact Mahindra. — https://www.jeepdatabase.com/cj3b
+Mahindra CJ-3B with raised bonnet. Later restoration photo, Harjeev, Team-BHP. — https://www.team-bhp.com/forum/4x4-vehicles/51202-harjeevs-mahindra-cj3b-6.html
+Related Willys CJ-3B dashboard, later restoration. Team-BHP. — https://www.team-bhp.com/forum/4x4-vehicles/65353-restoring-willys-cj3b-4.html
+Related Willys CJ-3B. Straight rear view of restored open vehicle. Team-BHP. The game keeps a rear spare and fuel can. — https://www.team-bhp.com/forum/post-war/101122-willys-cj3b-1958-rust-riches-3.html
+
+Atlas roadster
+The open chain runs between a large chainring and a rear sprocket under a half guard. Look closely at the rod brakes, leather saddle springs, steel rack and gold lines.
+The museum bicycle guides the frame. The stand stays folded and the links do not travel around the sprockets.
+1982 Atlas • Science Museum Group 1982-1363 • © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0 — https://collection.sciencemuseumgroup.org.uk/objects/co25653/atlas-gents-roadster-bicycle-bicycles
+Chain side • Chinawal, 2016 • abhiriksh / CC BY-SA 3.0, reduced — https://commons.wikimedia.org/wiki/File%3AOld_Atlas_Bicycle_4.jpg
+Saddle & headset • 1980s Indian Raleigh RMI • The Online Bicycle Museum — https://onlinebicyclemuseum.co.uk/1980s-raleigh-rmi-roadmaster-gents-roadster/
+
+Vallam
+The ends scoop upwards. Bevelled rails follow the hull, and coir seams cross the planking inside. The overhead view shows the thwarts, rope coil and basket.
+This is a working backwater boat inspired by boats of different sizes. The hull stations, seat spacing and cargo fit the crossing route.
+Finished vanji • Ernakulam • NID Bengaluru / D’Source, later study — https://www.dsource.in/resource/vanji-making-ernakulam-kerala/making-process
+Overhead • Clam collection, Kasaragod • Kerala Tourism, later photo — https://www.keralatourism.org/kasaragod/investment/industry/photo/clam-collection
+Plank seams • NID Bengaluru / D’Source, later study — https://www.dsource.in/resource/vanji-making-ernakulam-kerala/making-process
+End view • Vembanad, 2015 • Scroll.in — https://scroll.in/article/751302/vembanad-lake-is-showing-us-the-future-of-conservation-in-india
+
+Bajaj Chetak
+The exposed front spring moved to the side seen in the restoration photos. The pressed shield, horn grille, glove box and engine cowls now leave space for the wheel.
+The game uses a split saddle and a rear spare. The references include a predecessor and restored scooters with different accessories.
+Scootnet 2 · Listed as a 1980 Chetak — https://www.scootnet2.net/_b9ff8795265cd5e9e7b18e5c77278e6e
+Eimor Customs · Engine cowl — https://www.eimorcustoms.com/restoration-gallery-i
+Motorencyclopedie · Classic saddle and spare — https://motorencyclopedie.nl/motorencyclopedie/bajaj-chetak150classic/chetak150classic.htm
+Team-BHP · Earlier Bajaj 150 front suspension — https://www.team-bhp.com/forum/post-war/103972-restoration-untold-story-our-prized-possession-1974-bajaj-150-a-11.html
+
+Enfield Bullet 350
+The tank and saddle follow a lower, longer line. The chrome mudguards, separate gearbox, oil lines, exhaust bend and painted side covers are easiest to see in profile.
+The model combines the 1972 Madras machine with details from a later Kerala bike. The wheelbase and local accessories are estimates.
+1972 Madras 350 · Kokkarani, 2015 · CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:Enfield_India_350cc_Madras.jpg
+Kerala · Theexperthand, 2007 · CC BY-SA 2.5 — https://commons.wikimedia.org/wiki/File:Royal_Enfield_Bullet_STD_350.JPG
+
+Pink-and-black auto
+Look for the projecting front mudguard, enclosed fork, pale mirror backs and paper notice inside the windscreen. A maroon safety gate and rolled side curtain frame the passenger entrance.
+The reference shows one corner. The rear vents, roof, registration and interior layout are inferred. The exact year and make are unknown.
+Supplied photo · MotoGeek · Front quarter
+
+Malabar rice carrier
+Ropes follow the surface of the 48 sacks. The scalloped visor and yellow bonnet sit ahead of a red cab, timber rails and rebuilt rear wheel wells.
+The sign and operator are fictional. The supplied three-quarter view guides the colours, open cargo and painted trim.
+Supplied photo · Loaded goods lorry
+Different lorry · side boards, Pinterest — https://www.pinterest.com/pin/colorful-indian-lorry--59813501270831255/
+Undated lorry · bonnet detail, Pinterest — https://de.pinterest.com/pin/pin-von-rohit-biram-mal-mehra-auf-indian-old-truck--700309810798291967/
+
+Bajaj Tempo Matador
+A broad curved windscreen sits above the badges, shallow grille and lower vents. The side windows have deeper steel surrounds. Compare the gutters, step, hinges and twin rear doors.
+The yellow reference sets the front. Other Matadors inform the side glass. The short body, registration and seating are game choices. The exact year of this F307 trim is uncertain.
+Supplied photo · Team-BHP · F307 front
+Force Motors · Side glass and pillars on a related van — https://x.com/ForceMotorsFML/status/1078629640028049408
+ThePrint · Profile of a modified Matador — https://theprint.in/feature/brandma/bajaj-tempo-matador-the-camper-van-with-a-cult-following/280216/
+ThePrint · Forward door and window details — https://theprint.in/feature/brandma/bajaj-tempo-matador-the-camper-van-with-a-cult-following/280216/
+
+Malabar canvas lorry
+The older amber and green cab returns with separate reflector bowls, a fine radiator mesh and a two-line enamel registration. The rear chassis clears the inner tyres.
+The high sign follows the 1984 film reference. The round grille badge and separate lamps draw on a preserved truck. The canvas load and operator are invented.
+Manorama, 2023 · preserved 1210D front — https://www.manoramaonline.com/automobile/features/2023/04/08/fiftytwo-year-old-tata-1210-lorry-using-in-cinemas.html
+Tata 1210 in Panchavadi Palam, 1984 · IMCDb — https://www.imcdb.org/v001616950.html
+Undated lorry · bonnet detail, Pinterest — https://de.pinterest.com/pin/pin-von-rohit-biram-mal-mehra-auf-indian-old-truck--700309810798291967/
+Deewaar, 1975 · earlier 1210, IMCDb — https://www.imcdb.org/v001303397.html
+
+Kadavu Motors Comet
+The maroon bus keeps its roof board and strapped luggage. The cream grille has seven narrow slats, the split screen is wider and red-painted rims sit inside the swept arches.
+The Comet seen in a 1984 film is the main body reference. Other buses supply the ladder and roof hardware. Kadavu Motors is fictional.
+Ashok Leyland Comet in Panchavadi Palam, 1984 · IMCDb — https://www.imcdb.org/v001616948.html
+Auroville Archives 133924 · another bus roof — https://web.auroville-archives.org/ark/64641/133924?configure%5BhitsPerPage%5D=100&hierarchicalMenu%5Bcategories.lvl0%5D=Matrimandir&page=1
+Native Planet, 2014 · Palakkad bus rear — https://www.nativeplanet.com/travel-guide/pristine-palakkad-places-visit-000577-pg1.html
+Sant Bani Ashram · 1977–78 roof loading — https://www.santbaniashram-photoarchives.org/AJAIB/77RB-1977-78-Groups
+
+Earlier reference records
+The Monsoon 11 descriptions above take precedence. Earlier notes record the development history, including changes to the livery, contact points, old trims and models that were subsequently revised.
+KADAVU   /   Monsoon 10    •    Roads of Kadavu
+
+The game is set in 1984. The models are original interpretations. The photos supplied in the conversation do not establish a build date for any particular vehicle. The offline companion gallery shows photographs and studio views of the game geometry. Its lighting and camera differ from the village.
+
+Route 12    /    Kerala State Road Transport Corporation
+The two large front panes, corner lights, round headlights, service bands, oil-darkened rims and barred side windows draw on Kerala bus photographs. The basic proportions and screen layout also draw on period footage. The route, Kottayam sign, registration, T 712 fleet number, 8.7 m length, roof rack, shorter seating layout and swinging rear door are game choices. This is a composite. No matching dated 1980 factory drawing or overhead photograph was found.
+
+Ashok Leyland Comet photographed on screen in Panchavadi Palam, 1984. This particular vehicle is a reference for period shape, not evidence of KSRTC ownership.
+https://www.imcdb.org/v001616948.html
+Later photograph used for the ordinary bus livery and side rails, Deshabhimani. Date of original photograph uncertain.
+https://english.deshabhimani.com/deshabhimani-english-/kerala-news/ksrtc-kattakkada-moozhiyar-fast-passenger-60-years-felicitation-87882
+Aanavandi archive, Sidhiq Keloth, later depot views for enamel colours, signage, divided front and mirrors.
+https://www.aanavandi.com/blog/ksrtc-oldies-a-tribute-to-aanavandi/
+Onmanorama, T-682 commissioned in 1973. Context for the older T-series, not an exact match for this coach.
+https://www.onmanorama.com/news/business/2023/02/15/features-oldest-ksrtc-bus-kerala-history.html
+Kerala State Planning Board. Economic Review 1980, Road Transport.
+https://spb.kerala.gov.in/sites/default/files/inline-files/1980.pdf#page=104
+
+Tata 1210    /    Kerala Roadways and Malabar
+The two lorry photographs provided for this revision supplied the new cab profiles, paint, radiator mesh, wing lamps, roof shapes and signboards. The front-on Kerala Roadways picture shows KLD 7143. Its rear and tarpaulin are inferred. The second reference supplied the high painted visor, red body and high stack of rope-secured sacks. Malabar is a game name. The two cabs share a driver rig and running gear.
+
+Pink-and-black auto
+The supplied image with the MotoGeek watermark supplied the tall nose, single round headlamp, flat pane, maroon panels, red wheels, gate, black lower body and rolled roof curtain. The original yellow Bajaj remains. The two variants use one boarding profile and an open passage at the rear. The trim, date and maker of the second auto are unconfirmed.
+
+Matador
+The yellow Team-BHP photo supplied in the conversation sets the front glass, badging and grille arrangement. The game uses Kerala plates. Passenger seat layout, hinged entry, side panels, mirrors, roof and tail are interpretations. The maker's timeline dates diesel Matador production to 1972. It does not date the F307 fascia in the supplied picture to 1984. This version represents an F307-style van in the fictional village.
+https://www.forcemotors.com/about-force/legacy/
+https://www.team-bhp.com/forum/commercial-vehicles/41723-bajaj-tempo-matador-f305-f307-r307-vans.html
+
+Bajaj Chetak 150   /   early 1980s interpretation
+
+The Chetak in the game takes its blue finish, brake drums, round headlamp, bar indicators and leg shield profile from restored scooters. The split seat, step-through waist, rear spare and side covers also draw on a Bajaj 150 predecessor and a Chetak Classic. The 1.234 m wheelbase and rider contact positions are game estimates. The clamps, mirror pair, plates and carrier are an interpretation of a local owner's accessories.
+
+1980 Chetak listing, later photograph. Blue bodywork, orange stalk indicators, glove box, left cowl and pressed floor.
+https://www.scootnet2.net/_b9ff8795265cd5e9e7b18e5c77278e6e
+
+Eimor Customs restoration gallery. Right engine cover, louvres, kick-start lever, wheel and step-through profile.
+https://www.eimorcustoms.com/restoration-gallery-i
+
+Chetak 150 Classic. Twin saddle and spare mount.
+https://motorencyclopedie.nl/motorencyclopedie/bajaj-chetak150classic/chetak150classic.htm
+
+1974 Bajaj 150, Team-BHP restoration. Seat springs, uncluttered shield, pressed waist and front suspension ancestry.
+https://www.team-bhp.com/forum/post-war/103972-restoration-untold-story-our-prized-possession-1974-bajaj-150-a-11.html
+
+Enfield India 350   /   Standard Bullet
+
+The game depicts a black, drum-brake 350 that a rider might have kept on the roads around Kadavu in 1984. The tank carries an Enfield badge. Accessory choices, KLE 3427, the bench profile and the span of the carrier are an interpretation. The 1984 Superstar was a different specification. The engine covers, levers and gauges are modelled geometry. The gear change is on the right and the long silencer runs under it.
+
+Photographic studies, in order of relevance
+
+Madras 350. Kokkarani, 7 July 2015. The owner identifies a 1972 Enfield India 350. Right profile, tank badge, foot controls, pillion rise, silencer, exposed oil line and cast rocker boxes. The exhibit has polished fenders and different tank paint. CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+https://commons.wikimedia.org/wiki/File:Enfield_India_350cc_Madras.jpg
+https://upload.wikimedia.org/wikipedia/commons/e/ed/Enfield_India_350cc_Madras.jpg
+
+A Standard 350 at a home in Kerala. Theexperthand, 2007. Left side of the primary drive case, telescopic fork, steel rims, triangular side cover and a local example of a wire sari guard. This later bike has a distinct seat, fenders and tank lettering. Its accessories are individual fitments. CC BY-SA 2.5, https://creativecommons.org/licenses/by-sa/2.5/
+https://commons.wikimedia.org/wiki/File:Royal_Enfield_Bullet_STD_350.JPG
+https://upload.wikimedia.org/wikipedia/commons/b/bb/Royal_Enfield_Bullet_STD_350.JPG
+
+Period description of the Indian-built 350, including the external rocker oil lines, neutral finder, long-stroke single, dual saddle and cast speedometer nacelle.
+https://magazine.cycleworld.com/article/1977/11/1/enfield-india-350
+
+Royal Enfield contrasts the standard 350 with the 1984 Superstar.
+https://www.royalenfield.com/in/en/125-years-of-pure-motorcycling/125-years/the-royal-enfield-bullet-superstar-eight-years-one/
+
+The later manufacturer's black 350 profile supplied a comparison for the 1,370 mm wheelbase and 19-inch rims. The game geometry uses that wheelbase as an estimate. The model does not reproduce the later powertrain or front brake.
+https://www.royalenfield.com/content/dam/re-platform-images/new/bullet350/specs/Bullet-350-Black.pdf
+
+
+Earlier model studies    /    Historical design notes
+The following material records previous builds. Where a design has since changed, the Monsoon 10 notes above take precedence.
+
+KADAVU   /   Vehicle references and reconstruction notes
+
+The setting is a fictional Kerala village in 1984. A film year dates the appearance, not the manufacture of a vehicle. The game meshes are original interpretations. No brochure images, photographs or film frames are included in the game itself. The Monsoon 9 sheet compares actual poses and parts from both builds. The links below document the external vehicle references. The game uses its own lighting and materials. The sheet uses studio lighting on geometry extracted from the running game scene, with simplified material rendering. In the game the driver of the parked jeep is the player.
+
+01   Hindustan Ambassador Mark 4
+FIA recognition form 5840, 1980. Wheelbase 2,464 mm. Length including bumpers 4,314 mm. See the front and rear photographs on page 1. The Mark 4 brochure supplied the arched grille, upright lamps and raised wings. Wheel arches, the domed roof and door outlines were checked against the sales folder. The taxi colours, roof light and registration are game choices.
+https://historicdb.fia.com/sites/default/files/car_attachment/1600878001/homologation_form_5840_group_a.pdf
+1982 Mark 4 diesel brochure and 1984 Mark 4 listing, AutoArkiv
+https://www.autoarkiv.dk/CAR%20BROCHURES/BROCHURES/ASIA/INDIA/HINDUSTAN/AMBASSADOR/index.html
+
+02   Premier Padmini
+Aamne Samne (1982), frame catalogued by IMCDb. A 1976 car, used to check the front lamps, grille and wing line.
+https://www.imcdb.org/v001624527.html
+FIA form A-5283 dated December 1985. Used for the 2,340 mm wheelbase and the front and rear overhangs. This dimensional check postdates the game's setting. The blue-green paint is an artistic choice.
+https://historicdb.fia.com/sites/default/files/car_attachment/1601061001/homologation_form_number_5283_group_a.pdf
+
+03   Bajaj Type 24
+Science Museum Group object 1982-1362, made in 1982. The reference is a collection photograph of this example. Its listed overall dimensions are estimates. The game uses a slightly adjusted body with protruding mirrors, handrails and step.
+https://collection.sciencemuseumgroup.org.uk/objects/co24588/bajaj-autoriksha-model-type-24
+Reference photograph © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0. Resized for the comparison.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+04   Tata 1210
+Panchavadi Palam (Kerala, 1984), frame catalogued by IMCDb. The projecting bonnet, separate wings, high name board and split windscreen follow this frame. The canvas, paint and name board vary between trucks. The lettering, lashing pattern, load and livery are specific to Kadavu.
+https://www.imcdb.org/v001616950.html
+Supplementary view of a preserved older lorry, Malayala Manorama (2023). Used to check the front wing and grille details.
+https://www.manoramaonline.com/automobile/features/2023/04/08/fiftytwo-year-old-tata-1210-lorry-using-in-cinemas.html
+
+05   Ashok Leyland Comet
+Panchavadi Palam (Kerala, 1984), frame catalogued by IMCDb. Cream grille bars, divided front glass, rounded crown and maroon panels. The route, Malayalam name board, body length, sliding door, ladder and seating are adapted for the village.
+https://www.imcdb.org/v001616948.html
+
+06   Mahindra CJ-3B
+Akalmand (1984), frame catalogued by IMCDb. Older CJ on screen in 1984. Blue body, high bonnet, seven slots, flat wings. The game uses an 80-inch wheelbase on both the mesh and the suspension. A canvas hood, fitted half doors and serviceable engine are game adaptations. The engine and gears are simulations.
+https://www.imcdb.org/v001302020.html
+Universal CJ-3B dimensions, including the original 80-inch wheelbase. This is a model specification, not a dated Kerala photograph.
+https://cj3b.info/Specs.html
+
+07   Roadster
+The 1982 Atlas preserved by the Science Museum Group is the primary reference for this revision. Inventory 1982-1363. The photograph dates from later.
+https://collection.sciencemuseumgroup.org.uk/objects/co25653/atlas-gents-roadster-bicycle-bicycles
+Atlas advertising sign attributed to 1982 by a seller, listing 304640210554. The date is not independently authenticated. The game borrows the frame, enclosed chain guard, rear carrier and high bars as visual cues. No exact factory specification is claimed.
+https://www.ebay.com/itm/304640210554
+
+08   Vallam
+O. Gulbrandsen, Fishing Craft Development in Kerala, BOBP/WP/25, June 1984, Fig. 3. The upward sweep of the traditional coastal hull informed this smaller playable backwater canoe. Its width, paddle, seats and rope fittings fit Kadavu's paddling rig.
+https://www.fao.org/4/ad965e/ad965e00.pdf#page=10
+https://www.fao.org/4/ad965e/ad965e00.htm
+
+The identification of screen vehicles is from the linked IMCDb entries. Film frames and advertising images belong to their respective rights holders. They are reference illustrations, separate from the playable files.
+
+
+Supplementary detail studies for Monsoon 6
+
+These references help read occluded details of period vehicle types. They do not establish original 1984 colours, fittings or equipment. The primary photos and publication dates appear above.
+
+Ambassador Mark 4 sales folder, scan attributed to the 1980s. Side contour, rear door and C-pillar.
+https://in.pinterest.com/pin/548242954657148292/
+
+Ambassador Mark IV, later owner photograph. Shape of the wing and boot.
+https://www.theautomotiveindia.com/threads/hindustan-ambassador-mark-iv-my-metal-toy.13087/
+
+Premier Padmini side view, later owner photograph. Beltline and window outline.
+https://www.team-bhp.com/forum/long-term-ownership-reviews/218371-decade-owning-pre-worshipped-premier-padmini-3.html
+
+Premier Padmini rear view, later MotorBeam photograph. Tail lamps and bumper.
+https://www.motorbeam.com/premier-padmini-ownership-review-by-johnson/amp/
+
+CJ-3B profile, later restoration. Body and hood proportions.
+https://www.team-bhp.com/forum/4x4-vehicles/66322-rebirth-cj3b-unstoppable-legend-jeepcaptain.html
+
+CJ-3B rear three-quarter view, later restoration. Canvas openings and spare tyre.
+https://www.team-bhp.com/forum/4x4-vehicles/102303-cj3b-dream-come-true-thanks-fazal.html
+
+Undated bus photograph. Supplementary front window and roof check only.
+https://www.pinterest.com/pin/the-classic-commercial-vehicles-a-thread--427771664599599254/
+
+The game includes invented number plates and operators. The gauges and trim are illustrative, and the dashboard layouts and occupants are interpretations. The CJ has simplified driving controls. The canoe has a fish basket and lashing added for village use. Driver behaviour, boarding and seating are scripted. The comparison renders come from exported scene geometry including characters and moving pieces. Studio lighting, reflections and shadows differ from real-time gameplay.
+
+
+MONSOON 7   /   Additional reference views
+
+Most views of the cars and commercial vehicles from directly above are inferred. Details on a later model or a related body help establish shapes and construction. They cannot establish the precise 1984 specification of a local vehicle.
+
+The following are credits for the scaled study images in the separate comparison gallery. Photographs of the Bajaj and Atlas © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0. https://creativecommons.org/licenses/by-nc-sa/4.0/
+The Chinawal bicycle by abhiriksh is CC BY-SA 3.0. https://creativecommons.org/licenses/by-sa/3.0/
+
+Ambassador
+
+Mark IV print, attributed 1986 · front
+https://uk.pinterest.com/pin/hindustan-ambassador-mark-iv-1986--642114859409531472/
+
+Spinny · grille and indicators
+https://www.spinny.com/blog/a-tribute-to-the-iconic-ambassador/
+
+1982 restoration · tail and shoulder
+https://www.team-bhp.com/forum/modifications-accessories/56230-restoration-1982-ambassador.html
+
+Later Kolkata taxi · roof only
+https://silverkris.singaporeair.com/inspiration/nature-adventure/sightseeing/kolkata-cabs/
+
+Later Kolkata taxi · rear profile
+https://www.thestatesman.com/bengal/kolkatas-yellow-taxicabs-stare-at-extinction-1503371160.html
+
+
+Padmini
+
+Purana Mandir, 1984 · front
+https://www.imcdb.org/v001425433.html
+
+Deluxe-BE print · grille
+https://thewire.in/culture/mumbai-taxi-fiat-padmini-bombay-kaali-peeli-taxi
+
+MotorBeam · high side view
+https://www.motorbeam.com/premier-padmini-ownership-review-by-johnson/
+
+MotorBeam · rear quarter
+https://www.motorbeam.com/premier-padmini-ownership-review-by-johnson/amp/
+
+CarHP · boot and lamps
+https://carhp.in/cars/premier/padmini
+
+CarToq · later high view
+https://www.cartoq.com/car-news/vehicle-renewal-fees-double-for-cars-over-20-years-old-across-india/
+
+
+Bajaj
+
+Bajaj Type 24. Front, wiper and lamp. Science Museum Group 1982 vehicle, later photograph. © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0
+https://collection.sciencemuseumgroup.org.uk/objects/co24588/bajaj-autoriksha-model-type-24
+
+Bajaj Type 24. Elevated corner and seat. Science Museum Group 1982 vehicle, later photograph. © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0
+https://collection.sciencemuseumgroup.org.uk/objects/co24588
+
+Bajaj Type 24. Left flank and mudguard. Science Museum Group 1982 vehicle, later photograph. © The Board of Trustees of the Science Museum, CC BY-NC-SA 4.0
+https://collection.sciencemuseumgroup.org.uk/objects/co24588/bajaj-autoriksha-model-type-24
+
+Later 1987 Bajaj in Kottayam. Side elevation and fender flare. Manorama, 23 June 2022. This specific vehicle postdates the 1984 village.
+https://www.manoramaonline.com/automobile/features/2022/06/23/1987-model-bajaj-auto-in-kottayam.html
+
+
+Tata
+
+Manorama, 2023 · preserved 1210D front
+https://www.manoramaonline.com/automobile/features/2023/04/08/fiftytwo-year-old-tata-1210-lorry-using-in-cinemas.html
+
+Undated lorry · bonnet detail, Pinterest
+https://de.pinterest.com/pin/pin-von-rohit-biram-mal-mehra-auf-indian-old-truck--700309810798291967/
+
+Undated Indian truck · rope lacing, Pinterest
+https://www.pinterest.com/pin/634092822511084513/
+
+Different lorry · side boards, Pinterest
+https://www.pinterest.com/pin/colorful-indian-lorry--59813501270831255/
+
+Deewaar, 1975 · earlier 1210, IMCDb
+https://www.imcdb.org/v001303397.html
+
+
+Comet
+
+Native Planet, 2014 · Palakkad bus rear
+https://www.nativeplanet.com/travel-guide/pristine-palakkad-places-visit-000577-pg1.html
+
+Auroville Archives 133924 · another bus roof
+https://web.auroville-archives.org/ark/64641/133924?configure%5BhitsPerPage%5D=100&hierarchicalMenu%5Bcategories.lvl0%5D=Matrimandir&page=1
+
+Deshabhimani · later Kerala bus profile
+https://english.deshabhimani.com/deshabhimani-english-/kerala-news/ksrtc-kattakkada-moozhiyar-fast-passenger-60-years-felicitation-87882
+
+Aanavandi archive · front and luggage rack
+https://www.aanavandi.com/blog/ksrtc-oldies-a-tribute-to-aanavandi/
+
+Sant Bani Ashram · 1977–78 roof loading
+https://www.santbaniashram-photoarchives.org/AJAIB/77RB-1977-78-Groups
+
+
+CJ-3B
+
+Willys CJ-3B frontal and rear elevations. The Jeep Database. Related factory layout, not the exact Mahindra.
+https://www.jeepdatabase.com/cj3b
+
+Willys CJ-3B side profile with canvas. The Jeep Database. Related factory layout, not the exact Mahindra.
+https://www.jeepdatabase.com/cj3b
+
+Willys CJ-3B. Elevated three-quarter view of hood hinges, raised roof bows and canvas. MotorTrend.
+https://www.motortrend.com/features/1403-1953-cj-3b-universal-jeep-encyclopedia
+
+Related Willys CJ-3B dashboard, later restoration. Team-BHP.
+https://www.team-bhp.com/forum/4x4-vehicles/65353-restoring-willys-cj3b-4.html
+
+Mahindra CJ-3B with raised bonnet. Later restoration photo, Harjeev, Team-BHP.
+https://www.team-bhp.com/forum/4x4-vehicles/51202-harjeevs-mahindra-cj3b-6.html
+
+Related Willys CJ-3B. Straight rear view of restored open vehicle. Team-BHP. The game instead retains a rear-mounted spare and can as in the prior canvas restoration reference.
+https://www.team-bhp.com/forum/post-war/101122-willys-cj3b-1958-rust-riches-3.html
+
+Related Willys CJ-3B. Frontal wing curvature, lamp spacing. Team-BHP.
+https://www.team-bhp.com/forum/4x4-vehicles/62899-1964-willys-cj3b-2.html
+
+CJ-3B front detail, later restoration, Team-BHP.
+https://www.team-bhp.com/forum/4x4-vehicles/62220-cj3b-yes-no-yes-3.html
+
+Jeepclub CJ-3B rear details, later modified example.
+https://jeepclub.in/blog-details.php?id=711
+
+
+Roadster
+
+1982 Atlas • Science Museum Group 1982-1363 • © The Board of Trustees of the Science Museum
+https://collection.sciencemuseumgroup.org.uk/objects/co25653/atlas-gents-roadster-bicycle-bicycles
+
+Chain side • Chinawal, 2016 • abhiriksh / CC BY-SA 3.0, reduced
+https://commons.wikimedia.org/wiki/File%3AOld_Atlas_Bicycle_4.jpg
+
+Saddle & headset • 1980s Indian Raleigh RMI • The Online Bicycle Museum
+https://onlinebicyclemuseum.co.uk/1980s-raleigh-rmi-roadmaster-gents-roadster/
+
+
+Vallam
+
+Finished vanji • Ernakulam • NID Bengaluru / D’Source, later study
+https://www.dsource.in/resource/vanji-making-ernakulam-kerala/making-process
+
+Overhead • Clam collection, Kasaragod • Kerala Tourism, later photo
+https://www.keralatourism.org/kasaragod/investment/industry/photo/clam-collection
+
+Plank seams • NID Bengaluru / D’Source, later study
+https://www.dsource.in/resource/vanji-making-ernakulam-kerala/making-process
+
+End view • Vembanad, 2015 • Scroll.in
+https://scroll.in/article/751302/vembanad-lake-is-showing-us-the-future-of-conservation-in-india
+
+Handcrafted vehicle study, revision 7
+
+Roadster. The period anchor is the Science Museum Group’s 1982 Atlas, inventory 1982-1363, an Indian utility bicycle with an overall reported height, width and length of 1140 × 650 × 2000 mm and mass of 22 kg. The model measures 1163 × 724 × 1904 mm, including the grips, and keeps a 1.13 m wheelbase and existing 710 mm diameter wheel contacts. Hand spacing and the saddle, fork and crank pivots accommodate the existing game character. This is a period-inspired adaptation. The side reference informed the diamond frame, pinstripes, curved fork ends, mudguards, rear carrier and axle stand. The later Indian Atlas shows the drivetrain side. A contemporary Indian Raleigh comparison informed the sprung saddle, head and brake rods. No verified directly overhead 1982 Atlas photograph was located. The lamp and trim are illustrative.
+ 
+Vallam. The new studies complement the existing archival craft material. NID Bengaluru’s Ernakulam study by Prof. Bibhudutta Baral, Divyadarshan C. S. and Lija M G shows construction, coir stitches and dark finished planking. The later aerial and end-on images provide context for the taper and close-set gunwale ends. Length and beam are 6.212 m and 1.178 m including trim. The three paired plank benches are centered at −1.122, 0 and +1.122 m along Z. Their surfaces are at 0.330 m and leave knee room toward negative Z. The creel, foot grate, coiled painter and T-grip paddle are illustrative game fittings. The geometry is original, with materials and proportions informed by these studies.
+
+
+Revision 9
+The key changes concern the fit and movement of people in and around the existing period models. They include interior door pulls, moving painted trim, cleared wheel housings, wider auto access, lorry steps and separate upper-body and head pivots. Small details and running gear remain interpretations for the game.

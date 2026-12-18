@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+jeep 40 km/h in 4.15 s, 68.45 at 10 s, 111.88 at 60 s, gears [1, 2, 3, 4]
+Jeep from 50 km/h, dry 13.81 m / wet 17.56 m
+Jeep two-second turn 26.9 degrees, speed 87.50 km/h
+scooter 40 km/h in 5.10 s, 71.85 at 60 s
+bullet 40 km/h in 3.62 s, 93.67 at 60 s
+taxi 40 km/h in 4.77 s, 126.00 at 60 s
+saloon 40 km/h in 4.87 s, 122.77 at 60 s
+auto 40 km/h in 7.28 s, 65.55 at 60 s
+pinkauto 40 km/h in 8.40 s, 62.79 at 60 s
+matador 40 km/h in 7.92 s, 90.85 at 60 s
+bus 40 km/h in 11.95 s, 74.97 at 60 s
+privatebus 40 km/h in 11.37 s, 79.33 at 60 s
+lorry 40 km/h in 11.90 s, 67.05 at 60 s
+goods 40 km/h in 14.00 s, 63.59 at 60 s
+classic 40 km/h in 12.90 s, 62.80 at 60 s
+Powertrain checks 246, failures 0
