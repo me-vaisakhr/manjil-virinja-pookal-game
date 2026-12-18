@@ -62,7 +62,7 @@ async function loadVillage(engine) {
     offset += value.length;
   }
   if (offset !== packSize) throw Error('Incomplete game download.');
-  await engine.preloadFile(pack, 'index.pck');
+  await engine.preloadFile(pack.buffer, 'index.pck');
 }
 async function boot() {
   if (!window.Engine) throw Error('The game engine could not be downloaded.');
