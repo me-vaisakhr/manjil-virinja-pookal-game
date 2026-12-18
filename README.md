@@ -1,22 +1,30 @@
-<p align="center"><img src="branding/manjil-virinja-pookal.png" alt="Manjil Virinja Pookal" width="530"></p>
+<p align="center"><img src="branding/manjil-virinja-pookal.png" alt="Manjil Virinja Pookal" width="490"></p>
 
 # Manjil Virinja Pookal (MVP)
 
+[Play in your browser](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/)
+
 An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Route 12 bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
 
-## Play from source
+## Play
 
-Open `project.godot` in **Godot 4.7.2** and press **F5**. The main scene is `lobby.tscn`. Press **H** for help, **M** for the map and **E** to interact. See the [play guide](Play2232.txt) for driving controls, jobs and activities.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. The first download is about 111 MiB before browser caching. Use the arrow keys and Enter or click to choose a menu item. Turn off Motion for a still title screen. Press **H** for help, **M** for the map and **E** to interact. See the [play guide](Play2232.txt) for driving controls, jobs and activities.
 
-## Project history
+The browser uses its own local save. Clearing site data can remove it. On macOS the game retains the Kadavu Monsoon 22.3.2 save folder and bundle identifier. Close the older build before playing so only one copy writes your progress.
 
-The tag `kadavu-22.3.2` preserves the last Kadavu Monsoon source snapshot. MVP retains the original save folder (`Kadavu 1984`) and macOS bundle identifier for continuity. Close the older build before playing so only one copy updates your save.
+## Develop
 
-## Vehicle lighting checks
+Open `project.godot` in **Godot 4.7.2** and press **F5**. The main scene is `lobby.tscn`. Startup warms the vehicle mesh cache before building `village.tscn` in stages.
 
-Run from the project root with Godot on your PATH.
+Run the checks from the project root. The game checks bypass the menu and skip the normal save.
 
 ```sh
-godot --headless --path . --script res://indicator_checks.gd
-godot --headless --path . --script res://reverse_checks.gd
+godot --headless --script res://lobby_checks.gd
+godot --headless -- --test
+godot --headless --script res://indicator_checks.gd -- --test
+godot --headless --script res://reverse_checks.gd -- --test
 ```
+
+## Publish
+
+Install matching Godot export templates, Python 3 and cwebp. Run `sh web/build.sh` to regenerate `docs/`. Serve that folder over HTTP to test. Commit the generated files alongside the source. GitHub Pages serves `main` from `/docs`. The single-threaded web build uses relative URLs and streams the gzip game pack into memory.

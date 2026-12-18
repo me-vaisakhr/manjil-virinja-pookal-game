@@ -5,3 +5,5 @@
 *.kv binary
 *.glb binary
 *.png binary
+*.wasm binary
+*.bin binary

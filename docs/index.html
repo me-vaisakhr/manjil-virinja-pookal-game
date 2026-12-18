@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manjil Virinja Pookal · 1984</title>
+<meta name="theme-color" content="#092021">
+<style>
+*{box-sizing:border-box}
+html,body,canvas,#loading{width:100%;height:100%;margin:0;overflow:hidden;background:#081b1c;color:#ffedcb}
+canvas{display:block;outline:none;touch-action:none}
+#loading{position:fixed;inset:0;display:grid;align-items:center;background:linear-gradient(90deg,#06161977,transparent 65%),url(chayakada.webp) center/cover}
+section{margin-left:4vw;width:min(28vw,52vh);font:600 clamp(13px,1.1vw,21px)/1.5 system-ui,sans-serif}
+img{width:100%;display:block;margin:0 auto 8%}
+progress{display:block;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:#fbe3bb44;margin:1em 0}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:#ffc468}
+progress::-moz-progress-bar{background:#ffc468}
+small{font-size:.82em;color:#d8dace}
+button{cursor:pointer;border:none;font:inherit;border-radius:6px;padding:.6em 1.6em;background:#ffcc71;color:#102322;margin-top:1em}
+@media(max-aspect-ratio:1/1){#loading{background-position:70% center;box-shadow:inset 0 -60vh 35vh #03181bee;align-items:end}section{margin:0 auto 12vh;width:80vw}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Manjil Virinja Pookal"></canvas>
+<div id="loading"><section>
+<img src="title.webp" alt="Manjil Virinja Pookal">
+<div id="status" role="status">Getting ready for the monsoon…</div>
+<progress aria-label="Game download" max="100"></progress>
+<small>Best played with a keyboard and mouse.</small>
+<button hidden onclick="location.reload()">Try again</button>
+</section></div>
+<script src="index.js"></script>
+<script>
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":189759528,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const bar = document.querySelector('progress'), note = document.querySelector('#status');
+const packSize = config.fileSizes['index.pck'];
+const packURL = 'assets-747b208e91c58282.bin';
+const compressedSize = Number('76190836');
+let engineBytes = 0, downloaded = 0;
+function update() {
+  const total = compressedSize + config.fileSizes['index.wasm'];
+  const done = Math.min(total, downloaded + engineBytes);
+  bar.value = done * 100 / total;
+  note.textContent = done < total ? 'Loading  ·  '+Math.floor(done/1048576)+' / '+Math.ceil(total/1048576)+' MB' : 'Opening the tea shop…';
+}
+async function loadVillage(engine) {
+  const res = await fetch(packURL);
+  if (!res.ok) throw Error('Game download failed ('+res.status+').');
+  const count = new TransformStream({transform(chunk, controller) {
+    downloaded += chunk.byteLength;
+    update();
+    controller.enqueue(chunk);
+  }});
+  const stream = res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'));
+  const reader = stream.getReader(), pack = new Uint8Array(packSize);
+  let offset = 0;
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    pack.set(value, offset);
+    offset += value.length;
+  }
+  if (offset !== packSize) throw Error('Incomplete game download.');
+  await engine.preloadFile(pack, 'index.pck');
+}
+async function boot() {
+  if (!window.Engine) throw Error('The game engine could not be downloaded.');
+  const missing = Engine.getMissingFeatures({threads:false});
+  if (!window.DecompressionStream || !window.TransformStream) missing.push('streaming decompression');
+  if (missing.length) throw Error('Please use a current browser with '+missing.join(', ')+'.');
+  config.onProgress = bytes => {engineBytes=bytes;update()};
+  const engine = new Engine(config);
+  await Promise.all([engine.init(config.executable),loadVillage(engine)]);
+  await engine.start({args:['--main-pack','index.pck']});
+  document.querySelector('#loading').remove();
+  document.querySelector('canvas').focus();
+}
+boot().catch(err=>{
+  console.error(err);
+  update=()=>{};
+  note.textContent=err.message || 'Could not load the game.';
+  bar.hidden=true;
+  bar.style.display='none';
+  document.querySelector('small').hidden=true;
+  document.querySelector('button').hidden=false;
+});
+</script>
+</body>
+</html>
+

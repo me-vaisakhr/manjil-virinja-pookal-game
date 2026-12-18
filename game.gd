@@ -149,13 +149,18 @@ var jobs_done=["Leela","Mani","Gopi"]
 var ripple
 var lantern:OmniLight3D
 
+signal village_loaded
+var startup_progress: Callable
+
 func _ready():
  Engine.max_fps=60
  village_clock.sync(mins)
  test=OS.get_cmdline_user_args().has("--test")
+ if startup_progress.is_valid():await startup_progress.call("Laying out the village",.60)
  build_world()
  gates.setup(self)
  shops.setup(self)
+ if startup_progress.is_valid():await startup_progress.call("Planting the gardens",.67)
  gardens()
  switches.setup(self,home_furnishings())
  animals()
@@ -167,12 +172,15 @@ func _ready():
   var v=original[i]
   route[i].x=road(v.z)+v.x
   route[i].y=height_at(route[i].x,v.z)+.034
+ if startup_progress.is_valid():await startup_progress.call("Meeting the villagers",.71)
  hero=people()
  bazaar.setup(self)
+ if startup_progress.is_valid():await startup_progress.call("Opening the depot",.75)
  vehicles()
  bus.position=route[0]
  tie_to(0)
  create_motor()
+ if startup_progress.is_valid():await startup_progress.call("Starting Route 12",.80)
  build_traffic()
  traffic_brain.service12.signs(self)
  preload("res://circuits.gd").new().build(self)
@@ -218,6 +226,7 @@ func _ready():
  hud.g=self
  canvas.add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ if startup_progress.is_valid():await startup_progress.call("Gathering rain clouds",.85)
  setup_rain()
  setup_sound()
  contacts.setup(self)
@@ -226,6 +235,7 @@ func _ready():
  loan.setup(self)
  damage.setup(self)
  bodywork.setup(self)
+ if startup_progress.is_valid():await startup_progress.call("Filling the paddy fields",.89)
  fauna.setup(self)
  groves.setup(self)
  paddy.setup(self)
@@ -261,6 +271,7 @@ func _ready():
   else:load_game("user://monsoon_release.json")
  if not test and flags.get("lamp",false):lit_lamp.visible=true
  if not test and not FileAccess.file_exists(SAVE) and not FileAccess.file_exists("user://monsoon222.json") and not FileAccess.file_exists("user://monsoon221.json") and not FileAccess.file_exists("user://monsoon22.json") and not FileAccess.file_exists("user://monsoon211.json") and not FileAccess.file_exists("user://monsoon21.json") and not FileAccess.file_exists("user://monsoon20.json") and not FileAccess.file_exists("user://monsoon19.json") and not FileAccess.file_exists("user://monsoon18.json") and not FileAccess.file_exists("user://monsoon17.json") and not FileAccess.file_exists("user://monsoon161.json") and not FileAccess.file_exists("user://monsoon16.json") and not FileAccess.file_exists("user://monsoon15.json") and not FileAccess.file_exists("user://monsoon14.json") and not FileAccess.file_exists("user://monsoon13.json") and not FileAccess.file_exists("user://monsoon12.json") and not FileAccess.file_exists("user://monsoon11.json") and not FileAccess.file_exists("user://monsoon10.json") and not FileAccess.file_exists("user://monsoon9.json") and not FileAccess.file_exists("user://monsoon8.json") and not FileAccess.file_exists("user://monsoon7.json") and not FileAccess.file_exists("user://monsoon6.json") and not FileAccess.file_exists("user://heritage5.json") and not FileAccess.file_exists("user://junction4.json") and not FileAccess.file_exists("user://river3.json") and not FileAccess.file_exists("user://monsoon_release.json"):actor.position=START
+ if startup_progress.is_valid():await startup_progress.call("Opening the tea shop",.94)
  passengers=local_bus.new(self)
  routines.setup(self)
  chaya.setup(self)
@@ -284,9 +295,11 @@ func _ready():
  update_camera(1.0)
  atmosphere.lamps.prepare(self)
  umbrellas.prepare_workers(self)
+ if startup_progress.is_valid():await startup_progress.call("Lighting the streets",.97)
  _prime_weather()
  playback.setup(self)
  ready_to_play=true
+ village_loaded.emit()
  if test:run_checks()
  elif roadside.legacy:roadside.offer(self)
  else:message("I   Bag, shops & animals     E   Interact     J   Paper     H   Help",6.2)
@@ -1385,6 +1398,7 @@ func open_studio():
  hud.queue_redraw()
 
 func _unhandled_input(e):
+ if not ready_to_play:return
  if inspection.active:
   inspection.handle(self,e)
   return
