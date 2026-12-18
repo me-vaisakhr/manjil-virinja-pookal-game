@@ -27,4 +27,4 @@ godot --headless --script res://reverse_checks.gd -- --test
 
 ## Publish
 
-Install matching Godot export templates, Python 3 and cwebp. Run `sh web/build.sh` to regenerate `docs/`. Run `node web/check-loader.cjs` with Node 22 or newer to check the exported asset loader. Serve that folder over HTTP to test. Commit the generated files alongside the source. GitHub Pages serves `main` from `/docs`. The single-threaded web build uses relative URLs and streams the gzip game pack into memory.
+Install matching Godot export templates, Python 3 and cwebp. Run `sh web/build.sh` to regenerate `docs/`. Run `node web/check-loader.cjs` with Node 22 or newer to check the exported asset loader. Serve that folder over HTTP to test. Commit the generated files alongside the source. The Publish game workflow checks the loader on Node 24 and deploys only `docs/` from `main` using GitHub Actions. The single-threaded web build uses relative URLs and streams the gzip game pack into memory.
