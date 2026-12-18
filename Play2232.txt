@@ -1,7 +1,7 @@
-KADAVU 1984   /   MONSOON 22.3.2   /   A village in Kerala
+MANJIL VIRINJA POOKAL   /   MVP 22.3.2   /   A village in Kerala
 A stand-alone Godot 4.7.2 game for macOS
 
-Unzip the folder. Open Kadavu-Monsoon-22.3.2.app to play. No installer, network connection or account is needed. The app has a local ad hoc signature and is not notarized by Apple. If macOS prevents launch, use the source copy in the Godot archive. Import project.godot in Godot 4.7.2 and press F5.
+Unzip the folder. Open Manjil-Virinja-Pookal-22.3.2.app to play. No installer, network connection or account is needed. The app has a local ad hoc signature and is not notarized by Apple. If macOS prevents launch, use the source copy in the Godot archive. Import project.godot in Godot 4.7.2 and press F5.
 
 First launch
 
