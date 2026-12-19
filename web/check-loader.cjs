@@ -9,11 +9,14 @@ const assert = require('node:assert/strict')
 const read = file => fs.readFileSync(path.join(__dirname, '..', 'docs', file))
 const shell = read('index.html').toString().split('<script>')[1].split('async function boot()')[0]
 const scope = {
-  console, Response, TransformStream, DecompressionStream, Uint8Array, ArrayBuffer,
+  requestAnimationFrame: () => {}, setTimeout, console, Response, ReadableStream, TransformStream, DecompressionStream, Uint8Array, ArrayBuffer,
   TextDecoder, TextEncoder, navigator: {}, document: { querySelector: () => ({}) },
   fetch: async file => {
-    assert.match(file, /^assets-[a-f0-9]{16}\.bin$/)
-    return new Response(read(file))
+    assert.match(file, /^(?:(?:assets|engine)-[a-f0-9]{16}\.bin|chayakada\.webp)$/)
+    const bytes = read(file)
+    if (file.startsWith('engine-')) assert.equal(bytes.length, scope.expectedWasm)
+    if (file.startsWith('assets-')) assert.equal(bytes.length, scope.expectedPack)
+    return new Response(bytes)
   }
 }
 scope.window = scope
@@ -26,9 +29,17 @@ scope.KadavuLoading = {
 }
 vm.createContext(scope)
 vm.runInContext(read('index.js').toString(), scope)
-vm.runInContext(shell + 'engineBytes=config.fileSizes["index.wasm"];loadVillage(new Engine(config))', scope)
-  .then(() => {
+vm.runInContext(shell + `
+  window.expectedWasm = config.fileSizes['index.wasm'];
+  window.expectedPack = compressedSize;
+  const engine = new Engine(config);
+  engineBytes = expectedWasm;
+  Promise.all([Engine.load(config.executable, expectedWasm), loadVillage(engine), loadLobby(engine)])
+`, scope)
+  .then(async ([response]) => {
+    assert.equal(response.headers.get('content-type'), 'application/wasm')
+    await WebAssembly.compileStreaming(response)
     assert.equal(progress, 1)
-    console.log('Godot accepted the complete game pack at 100% progress.')
+    console.log('Godot accepted the game pack and lobby at 100%. The streamed engine compiled.')
   })
   .catch(error => { console.error(error); process.exitCode = 1 })

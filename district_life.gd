@@ -37,7 +37,7 @@ var grid={}
 var visits={}
 var now=0.
 
-func build(g):
+func build(g,report=Callable()):
  seed.seed=22061984
  var probe=Contact.new()
  probe.g=g
@@ -91,6 +91,8 @@ func build(g):
  # mesh when driving into sight of the market.
  var state=g.rng.state
  for style in ACTORS:
+  if report.is_valid() and pool.size()%3==0:
+   await report.call("Waking up the neighbourhood",.85+.11*pool.size()/ACTORS.size())
   var p=Looks.preset(style)
   # Regional variants keep the established garment and stature while
   # differentiating them from principal characters back at the shop.

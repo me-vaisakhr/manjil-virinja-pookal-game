@@ -142,13 +142,17 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 			loaded: 0,
 			done: false,
 		};
-		return fetch(file).then(function (response) {
+		const packedWasm = file === 'index.wasm';
+return fetch(packedWasm ? 'engine-098af07bbeff35b6.bin' : file).then(function (response) {
 			if (!response.ok) {
 				return Promise.reject(new Error(`Failed loading file '${file}'`));
 			}
 			const tr = getTrackedResponse(response, tracker[file]);
 			if (raw) {
-				return Promise.resolve(tr);
+				if (packedWasm) return Promise.resolve(new Response(
+                tr.body.pipeThrough(new DecompressionStream('gzip')),
+                { headers: {'Content-Type': 'application/wasm'} }));
+            return Promise.resolve(tr);
 			}
 			return tr.arrayBuffer();
 		});

@@ -158,11 +158,13 @@ func _ready():
  Engine.max_fps=60
  village_clock.sync(mins)
  test=OS.get_cmdline_user_args().has("--test")
- if startup_progress.is_valid():await startup_progress.call("Laying out the village",.60)
- build_world()
+ var staging_web=OS.has_feature("web") and startup_progress.is_valid()
+ if staging_web:get_viewport().disable_3d=true
+ if startup_progress.is_valid():await startup_progress.call("Laying out the village",.11)
+ await build_world(startup_progress)
  gates.setup(self)
  shops.setup(self)
- if startup_progress.is_valid():await startup_progress.call("Planting the gardens",.67)
+ if startup_progress.is_valid():await startup_progress.call("Planting the gardens",.41)
  gardens()
  switches.setup(self,home_furnishings())
  animals()
@@ -174,19 +176,19 @@ func _ready():
   var v=original[i]
   route[i].x=road(v.z)+v.x
   route[i].y=height_at(route[i].x,v.z)+.034
- if startup_progress.is_valid():await startup_progress.call("Meeting the villagers",.71)
+ if startup_progress.is_valid():await startup_progress.call("Meeting the villagers",.43)
  hero=people()
  bazaar.setup(self)
- if startup_progress.is_valid():await startup_progress.call("Opening the depot",.75)
+ if startup_progress.is_valid():await startup_progress.call("Opening the depot",.55)
  vehicles()
  bus.position=route[0]
  tie_to(0)
  create_motor()
  set_jeep_parked(true)
- if startup_progress.is_valid():await startup_progress.call("Starting Route 12",.80)
+ if startup_progress.is_valid():await startup_progress.call("Starting Route 12",.56)
  build_traffic()
  traffic_brain.service12.signs(self)
- preload("res://circuits.gd").new().build(self)
+ await preload("res://circuits.gd").new().build(self,startup_progress)
  make_yard()
  paper.setup(self)
  for i in range(1,7):
@@ -229,7 +231,7 @@ func _ready():
  hud.g=self
  canvas.add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- if startup_progress.is_valid():await startup_progress.call("Gathering rain clouds",.85)
+ if startup_progress.is_valid():await startup_progress.call("Gathering rain clouds",.75)
  setup_rain()
  setup_sound()
  contacts.setup(self)
@@ -238,7 +240,7 @@ func _ready():
  loan.setup(self)
  damage.setup(self)
  bodywork.setup(self)
- if startup_progress.is_valid():await startup_progress.call("Filling the paddy fields",.89)
+ if startup_progress.is_valid():await startup_progress.call("Filling the paddy fields",.78)
  fauna.setup(self)
  fauna.family(self)
  groves.setup(self)
@@ -278,7 +280,7 @@ func _ready():
   else:load_game("user://monsoon_release.json")
  if not test and flags.get("lamp",false):lit_lamp.visible=true
  if not test and not FileAccess.file_exists(SAVE) and not FileAccess.file_exists("user://monsoon222.json") and not FileAccess.file_exists("user://monsoon221.json") and not FileAccess.file_exists("user://monsoon22.json") and not FileAccess.file_exists("user://monsoon211.json") and not FileAccess.file_exists("user://monsoon21.json") and not FileAccess.file_exists("user://monsoon20.json") and not FileAccess.file_exists("user://monsoon19.json") and not FileAccess.file_exists("user://monsoon18.json") and not FileAccess.file_exists("user://monsoon17.json") and not FileAccess.file_exists("user://monsoon161.json") and not FileAccess.file_exists("user://monsoon16.json") and not FileAccess.file_exists("user://monsoon15.json") and not FileAccess.file_exists("user://monsoon14.json") and not FileAccess.file_exists("user://monsoon13.json") and not FileAccess.file_exists("user://monsoon12.json") and not FileAccess.file_exists("user://monsoon11.json") and not FileAccess.file_exists("user://monsoon10.json") and not FileAccess.file_exists("user://monsoon9.json") and not FileAccess.file_exists("user://monsoon8.json") and not FileAccess.file_exists("user://monsoon7.json") and not FileAccess.file_exists("user://monsoon6.json") and not FileAccess.file_exists("user://heritage5.json") and not FileAccess.file_exists("user://junction4.json") and not FileAccess.file_exists("user://river3.json") and not FileAccess.file_exists("user://monsoon_release.json"):actor.position=START
- if startup_progress.is_valid():await startup_progress.call("Opening the tea shop",.94)
+ if startup_progress.is_valid():await startup_progress.call("Opening the tea shop",.82)
  passengers=local_bus.new(self)
  routines.setup(self)
  chaya.setup(self)
@@ -287,7 +289,7 @@ func _ready():
  waiter.setup(self)
  hunger.setup(self)
  cafe.setup(self)
- district_life.build(self)
+ await district_life.build(self,startup_progress)
  river_visits.setup(self)
  shops.tick(self)
  bazaar.tick(self)
@@ -304,7 +306,11 @@ func _ready():
  atmosphere.lamps.prepare(self)
  umbrellas.prepare_workers(self)
  if startup_progress.is_valid():await startup_progress.call("Lighting the streets",.97)
- _prime_weather()
+ # Select the actual camera's fleet before the first playable draw. Finish
+ # the particle warm-up while the loader still owns the screen and input.
+ if not test:distance_lod.select_meshes(self)
+ if staging_web:get_viewport().disable_3d=false
+ await _prime_weather()
  playback.setup(self)
  ready_to_play=true
  village_loaded.emit()
@@ -454,7 +460,7 @@ func _physics_process(dt):
  yaw+=turn*dt*2.05
  pitch=clampf(pitch+(float(Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_UP)))*dt,-1.22,1.2)
  var move=Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S)))
- if mode=="foot":move=Vector2.ZERO if cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
+ if mode=="foot":move=Vector2.ZERO if startup_progress.is_valid() or cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
  loan.idle(dt)
  bodywork.tick(self,dt)
  if not loan.coach:move_bus(dt)
@@ -517,7 +523,7 @@ func _physics_process(dt):
   hero.arms[i].scale=Vector3.ONE
  pose(hero,dt,0. if swimming.blend>.58 else speed,1 if mode=="bike" else (2 if mode in ["boat","sit","jeep","bus","ride","moto"] else 0))
  if cafe.locked():cafe.pose(self,dt)
- if mode=="foot" and board.is_empty() and hero.get("heels",false) and swimming.blend<.42:
+ if mode=="foot" and board.is_empty() and swimming.air<=0. and hero.get("heels",false) and swimming.blend<.42:
   var wet_step=swimming.wet or monsoon.paddy(self,pos) or (monsoon.pool(pos.x,pos.z)>.05 and road_distance(pos.x,pos.z)<3.57)
   contacts.emit(self,"wet" if wet_step else "shoe",hero.root.global_position,-5.)
  cycle_stand.update(self,dt)
@@ -749,7 +755,7 @@ func update_camera(dt):
   cam.look_at(cam.position+Vector3(-sin(yaw)*cos(pitch),-sin(pitch),-cos(yaw)*cos(pitch)))
   return
  var pivot=actor.position+UP*(1.43*hero.profile.height/178. if mode=="foot" else (.547 if mode in ["bus","ride"] else (.67 if mode=="boat" else 1.43)))
- if swimming.wet:pivot.y=lerpf(pivot.y,.27,swimming.blend)
+ if swimming.wet:pivot.y=lerpf(pivot.y,.27+swimming.entry_lift(),swimming.blend)
  var f=Vector3(-sin(yaw)*cos(pitch),-sin(pitch),-cos(yaw)*cos(pitch))
  var wanted=dist+(5.0 if mode=="bus" else 3.4 if mode in ["jeep","ride"] else (2.4 if mode=="bike" else (-.88 if mode=="boat" else 0.)))
  if commons.seated and mode=="sit":pivot=hero.hips.global_position+UP*.46

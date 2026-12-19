@@ -172,10 +172,10 @@ func regional_boundary():
 func in_turnout(x,z):
  return (x>=-23. and x<=8. and absf(z)>45. and absf(z)<79.) or (z>=-20. and z<=13. and ((x>=-75. and x<=-42.) or (x>=62. and x<=96.)))
 
-func terrain():
+func terrain(progress=Callable()):
  walls=StaticBody3D.new()
  add_child(walls)
- add_rolling_ground()
+ await add_rolling_ground(progress)
  regional_boundary()
  for k in 2:
   for j in survey.rows.size()-1:
@@ -600,16 +600,18 @@ func village():
  text3(self,Vector3(19.91,.76,10.74),"Kadavu",.0045)
  b.flush(self)
 
-func build_world():
+func build_world(progress=Callable()):
  arbor_shader=Woods.wind()
  rng.seed=19840614
  environment()
  grade()
- terrain()
+ await terrain(progress)
+ if progress.is_valid():await progress.call("Building the riverside",.23)
  village()
  trees()
  river_country()
  finish_palms()
+ if progress.is_valid():await progress.call("Planting the groves",.32)
  preload("res://scenery.gd").new().build(self)
  Woods.new().orchard(self)
 

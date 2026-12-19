@@ -30,13 +30,14 @@ const RUNS=[
 const DRIVERS=["Isaac","Dileep","Koya","Rafi","Nandakumar","Sankaran","Binu","Anil","Vijayan","Mustafa","Ramesh","Prasad","Raju","Pappan","Moideen","Girish","Dasan","Saleem","Balan","Benny","Rajan","Sathyan","Devassy","Haridas"]
 const SPEED=[11.8,8.4,9.5,12.2,8.3,10.6,9.1,8.2,9.3]
 
-func build(g):
+func build(g,progress=Callable()):
  for i in 5:
   for j in 5:
    if i!=2 or j!=2:g.traffic_brain.junctions.append(g.junction(i,j))
  var count=0
  var occupied=[]
  for idx in ROUTES.size():
+  if progress.is_valid() and idx%2==0:await progress.call("Tracing the hill roads",.57+.01*idx)
   var route=ROUTES[idx]
   var path=make_path(g,route[1])
   var length=path.get_baked_length()
@@ -62,6 +63,7 @@ func build(g):
  # starts work. Keep random choices local to the additional services.
  var state=g.rng.state
  for i in RUNS.size():
+  if progress.is_valid() and i%2==0:await progress.call("Dispatching local drivers",.63+.012*i)
   var def=RUNS[i]
   var turns=[]
   for j in range(0,def[1].size(),2):turns.append(Vector2i(def[1][j],def[1][j+1]))

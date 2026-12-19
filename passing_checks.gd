@@ -68,5 +68,46 @@ func run():
    if c.d<78.:print("held ",c.model," d ",c.d," headway ",c.headway," sees ",c.reason," bay ",c.has("bay")," plan ",c.plan," backed ",c.backed)
   check(gap>.001,"swept clearance throughout queue, minimum gap "+str(gap))
   check(g.traffic.all(func(c):return c.d>78.),"entire queue gets past parked jeep, moving start "+str(moving))
+ # A stationary player at the river jump prompt, taxi and van behind.
+ g.jeep.hide()
+ for car in g.traffic:car.body.hide()
+ var span=g.SPANS[2]
+ var taxi=g.traffic[2]
+ var van=g.traffic[3]
+ for direction in [-1.,1.]:
+  var bridge=Curve3D.new()
+  for i in range(-26,41):
+   var x=g.CHANNEL_X+direction*i
+   var z=span-direction*1.58
+   bridge.add_point(Vector3(x,g.tyre_height(x,z)+.49,z))
+  var mid=bridge.get_closest_offset(Vector3(g.CHANNEL_X,g.DECK+.49,span-direction*1.58))
+  g.actor.position=Vector3(g.CHANNEL_X,g.DECK,span-direction*2.18)
+  for car in [taxi,van]:
+   brain.reset(car)
+   car.body.show()
+   car.path=bridge
+   car.d=mid-(5. if car==taxi else 12.)
+   car.body.transform=brain.pose(car,car.d)
+   car.vel=0.
+  brain.observe(g,g.actor.position,false)
+  var truck=Node3D.new()
+  g.add_child(truck)
+  truck.transform=Transform3D(Basis(Vector3.UP,-direction*PI*.5),Vector3(g.CHANNEL_X+direction*6.,g.DECK+.49,span+direction*1.55))
+  brain.add(truck,Vector2(1.29,3.1),7.,0.,false,false,"lorry")
+  taxi.headway=2.5
+  taxi.reason="player"
+  taxi.resolve_for=g.actor
+  check(not brain.try_pass(g,taxi,brain.by_body[taxi.body]),"yield to an oncoming bridge lorry in direction "+str(direction))
+  truck.free()
+  var gap=INF
+  var edge=INF
+  for tick in 600:
+   g.traffic_tick(1./30.,g.actor.position,false,false)
+   for car in [taxi,van]:
+    var hull=brain.by_body[car.body]
+    gap=minf(gap,-Geo.depth(hull.p,hull.x,hull.h,brain.player_hull.p,hull.x,brain.player_hull.h))
+    edge=minf(edge,3.6-absf(hull.p.y-span)-absf(hull.x.y)*hull.h.x-absf(hull.x.x)*hull.h.y)
+  check(taxi.d>mid+7. and van.d>mid+7.,"bridge queue clears the player in direction "+str(direction))
+  check(edge>.08 and gap>.08,"bridge clearance from rails and player "+str([edge,gap]))
  g.free()
  quit(failed)

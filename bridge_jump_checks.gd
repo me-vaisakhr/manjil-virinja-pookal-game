@@ -30,12 +30,29 @@ class Trial extends "res://game.gd":
      _unhandled_input(button)
      var launched=swimming.air>0. and prompt.begins_with("SPACE")
      var clearance=0.
-     for i in 48:
+     var tucked=false
+     var feet_first=false
+     var pushed=false
+     var last_head=INF
+     var drop=0.
+     for i in 53:
       on_foot(dt,Vector2(0.,-side) if running else Vector2.ZERO,running)
       damage.effects.tick(self,dt)
+      hero.root.position=actor.position
+      pose(hero,dt,0.)
+      swimming.animate(self,dt)
+      var head_y=hero.head.global_position.y
+      if last_head<INF:drop=maxf(drop,last_head-head_y)
+      last_head=head_y
+      if swimming.air>0.:
+       if i==2:pushed=hero.knees[0].rotation.x<-.9 and actor.position.y<DECK+.05
+       if hero.knees[1].rotation.x< -1. and absf(hero.legs[0].rotation.x-hero.legs[1].rotation.x)>.35:tucked=true
+       if swimming.air<.14 and absf(hero.knees[0].rotation.x)<.1 and absf(hero.arms[0].rotation.z)<.25:feet_first=true
       if absf(absf(actor.position.z-span)-3.73)<.13:
        clearance=actor.position.y-DECK
      var afloat=swimming.wet and swimming.blend>.9 and (actor.position.z-span)*side>8.
+     if span==-11.:
+      check(pushed and tucked and feet_first and drop<.44,"push, lead knee, feet first and smooth entry, largest head drop "+str(drop))
      check(pressed and launched and clearance>1.05 and afloat,"Space from railing at %s side %s, running %s"%[span,side,running])
   get_tree().quit(failures)
 

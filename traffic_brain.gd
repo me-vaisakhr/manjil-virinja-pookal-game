@@ -451,9 +451,9 @@ func limit(g,c,target:float,dt:float)->float:
   # first tick and passes the swept collision test every physics frame.
   if c.first_scan:
    c.first_scan=false
-   if dt<.03:
-    c.next_scan=minf(.115,.014+float(scan_slot%7)*.0166)
-    scan_slot+=1
+   var slots=maxi(1,ceili(.115/maxf(dt,.01)))
+   c.next_scan=minf(.115,dt*(1+scan_slot%slots))
+   scan_slot+=1
  var wanted=minf(target,c.curve)
  if c.headway<INF:
   var available=c.headway-c.reserve
@@ -511,7 +511,7 @@ func limit(g,c,target:float,dt:float)->float:
   return -minf(1.39,c.rollback*3.+.13)
  if not c.plan.is_empty():
   c.readout="passing"
-  wanted=minf(wanted,3.9)
+  wanted=minf(wanted,c.plan.get("speed",3.9))
  else:c.readout="yield" if wanted<.15 else "cruise"
  return wanted
 
@@ -639,7 +639,12 @@ func try_pass(g,c,me,verge=0.):
   var heading=Vector2(-o.x.y,o.x.x)*(-1. if o.role=="bus" else 1.)
   if not o.person and not o.controlled and o.speed>1. and heading.dot(forward)>.82 and (o.p-me.p).dot(forward)>me.h.y+o.h.y+.4:continue
   fixed.append(o)
- var choices=[.35*verge,.59*verge,.82*verge] if verge else [.55,-.55,1.35,-1.45,-2.4,-3.21,-3.88]
+ # On a bridge a stationary person may be between the kerb and the
+ # lane centre. Leave room for their arms and try the smallest safe shift.
+ var walking=c.reason=="player"
+ var blocker=by_body.get(c.resolve_for)
+ var bridge_allowed=walking or verge!=0. or (blocker!=null and blocker.controlled and absf(blocker.speed)<.15)
+ var choices=[.35*verge,.59*verge,.82*verge,1.15*verge,1.55*verge] if verge else [.55,-.55,1.35,-1.45,-2.4,-3.21,-3.88]
  for sign0 in choices:
   var clear=true
   c.plan={"from":c.d,"taper":taper,"shift":sign0,"exit":length,"end":length+run}
@@ -648,11 +653,24 @@ func try_pass(g,c,me,verge=0.):
    var d=i*stride
    var q=pose(c,c.d+d)
    var p=q.origin
-   if g.road_distance(p.x,p.z)+width>3.95 or g.crossing_at(p.x,p.z) or conflict(me,q,fixed,.12):
+   if g.road_distance(p.x,p.z)+width>3.95 or conflict(me,q,fixed,.12):
     clear=false
     break
    var u=axis(q)
    var center0=centre(q,u,me)
+   # Check the projected corners, including overhang and mirrors, even
+   # when the centre is still on the approach. The rail's inner face is
+   # 3.60 m from the middle of the deck. Never overtake moving traffic here.
+   if absf(center0.x-g.CHANNEL_X)<g.DECK_HALF+me.r:
+    var lateral=absf(center0.y-g.closest_span(center0.y))
+    if lateral<3.85+me.r:
+     var reach=absf(u.y)*me.h.x+absf(u.x)*me.h.y
+     if not bridge_allowed or lateral+reach>3.43:
+      clear=false
+      break
+   if walking and Geometry.overlaps(center0,u,me.h,player_hull.p,u,player_hull.h,.30):
+    clear=false
+    break
    var cell=Vector2i(floori(center0.x/8.),floori(center0.y/8.))
    for obstacle in grid.get(cell,[]):
     if obstacle[3] and obstacle[3].disabled:continue
@@ -677,6 +695,7 @@ func try_pass(g,c,me,verge=0.):
      break
    if not clear:break
   if clear:
+   if walking or verge:c.plan.speed=2.3
    decisions.passes+=1
    c.pause=0.
    c.next_scan=0.

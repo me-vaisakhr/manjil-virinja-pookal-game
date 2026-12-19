@@ -50,7 +50,7 @@ func at(x:float,z:float,channel_only=false)->float:
  if u>=v:return top[i]*(1.-u)+top[i+1]*(u-v)+low[i+1]*v
  return top[i]*(1.-v)+low[i]*(v-u)+low[i+1]*u
 
-func build(g):
+func build(g,progress=Callable()):
  var z=-1012.
  while z<=1012.:
   rows.append(z)
@@ -62,6 +62,8 @@ func build(g):
  for i in range(77,107,2):widths.append(i)
  for i in range(109,1060,5):widths.append(i)
  for j in rows.size():
+  if progress.is_valid() and j%128==0:
+   await progress.call("Surveying the valley",.116+.052*j/rows.size())
   z=rows[j]
   for k in 2:
    var rim=g.bank_at(z,k==0)
@@ -76,6 +78,8 @@ func build(g):
   middle.append((rims[0][j]+rims[1][j])*.5)
  for k in 2:
   for j in range(0,rows.size()-1,BLOCK):
+   if progress.is_valid() and j%(3*BLOCK)==0:
+    await progress.call("Shaping the riverbanks",.17+.026*(k+float(j)/rows.size()))
    for i in range(0,widths.size()-1,BLOCK):
     chunk(g,k,i,j)
  for k in 2:

@@ -44,16 +44,10 @@ func setup(g):
  for car in g.traffic:
   var art=car.art
   var key=car.model
-  var file="res://fleet/far_"+key+".kv"
-  if not FileAccess.file_exists(file):continue
-  var base=Fleet.read_model("far_"+key)[0][3]
-  if not masks.has(key):
-   var f=FileAccess.open(file,FileAccess.READ)
-   f.seek(39+base.surface_get_array_len(0)*40+base.surface_get_array_index_len(0)*4)
-   var length=f.get_32()
-   assert(length<1000000)
-   masks[key]=f.get_buffer(length*6)
-   f.close()
+  var far_key="far_"+key
+  if not Fleet.has_model(far_key):continue
+  var base=Fleet.read_model(far_key)[0][3]
+  if not masks.has(key):masks[key]=Fleet.read_mask(far_key,base)
   var proxy=MeshInstance3D.new()
   proxy.name="DistanceShell"
   proxy.mesh=base

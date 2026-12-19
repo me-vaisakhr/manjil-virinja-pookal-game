@@ -95,16 +95,20 @@ footer{bottom:max(4.7vh,20px)}
 <script>
 const config = $GODOT_CONFIG;
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-PACK_HASH.bin';
+const packURL = 'PACK_URL';
+config.fileSizes['index.wasm'] = Number('ENGINE_BYTES');
 const compressedSize = Number('PACK_BYTES');
-let engineBytes = 0, downloaded = 0, failed = false;
+let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;
   const total = compressedSize + config.fileSizes['index.wasm'];
   const done = Math.min(total, downloaded + engineBytes);
+  const progress = Math.floor(done * 1000 / total);
+  if (progress === lastProgress) return;
+  lastProgress = progress;
   const label = done < total ? 'Downloading game' : 'Opening the lobby';
   const mb = bytes => (bytes/1048576).toFixed(1);
-  window.KadavuLoading.progress(label,done/total,mb(done)+' / '+mb(total)+' MB');
+  window.KadavuLoading.progress(label,done/total,mb(done)+' / '+mb(total)+' MiB');
 }
 async function loadVillage(engine) {
   const res = await fetch(packURL);
@@ -126,6 +130,11 @@ async function loadVillage(engine) {
   if (offset !== packSize) throw Error('Incomplete game download.');
   await engine.preloadFile(pack.buffer, 'index.pck');
 }
+async function loadLobby(engine) {
+  const image = await fetch('chayakada.webp', {cache:'force-cache'});
+  if (!image.ok) throw Error('Could not load the tea shop artwork.');
+  await engine.preloadFile(await image.arrayBuffer(), '/lobby.webp');
+}
 async function boot() {
   if (!window.Engine) throw Error('The game engine could not be downloaded.');
   const missing = Engine.getMissingFeatures({threads:false});
@@ -133,7 +142,7 @@ async function boot() {
   if (missing.length) throw Error('Please use a current browser with '+missing.join(', ')+'.');
   config.onProgress = bytes => {engineBytes=bytes;update()};
   const engine = new Engine(config);
-  await Promise.all([engine.init(config.executable),loadVillage(engine)]);
+  await Promise.all([engine.init(config.executable),loadVillage(engine),loadLobby(engine)]);
   await engine.start({args:['--main-pack','index.pck']});
   window.KadavuLoading.hide();
 }

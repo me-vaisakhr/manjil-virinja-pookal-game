@@ -1,7 +1,9 @@
 extends RefCounted
 # KV files are exported next to the Blender-compatible GLB files by coachwork.py.
 # Cache mesh resources, never scene nodes. Each instance retains independent pivots.
+const MODELS=["bus","jeep","bike","canoe","paddle","auto","pinkauto","scooter","bullet","classic","saloon","taxi","lorry","goods","matador","privatebus"]
 static var cache={}
+static var masks={}
 static var finishes={}
 static func tile(data,format):
  var img=Image.create_from_data(256,256,false,format,data)
@@ -52,9 +54,32 @@ static func finish_for(key,label,kind):
   return finishes.steel
  return finish(kind)
 
+static func has_model(key):
+ var base="res://fleet/"+key
+ return FileAccess.file_exists(base+".kv") or ResourceLoader.exists(base+".res")
+
+static func read_mask(key,mesh):
+ if masks.has(key):return masks[key]
+ var f=FileAccess.open("res://fleet/"+key+".kv",FileAccess.READ)
+ f.seek(39+mesh.surface_get_array_len(0)*40+mesh.surface_get_array_index_len(0)*4)
+ var length=f.get_32()
+ assert(length<1000000)
+ return f.get_buffer(length*6)
+
 static func read_model(key):
  if cache.has(key):return cache[key]
- var f=FileAccess.open("res://fleet/"+key+".kv",FileAccess.READ)
+ var path="res://fleet/"+key
+ if ResourceLoader.exists(path+".res"):
+  var pack=ResourceLoader.load(path+".res")
+  if not pack:return []
+  var parts=pack.get_meta("parts")
+  for row in parts:
+   row[3].surface_set_material(0,finish_for(key,row[0],row[1]))
+  if pack.has_meta("mask"):masks[key]=pack.get_meta("mask")
+  cache[key]=parts
+  return parts
+ var f=FileAccess.open(path+".kv",FileAccess.READ)
+ if not f:return []
  var surfaces=[]
  for k in f.get_32():
   var label=f.get_buffer(f.get_32()).get_string_from_utf8()

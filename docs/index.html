@@ -75,7 +75,7 @@ footer{bottom:max(4.7vh,20px)}
 <div id="gallery"></div>
 <header>
  <img src="title.webp" alt="Manjil Virinja Pookal">
- <div class="place"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Kadavu · 1984 · v22.4.1</div>
+ <div class="place"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>Kadavu · 1984 · v22.5.0</div>
 </header>
 <nav aria-label="Game highlights">
  <button id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
@@ -193,20 +193,24 @@ window.KadavuLoading = (() => {
   };
 })();
 </script>
-<script src="index.js"></script>
+<script src="index.js?v=b086ba7eb9ed919e"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":190063160,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":121505596,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-ffe0c283f521cb2c.bin';
-const compressedSize = Number('76492915');
-let engineBytes = 0, downloaded = 0, failed = false;
+const packURL = 'assets-f2f4fa18d1c8f452.bin';
+config.fileSizes['index.wasm'] = Number('10114302');
+const compressedSize = Number('45483676');
+let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;
   const total = compressedSize + config.fileSizes['index.wasm'];
   const done = Math.min(total, downloaded + engineBytes);
+  const progress = Math.floor(done * 1000 / total);
+  if (progress === lastProgress) return;
+  lastProgress = progress;
   const label = done < total ? 'Downloading game' : 'Opening the lobby';
   const mb = bytes => (bytes/1048576).toFixed(1);
-  window.KadavuLoading.progress(label,done/total,mb(done)+' / '+mb(total)+' MB');
+  window.KadavuLoading.progress(label,done/total,mb(done)+' / '+mb(total)+' MiB');
 }
 async function loadVillage(engine) {
   const res = await fetch(packURL);
@@ -228,6 +232,11 @@ async function loadVillage(engine) {
   if (offset !== packSize) throw Error('Incomplete game download.');
   await engine.preloadFile(pack.buffer, 'index.pck');
 }
+async function loadLobby(engine) {
+  const image = await fetch('chayakada.webp', {cache:'force-cache'});
+  if (!image.ok) throw Error('Could not load the tea shop artwork.');
+  await engine.preloadFile(await image.arrayBuffer(), '/lobby.webp');
+}
 async function boot() {
   if (!window.Engine) throw Error('The game engine could not be downloaded.');
   const missing = Engine.getMissingFeatures({threads:false});
@@ -235,7 +244,7 @@ async function boot() {
   if (missing.length) throw Error('Please use a current browser with '+missing.join(', ')+'.');
   config.onProgress = bytes => {engineBytes=bytes;update()};
   const engine = new Engine(config);
-  await Promise.all([engine.init(config.executable),loadVillage(engine)]);
+  await Promise.all([engine.init(config.executable),loadVillage(engine),loadLobby(engine)]);
   await engine.start({args:['--main-pack','index.pck']});
   window.KadavuLoading.hide();
 }

@@ -530,11 +530,11 @@ func install_textures():
  ground_shader.set_shader_parameter("channel_x",CHANNEL_X)
  ground_shader.set_shader_parameter("deck_half",DECK_HALF)
 
-func add_rolling_ground():
+func add_rolling_ground(progress=Callable()):
  floor_forms=StaticBody3D.new()
  add_child(floor_forms)
  survey=preload("res://survey.gd").new()
- survey.build(self)
+ await survey.build(self,progress)
 
 func make_water():
  var sh=Shader.new()

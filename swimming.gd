@@ -12,6 +12,8 @@ var sample=0.
 var step_time=0.
 var pulse=0
 var air=0.
+const PUSH_TIME=.10
+const ENTRY_TIME=.56
 var duration=.94
 var vault=false
 var takeoff=Vector3.ZERO
@@ -59,20 +61,30 @@ func jump(g):
  var a=g.actor
  last_dry=a.position
  vault=on_bridge(g,a.position)
- duration=1.48 if vault else .94
- air=duration
+ duration=1.43 if vault else .94
+ air=duration+PUSH_TIME
+ plunge=0.
  # Rise above the intact parapet before pushing forward. The capsule
  # remains solid against the deck, both rails and the piers throughout.
  takeoff=(point-a.position)/(duration-(.365 if vault else 0.))
  takeoff.y=(point.y-a.position.y)/duration+4.905*duration
  g.hero.root.rotation.y=atan2(-takeoff.x,-takeoff.z)
- g.yaw=g.hero.root.rotation.y+.31
- g.pitch=.38 if vault else .25
- a.velocity=takeoff
+ a.velocity=Vector3.ZERO
+ g.hero.grounded=[null,null]
  return true
 
 func fly(g,dt):
  var a=g.actor
+ # Keep both feet on the deck for the push, then follow the capsule.
+ # Ease the camera behind the leading shoulder instead of snapping it.
+ var aim=g.hero.root.rotation.y+.46
+ var ease=1.-exp(-dt*9.)
+ g.yaw=lerp_angle(g.yaw,aim,ease)
+ g.pitch=lerpf(g.pitch,.38 if vault else .25,ease)
+ if air>duration+.00001:
+  air=maxf(duration,air-dt)
+  g.speed=0.
+  return
  var old=a.position
  var step=duration-air+.5*dt
  var forward=smoothstep(.305,.425,step) if vault else 1.
@@ -88,7 +100,7 @@ func fly(g,dt):
   air=0.
   after_move(g,old)
   if wet:
-   plunge=.53
+   plunge=ENTRY_TIME
    a.velocity=g.current_at(a.position)
    var point=Vector3(a.position.x,LEVEL,a.position.z)
    for i in 40:
@@ -98,16 +110,33 @@ func fly(g,dt):
     fx.spawn(fx.DROP,point,dir*(1.1+.49*cos(i*1.42))+Vector3.UP*lift,lift*.204,.09)
 
 func airborne(m):
- var t=clampf(1.-air/duration,0.,1.)
- var fold=sin(PI*t)
- var tuck=(1.-smoothstep(.4,.66,t))*smoothstep(0.,.22,t) if vault else 0.
- m.body.rotation.x=-.23*fold-.16*tuck
+ var t=1.-air/duration
+ var crouch=smoothstep(-PUSH_TIME/duration,0.,t)*(1.-smoothstep(0.,.10,t))
+ var drive=smoothstep(.0,.16,t)*(1.-smoothstep(.21,.53,t))
+ var tuck=smoothstep(.09,.27,t)*(1.-smoothstep(.38,.78,t))
+ var spread=smoothstep(.18,.49,t)*(1.-smoothstep(.53,.87,t))
+ var entry=smoothstep(.62,.94,t)
+ var lean=-.32*crouch-.12*drive-.34*tuck+.05*spread
+ # Rotate about the hips. Over the rail the leading knee comes to the
+ # chest, the other heel follows, then both feet extend for entry.
+ m.body.rotation=Vector3(lean,.14*(drive-tuck),-.072*tuck)
+ m.body.position=Vector3.UP*(.79-.128*crouch)-m.body.basis*(Vector3.UP*.79)
+ m.head.rotation=Vector3(-.12-lean*.58,0.,.045*tuck)
+ m.grounded=[null,null]
+ m.gait=0.
  for j in 2:
   var side=2.*j-1.
-  m.arms[j].rotation=Vector3(.21+1.16*fold,0.,side*(.58+.57*fold))
-  m.fore[j].rotation.x=.35*fold
-  m.legs[j].rotation.x=fold*(.79+.35*side)+.53*tuck
-  m.knees[j].rotation.x=-1.22*fold-.37*tuck
+  var lead=1. if j==0 else 0.
+  var knee_lift=(1.12+.35*lead if vault else .62+.23*lead)*tuck
+  var thigh=.61*crouch+knee_lift+(.67*lead-.22)*drive+.15*spread
+  var bend=1.22*crouch+(.96+.53*(1.-lead))*tuck+.35*drive+.14*spread
+  m.legs[j].rotation=Vector3(thigh-lean,0.,side*(.09*tuck-.065*entry))
+  m.knees[j].rotation=Vector3(-bend,0.,0.)
+  m.feet[j].rotation=Vector3(.61*crouch-.43*entry-.34*tuck,0.,0.)
+  var swing=-.51*crouch+(.82+.65*side)*drive+.22*tuck-.28*spread
+  m.arms[j].rotation=Vector3(swing-lean,side*.14*tuck,side*(.14+.24*drive+.74*spread-.055*entry))
+  m.fore[j].rotation=Vector3(.27+.63*drive+.35*tuck-.17*entry,0.,0.)
+  m.hands[j].rotation=Vector3.ZERO
 
 
 func clear():
@@ -175,14 +204,24 @@ func after_move(g,old):
    g.hand_anim=0.
    g.call_gesture=0.
 
+func entry_lift():
+ return 1.27*pow(maxf(0.,1.-(ENTRY_TIME-plunge)/.24),1.65)
+
 func animate(g,dt):
  if air>0.:
   airborne(g.hero)
   if g.hero.has_wrap:g.finish_clothes(g.hero)
   return
- plunge=maxf(0.,plunge-dt)
  var surface=g.wave_height(g.actor.position,g.water_clock)-LEVEL if wet else 0.
- strokes.pose(g,dt,blend,null,through_water,surface-.14*sin(PI*plunge/.53))
+ var elapsed=ENTRY_TIME-plunge
+ var settle=smoothstep(.02,.23,elapsed)
+ if plunge>0. and wet:
+  # The swimmer collision origin moves to depth immediately. Carry the
+  # visible body down from first foot contact, then buoy it up to tread.
+  airborne(g.hero)
+  g.hero.body.position.y+=entry_lift()
+ strokes.pose(g,dt,blend*settle,null,through_water,surface-.21*sin(PI*elapsed/ENTRY_TIME))
+ plunge=maxf(0.,plunge-dt)
  if not wet:return
  var p=g.actor.position
  step_time-=dt

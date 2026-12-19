@@ -1,6 +1,6 @@
 extends Control
 
-const ART = preload("res://branding/chayakada.webp")
+var art:Texture2D
 const LOGO = preload("res://branding/manjil-virinja-pookal.png")
 const WORLD = "res://village.tscn"
 const CREAM = Color("ffefce")
@@ -30,10 +30,16 @@ var story := Button.new()
 
 func _ready():
  if OS.get_cmdline_user_args().has("--test"):
+  hide()
   get_tree().change_scene_to_file.call_deferred(WORLD)
   return
  if OS.has_feature("web"):
   web_loader = JavaScriptBridge.get_interface("KadavuLoading")
+ # The web shell supplies the same WebP already used by the slideshow.
+ if OS.has_feature("web") and FileAccess.file_exists("/lobby.webp"):
+  art=ImageTexture.create_from_image(Image.load_from_file("/lobby.webp"))
+ else:
+  art=load("res://branding/chayakada.webp")
  story.name = "StoryMode"
  story.text = "Story Mode"
  story.disabled = true
@@ -91,11 +97,11 @@ func _draw():
   return
  var wide = size.x / size.y
  var portrait = wide < 1.1
- var image_size = ART.get_size()
+ var image_size = art.get_size()
  var factor = maxf(size.x/image_size.x, size.y/image_size.y)
  var dims = image_size*factor
  var corner = (size-dims)*Vector2(0.73 if portrait else 0.5,0.5)
- draw_texture_rect(ART,Rect2(corner,dims),false)
+ draw_texture_rect(art,Rect2(corner,dims),false)
  if motion:
   # Keep the rain behind the veranda rail. Drop positions are stable across frames.
   for i in 125:
@@ -198,7 +204,7 @@ func stage(label:String, fraction:float):
  queue_redraw()
  # Let the overlay render before the next batch of synchronous scene work.
  await get_tree().process_frame
- await get_tree().process_frame
+ if not web_loader:await get_tree().process_frame
 
 func failed(message):
  busy = false
@@ -226,7 +232,7 @@ func start_game():
    return
   var amount = []
   while ResourceLoader.load_threaded_get_status(WORLD,amount) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-   progress = float(amount[0])*0.12
+   progress = float(amount[0])*0.05
    queue_redraw()
    await get_tree().process_frame
   if ResourceLoader.load_threaded_get_status(WORLD)==ResourceLoader.THREAD_LOAD_LOADED:
@@ -235,14 +241,14 @@ func start_game():
   failed("Village unavailable. Try again.")
   return
  var fleet = load("res://fleet.gd")
- var keys = ["bus","jeep","bike","canoe","paddle","auto","pinkauto","scooter","bullet","classic","saloon","taxi","lorry","goods","matador","privatebus"]
+ var keys = fleet.MODELS
  for i in keys.size():
   var key = keys[i]
-  await stage("Preparing vehicles",0.12+0.44*i/keys.size())
-  if not FileAccess.file_exists("res://fleet/"+key+".kv") or fleet.read_model(key).is_empty():
+  await stage("Preparing vehicles",0.055+0.045*i/keys.size())
+  if fleet.read_model(key).is_empty():
    failed("Missing vehicle data for "+key+".")
    return
- await stage("Entering Kadavu",0.56)
+ await stage("Entering Kadavu",0.10)
  var village = scene.instantiate()
  if not village.has_method("run_checks"):
   village.free()
@@ -255,8 +261,15 @@ func start_game():
  tree.paused = true
  tree.root.add_child(village)
  await village.village_loaded
- village.startup_progress = Callable()
+ if web_loader:
+  await stage("Starting village life",.99)
+  # Leave the overlay and input handler in place for the initial live
+  # physics, HUD and WebGL work. The paused scene cannot warm these paths.
+  tree.paused = false
+  for i in 3:await tree.physics_frame
+  await RenderingServer.frame_post_draw
  await stage("Welcome to Kadavu",1.0)
+ village.startup_progress = Callable()
  tree.paused = false
  tree.current_scene = village
  if web_loader:web_loader.hide()
