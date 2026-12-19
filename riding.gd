@@ -370,6 +370,8 @@ func integrate(g,m,dt,move,brake):
  var loss=g.damage.loss(m.kind) if "damage" in g else 0.
  if loss>=1.:m.running=false
  var drive=motor(m,dt,move.y,brake)*(1.-loss)
+ if m.has("spring") and m.spring.flying:
+  drive=0.
  var road=g.road_distance(m.art.position.x,m.art.position.z)<2.97
  var mu=(.76 if road else .565)*(1.-.34*clampf(g.weather_amount,0.,1.))
  var grip=9.81*mu*cos(m.grade)*(1.-.14*loss)
@@ -377,6 +379,8 @@ func integrate(g,m,dt,move,brake):
  var steering=minf(.49,atan(grip*m.base*.84/maxf(1.,v*v)))
  m.steer=move_toward(m.steer,sign_turn*steering,dt*1.29)
  var curvature=clampf(tan(m.steer)/m.base,-.91*grip/maxf(1.,v*v),.91*grip/maxf(1.,v*v))
+ var air=m.has("spring") and m.spring.flying
+ if air:curvature=0.
  var centripetal=curvature*v*v
  # Tyre forces share a friction circle. Drive is rear-only and braking
  # is split across both contact patches. Weight transfers downhill and
@@ -399,6 +403,7 @@ func integrate(g,m,dt,move,brake):
  var rolling=(.016 if road else .052)*9.81*cos(m.grade)
  var resistance=rolling+.61*spec.drag_area*v*v/spec.mass
  var next=move_toward(v+(powered-downhill)*dt,0.,dt*(resistance+front_brake+rear_brake))
+ if air:next=v-dt*.61*spec.drag_area*v*absf(v)/spec.mass
  if move.y<-.1 and not brake and v<.06:m.reverse+=dt
  else:m.reverse=0.
  # Walking a stopped machine backwards with both feet on the ground.
@@ -495,7 +500,10 @@ func align_chassis(g,m,dt=0.):
  var rake=atan2(fy-ry-dive+squat,hub.z-m.tail.z)
  var basis=yaw*Basis(X,-rake)*Basis(Z,m.lean)
  var y0=ry-squat-m.tail.z*sin(rake)
- origin.y=y0+.004
+ if not m.has("spring"):m.spring=preload("res://sprung_mass.gd").new()
+ var base_height=ry-m.tail.z*sin(m.grade)
+ var lift=m.spring.step(dt,base_height,.074,2.06)-base_height
+ origin.y=y0+.004+lift
  m.art.transform=Transform3D(basis,origin)
  m.fork.basis=turn
  m.front.basis=turn*Basis(X,m.spin_front)
@@ -512,7 +520,7 @@ func align_chassis(g,m,dt=0.):
   var camber=normal.dot(wheel.global_basis.x)
   var projected=radial*sqrt(maxf(.1,1.-camber*camber))+.003
   var h=(origin+basis*home-ground).dot(normal)
-  wheel.position=home+U*((projected-h)/maxf(.6,basis.y.dot(normal)))
+  wheel.position=home+U*clampf((projected-h)/maxf(.6,basis.y.dot(normal)),-.074,.083)
 
 func place(g,dt):
  var m=active

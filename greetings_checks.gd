@@ -86,7 +86,7 @@ static func run(g):
  w.route=[at+Vector3.BACK,at+Vector3.FORWARD*4.]
  w.next=1
  for i in 100:Social.yields(w,at+Vector3.FORWARD*.04,at+Vector3.FORWARD*.81,.016)
- g.check(w.next==0 and w.reverse and not Social.yields(w,at+Vector3.BACK*.04,at+Vector3.FORWARD*.81,.016),"a blocked pedestrian can return along the path without walking through the player")
+ g.check(w.next==1 and not Social.yields(w,at+Vector3.BACK*.04,at+Vector3.FORWARD*.81,.016),"a blocked pedestrian keeps the errand without walking through the player")
  var staff={"root":m.root,"head":m.head}
  _at(g,at,2.)
  s.patron(g,staff,.016,true)

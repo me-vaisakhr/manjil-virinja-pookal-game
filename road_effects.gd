@@ -17,7 +17,7 @@ var phase=0.
 var burn=0.
 var ash=0.
 var trail=0.
-var side=1.
+
 
 func setup(g):
  var gradient=Gradient.new()
@@ -74,18 +74,22 @@ func impact(point:Vector3,direction:Vector3,severity:float):
   var velocity=direction*rng.randf_range(.3,2.2)+Vector3(rng.randf_range(-2.,2.),rng.randf_range(.15,2.5),rng.randf_range(-2.,2.))
   spawn(SPARK,point,velocity,rng.randf_range(.12,.35),rng.randf_range(.03,.065))
 
-func tyre(g,xf:Transform3D,speed:float,rear:float,track:float,dt:float):
- if absf(speed)<2.1 or g.weather_amount>.22:return
- trail+=minf(absf(speed)*1.52,22.)*dt
+func tyre(g,xf:Transform3D,speed:float,rear:float,track:float,dt:float,slip:=0.,contact:=3):
+ if absf(speed)<2.1 or g.weather_amount>.22 or contact==0:return
+ var scrub=smoothstep(.18,2.6,absf(slip))
+ trail+=minf(absf(speed)*1.38+scrub*4.,18.)*dt
  if trail<1.:return
  trail=fmod(trail,1.)
- side=-side
- var at=xf*Vector3(side*track*.5,0.,rear)
- if g.road_distance(at.x,at.z)<2.85:return
- at.y=g.surface_height(at.x,at.z)+.085
- if at.y<-.06:return
- var drift=xf.basis.x*side*rng.randf_range(.02,.49)+Vector3.UP*rng.randf_range(.25,.76)
- spawn(DUST,at,drift-xf.basis.z*speed*.106,rng.randf_range(.48,1.05),rng.randf_range(.46,.91))
+ for i in (1 if track==0. else 2):
+  if not (contact & (1<<i)):continue
+  var side=2.*i-1.
+  var at=xf*Vector3(side*track*.5,0.,rear)
+  if g.road_distance(at.x,at.z)<2.85:continue
+  at.y=g.surface_height(at.x,at.z)+.085
+  if at.y<-.06:continue
+  var drift=xf.basis.x*(side*rng.randf_range(.02,.31)-slip*.32)+Vector3.UP*rng.randf_range(.24,.61)
+  var width=.43+minf(.44,absf(speed)*.032)+scrub*.48
+  spawn(DUST,at,drift-xf.basis.z*speed*.075,rng.randf_range(.73,1.23)+scrub*.27,width*rng.randf_range(.86,1.22))
 
 func engine(at:Vector3,intensity:float,flame:bool,dt:float):
  if flame:

@@ -280,14 +280,15 @@ func animals(g,second=false):
  var rows=[]
  if not second:rows.append(["Village dog",pin.bind(g,g.yard_dog,"Dog")])
  for r in g.fauna.herd:
+  if second and r.get("pup",false):rows.append([r.title+"   ·   "+r.stage,pin.bind(g,r.root,r.title)])
   if r.kind in (["Cow","Cat"] if not second else ["Ox","Squirrel"]):
-   rows.append([r.title+("   ·   "+r.kind if r.kind!="Squirrel" else ""),pin.bind(g,r.root,r.title)])
+   rows.append([r.title+("   ·   "+r.get("stage",r.kind) if r.kind!="Squirrel" else ""),pin.bind(g,r.root,r.title)])
  if second:
   for h in g.fowl:
    if h.body.visible:
     rows.append(["Village hens",pin.bind(g,h.body,"Hen yard")])
     break
- rows.append(["←   Dog, cat and cow" if second else "Ox, squirrel and hens   →",animals.bind(g,not second)])
+ rows.append(["←   Dog, cat and cow" if second else "Kuttu, ox, squirrel and hens   →",animals.bind(g,not second)])
  g.menu("Village animals\nChoose one to track it on the map. Approach slowly on foot.",rows)
 
 func tackle(g):

@@ -90,28 +90,23 @@ func finish():
  petting=false
  rig.meal.visible=false
 
+var activities=[]
 func choose(g):
- # Alternate movement with an actual activity at the destination.
- match routine:
-  "stand","sleep":
-   routine="walk"
-  "walk":
-   routine="sniff"
-  "sniff":
-   routine="sit"
-  "sit":
-   routine="bark"
-   bark()
-  "bark":routine="run"
-  "run":routine="lie"
-  "lie":routine="sleep"
  if routine in ["walk","run"]:
-  var z=rng.randf_range(7.48,9.35) if rig.root.position.z<5.9 else rng.randf_range(2.08,3.93)
-  g.dog_target=Vector3(rng.randf_range(-4.44,-3.96),0,z)
-  g.dog_timer=9.
- else:
+  if activities.is_empty():activities=["sniff","sit","bark","lie","sleep"]
+  routine=activities.pop_at(rng.randi_range(0,activities.size()-1))
+  if routine=="bark":bark()
   g.dog_target=rig.root.position
-  g.dog_timer={"sniff":2.65,"sit":3.5,"bark":.69,"lie":3.6,"sleep":7.4}[routine]*rng.randf_range(.88,1.28)
+  g.dog_timer={"sniff":1.85,"sit":2.2,"bark":.69,"lie":2.5,"sleep":3.25}[routine]*rng.randf_range(.72,1.36)
+ else:
+  var here=rig.root.position
+  var target=here
+  for attempt in 6:
+   target=Vector3(rng.randf_range(-5.73,-3.95),0,rng.randf_range(.65,12.3))
+   if absf(target.z-here.z)>1.6:break
+  routine="run" if absf(target.z-here.z)>4. or rng.randf()<.34 else "walk"
+  g.dog_target=target
+  g.dog_timer=target.distance_to(here)/(.96 if routine=="walk" else 3.64)+1.2
 
 func tick(g,dt,where,playing,invited,fed):
  var step=minf(dt,.067)

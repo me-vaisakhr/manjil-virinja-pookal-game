@@ -186,15 +186,20 @@ func tick(g,dt):
   if factor>=1.:
    g.motor.stop("Needs repair")
    g.engine_on=false
-  effects.tyre(g,g.jeep_art.global_transform,v,-1.016,1.258,dt)
+  var contact=0
+  for wheel in g.tires:
+   if wheel.use_as_traction and wheel.is_in_contact():contact|=1 if wheel.position.x<0 else 2
+  var slip=g.jeep.linear_velocity.dot(g.jeep.global_basis.x)-1.016*g.jeep.angular_velocity.y
+  effects.tyre(g,g.jeep_art.global_transform,v,-1.016,1.258,dt,slip,contact)
  else:
   previous_speed=0.
   if g.mode=="drive" and loan.active:
    var axle=Road.AXLES[loan.key]
-   effects.tyre(g,loan.art.global_transform,loan.dyn.speed,axle[1],axle[3],dt)
+   if not loan.dyn.airborne:
+    effects.tyre(g,loan.art.global_transform,loan.dyn.speed,axle[1],axle[3],dt,loan.dyn.lateral+axle[1]*loan.dyn.yaw_rate)
   elif g.mode=="moto" and g.riding.active:
    var m=g.riding.active
-   effects.tyre(g,m.art.global_transform,m.speed,m.tail.z,0.,dt)
+   if not m.has("spring") or not m.spring.flying:effects.tyre(g,m.art.global_transform,m.speed,m.tail.z,0.,dt)
  if not records.is_empty():
   _burn(g,"jeep","jeep",g.jeep_art,g.motor.running,dt)
   if loan.art:_burn(g,loan.slot,loan.key,loan.art,loan.active and loan.dyn.running,dt)

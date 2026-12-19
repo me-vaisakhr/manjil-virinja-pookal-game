@@ -613,16 +613,22 @@ func gardens():
   var z=rr(-40,39)
   if abs(z+11)<4.1 or abs(z-5)<3.8 or abs(z-23)<2.7 or abs(z+36)<2.5 or abs(z-12)<1.6 or abs(z-1)<1.3:continue
   var p=Vector3(x+road(z),height_at(x+road(z),z),z)
+  if i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
+   preload("res://verge.gd").patch(b,p,i)
   for j in 8:
    var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
-   b.face(p-R*.044,p+R*.044,tip,tip,leaf*rr(.56,1.28))
+   var blade=Vector3(cos(j*2.4),0,sin(j*2.4))*.018
+   var bend=p.lerp(tip,.62)+UP*.036
+   var tint=leaf*rr(.56,1.28)
+   b.face(p-blade,p+blade,bend+blade*.6,bend-blade*.6,tint.darkened(.26))
+   b.face(bend-blade*.6,bend+blade*.6,tip,tip,tint)
  for i in 64:
   var x=rr(22.44,23.21) if i%2 else rr(33.8,34.35)
   var z=rr(-40,40)
   if abs(z-12)<4 or abs(z+11)<3:continue
   b.egg(Vector3(x,-.22,z),Vector3(.44,.016,.32),green*rr(.76,1.21),8,3)
   if i%6==0:
-   b.egg(Vector3(x,-.136,z),Vector3(.1,.106,.09),Color("f4a9a7"),7,4)
+   preload("res://verge.gd").flower(b,Vector3(x,-.192,z),UP,.139,Color("ff99b0"))
  b.flush(self)
 
 

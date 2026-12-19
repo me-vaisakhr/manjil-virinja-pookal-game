@@ -73,6 +73,9 @@ static func begin(g,w,dt)->bool:
   if d<closest:
    closest=d
    blocker=car
+ # A stationary player can obstruct a footpath just like a parked car.
+ if not blocker and start.distance_to(flat(g.actor.position))<1.05:
+  blocker={"p":flat(g.actor.position),"x":Vector2.RIGHT,"h":Vector2(.38,.38),"r":.55}
  if not blocker:return false
  var phase=-1.
  var goal

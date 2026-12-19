@@ -12,6 +12,7 @@ var target=Vector3.ZERO
 var origin=Vector3.ZERO
 var line
 var prize
+var fin
 var tension=.2
 var progress=0.
 var pulling=false
@@ -222,8 +223,8 @@ func _make_rig(g):
    b.egg(Vector3(k*(.068-.002*j*j),0,z),Vector3(.009,.093,.014),Color("365644"))
    b.egg(Vector3(k*(.076-.002*j*j),.033,z),Vector3.ONE*.011,Color("ffc777"))
   b.egg(Vector3(k*.048,.037,-.15),Vector3.ONE*.019,Color("172117"))
-  b.rod(Vector3(0,0,.173),Vector3(0,.087*k,.304),.03,Color("d8824a"),.014)
  prize=b.flush(g)
+ fin=preload("res://river_fish.gd").tail(prize)
  prize.visible=false
 
 func _band():
@@ -302,7 +303,7 @@ func press(g,key):
   "wait":_miss(g,"You caught a ripple. Wait until the float dives!")
   "bite":
    if rig==0:
-    _land(g)
+    _lift(g)
     return
    stage="reel"
    elapsed=0.
@@ -310,6 +311,13 @@ func press(g,key):
    pulling=true
    g.sound(452,.22,1.63)
   "reel":pulling=true
+
+func _lift(g):
+ stage="land"
+ timer=1.12
+ target=g.fish_float.position
+ prize.visible=true
+ _splash(g)
 
 func tick(g,dt):
  if not busy():return
@@ -337,20 +345,29 @@ func tick(g,dt):
   "reel":
    tension=clampf(tension+dt*((.65 if pulling else -.44)+.11*sin(elapsed*4.6)),0.,1.)
    if _green():progress=minf(1.,progress+dt/1.74)
-   g.fish_float.position=target.lerp(origin,.34*progress)+Vector3(0,.055*sin(elapsed*9.),.48*sin(elapsed*3.8))
+   var surge=sin(elapsed*3.4+.7*sin(elapsed*2.3))
+   var run=target.lerp(origin,.32*progress)
+   run.y=-.26+.047*sin(elapsed*9.)
+   run.z+=surge*(.76-.49*progress)
+   g.fish_float.position=g.fish_float.position.lerp(run,1.-exp(-dt*9.))
+   prize.visible=true
+   prize.position=g.fish_float.position-U*.126
+   prize.rotation=Vector3(.32,signf(target.x-origin.x)*1.57+surge*.62,.23*surge)
+   fin.rotation.y=.74*sin(22.*elapsed+surge)
+   if absf(surge)>.94 and g.fishing_wave>.52:_splash(g)
    if tension>=1.:_miss(g,"Too tight! The hook slipped. Release E sooner.")
    elif timer<=0.:_miss(g,"It wriggled free. Stay in the green longer.")
    elif progress>=1.:
-    stage="land"
-    timer=.67
-    target=g.fish_float.position
-    prize.visible=true
-    _splash(g)
+    _lift(g)
   "land":
-   var t=clampf(1.-timer/.67,0.,1.)
-   g.fish_float.position=target.lerp(g.hero.root.to_global(Vector3(.38,1.1,-.64)),t)+U*4.*t*(1.-t)
-   prize.position=g.fish_float.position-U*.19
-   prize.rotation=Vector3(-1.32,.39*sin(t*25.),.42*sin(t*16.))
+   var t=clampf(1.-timer/1.12,0.,1.)
+   var lift=smoothstep(.0,.87,t)
+   var palm=g.hero.root.to_global(Vector3(-.21,1.16,-.53))
+   g.fish_float.position=target.lerp(palm,lift)+U*.89*sin(PI*lift)
+   var sway=sin(t*16.)*(1.-t)
+   prize.rotation=Vector3(lerpf(.28,1.43,smoothstep(0.,.52,t)),signf(target.x-origin.x)*1.57+sway*.42,.32*sin(t*19.))
+   prize.position=g.fish_float.position+prize.basis.z*.19
+   fin.rotation.y=.74*sin(t*32.)*(1.-.63*t)
    if timer<=0.:_land(g)
   "chase","scoop":
    _bird_motion(g,dt)
@@ -442,11 +459,13 @@ func pose(g):
   var angle=.32+.046*sin(elapsed*4.)
   if stage=="wait":angle+=1.12*(1.-smoothstep(0.,.42,elapsed))
   if stage=="reel":angle+=.37*tension
-  if stage=="land":angle+=.76
+  if stage=="land":angle+=.94*smoothstep(.0,.61,1.-timer/1.12)
   var f=-h.root.global_basis.z.normalized()
   var pole=f*cos(angle)+U*sin(angle)
   g.reach_hand(h,1,grip)
-  g.reach_hand(h,0,grip-pole*.13)
+  var hand=grip-pole*.13
+  if stage=="land":hand=hand.lerp(g.fish_float.position,smoothstep(.5,.86,1.-timer/1.12))
+  g.reach_hand(h,0,hand)
   g.rodmesh.transform=Transform3D(Basis(Quaternion(U,pole)),grip)
   var tip=grip+pole*2.28
   var v=g.fish_float.position+U*.135-tip
@@ -462,6 +481,7 @@ func _miss(g,text):
 func _land(g):
  g.fish+=1
  stop(g)
+ g.trails.stamp(g,"Village life",0,"Karimeen")
  g.finished("Karimeen caught! Sell it at the market or cook it at home.")
 
 func stop(g):

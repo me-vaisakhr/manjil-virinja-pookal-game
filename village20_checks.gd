@@ -10,7 +10,7 @@ static func run(g):
  g.check(g.distance_lod.count==g.traffic.size() and g.distance_lod.count>=9,"each ambient vehicle has a reduced distant silhouette")
  g.check(g.paddy.rows.size()==59 and g.floodbeds.size()==15,"cultivation strips and irrigated beds")
  g.check(g.groves.orchards.size()>=5 and g.groves.orchards[0].center.x>10.,"mango sites and east orchard clear of starting jeep")
- g.check(g.fauna.herd.size()==4,"home cat, ox, cow and squirrel present")
+ g.check(g.fauna.herd.size()==6 and g.fauna.herd[4].stage=="kitten" and g.fauna.herd[5].stage=="puppy","home animals, puppy and kitten present")
  g.leave_vehicle(Vector3(8.,.036,-1.82))
  g.update_prompt()
  g.check(g.active=="Aal","approach open south seat at the aal thara")

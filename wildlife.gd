@@ -8,6 +8,7 @@ const SKY=Color("fffdf0")
 const DARK=Color("332b24")
 const GOLD=Color("ce9135")
 var c=Craft.new()
+var village=preload("res://village_birds.gd").new()
 var hunters=[]
 var kites=[]
 var lights=[]
@@ -16,6 +17,7 @@ var landings=0
 var midday=false
 
 func build(g):
+ village.setup(g)
  # Preserve the world generation sequence used by subsequent village actors.
  for i in 11:
   var p=Vector3(g.rr(6,18),.37,g.rr(14,21))
@@ -222,6 +224,7 @@ func _hunt(h,p,t,dt,rain):
   h.wings[j].rotation.x=.22*cos(angle) if h.phase!="rest" else 0.
 
 func tick(g,dt,p,t):
+ village.tick(g,dt,p,t)
  midday=g.mins>337. and g.mins<1129.
  for b in g.egret_flock:_bird(b,g,dt,p,t)
  for k in kites:

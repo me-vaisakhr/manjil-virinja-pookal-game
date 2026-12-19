@@ -39,6 +39,7 @@ const ENGINES={
  "classic":[306.,1620.,685.,2650.,113.,6.86,6.62,[0.,6.21,3.79,2.33,1.48,1.],.502]}
 
 var key=""
+var airborne=false
 var speed=0.
 var lateral=0.
 var steer=0.
@@ -89,6 +90,7 @@ var _pitch_rate=0.
 var _lag=0.
 
 func setup(model):
+ airborne=false
  condition_loss=0.
  key=model
  _body=CHASSIS[key]
@@ -288,6 +290,11 @@ func _drivetrain(h,axis,brake,wet,grade):
 # at each axle limits combined cornering, drive and braking demand.
 func _step(h,axis,turn,brake,wet,grade,grip):
  var drive=_drivetrain(h,axis,brake,wet,grade)
+ if airborne:
+  # Engine still runs, but steering, drive and braking need contact.
+  speed-=h*.61*_body[4]*speed*absf(speed)/mass
+  accel*=exp(-h*8.)
+  return
  var normal=G/sqrt(1.+grade*grade)
  var gravity=normal*grade
  # Slow tyres clear standing water more easily than fast ones.
@@ -295,7 +302,10 @@ func _step(h,axis,turn,brake,wet,grade,grip):
  var mu=lerpf(.814,wet_mu,wet)*grip*(1.-.14*condition_loss)
  # Speed-sensitive steering and lower cornering limits for high-centred or
  # three-wheel vehicles. This is driver assistance, not a hard yaw-rate clamp.
- var cap=minf(mu*.9,track*.416/_body[3])
+ # Yield progressively on loose verges, retaining steering recovery at high slip.
+ var loose=(1.-smoothstep(.65,.98,grip))*smoothstep(4.,10.,absf(speed))
+ if air_cooled or mass>3000.:loose=0.
+ var cap=minf(mu*(.9+.12*loose),track*.416/_body[3])
  if air_cooled:cap*=.64
  var angle=minf(_body[5],atan(cap*normal*wheelbase/maxf(.01,speed*speed)))
  steer=move_toward(steer,angle*turn,h*_body[6]*(1.23 if absf(turn)<.05 else 1.))
@@ -321,7 +331,7 @@ func _step(h,axis,turn,brake,wet,grade,grip):
  var front_x=clampf((drive if front_drive else 0.)-signf(speed)*braking_force*bias,-front_cap,front_cap)
  var rear_x=clampf((0. if front_drive else drive)-signf(speed)*braking_force*(1.-bias),-rear_cap,rear_cap)
  var front_y=-sqrt(maxf(0.,front_limit*front_limit-front_x*front_x))*tanh(front_slip/.122)
- var rear_y=-sqrt(maxf(0.,rear_limit*rear_limit-rear_x*rear_x))*tanh(rear_slip/.096)
+ var rear_y=-sqrt(maxf(0.,rear_limit*rear_limit-rear_x*rear_x))*tanh(rear_slip/(.096+.043*loose))
  var f_side=front_y*c+front_x*s
  var side=(f_side+rear_y)/mass
  var thrust=(rear_x+front_x*c-front_y*s)/mass

@@ -7,6 +7,7 @@ const Z = Vector3.BACK
 const Platforms=preload("res://route12.gd")
 const Separation=preload("res://separation.gd")
 const ENVELOPE=Separation.ENVELOPE
+var spring=preload("res://sprung_mass.gd").new()
 var grade = 0.
 var grip = 1.
 var blocked = ""
@@ -227,15 +228,16 @@ func _suspension(dt:float,dyn):
  # Damped heave and road attitude follow the contact plane. Dynamic
  # pitch and roll come from the spring response to load transfer.
  var target=Vector3(unsprung,-grade,bank)
- var feed=dyn.speed*sin(grade)+dyn.lateral*sin(bank)
+ var y=spring.step(dt,unsprung,stroke,dyn.CHASSIS[dyn.key][8])
  var steps=maxi(1,ceili(dt*120.))
  var h=dt/steps
  for i in steps:
-  velocity+=((target-tilt)*292.-(velocity-X*feed)*26.)*h
+  velocity+=((target-tilt)*292.-velocity*21.)*h
   tilt+=velocity*h
- var height_limit=stroke*.36
+ tilt.x=y
+ velocity.x=0.
  var angle_limit=stroke*.42/wheelbase
- tilt.x=clampf(tilt.x,target.x-height_limit,target.x+height_limit)
+ dyn.airborne=spring.flying
  tilt.y=clampf(tilt.y,target.y-angle_limit,target.y+angle_limit)
  tilt.z=clampf(tilt.z,target.z-.036,target.z+.036)
  # Give each axle finite jounce and rebound. A long front overhang
@@ -260,7 +262,7 @@ func _suspension(dt:float,dyn):
    var z=offset+(2*i-1)*half_size.y
    var q=centre+frame*Vector3(0.,-ride,z)
    lower=maxf(lower,height(q.x,q.z)-q.y-clearance[i])
-  body.position.y=maxf(rest,minf(upper,lower))
+  body.position.y=maxf(tilt.x if spring.flying else rest,minf(upper,lower))
   break
  body.basis=frame*art.basis.inverse()
  var curvature=tan(dyn.steer)/wheelbase
@@ -295,6 +297,7 @@ func advance(dt:float,dyn):
   yaw=atan2(art.global_basis.z.x,art.global_basis.z.z)
   _ground(body.position,yaw)
   tilt=Vector3(unsprung,-grade,bank)
+  spring.reset(unsprung)
   first_step=false
  var span=minf(dt,.25)
  # Bound the distance of the outermost corner at each swept pose,

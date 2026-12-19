@@ -750,6 +750,7 @@ func _step_local(w,m,root,dt):
    var brain=get("traffic_brain")
    if "actor" in self and get("actor")!=null and preload("res://greetings.gd").yields(w,location,get("actor").position,dt):
     moving=0.
+    if w.blocked_by_player>.55:WalkDetour.begin(self,w,dt)
    elif brain.cross_safe(saved,location):
     root.position=location
     w.erase("bypass_retry")

@@ -375,9 +375,18 @@ func install_textures():
  float grass=smoothstep(4.04,5.34,verge)*smoothstep(.48,1.66,path+.6*(dirt-.5)+.38*detail);
  verge=min(verge,min(length(vec2(max(0.,888.-abs(x)),max(0.,ew-8.))),length(vec2(max(0.,948.-abs(z)),max(0.,ns-8.)))));
  float asphalt=1.-smoothstep(3.30,3.64,verge);
- vec3 meadow=mix(vec3(.064,.155,.031),vec3(.28,.36,.08),cloud);
+ float patchwork=grain(uv*.086+cloud*.52);
+ float moisture=smoothstep(.27,.76,patchwork*.74+cloud*.26);
+ vec3 meadow=mix(vec3(.205,.265,.054),vec3(.036,.143,.046),moisture);
+ meadow*=.76+.38*cloud+.18*dirt;
+ float speck=smoothstep(.72,.9,detail)*smoothstep(.48,.78,dirt);
+ meadow=mix(meadow,vec3(.52,.36,.085),speck*.38);
  vec3 soil=mix(vec3(.20,.060,.024),vec3(.54,.255,.106),dirt);
+ soil=mix(soil,vec3(.39,.16,.067),.32+.28*patchwork);
+ float fringe=(cloud-.5)*.22+(detail-.5)*.24;
+ grass=smoothstep(.04,.96,grass+fringe);
  vec3 ground=mix(soil,meadow,grass);
+ ground=mix(ground,vec3(.32,.29,.087),grass*(1.-grass)*1.38);
  vec3 road=mix(vec3(.058,.052,.041),vec3(.168,.155,.137),cloud);
  // Faded roadside aggregate, tyre tracks and a broken centre line outside Kadavu.
  float tracks=1.-smoothstep(.12,.43,abs(abs(center-1.63)-.78));
@@ -386,7 +395,7 @@ func install_textures():
  float way=side<.1?z:x;
  float stripe=(1.-smoothstep(.045,.09,center))*step(.6,fract(way/7.3))*smoothstep(115.,148.,length(uv));
  road=mix(road,vec3(.72,.62,.43),stripe*(.32+.38*grit));
- vec3 base=mix(ground,road,asphalt)*(.58+.74*grit);
+ vec3 base=mix(ground,road,asphalt)*(.76+.43*grit);
  float puddle=smoothstep(.63-.13*storm,.73-.12*storm,grain(uv*vec2(.77,.41))*.67+dirt*.26+detail*.07)*(1.-grass);
  float fres=pow(1.-max(0.,dot(NORMAL,VIEW)),2.);
  float wet=clamp(puddle+.15+storm*.43,0.,1.);

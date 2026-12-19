@@ -332,18 +332,11 @@ func tick(g,dt):
     w.erase("bypass_retry")
    else:
     w.blocked+=dt
-    # Only retreat when there is no safe way around the obstruction.
+    # A detour must rejoin the same leg before its scheduled arrival.
     if w.blocked>.14 and Detour.begin(g,w,dt):
      w.blocked=0.
     elif w.blocked>2.6:
-     var here=progress(w,w.phase)
-     var at=FootJobs.district_index(w,w.phase)
-     var backwards=w.tasks[at].dist<w.tasks[at].from
-     for task in w.tasks:
-      if (task.dist<task.from)==backwards:continue
-      if here>=minf(task.from,task.dist) and here<=maxf(task.from,task.dist):
-       w.phase=task.start+absf(here-task.from)/w.speed
-       break
+     # Hold the same task and phase until the route clears.
      w.blocked=0.
      w.delay=.42
   w.pose_dt=w.get("pose_dt",0.)+dt

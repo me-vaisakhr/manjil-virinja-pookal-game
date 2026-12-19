@@ -92,8 +92,12 @@ func home_furnishings():
   for j in 13:
    var top=Vector3(-8.1+rr(-.31,.31),rr(1.02,1.55),z+rr(-.31,.31))
    c.rod(Vector3(-8.1,.64,z),top,.017,green)
-   c.egg(top,Vector3(.15,.11,.146),green*rr(.72,1.21),6,4)
-   c.egg(top+UP*.1,Vector3(.074,.072,.067),Color("d83e2d"),6,4)
+   var leaves=green*rr(.72,1.21)
+   var axis=Vector3(.83,.58,sin(j*2.4))
+   var garden=preload("res://verge.gd")
+   garden.leaves(c,top,leaves,.19,j)
+   garden.leaves(c,top.lerp(Vector3(-8.1,.64,z),.46),leaves.darkened(.23),.22,j+.7)
+   if j%2==0:garden.flower(c,top,axis,.103,Color("c91e35"))
  for i in 11:
   var t=i/10.
   c.rod(Vector3(-7.98,2.67,21.4+3.2*t),Vector3(-7.98,2.54-.18*sin(t*PI),21.4+3.2*t),.019,wood)
@@ -101,7 +105,9 @@ func home_furnishings():
  var blossoms=c.flush(self)
  blossoms.material_override=plaster
  for i in 16:
-  c.egg(Vector3(rr(-.25,.25),rr(.04,.42),rr(-.25,.25)),Vector3(.094,.09,.081),Color("f5653e"),8,4)
+  var p=Vector3(rr(-.25,.25),rr(.04,.42),rr(-.25,.25))
+  c.rod(Vector3(0,-.42,0),p,.009,leaf,.005,4)
+  preload("res://verge.gd").flower(c,p,Vector3(.9,.8,sin(i)),.096,Color("f54844"))
  new_roots.append(c.flush(self,Vector3(-8.1,1.24,19.25)))
  # Bed with cane edge and folded blanket.
  c.box(Vector3(-12.45,.76,26.1),Vector3(2.3,.17,1.29),wood)
@@ -187,11 +193,9 @@ func make_yard():
  solid(-4.91,-.2,.52,2.71,.54)
  boat_blade=Fleet.mount(canoe,'paddle')
  boat_blade.visible=false
- for i in 12:
-  b.egg(Vector3.ZERO,Vector3(.075,.088,.22),Color("415843"),7,4)
-  b.face(Vector3(0,0,.176),Vector3(0,.073,.33),Vector3(0,-.077,.33),Vector3.ZERO,Color("945b32"))
-  fish_silhouettes.append(b.flush(self))
+ fish_school.setup(self)
 
+var fish_school=preload("res://river_fish.gd").new()
 const Hens=preload("res://hens.gd")
 func animals():
  wildlife.build(self)
@@ -245,9 +249,4 @@ func life_tick(dt,where,playing,near_dog,fed):
   u.position=paws[i].position
   if where.distance_squared_to(u.position)<42.*42.:Hens.animate(chicken,dt,vel.length(),feeding,flee)
  village_dog.tick(self,dt,where,playing,near_dog,fed)
- for i in fish_silhouettes.size():
-  var u=fish_silhouettes[i]
-  var a=t*.71+i*.67
-  u.position=Vector3(26.8+sin(a)*2.26+i*.38,-.252+.054*sin(a*5),12+cos(a)*5.+i*.31)
-  u.rotation.y=atan2(-2.26*cos(a),5.*sin(a))+.14*sin(t*9+i)
-
+ fish_school.tick(self,dt,where)

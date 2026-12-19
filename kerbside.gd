@@ -197,3 +197,29 @@ func speed(g,c,goal,held):
    var missed=wrapf(c.d-c.duty.bay.d,-length*.5,length*.5)
    if missed>=-c.duty.bay.span and missed<120.:brain.jobs._assign(c,c.duty.stops)
  return goal
+
+# Only offer real, reachable pull-outs on the current service. Recheck
+# the space before braking because another car may have taken it.
+func destinations(g,c):
+ var length=c.path.get_baked_length()
+ var span=16. if c.kind=="lorry" else (10.5 if c.kind=="auto" else 13.)
+ var result=[]
+ var gap=span*2.+6.
+ var limit=length-18. if c.loop else length-c.d-span
+ var seen={}
+ while gap<limit and result.size()<3:
+  var d=fposmod(c.d+gap,length)
+  var bay={"d":d,"span":span,"offset":1.96+Geo.ENVELOPE[c.model].x,"drop":true,"gap":gap}
+  if _room(g,c,bay):
+   var p=bay.pos
+   var title=preload("res://places.gd").nearest(g,Geo.flat(p))
+   if title=="Kadavu":
+    if absf(p.z+11.)<10.:title="East bank" if p.x>29. else ("Bridge road" if p.x>0. else "West road")
+    else:title="School road" if p.z<0. else ("Paddy road" if p.z<22. else "South lane")
+   if not seen.has(title):
+    seen[title]=true
+    bay.title=title
+    result.append(bay)
+    gap+=28.
+  gap+=3.5 if gap<410. else 24.
+ return result

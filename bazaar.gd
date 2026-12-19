@@ -214,6 +214,26 @@ func _frame(g,id,s):
   c.box(Vector3(0,y,2.106),Vector3(4.178,.027,.019),BRASS)
  for side in [-1.,1.]:
   c.box(Vector3(2.047*side,2.592,2.106),Vector3(.021,.599,.019),BRASS)
+ # Coir-bound reed blinds, a painted trade panel and a hanging enamel shade.
+ var width=1.12 if stall else .79
+ for side in [-1.,1.]:
+  var x=side*(2.-width*.5)
+  for i in 9:
+   var y=2.23-i*.042
+   c.rod(Vector3(x-width*.5,y,1.63),Vector3(x+width*.5,y,1.63),.021,COIR.darkened(.12+.09*cos(i)),.019,5)
+  for dx in [-.31,.31]:c.rod(Vector3(x+dx*width,2.27,1.66),Vector3(x+dx*width,1.86,1.66),.009,TEAK)
+ c.rod(Vector3(0,2.73,1.78),Vector3(0,2.165,1.78),.009,DARK)
+ c.rod(Vector3(0,2.17,1.78),Vector3(0,2.09,1.78),.051,TEAL,.166)
+ c.egg(Vector3(0,2.065,1.78),Vector3(.049,.072,.049),MILK)
+ var ads={"grocery":"COCONUT OIL","produce":"NENDRAN","market":"KARIMEEN","textile":"KASAVU","sandals":"RUBBER SOLES","watches":"WINDING","barber":"CLEAN SHAVE","repair":"PUNCTURE"}
+ var sign_at=Vector3(-.97,.55,1.478)
+ c.box(sign_at,Vector3(1.61,.475,.035),MILK)
+ c.box(sign_at+Z*.022,Vector3(1.55,.422,.018),RED if not stall else TEAL)
+ _label(g,shop,sign_at+Z*.041,ads[id],.137)
+ _label(g,shop,sign_at+Y*(-.135)+Z*.041,"•   K A D A V U   •",.066,Color("ffce69"))
+ for i in 5:
+  var tone=WOOD.darkened(.11*i)
+  c.box(Vector3(.96,.385+.06*i,1.469),Vector3(.72,.055,.025),tone)
  var model=c.flush(shop)
  model.material_override=g.plaster
  model.visibility_range_end=126.

@@ -85,7 +85,7 @@ func pass_by(g,w,dt):
  if w.raise_hand:hand_wave(m,t,0)
 
 # A person walking into a stationary player gives them a moment to move,
-# then heads back along the known clear path. Walking past is unaffected.
+# then looks for a safe bypass. Walking past is unaffected.
 static func yields(w,point,player,dt):
  var here=w.m.root.position.distance_squared_to(player)
  var there=point.distance_squared_to(player)
@@ -93,11 +93,6 @@ static func yields(w,point,player,dt):
   w.blocked_by_player=0.
   return false
  w.blocked_by_player=w.get("blocked_by_player",0.)+dt
- if w.blocked_by_player>1.55:
-  w.reverse=not w.get("reverse",false)
-  w.next=clampi(w.next+(-1 if w.reverse else 1),0,w.route.size()-1)
-  w.blocked_by_player=0.
-  w.delay=.16
  return true
 
 # A customer at the counter gets a glance. Staff keep their working stance

@@ -5,6 +5,7 @@ extends RefCounted
 const CABS=["taxi","auto","pinkauto"]
 const KM=1000.
 const PRICE="₹1 first km, then ₹1 per started km."
+var destination={}
 var role=""
 var state=""
 var dials=preload("res://fare_dials.gd").new()
@@ -17,6 +18,7 @@ var vehicle=null
 var previous=Vector3.ZERO
 
 func clear():
+ destination={}
  dials.clear()
  role=""
  state=""

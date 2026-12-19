@@ -57,6 +57,7 @@ var actor:CharacterBody3D
 var hero
 var cam:Camera3D
 var hud
+var trails=preload("res://village_trails.gd").new()
 var yaw=.62
 var pitch=.34
 var dist=5.05
@@ -237,6 +238,7 @@ func _ready():
  bodywork.setup(self)
  if startup_progress.is_valid():await startup_progress.call("Filling the paddy fields",.89)
  fauna.setup(self)
+ fauna.family(self)
  groves.setup(self)
  paddy.setup(self)
  commons.setup(self)
@@ -498,6 +500,7 @@ func _physics_process(dt):
  pos=actor.position
  hero.root.position=pos
  fauna.tick(self,dt)
+ trails.tick(self,dt)
  hero.root.visible=true
  hero.root.scale=Vector3.ONE*(hero.profile.height/178. if mode in ["foot","fish","hen","sit"] and board.is_empty() else 1.)
  for i in 2:
@@ -779,6 +782,10 @@ func update_goal():
   var trip=traffic_brain.jobs.describe(ride)
   objective=("Step out at the verge" if traffic_brain.kerb.parked(ride) else "Finding a safe verge") if ride_exit else trip.get("place","Q   Talk     V   Cabin")
   goal_pos=trip.destination
+  if hire_meter.destination and not ride_exit:
+   var stop=hire_meter.destination
+   goal_pos=stop.pos
+   objective="%s   ·   %d m   ·   ₹%d"%[stop.title,ceili(fposmod(stop.d-ride.d,ride.path.get_baked_length())),hire_meter.fare]
   return
  if mode=="bus":
   var service=traffic_brain.service12
@@ -1131,6 +1138,7 @@ func interact():
  if active=="Market" and flags.has("bundle") and not flags.has("delivered"):
   flags.delivered=true
   cash+=3
+  trails.stamp(self,"Village life",3,"Parcel delivered")
   finished("Meena   ·   "+flags.get("parcel_driver","Chacko")+"’s parcel! Here’s ₹3 for bringing it over.")
   return
  if local_action():return
@@ -1487,6 +1495,9 @@ func _unhandled_input(e):
   if key==KEY_8 and mirrors.toggle(self):return
   if key==KEY_X and active=="Switchboard":switches.use(self,true);return
   if key in [KEY_7,KEY_KP_7] and mode in ["foot","moto","drive","jeep"]:glance.toggle(self);return
+  if key==KEY_3 and mode=="foot" and not swimming.wet and not village_dog.petting and not fauna.handling and not well.busy and not groves.busy() and not cafe.locked():
+   trails.open(self)
+   return
   if key==KEY_5:
    journal.toggle(self)
    return
@@ -1627,6 +1638,8 @@ func save_game(path=SAVE):
  if cafe.locked():saved=cafe.exit_pos
  if swimming.wet:saved=swimming.last_dry if swimming.last_dry!=Vector3.ZERO else START
  var out={"route12":service_model,"motor":motor.snapshot(),"port":moored,"swing":swing,"level":farm_level,"cash":cash,"x":saved.x,"z":saved.z,"bike_x":bicycle.position.x,"bike_z":bicycle.position.z,"heading":bicycle.rotation.y,"day":day,"mins":mins,"stamina":stamina,"tea":tea,"heat":heat,"jobs":jobs,"flags":flags,"fish":fish,"planted":planted,"yaw":yaw,"mute":muted}
+ out["field_notes"]=trails.book
+ out["family_day"]=fauna.born
  out["game_volume"]=playback.gain
  out["appearance"]=Looks.encode(hero.profile)
  out["portraits"]=[]
@@ -1681,6 +1694,8 @@ func load_game(path=SAVE):
  if path.begins_with("user://") and path!=SAVE and not d.has("stock"):cash=maxi(cash,50)
  stock=stalls.restore(d.get("stock",{}))
  day=int(d.get("day",1))
+ trails.book=d.get("field_notes",{})
+ fauna.grow(self,clampi(int(d.get("family_day",day)),1,day))
  select_service(d.get("route12","bus"))
  livery.restore(d.get("livery",{}))
  loan.restore(d.get("fleet_engines",{}))
@@ -1781,6 +1796,8 @@ func run_checks():
  check(mode=="fish","start fishing")
  fishing(6)
  interact()
+ check(catches.stage=="land" and catches.prize.visible and fish==0,"borrowed rod visibly lands the fish first")
+ fishing(1.2)
  check(fish==1 and mode=="foot","timed catch")
  try_here(new_markers.Kitchen)
  check(flags.has("supper") and fish==0,"cook supper")
@@ -1905,6 +1922,7 @@ func run_checks():
  preload("res://shop_layout_checks.gd").run(self)
  preload("res://cafe_checks.gd").new().run(self)
  preload("res://trading_checks.gd").run(self)
+ preload("res://village_update_checks.gd").run(self)
  print("KADAVU TEST FAILURES ",failures)
  get_tree().quit(failures)
 
@@ -1979,7 +1997,7 @@ func local_prompt(nearest):
  if key=="Oil lamp":prompt="Put out the lamp" if flags.get("lamp",false) else "Light the brass lamp"
  if key in ["Paper","Kitchen","Oil lamp"]:prompt=paper.hint(self,key,prompt)
  if key=="Kitchen" and stalls.can_cook(self):prompt="Cook vendakka sambar"
- if key=="Dog" and fish>0:prompt="Share a fish    ·    Q   Pet without feeding"
+ if key=="Dog":prompt="Pet or feed the dog    ·    Q   Pet"
  return true
 
 func local_action():
@@ -2049,6 +2067,7 @@ func local_action():
   "Flowers":
    flags["water"]=false
    flags["blooms"]=true
+   trails.stamp(self,"Village life",2,"Hibiscus")
    finished("The hibiscus is watered. Fresh flowers brighten the veranda.")
   "Paper":paper.bench(self)
   "Bench":sit_down(bench_location)
@@ -2060,18 +2079,27 @@ func local_action():
     finished("The paddy is drained. Leela pays ₹2 for your help.")
    else:message("Water is draining. Close the gate below 4 cm for ₹2." if flags.drain else "Gate closed. Rain will refill the paddy.")
   "Dog":
-   village_dog.begin(self,fish>0)
-   dog_love=6.
+   var choices=[["Pet the dog",care_for_dog.bind(false)]]
+   var hint="Bring a fish from the jetty to feed him."
    if fish>0:
-    fish-=1
-    flags["fed"]=true
-    finished("The dog ate your fish. He’ll walk with you around the village.")
-   else:
-    message("Bring him a fish and he’ll follow you.")
+    choices.append(["Feed a fish   ·   1",care_for_dog.bind(true)])
+    hint="Share a fish and he’ll follow you."
+   choices.append(["Leave",stay])
+   menu(hint,choices)
   _:return false
  if active!="Dog":hand_anim=1.
  save_game()
  return true
+
+func care_for_dog(feed):
+ if not village_dog.available(self) or (feed and fish<1):return
+ village_dog.begin(self,feed)
+ dog_love=6.
+ if feed:
+  fish-=1
+  flags["fed"]=true
+  trails.stamp(self,"Village life",1,"Fed the dog")
+  finished("The dog ate your fish. He’ll walk with you around the village.")
 
 func room_for(p):
  for room in rooms:
@@ -2288,6 +2316,8 @@ func check_village():
  yard_dog.position=Vector3(-4.2,0,2.57)
  canine.position=yard_dog.position
  try_here(Vector3(-3.43,0,2.65))
+ check(fish==1 and actions.size()==3,"dog waits for feeding choice")
+ choose(1)
  check(flags.get("fed",false) and fish==0,"dog accepts a fish")
  var before=yard_dog.position
  dog_love=0.
@@ -2487,8 +2517,11 @@ func test_places():
  update_sky()
  check(before<.01 and middle>.4 and middle<.6 and weather_amount>.99,"gradual shower onset")
  fish=1
+ village_dog.finish()
+ leave_vehicle(yard_dog.position+R*.65)
  active="Dog"
  local_action()
+ choose(1)
  check(flags.get("fed",false) and fish==0,"dog accepts fish")
  flags["banana"]=true
  leave_vehicle(fowl[0].body.position+R*.56)
@@ -2873,14 +2906,14 @@ func talk_driver(c):
  hailed=c
  c.hold=14.
  c.called=true
- var options=[["Ride along"+("   ·   "+hire_meter.PRICE if c.fare else "   ·   Free"),take_lift]]
+ var options=[["Choose destination   ·   From ₹1",ride_stops.bind(false)]]
  if c.kind=="matador":
-  options=[["Front seat beside the driver   ·   Free",take_lift.bind(true)],["Passenger bench   ·   Free",take_lift.bind(false)]]
- var text=RIDE_LINES[c.kind]
+  options=[["Front seat   ·   From ₹1",ride_stops.bind(true)],["Passenger bench   ·   From ₹1",ride_stops.bind(false)]]
+ var text="Where are you headed?"
  if c.kind=="lorry" and not flags.has("bundle"):
   options.append(["Take the parcel for Meena   ·   Earn ₹3",accept_parcel])
  else:
-  if c.kind=="lorry":text="Hop in. I’m going past the junction."
+  if c.kind=="lorry":text="Which stop on my route?"
   options.append(["Ask about the road",passenger_chat])
  options.append(["Take the wheel",loan.at_door.bind(c)])
  menu(c.driver+"   ·   "+c.label+"\n“"+text+"”",options)
@@ -2910,18 +2943,32 @@ func passenger_chat():
  message(c.driver+"   ·   "+route_text+". "+details[c.kind],5.3)
  c.head.rotation.y=.71
 
-func take_lift(front=false):
+func ride_stops(front):
+ if not hailed or not near_door(hailed,pos):return
+ if cash<1:
+  message("You need ₹1 to board.")
+  return
+ var options=[]
+ for stop in traffic_brain.kerb.destinations(self,hailed):
+  var label="%s   ·   %d m   ·   ~₹%d"%[stop.title,ceili(stop.gap),ceili(stop.gap/1000.)]
+  options.append([label,take_lift.bind(front,stop)])
+ var hint=hire_meter.PRICE if options else "No safe stops ahead right now."
+ options.append(["Cancel",cancel_hail])
+ menu(hailed.driver+"   ·   Where to?\n"+hint,options)
+
+func take_lift(front=false,stop={}):
+ if stop.is_empty():return
  if mode!="foot" or not hailed or not near_door(hailed,pos):return
  var c=hailed
  if cash<c.fare:
-  message("You need ₹1 to board. Try a free lift with a car or lorry.")
+  message("You need ₹1 to board.")
   return
  if c.kind=="matador":
   c.seat=Hinge.VAN_FRONT if front else Hinge.VAN_BENCH
   c.door=c.art.get_node("CabL" if front else "FrontL")
  cash-=c.fare
- if c.fare:hire_meter.board(c.body)
- else:hire_meter.clear()
+ hire_meter.board(c.body)
+ hire_meter.destination=stop
  ride=c
  ride_exit=false
  ride.hold=1.87
@@ -2931,7 +2978,7 @@ func take_lift(front=false):
  mode="ride"
  speed=0.
  yaw=ride.body.rotation.y+PI
- finished(c.driver+"   ·   Let me know where to stop.     E   Request stop     V   Cabin")
+ finished(c.driver+"   ·   Next stop, "+stop.title+".     E   Request stop     V   Cabin")
 
 func pay_bus():
  if passengers.boarding(passengers.porter):message("Wait for the steps to clear.");return
@@ -2978,6 +3025,7 @@ func leave_lift():
    message("No safe footing here. We’ll move on a little. Press E to ask again.")
   else:message("The way out is blocked. Try again, or use R to return to the shop.")
   return
+ if hire_meter.destination.get("arrived",false):trails.stamp(self,"Village life",4,"Passenger trip")
  var who=ride.driver
  start_board(ride.art,ride.seat,RIDE_SCALE[ride.kind],true,ride.kind,land,1.)
  leave_vehicle(land)
@@ -3301,6 +3349,8 @@ func transport_checks():
    cash=money
    interact()
   choose(0)
+  check(actions.size()>1 and money==cash,h+" destination before payment")
+  choose(0)
   if mode!="ride":
    check(false,"board "+h)
    return
@@ -3326,8 +3376,14 @@ func transport_checks():
   check(not hero.root.visible and cam.position.distance_to(frame.origin)<.923,h+" inside passenger view")
   passenger_chat()
   check(notice.contains(c.driver),h+" conversation while travelling")
-  interact()
-  interact()
+  if k==0:
+   for i in 6000:
+    traffic_tick(dt,pos,true,false)
+    if ride_exit:break
+   check(ride_exit and hire_meter.destination.get("arrived",false),h+" pulls over automatically at the agreed stop")
+  else:
+   interact()
+   interact()
   check(ride_exit and mode=="ride",h+" cannot step out in motion")
   for i in 1470:
    traffic_tick(dt,pos,true,false)
@@ -3354,10 +3410,12 @@ func transport_checks():
    interact()
    choose(1)
    check(flags.has("bundle"),"accept Chacko’s parcel")
+   var expected=money-c.fare+3
+   if trails.count_of("Village life")==4 and not trails.book.has("Village life3"):expected+=5
    try_here(markers.Market)
-   check(flags.has("delivered") and cash==money+3,"deliver parcel to Meena")
+   check(flags.has("delivered") and cash==expected,"deliver parcel to Meena")
    try_here(markers.Market)
-   check(cash==money+3,"parcel cannot pay twice")
+   check(cash==expected,"parcel and completed notebook page cannot pay twice")
    dialogue=""
    actions=[]
   traffic_brain.reset(c)

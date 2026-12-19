@@ -68,10 +68,10 @@ func create_motor():
    tire.wheel_radius=motor.RADIUS
    tire.wheel_rest_length=.356
    tire.suspension_travel=.23
-   tire.suspension_stiffness=36.
+   tire.suspension_stiffness=28.
    tire.suspension_max_force=8500.
-   tire.damping_compression=4.35
-   tire.damping_relaxation=5.3
+   tire.damping_compression=3.45
+   tire.damping_relaxation=4.6
    tire.wheel_friction_slip=2.45
    tire.wheel_roll_influence=.12
    tire.use_as_traction=z<0
@@ -109,7 +109,7 @@ func motor_tick(dt,move,braking,wet):
  var damp=lerpf(.85,.71,smoothstep(2.,9.,v)) if wet else 1.
  var mu=lerpf(.79,.59,loose)*damp
  # Keep the maximum commanded lateral acceleration within tyre grip.
- var steering_limit=minf(.577,atan(.78*mu*9.81*2.032/maxf(.1,v*v)))
+ var steering_limit=minf(.577,atan((.78+.14*loose)*mu*9.81*2.032/maxf(.1,v*v)))
  var rate=clampf(steering_limit*5.5,.15,1.5)
  car_steer=move_toward(car_steer,-move.x*steering_limit,dt*rate)
  jeep.steering=car_steer
@@ -118,7 +118,8 @@ func motor_tick(dt,move,braking,wet):
  engine_on=motor.running
  var contacts_count=0
  for wheel in tires:
-  wheel.wheel_friction_slip=mu*1.32
+  var scrub=loose*smoothstep(4.,10.,v)*absf(move.x)
+  wheel.wheel_friction_slip=mu*(1.32-.15*scrub if wheel.use_as_traction else 1.32)
   if wheel.is_in_contact():contacts_count+=1
  # Aero drag scales with v². Rolling resistance needs tyre contact.
  var rolling=jeep.mass*9.81*lerpf(.018,.054,loose)*contacts_count*.25
@@ -195,7 +196,7 @@ func spawn_traffic(i:int,route_i:int,path:Curve3D,start:float):
  if kind=="lorry":state.collider.get_child(0).position.z=.43
  state.merge({"label":{"classic":"Canvas lorry","lorry":"Kerala Roadways","pinkauto":"Pink auto","goods":"Rice lorry","matador":"Matador van"}.get(model,kind.capitalize()),"model":model,"art":art,"kind":kind,"driver":["Sasi","Basheer","Chacko","Mohan","Azeez","Ravi","Joseph","Salim","Mani"][i],
   "radius":{"matador":.342,"auto":.2331,"lorry":.447,"saloon":.311}.get(kind,.338),"hold":0.,"door":null,"door_side":1,"head":art.get_node("DriverHead"),
-  "open":0.,"called":false,"seat":Vector3.ZERO,"angle":0.,"fare":1 if kind in ["taxi","auto"] else 0})
+  "open":0.,"called":false,"seat":Vector3.ZERO,"angle":0.,"fare":1})
  state.seat={"matador":Vector3(.451,.339,.172),"auto":Vector3(.192,.16675,-.63861),"taxi":Vector3(.321,.219,-.552),"saloon":Vector3(.323,.219,.212),"lorry":Vector3(.449,.805,1.174)}[kind]
  state.door=art.get_node_or_null("RearL" if kind=="taxi" else "FrontL")
  var rear={"matador":Vector3(.775,.357,-2.255),"lorry":Vector3(.793,.276,-2.640),"auto":Vector3(.604,.156,-1.325),"taxi":Vector3(.643,.244,-2.09),"saloon":Vector3(.606,.339,-1.901)}[kind]
@@ -248,6 +249,17 @@ func traffic_tick(dt,player,rider,wet):
   var remaining=path.get_baked_length()-car.d
   if car==ride and not car.get("loop",false) and remaining<maxf(7.,car.vel*car.vel/8.3+5.):ride_exit=true
   var kerb=traffic_brain.kerb
+  if car==ride and not ride_exit and not car.has("bay") and "hire_meter" in self:
+   var meter=get("hire_meter")
+   if meter.destination:
+    var stop=meter.destination
+    var gap=fposmod(stop.d-car.d,path.get_baked_length())
+    if gap<=maxf(stop.span+3.,car.vel*car.vel/4.15+4.):
+     stop.arrived=true
+     if kerb._room(self,car,stop):kerb.book(self,car,{"bay":stop})
+     ride_exit=true
+     meter.stop_requested()
+     call("message",car.driver+"   ·   "+stop.title+". I’ll pull over where it’s safe.",3.)
   var dropping=car==ride and ride_exit
   if dropping and not car.has("bay"):
    car.look_for_bay=car.get("look_for_bay",0.)-dt

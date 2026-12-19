@@ -225,7 +225,7 @@ func hot_action(mid,w,h):
    line_text(mid-l/2+35,h-56,"E",21,ink,null,true)
   line_text(mid+(20 if use_key else 0),h-56,command,22,gold if g.bite>0 and g.mode=="fish" else white,null,true)
  else:
-  var controls="W A S D    Walk      Shift    Run"
+  var controls="WASD   Walk     Shift   Run     3   Trails" if g.mode=="foot" else "W A S D    Walk      Shift    Run"
   if g.swimming.wet:
    controls="W A S D    Swim      Shift    Strong stroke" if g.swimming.blend>.5 else "W A S D    Wade      ·      Shallow water"
   elif g.mode=="foot" and (g.raining or g.umbrellas.requested):
@@ -344,7 +344,7 @@ func draw_help():
  line_text(x,y-255,"K A D A V U     /     K E R A L A     /     1 9 8 4",16,gold,null,true)
  line_text(x,y-195,"Paused" if g.frozen else "Village life",42,white,title,true)
  var rows=[
- ["W A S D   /   Shift","Walk or run. K opens the character studio."],
+ ["W A S D   /   Shift","Walk or run. 3 opens trails, K opens the studio."],
  ["Drag   /   Arrows","Look around. Right click locks the pointer."],
  ["E  /  Tab  /  Esc","Throw, switch, cancel. T starts Mango Toss."],
  ["I / L / Shift + L","Ignition, manual lights, automatic lights."],

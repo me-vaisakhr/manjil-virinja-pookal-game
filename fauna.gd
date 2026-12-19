@@ -21,10 +21,10 @@ func setup(g):
  # Patches deliberately separated from fast lanes, house pads and paddy bunds.
  # Names, origin, safe wander radii, height, coat and initial heading.
  for a in [
-  ["Cat","Manju",-4.83,25.7,.36,1.01,.328,"d88745",-.15],
-  ["Cow","Lakshmi",-10.,13.45,1.92,1.14,.98,"a85129",-1.37],
-  ["Ox","Kannan",9.15,27.95,1.06,1.61,1.144,"bcb9b2",1.58],
-  ["Squirrel","Palm squirrel",13.,-5.,1.28,.81,.174,"85685a",1.2]]:
+  ["Cat","Manju",-4.83,25.7,1.32,4.7,.328,"d88745",-.15],
+  ["Cow","Lakshmi",-10.,13.45,3.2,2.9,.98,"a85129",-1.37],
+  ["Ox","Kannan",9.15,27.95,3.25,3.2,1.144,"bcb9b2",1.58],
+  ["Squirrel","Palm squirrel",13.,-5.,3.7,2.6,.174,"85685a",1.2]]:
   var p=Vector3(a[2],g.surface_height(a[2],a[3]),a[3])
   var r=artist.make(g,a[0],p,a[6],Color(a[7]))
   r.merge({"title":a[1],"home":p,"span":Vector3(a[4],0,a[5]),"target":p,"clock":rng.randf_range(1.,18.),"timer":rng.randf_range(.8,4.),
@@ -34,6 +34,43 @@ func setup(g):
   r.meal=meal(g,r)
   r.meal.visible=false
   herd.append(r)
+  pose(g,r,0.)
+
+var born=-1
+var last_day=-1
+
+func family(g):
+ # Use the same movement, contact, hand and feeding code as the adults.
+ for pup in [false,true]:
+  var p=Vector3(-4.54,0,6.22) if pup else Vector3(-4.53,0,23.77)
+  p.y=g.surface_height(p.x,p.z)
+  var r={}
+  if pup:
+   var dog=preload("res://dog_rig.gd").new()
+   dog.make(g)
+   dog.root.position=p
+   r={"dog":dog,"root":dog.root,"head":dog.head,"body":dog.spine,"kind":"Dog","cat":false,"squirrel":false,"bovine":false,"ox":false}
+  else:r=artist.make(g,"Cat",p,.31,Color("82746b"))
+  r.merge({"young":true,"pup":pup,"title":"Kuttu" if pup else "Malli","home":p,"span":Vector3(1.1,0,3.65),"target":p,
+   "clock":rng.randf_range(0.,9.),"timer":1.7,"stride":0.,"walk":0.,"speed":0.,"look":0.,"graze":0.,"nap":0.,
+   "calm":0.,"chew":0.,"joy":0.,"alarm":0.,"update":0.,"turn":0.,"tail_up":0.,"visitor":1.,"feed_until":0.})
+  r.meal=r.dog.meal if pup else meal(g,r)
+  r.meal.hide()
+  herd.append(r)
+ grow(g,g.day)
+
+func grow(g,start):
+ born=start
+ last_day=g.day
+ for r in herd:
+  if not r.has("young"):continue
+  var age=maxi(0,g.day-born)
+  var t=smoothstep(0.,14. if r.pup else 12.,float(age))
+  r.height=lerpf(.44,1.,t)*(1. if r.pup else .31)
+  r.root.scale=Vector3.ONE*r.height
+  r.head.scale=Vector3.ONE*lerpf(1.23,1.,t)
+  r.half=(Vector2(.155,.51) if r.pup else Vector2(.219,.79))*r.height
+  r.stage=("puppy" if r.pup else "kitten") if t<.42 else ("adolescent" if t<1. else "adult")
   pose(g,r,0.)
 
 func meal(g,r):
@@ -77,19 +114,26 @@ func available(g,r):
 func prompt(g):
  focus={}
  if handling or g.tea:return false
+ var best=INF
  for r in herd:
   if g.pos.distance_squared_to(r.root.position)<9. and available(g,r):
+   var gap=g.pos.distance_squared_to(nearest(r,g.pos))
+   if gap>=best:continue
+   best=gap
    g.active="Fauna"
    g.prompt=("Watch   ·   " if r.squirrel or r.nap>.38 else "Visit   ·   ")+r.title+("" if r.squirrel else " the "+r.kind.to_lower())
+   if r.has("young"):g.prompt=r.title+"   ·   "+r.stage
+   if r.nap<.38 and g.day*1440.+g.mins>=food_limit(g,r):
+    g.prompt+="   ·   Feed "+("grass" if r.bovine else ("mango" if r.squirrel else "fish"))
    focus=r
-   return true
- return false
+ return not focus.is_empty()
 
 func interact(g):
  var r=focus
  if not r or not available(g,r):return
  var options=[]
  var intro=r.title
+ if r.has("young"):intro+="   ·   "+r.stage+"   ·   Day "+str(g.day-born+1)
  var now=g.day*1440.+g.mins
  if r.nap>.38:
   intro+=" is asleep."
@@ -97,6 +141,8 @@ func interact(g):
   if r.squirrel:
    intro+="   ·   The striped tail flicks. Stay still and watch."
    options.append(["Watch quietly",begin.bind(g,r,false)])
+  elif r.has("young"):
+   options.append(["Pet "+r.title,begin.bind(g,r,false)])
   elif r.cat:
    intro+="   ·   A ginger tabby from the house."
    options.append(["Stroke her fur",begin.bind(g,r,false)])
@@ -104,31 +150,32 @@ func interact(g):
    intro+=("   ·   The field ox is resting between jobs." if r.ox else "   ·   Grazing near home.")
    options.append(["Stroke the coat",begin.bind(g,r,false)])
   if now<food_limit(g,r):intro+="\nAlready fed and content."
-  elif r.cat and g.fish<1:intro+="\nBring a fish from the jetty."
+  elif (r.cat or r.get("pup",false)) and g.fish<1:intro+="\nBring a fish from the jetty."
   elif r.squirrel and g.fruit<1:intro+="\nBring a fallen mango."
   elif r.bovine and (r.root.to_local(g.pos).z>-.58 or Hull.flat(g.pos-r.head.global_position).length()>.97):
    intro+="\nCome round to the muzzle to offer grass."
   else:
-   options.append(["Give a handful of grass" if r.bovine else ("Give a fish   ·   1" if r.cat else "Leave a mango   ·   1"),begin.bind(g,r,true)])
+   options.append(["Give a handful of grass" if r.bovine else ("Give a fish   ·   1" if not r.squirrel else "Leave a mango   ·   1"),begin.bind(g,r,true)])
  options.append(["Leave quietly",g.stay])
  g.menu(intro,options)
 
 func food_limit(g,r):
- return float(g.flags.get("fed_"+r.kind,r.feed_until)) if "flags" in g else r.feed_until
+ return float(g.flags.get("fed_"+(r.title if r.has("young") else r.kind),r.feed_until)) if "flags" in g else r.feed_until
 
 func begin(g,r,feed):
  if handling or not available(g,r):return
  if feed:
   if g.day*1440.+g.mins<food_limit(g,r):return
-  if r.cat:
+  if r.cat or r.get("pup",false):
    if g.fish<1:return
    g.fish-=1
   elif r.squirrel:
    if g.fruit<1:return
    g.fruit-=1
   r.feed_until=g.day*1440.+g.mins+90.
-  if "flags" in g:g.flags["fed_"+r.kind]=r.feed_until
+  if "flags" in g:g.flags["fed_"+(r.title if r.has("young") else r.kind)]=r.feed_until
   r.chew=6.
+  if "trails" in g:g.trails.stamp(g,"Village life",1,"Fed "+r.title)
  r.calm=6.
  r.joy=4.5
  r.alarm=0.
@@ -137,11 +184,12 @@ func begin(g,r,feed):
  elapsed=0.
  handling=r
  feeding=feed
- var reaction="chews the grass slowly." if r.bovine else ("takes the fish." if r.cat else "nibbles the mango.")
+ var reaction="chews the grass slowly." if r.bovine else ("takes the fish." if not r.squirrel else "nibbles the mango.")
  if not feed:reaction="leans into your palm." if r.cat else ("sits up and watches." if r.squirrel else "relaxes under your hand.")
  g.message(r.title+" "+reaction,3.)
 
 func tick(g,dt):
+ if born>=0 and last_day!=g.day:grow(g,born)
  if handling:
   elapsed+=dt
   if elapsed>2.85 or not available(g,handling) or g.speed>.82:
@@ -213,6 +261,23 @@ func update(g,r,dt):
   var clear=p.distance_squared_to(g.pos)>=here.distance_squared_to(g.pos) or p.distance_to(g.pos)>(1.55 if r.bovine else .59)
   # Do not walk through a passer-by. Each local route is short, so an
   # occupied destination can simply be retried after the next idle.
+  if clear:
+   for other in herd:
+    if other==r:continue
+    if p.distance_to(other.root.position)<minf(here.distance_to(other.root.position),r.half.x+other.half.x+.28):
+     clear=false
+     break
+  if clear and "walls" in g and g.walls:
+   var grid=g.walls.get_meta("district_grid",{})
+   var planar=Hull.flat(p)
+   for wall in grid.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[]):
+    if wall[3] and wall[3].disabled:continue
+    var d=(planar-wall[0]).abs()-wall[1]
+    var old=(Hull.flat(here)-wall[0]).abs()-wall[1]
+    if maxf(d.x,d.y)<minf(maxf(old.x,old.y),r.half.x+.13):
+     clear=false
+     break
+   if g.road_distance(p.x,p.z)<minf(3.55,g.road_distance(here.x,here.z)):clear=false
   if clear and "cast" in g:
    for person in g.cast:
     if person.root==g.hero.root or not person.root.visible:continue
@@ -330,6 +395,10 @@ func extend(part,a,b,length0):
  part.basis=Basis(Quaternion(Vector3.DOWN,v.normalized())).scaled_local(Vector3(1.,maxf(.001,v.length())/length0,1.))
 
 func pose(g,r,_dt):
+ if r.get("pup",false):
+  var state="sleep" if r.nap>.35 else ("feed" if r.chew>0. else ("pet" if r.calm>0. else ("walk" if r.speed>.04 else "sniff")))
+  r.dog.pose(g,_dt,r.clock,r.speed/r.height,state,r.look,0.,r.alarm>0.)
+  return
  var t=r.clock
  var lively=1.-r.nap
  var affection=smoothstep(0.,1.95,r.joy)*smoothstep(0.,.54,4.5-r.joy)
@@ -345,7 +414,7 @@ func pose(g,r,_dt):
  r.body.position=UP*(lerpf(height,low,r.nap)+breath+bounce+.171*stand)
  r.body.rotation.x=.644*stand
  r.neck.rotation.y=r.look*.66
- var neck_motion=.265-.882*r.graze if r.bovine else .31-.47*nibble
+ var neck_motion=.265-.826*r.graze if r.bovine else .31-.47*nibble
  r.neck.rotation.x=lerpf(neck_motion,-.233 if r.bovine else -.44,r.nap)+.043*sin(t*2.6)*lively
  r.head.rotation.x=(-.368-.137*r.graze if r.bovine else -.204-.34*stand)+.05*sin(cycle*2.)*r.walk
  r.head.rotation.y=r.look*.6+r.nap*.67
@@ -365,6 +434,7 @@ func pose(g,r,_dt):
  legs(g,r,stand,bound)
 
 func touch(r,p):
+ if r.get("pup",false):return r.head.to_global(Vector3(0,-.071,-.218) if feeding else Vector3(0,.094,-.04))
  if feeding:
   return r.head.to_global(Vector3(0,-.10,-.416) if r.bovine else Vector3(0,-.031,-.344))
  if r.squirrel:return r.head.global_position

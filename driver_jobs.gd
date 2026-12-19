@@ -169,7 +169,7 @@ func request(g,c,dt,goal,occupied):
   if ahead<bay.span-.02:
    _next(c)
    return goal
-  if occupied or c==g.ride and c.kind in ["taxi","auto"] or not c.get("plan",{}).is_empty() or c.get("rollback",0.)>0.:return goal
+  if occupied or c==g.ride or not c.get("plan",{}).is_empty() or c.get("rollback",0.)>0.:return goal
   for used in bays:
    if used.pos.distance_squared_to(bay.pos)<14.*14.:
     if ahead<bay.span+1.:_next(c)
@@ -186,7 +186,11 @@ func request(g,c,dt,goal,occupied):
  if occupied:return 0.
  # A boarding transaction freezes service only while a door is in use.
  # A fare already seated in an auto or taxi ends the wait at the stand.
- if c==g.ride and c.kind in ["auto","taxi"]:job.time=job.period
+ if c==g.ride:
+  # Suspend the delivery. Never mark an interrupted handover complete.
+  if not _can_rejoin(g,c):return 0.
+  job.state="leaving"
+  return 0.
  # If the camera follows a vehicle beyond closing, it finishes parking
  # and remains at the yard until roster() can retire it out of sight.
  job.time=minf(job.time+dt,job.period)
