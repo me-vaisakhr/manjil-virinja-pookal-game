@@ -2172,8 +2172,9 @@ func update_life(dt):
  door_pivot.rotation.y=move_toward(door_pivot.rotation.y,PI*.5 if swing else 0.,dt*3.65)
  if door_block.disabled!=swing:door_block.set_deferred("disabled",swing)
  stir_time=maxf(0,stir_time-dt)
- hearth.light_energy=(1.28 if stir_time>0 else .61)+.22*sin(game_time*9.)+.11*cos(game_time*13.)
- stove_flame.scale.y=.85+.18*sin(game_time*10)+(.45 if stir_time>0 else 0.)
+ var flicker=.1*sin(game_time*12.7)+.065*cos(game_time*21.4)+.04*sin(game_time*34.)
+ hearth.light_energy=(.49 if stir_time>0 else .32)*(1.+flicker)
+ stove_flame.scale.y=(1.08 if stir_time>0 else .92)+flicker*.35
  lamp_flame.visible=flags.get("lamp",false)
  lit_lamp.light_energy=1.8+.23*sin(game_time*13.) if lamp_flame.visible else 0.
  if radio_shop and not shops.is_open("CHAYA",mins):

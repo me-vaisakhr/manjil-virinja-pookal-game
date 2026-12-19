@@ -127,9 +127,6 @@ func home_furnishings():
    var p=Vector3(-13.54+i*.33,h,19.29)
    c.rod(p,p+UP*.26,.107,[ivory,red,teal,brass][i%4],.079)
    c.rod(p+UP*.26,p+UP*.29,.087,dark)
- c.egg(Vector3(-12.55,1.29,19.85),Vector3(.369,.24,.37),dark)
- c.rod(Vector3(-12.55,1.4,19.85),Vector3(-12.55,1.47,19.85),.34,earth)
- c.rod(Vector3(-12.46,1.39,20.02),Vector3(-12.07,1.64,20.39),.031,wood)
  solid(-12.52,19.67,2.42,1.12,1.23)
  c.box(Vector3(-13.37,1.14,23.35),Vector3(.81,.1,1.73),wood)
  for x in [-13.68,-13.06]:
@@ -152,14 +149,12 @@ func home_furnishings():
  c.egg(Vector3.ZERO,Vector3(.055,.139,.061),brass)
  lamp_flame=c.flush(self,Vector3(-8.28,1.47,25.49))
  lamp_flame.material_override=glow
- for j in 8:c.egg(Vector3(rr(-.23,.23),.02,rr(-.11,.11)),Vector3(.058,rr(.07,.183),.062),brass)
- stove_flame=c.flush(self,Vector3(-12.55,1.078,20.038))
- stove_flame.material_override=glow
+ stove_flame=preload("res://aduppu.gd").build(self)
  hearth=OmniLight3D.new()
- hearth.omni_range=4.
- hearth.light_color=Color("ffa754")
+ hearth.omni_range=1.46
+ hearth.light_color=Color("ff8126")
  add_child(hearth)
- hearth.position=Vector3(-12.3,1.47,20.35)
+ hearth.position=stove_flame.position+Vector3(0,.076,.114)
  lit_lamp=OmniLight3D.new()
  lit_lamp.omni_range=6.
  lit_lamp.light_color=Color("ffbf64")
