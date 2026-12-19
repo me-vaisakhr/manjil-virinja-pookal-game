@@ -17,7 +17,7 @@ const YELLOW=Color("f2be56")
 const STONE=Color("857967")
 const CREAM=Color("dbc598")
 const LETTERS=["കടവ്","കല്ലുമല","പുത്തൻചന്ത","കായൽപുരം","ഏലംകുളം","വെട്ടുകാട്","കുരിശുമുക്ക്","മുക്കവല"]
-const SHOPS=["","Hill Produce","Market Hall","Coir Society","Rice Mill","Estate Office","Parish Stores","Town Hall"]
+const SHOPS=["","മലഞ്ചരക്ക്","ചന്ത","കയർ സംഘം","അരിമിൽ","എസ്റ്റേറ്റ് ഓഫീസ്","പള്ളി സ്റ്റോർ","ടൗൺ ഹാൾ"]
 const CENTRES=[[2,2],[0,0],[1,2],[0,3],[1,4],[3,3],[4,2],[3,0]]
 var world
 var root: Node3D
@@ -39,10 +39,7 @@ func build(g):
  root=Node3D.new()
  root.name="Outlying villages"
  world.add_child(root)
- if OS.get_name()=="macOS":
-  malayalam=SystemFont.new()
-  malayalam.font_names=PackedStringArray(["Malayalam Sangam MN","Malayalam MN"])
-  malayalam.font_weight=650
+ malayalam=preload("res://fonts/board.tres")
  # Prepare meshes once, then use local transforms in each culling cell.
  for i in 4:_homestead(i)
  _palm()
@@ -54,6 +51,7 @@ func build(g):
  for i in range(1,world.districts.size()):_district(i)
  for across in [false,true]:
   for r in 5:_corridor(across,r)
+ _resettle_houses()
  _groves()
  # Survey secondary signs last to preserve seeded lots, footpaths and trees.
  _hamlets()
@@ -147,9 +145,12 @@ func _base(x,z):
  return Vector3(x,world.height_at(x,z),z)
 func _lane(across,r,t,off):
  return Vector2(t,world.road_z(r,t)+off) if across else Vector2(world.road_x(r,t)+off,t)
-func _label(pos,text,ang,scale,col=MILK,ml=false):
+func _label(pos,text,ang,scale,col=MILK,ml=false,max_width=2.23):
  var sign=world.text3(root,pos,text,scale,ang,col)
- if ml and malayalam:sign.font=malayalam
+ if ml:
+  sign.font=malayalam
+  sign.language="ml"
+  sign.pixel_size=minf(scale,max_width/malayalam.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,48).x)
  sign.visibility_range_end=94.
  sign.outline_size=1
  return sign
@@ -332,9 +333,8 @@ func _approach(district,lanes,letters,small=false):
     var angle=direction*PI*.5 if across else (0. if direction>0 else PI)
     var front=Basis(U,angle).z
     _place("board",anchor,angle)
-    if malayalam:
-     _label(anchor+U*2.10+front*.101,letters,angle,.0074,MILK,true)
-    var caption=_label(anchor+U*(1.738 if malayalam else 1.92)+front*.101,district[0].to_upper(),angle,.00475)
+    _label(anchor+U*2.10+front*.101,letters,angle,.0074,MILK,true)
+    var caption=_label(anchor+U*1.738+front*.101,district[0].to_upper(),angle,.00475)
     caption.set_meta("village",district[0])
     _reserve(pt.x,pt.y,1.38,1.38)
     for side in [-.98,.98]:
@@ -369,7 +369,7 @@ func _district(index):
     if abs(j)==1:
      if across and j*side>0:
       kind=2
-      label=SHOPS[index] if j<0 else ["Provision Stores","Tea & Snacks","Cycle Works","Bakery","Pharmacy","Tea Room","Stationery"][index-1]
+      label=SHOPS[index] if j<0 else ["പലചരക്കുകട","ചായയും പലഹാരവും","സൈക്കിൾ വർക്സ്","ബേക്കറി","മരുന്നുകട","ചായക്കട","സ്റ്റേഷനറി"][index-1]
      elif index in [1,2,6,7]:kind=3
     _site(pt,across,side,kind,label)
  # Short strings of bunting run alongside shops, clear of the carriageway.
@@ -475,7 +475,7 @@ func _site(pt,across,side,kind,label=""):
  yard.add_frontage(a,angle,"hut" if is_hut else ("shop" if kind==2 else "house"),entry)
  if kind==2:
   var face=Basis(U,angle).z
-  _label(a+face*3.65+U*2.84,label.to_upper(),angle,.00825)
+  _label(a+face*3.65+U*2.84,label,angle,.00825,MILK,true,5.52)
  _reserve(original.x,original.y,reserve_x,reserve_z)
  if is_hut:return
  world.solid(a.x,a.z,8.45 if across else 6.39,6.39 if across else 8.45,5.34 if kind!=3 else 7.89,a.y-1.14)
@@ -597,6 +597,7 @@ func _plant(pt,kind,scale=1.):
  if kind=="tree":world.wind_trees.append(a+U*4.7*scale)
  _reserve(a.x,a.z,wide,wide)
  _place(kind,a,angle,scale)
+ if kind=="banana":world.plantains.add(a+U*2.22*scale,angle,scale)
  world.solid(a.x,a.z,size,size,4.*scale,a.y-.48)
 
 func _corridor(across,r):
@@ -644,6 +645,21 @@ func _wires(a,b,direction):
    var q=a.lerp(b,t)+U*(7.33-1.22*sin(PI*t))+direction*offset
    c.face(last-U*.015,last+U*.015,q+U*.015,q-U*.015,INK)
    last=q
+# Preserve the village housing stock when the wider floodplain displaces
+# a plot. Try free stretches of existing roads before planting the groves.
+func _resettle_houses():
+ var remaining=191
+ for f in world.frontages:
+  if f.kind=="house":remaining-=1
+ for i in 120:
+  if remaining<=0:return
+  var across=i%2==0
+  var side=-1. if i%4<2 else 1.
+  var site=_lane(across,i%5,-810.+fposmod(i*227.,1620.),side*16.)
+  var previous=world.frontages.size()
+  _site(site,across,side,0)
+  if world.frontages.size()>previous and world.frontages.back().kind=="house":remaining-=1
+
 func _groves():
  # Tree groups grow away from roads too. The western plain favours coconut
  # groves. In the eastern foothills jackfruit and plantain are more common.

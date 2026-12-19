@@ -22,17 +22,40 @@ func critter(shape_height,radius,start):
  add_child(node)
  return node
 
+var wander_rng=RandomNumberGenerator.new()
+
+func dry_walk(here,home,stride,radius):
+ var best=-INF
+ var target=here
+ var pull=smoothstep(radius*.5,radius,here.distance_to(home))
+ if self.mins>1040. or self.mins<330.:pull=1.
+ for i in 8:
+  var dir=Vector3.FORWARD.rotated(UP,wander_rng.randf_range(0.,TAU))
+  var p=here+dir*wander_rng.randf_range(.32,1.)*stride
+  if not in_region(p.x,p.z,2.) or road_distance(p.x,p.z)<3.55:continue
+  if river_depth(p.x,p.z)>.04 or river_depth((p.x+here.x)*.5,(p.z+here.z)*.5)>.04:continue
+  p.y=surface_height(p.x,p.z)
+  if absf(p.y-here.y)>.55:continue
+  var score=wander_rng.randf()+pull*dir.dot(here.direction_to(home))*2.
+  if score>best:
+   target=p
+   best=score
+ return target
+
 func steer_animal(node,goal,pace,accel,dt):
  var delta=goal-node.position
  delta.y=0.
  var f=delta.normalized()
  if delta.length()<.14:pace=0.
  if pace>.01:
-  var side=Vector3(-f.z,0,f.x)
+  var desired=f
+  f=Vector3.ZERO
   var first=node.position+UP*.25
   for k in [0.,.64,-.64,1.1,-1.1,1.65,-1.65]:
-   var ray=f.rotated(UP,k)
-   var ask=PhysicsRayQueryParameters3D.create(first,first+ray*(.59+pace*.21),1|2|4|16,[node.get_rid()])
+   var ray=desired.rotated(UP,k)
+   var ahead=first+ray*(.59+pace*.21)
+   if river_depth(ahead.x,ahead.z)>.05:continue
+   var ask=PhysicsRayQueryParameters3D.create(first,ahead,1|2|4|16,[node.get_rid()])
    if get_world_3d().direct_space_state.intersect_ray(ask).is_empty():
     f=ray
     break
@@ -231,7 +254,11 @@ func life_tick(dt,where,playing,near_dog,fed):
   chicken.spooked=maxf(0.,chicken.spooked-dt)
   var u=chicken.body
   var a=chicken.phase
-  var target=chicken.nest+Vector3(sin(t*.55+a)*1.27,0,cos(t*.411+a)*.81)
+  chicken.wait=chicken.get("wait",0.)-dt
+  if chicken.wait<=0.:
+   chicken.patch=dry_walk(u.position,chicken.nest,3.8,15.)
+   chicken.wait=chicken.patch.distance_to(u.position)/.68+wander_rng.randf_range(.75,3.2)
+  var target=chicken.patch
   var danger=where if where.distance_to(u.position)<yard_dog.position.distance_to(u.position) else yard_dog.position
   var rush=1.35+.23*minf(9.,absf(player_vehicle_speed))
   var flee=u.position.distance_to(danger)<rush or chicken.spooked>0.
@@ -239,6 +266,7 @@ func life_tick(dt,where,playing,near_dog,fed):
   if feeding:
    target=feeding_point+Vector3(sin(a)*.56,0,cos(a)*.56)
   if flee:target=u.position+(u.position-danger).normalized()*2.3
+  if flee or feeding:chicken.wait=0.
   var vel=steer_animal(paws[i],target,2.72 if flee else .68,9.,tick)
   if vel.length()>.1:u.rotation.y=lerp_angle(u.rotation.y,atan2(-vel.x,-vel.z),tick*8.)
   u.position=paws[i].position

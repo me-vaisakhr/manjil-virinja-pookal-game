@@ -39,6 +39,27 @@ func box(rect,color=panel,rad=15):
 
 func line_text(x,y,text,sz=20,c=white,font=null,center=false):
  if font==null:font=body
+ # Web exports may have no local font covering U+20B9.
+ if "₹" in text and (OS.has_feature("web") or not font.has_char(0x20B9)):
+  var parts=text.split("₹")
+  var advance=.64*sz
+  var width=advance*(parts.size()-1)
+  for part in parts:width+=font.get_string_size(part,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
+  var cursor=x-width*.5 if center else float(x)
+  for i in parts.size():
+   if i:
+    var origin=Vector2(cursor,y)
+    for h in [-.70,-.54]:
+     draw_line(origin+Vector2(.07,h)*sz,origin+Vector2(.55,h)*sz,c,.084*sz,true)
+    var stroke=PackedVector2Array()
+    for pt in [Vector2(.20,-.70),Vector2(.32,-.67),Vector2(.39,-.59),Vector2(.39,-.48),Vector2(.32,-.39),Vector2(.21,-.35),Vector2(.12,-.35),Vector2(.46,-.01)]:
+     stroke.append(origin+pt*sz)
+    draw_polyline(stroke,c,.09*sz,true)
+    cursor+=advance
+   if parts[i]!="":
+    line_text(cursor,y,parts[i],sz,c,font)
+    cursor+=font.get_string_size(parts[i],HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
+  return
  var p=Vector2(x,y)
  if center:p.x-=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x/2
  draw_string(font,p+Vector2(0,1),text,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,shadow)
@@ -88,7 +109,10 @@ func _draw():
   box(Rect2(24,24,604,114),ink)
   line_text(47,54,"KADAVU    /    VEHICLES                                     %02d    OF    %02d"%[v.index+1,v.RECORDS.size()],15,gold)
   line_text(47,92,v.item[1],30,white,title)
-  line_text(47,120,v.item[2],15,mint)
+  if v.truck.is_empty():line_text(47,120,v.item[2],15,mint)
+  else:
+   line_text(47,120,"Cargo    /    %s     ·     %d kg"%[v.truck.cargo.capitalize(),roundi(v.truck.kg)],17,mint)
+   studio_action(v.CARGO_BUTTON,"L","Change load",false,true)
   box(Rect2(w-253,24,229,56),ink,14)
   line_text(w-138,59,"Tab     All vehicles",19,gold,null,true)
   if v.index in [4,14]:
@@ -100,7 +124,7 @@ func _draw():
   if v.index<6 or v.index>=10:actions+="       V    Cabin"
   var tray=Rect2(mid-567,h-103,1134,78)
   box(tray,ink,17)
-  line_text(tray.position.x+27,h-69,"←  →    Browse        Drag    Orbit        Scroll    Zoom        ↑  ↓    Height        Esc    Village",17,white)
+  line_text(tray.position.x+27,h-69,"A D    Browse        Drag    Orbit        Scroll    Zoom        Up / Down    Height        Esc    Village",17,white)
   line_text(tray.position.x+27,h-43,"1 – 0    Select       C    Angle  ·  "+v.ANGLES[v.angle_index]+"       R    Reset       "+actions,15,mint)
   var can=g.loan.can_pick()
   var verb={"bike":"Ride","canoe":"Paddle","scooter":"Ride","bullet":"Ride"}.get(v.item[0],"Drive")
@@ -212,12 +236,14 @@ func notice_line(h,mid):
  line_text(mid,h-146,g.notice,19,white,body,true)
 
 func hot_action(mid,w,h):
+ if g.swimming.air>0.:return
  if g.mode=="foot" and g.groves.recovery>0. and g.dialogue=="":return
  if g.prompt!="":
   var command=g.prompt
   if g.mode=="moto" and g.riding.active.state=="ride" and g.loan.detail==0 and "V   View" in command:command+="     Z   Controls"
   var use_key=g.active!="Closed" and not (command.begins_with("R ") or command.begins_with("Q ") or command.begins_with("SPACE") or command.begins_with("W S") or command.begins_with("Wait") or command.begins_with("Riding"))
   if g.mode=="moto" and (g.riding.active.state!="ride" or command.begins_with("Pull off")):use_key=false
+  if g.mode=="foot" and g.active=="" and (g.swimming.on_bridge(g,g.pos) or "jump" in command):use_key=false
   var l=body.get_string_size(command,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+54+(47 if use_key else 0)
   box(Rect2(mid-l/2,h-96,l,64),ink,20)
   if use_key:
@@ -349,7 +375,7 @@ func draw_help():
  ["E  /  Tab  /  Esc","Throw, switch, cancel. T starts Mango Toss."],
  ["I / L / Shift + L","Ignition, manual lights, automatic lights."],
  ["Parked   B / 6","Boot or side canvas. 6 inside. U repairs."],
- [" ,      .      /","Signal left, signal right, hazards."] if g.mode in ["jeep","moto"] else ["River   G / E","Choose a landing. Slow down and moor."],
+ [" ,      .      /","Signal left, signal right, hazards."] if g.mode in ["jeep","moto"] else (["River   Space","Jump from a clear bank or bridge railing."] if g.mode=="foot" else ["River   G / E","Choose a landing. Slow down and moor."]),
  ["G  /  Q  /  B","Find trips, offer lifts or use the horn."],
  ["4    /    5    /    ]","Umbrella, follow a person, change clock rate."],
  ["I  /  J  /  7","Bag (5 inspects), paper, wristwatch."],
@@ -387,6 +413,7 @@ func draw_dash():
  var col=gold if m.temp>101 or not m.running else mint
  var title_text="BONNET OPEN" if g.bonnet else (("AUTO" if m.automatic else "MANUAL")+"   "+gear+"     %d km/h"%roundi(absf(g.speed)*3.6))
  line_text(pos+18,y+29,title_text,17,white)
+ if m.four_wheel_drive and not g.bonnet:line_text(pos+236,y+29,"4L" if m.low_range else "4WD",17,gold)
  line_text(pos+18,y+54,"%s   ·   %d rpm"%[m.status,int(m.rpm)],16,col)
  box(Rect2(pos+18,y+65,271,5),Color("ffffff25"),2)
  if m.rpm>0:box(Rect2(pos+18,y+65,271*minf(m.rpm/4300.,1.),5),gold,2)

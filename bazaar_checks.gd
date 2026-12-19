@@ -86,7 +86,8 @@ static func run(g):
   times=times and not market.is_open(id,begin-.01) and market.is_open(id,begin) and market.is_open(id,end-.01) and not market.is_open(id,end)
   daytime=daytime and s.open and not s.shutter.visible and s.goods.visible and s.lamp.visible and s.keeper.root.is_visible_in_tree()
   daytime=daytime and s.keeper not in g.cast and s.display.mesh.surface_get_array_len(0)>4000
-  signs=signs and not s.signboard.text.is_empty() and not market.title(id).is_empty() and market.hours(id)!=""
+  signs=signs and s.signboard.text==market.ROW[id][1] and s.signboard.font.has_char(0x0d15)
+  signs=signs and not market.title(id).is_empty() and market.hours(id)!=""
   if market.nearby(p)==id and market.nearby(s.base)=="" and market.nearby(p-Z*2.)=="":reached[id]=true
   access=access and _walk(g,p-Z*.7,p+Z*.602)
   var ray=PhysicsRayQueryParameters3D.create(p+Y*.68,p+Y*.68+Z*1.42,1)

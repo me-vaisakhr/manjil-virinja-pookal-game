@@ -295,7 +295,7 @@ func tackle(g):
  var tree=g.groves.orchards[0]
  for t in g.groves.orchards:
   if t.center.distance_to(g.pos)<tree.center.distance_to(g.pos):tree=t
- g.menu("Fishing\nB at a mango tree. Buy thread and walk to the river. E ties the line and casts. Mani lends a rod at the jetty.",
+ g.menu("Fishing\nB at a mango tree. Buy thread and walk to the river. E ties the line and casts. Mani’s loan rod works on either bank.",
  [["Nearest mango tree",pin.bind(g,tree.center,"Mango tree")],["Buy thread or a rod",locate.bind(g,"grocery")],["Mani’s jetty",pin.bind(g,g.markers.Fishing,"Fishing")],["Fish and chicken market",locate.bind(g,"market")]])
 
 func pin(g,dest,label):

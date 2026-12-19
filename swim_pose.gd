@@ -89,15 +89,15 @@ func _kick(m,i,w:float,turn:float):
  m.knees[i].basis=m.knees[i].basis.slerp(shin,w)
  m.feet[i].basis=m.feet[i].basis.slerp(ankle,w)
 
-func pose(g,dt:float,blend:float):
+func pose(g,dt:float,blend:float,model=null,water_speed=-1.,heave=0.):
+ var m=g.hero if model==null else model
  splash=false
  if blend<=.0001:
   phase=0.
   pace=0.
   return
- var m=g.hero
  var scale0=m.root.global_basis.get_scale().y
- var speed=clampf(absf(g.speed)/1.46,0.,1.)
+ var speed=clampf((absf(g.speed) if water_speed<0. else water_speed)/1.46,0.,1.)
  pace=lerpf(pace,smoothstep(.025,.74,speed),1.-exp(-dt*5.2))
  var old=phase
  phase=fposmod(phase+dt*(.54+.31*speed)/sqrt(scale0),1.)
@@ -111,7 +111,7 @@ func pose(g,dt:float,blend:float):
  var gaze=Basis.from_euler(Vector3(-.035+pace*(.094*breath-.118),.026*sin(turn),-.37*bank))
  var lens=Vector3(0.,Portrait.EYE_Y,-.142)*Portrait.proportions(m.profile)
  var bob=lerpf(.018*sin(turn*2.),.035*(2.*breath-1.),pace)
- var neck=Vector3(0.,(SURFACE+.23+bob-m.root.global_position.y)/scale0-(gaze*lens).y,-.042-.245*pace)
+ var neck=Vector3(0.,(SURFACE+.23+bob+heave-m.root.global_position.y)/scale0-(gaze*lens).y,-.042-.245*pace)
  var old_head=m.head.transform
  # Blend around the neck, avoiding an arc through the surface at entry.
  var anchor=m.body.transform*m.head.position

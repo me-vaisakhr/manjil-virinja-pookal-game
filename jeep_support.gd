@@ -6,7 +6,9 @@ var pending={}
 var legacy=false
 
 func snapshot(g):
- var p=g.jeep.position
+ # The chassis pivots about the locked centre as the suspension leans.
+ # Save that point so repeated reloads on a camber do not inch downhill.
+ var p=g.jeep.to_global(g.jeep.center_of_mass)
  var front=g.jeep.basis.z
  return {"x":p.x,"z":p.z,"heading":atan2(front.x,front.z),"driver":g.mode=="jeep"}
 
@@ -156,11 +158,10 @@ func _place(g,place,at_door):
  g.car_steer=0.
  g.jeep.steering=0.
  g.damage.previous_speed=0.
- g.jeep.brake=45.
+ g.set_jeep_parked(true)
  g.jeep.linear_velocity=Vector3.ZERO
  g.jeep.angular_velocity=Vector3.ZERO
  g.jeep.global_transform=Transform3D(Basis(Vector3.UP,place.angle),place.p)
- g.jeep.sleeping=false
  g.jeep.reset_physics_interpolation()
  if at_door:
   g.board={}

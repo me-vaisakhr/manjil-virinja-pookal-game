@@ -27,49 +27,61 @@ func setup(g):
    var crane=kind==2
    var wing=[INK,Color("392e27"),WHITE,Color("637280"),Color("172337")][kind]
    var plumage=[Color("565560"),Color("865337"),WHITE,Color("91a0ae"),Color("202d45")][kind]
-   var head=Vector3(0,.104,-.127) if not crane else Vector3(0,.43,-.235)
-   var neck=Vector3(0,.22,-.086)
-   var beak=[INK,GOLD,Color("ce6423"),INK,Color("cdd098")][kind]
-   b.egg(Vector3.ZERO,Vector3(.081,.094,.192),plumage)
+   var beak=[INK,GOLD,Color("ba6052"),INK,Color("cdd098")][kind]
+   var neck=null
    if crane:
-    b.rod(F*.12,neck,.05,WHITE,.032)
-    b.rod(neck,head,.032,WHITE,.031)
-   else:b.egg(F*.08+U*.066,Vector3(.073,.067,.093),Color("246562") if kind==3 else plumage)
-   b.egg(head,Vector3(.063,.063,.077),INK if not crane else Color("ecdecd"))
-   b.rod(head+F*.053,head+F*(.244 if crane else (.115 if kind==3 else .152)),.026,beak,.002)
-   for side in [-1,1]:
-    var eye=head+X*side*.057+F*.023
-    b.egg(eye,Vector3.ONE*(.018 if kind==1 else .012),Color("e03d22") if kind==4 else GOLD,6,3)
-    b.egg(eye+X*side*.008,Vector3.ONE*.008,INK,5,3)
-    var toe=X*side*.039-U*(.43 if crane else .15)
-    b.rod(X*side*.039,toe,.008,beak,.006,5)
-    b.rod(toe,toe+F*.06,.006,beak,.003,4)
-    b.egg(X*.062*side-F*.036,Vector3(.034,.072,.153),wing)
-    if kind==3:
-     for j in 2:b.rod(X*.091*side-F*(.058+j*.043)+U*.04,X*.09*side-F*(.08+j*.043)-U*.036,.009,INK)
-   b.rod(-F*.12,-F*(.435 if kind==4 else .283)+U*.024,.047,wing,.028)
+    neck=_crane(u)
+   else:
+    var head=Vector3(0,.104,-.127)
+    b.egg(Vector3.ZERO,Vector3(.081,.094,.192),plumage)
+    b.egg(F*.08+U*.066,Vector3(.073,.067,.093),Color("246562") if kind==3 else plumage)
+    b.egg(head,Vector3(.063,.063,.077),INK)
+    b.rod(head+F*.053,head+F*(.115 if kind==3 else .152),.026,beak,.002)
+    for side in [-1,1]:
+     var eye=head+X*side*.057+F*.023
+     b.egg(eye,Vector3.ONE*(.018 if kind==1 else .012),Color("e03d22") if kind==4 else GOLD,6,3)
+     b.egg(eye+X*side*.008,Vector3.ONE*.008,INK,5,3)
+     b.egg(X*.062*side-F*.036,Vector3(.034,.072,.153),wing)
+     if kind==3:
+      for j in 2:b.rod(X*.091*side-F*(.058+j*.043)+U*.04,X*.09*side-F*(.08+j*.043)-U*.036,.009,INK)
+    b.rod(-F*.12,-F*(.435 if kind==4 else .283)+U*.024,.047,wing,.028)
    var torso=b.flush(u)
+   for side in [-1,1]:
+    var toe=X*side*.039-U*(.53 if crane else .15)
+    if crane:
+     var hock=X*side*.049-U*.25-F*.052
+     b.rod(X*side*.049-U*.045,hock,.015,beak,.011)
+     b.egg(hock,Vector3(.014,.019,.016),Color("8f4941"))
+     b.rod(hock,toe,.011,beak,.008)
+     for k in [-1,0,1]:b.rod(toe,toe+F*(.109-.025*abs(k))+X*k*.042,.006,Color("683933"),.002,5)
+    else:
+     b.rod(X*side*.039,toe,.008,beak,.006,5)
+     b.rod(toe,toe+F*.06,.006,beak,.003,4)
+   var legs=b.flush(u)
    var wings=[]
    for side in [-1.,1.]:
-    var tip=X*side*(.56 if crane else .32)
-    b.face(F*.091,tip*.71+F*.05,tip*.84-F*.083,-F*.13,wing)
-    for j in 5:
-     var a=tip*.65-F*(j*.026-.044)
-     var z=tip*(1.-j*.037)-F*(j*.041-.076)
-     b.face(a,z,z-F*.03,a-F*.036,WHITE if kind==1 and j<3 else INK)
+    if crane:
+     _fan(side)
+    else:
+     var tip=X*side*.32
+     b.face(F*.091,tip*.71+F*.05,tip*.84-F*.083,-F*.13,wing)
+     for j in 5:
+      var a=tip*.65-F*(j*.026-.044)
+      var z=tip*(1.-j*.037)-F*(j*.041-.076)
+      b.face(a,z,z-F*.03,a-F*.036,WHITE if kind==1 and j<3 else INK)
     var w=b.flush(u,side*X*.05+U*.05)
     w.hide()
     wings.append(w)
-   var size=[1.14,.82,1.34,.96,1.06][kind]
+   var size=[1.14,.82,1.24,.96,1.06][kind]
    u.scale=Vector3.ONE*size
-   var bird={"body":u,"torso":torso,"kind":kind,"feet":size*(.43 if crane else .15),"sites":sites[kind],"wings":wings,"wait":rng.randf_range(2.,13.),"flight":0.,"phase":rng.randf()*TAU,"site":i}
+   var bird={"body":u,"legs":legs,"beat":rng.randf()*TAU,"torso":torso,"kind":kind,"neck":neck,"feet":size*(.53 if crane else .15),"sites":sites[kind],"wings":wings,"wait":rng.randf_range(2.,13.),"flight":0.,"phase":rng.randf()*TAU,"site":i}
    u.position=spot(g,bird)
    u.rotation.y=bird.phase
    flock.append(bird)
 
 func spot(g,r):
  var p=r.sites[r.site]+Vector2(rng.randf_range(-.36,.36),rng.randf_range(-.46,.46))
- return Vector3(p.x,maxf(.026,g.surface_height(p.x,p.y))+r.feet,p.y)
+ return Vector3(p.x,g.surface_height(p.x,p.y)+r.feet-.003,p.y)
 
 func tick(g,dt,player,t):
  for r in flock:
@@ -80,26 +92,128 @@ func tick(g,dt,player,t):
   if r.flight<=0.:
    r.wait-=dt
    var peck=maxf(0.,sin(t*3.6+r.phase))
-   r.torso.rotation.x=-.51*pow(peck,6)
+   if r.neck:
+    var dip=pow(maxf(0.,cos(t*1.69+r.phase)),6.)
+    r.neck.rotation=Vector3(-.08-1.95*dip,.34*sin(t*1.23+r.phase),0.)
+    r.neck.get_child(0).rotation.x=1.18*dip
+    r.torso.rotation.x=-.19*dip
+   else:r.torso.rotation.x=-.51*pow(peck,6)
    if r.wait>0. and d>10.:continue
-   r.site=(r.site+rng.randi_range(1,3))%4
+   # Prefer an unoccupied landing clear of the approaching player.
+   var best=-INF
+   var choice=r.site
+   for offset in range(1,r.sites.size()):
+    var index=(r.site+offset)%r.sites.size()
+    var point=r.sites[index]
+    var score=rng.randf_range(0.,5.)
+    if point.distance_squared_to(Vector2(player.x,player.z))<24.:score-=20.
+    if point.distance_squared_to(Vector2(u.position.x,u.position.z))<25.:score-=4.
+    for other in flock:
+     if other.kind==r.kind and other.site==index:score-=2.
+    if score>best:
+     choice=index
+     best=score
+   r.site=choice
    r.start=u.position
    r.finish=spot(g,r)
-   r.span=clampf(r.start.distance_to(r.finish)/7.,1.45,10.)
+   var distance=r.start.distance_to(r.finish)
+   var speed=[8.2,6.7,7.6,10.2,8.5][r.kind]*rng.randf_range(.89,1.12)
+   r.span=maxf(1.24,distance/speed+.58)
    r.flight=r.span
-   r.arc=minf(9.,2.4+r.span*1.5)
+   r.arc=clampf(distance*rng.randf_range(.20,.34),1.1,10.)
+   r.bend=(r.finish-r.start).cross(U).normalized()*minf(distance*.22,6.)*rng.randf_range(-1.,1.)
    r.torso.rotation.x=0.
    for w in r.wings:w.show()
   r.flight=maxf(0.,r.flight-dt)
   var k=1.-r.flight/r.span
-  var aim=r.finish-r.start
-  var curl=aim.cross(U).normalized()*sin(r.phase)*r.span
-  u.position=r.start.lerp(r.finish,k)+(curl+U*r.arc)*sin(PI*k)
-  aim+=curl*PI*cos(PI*k)
-  u.rotation.y=atan2(-aim.x,-aim.z)
-  u.rotation.x=.29*cos(PI*k)
-  for i in 2:r.wings[i].rotation.z=(2*i-1)*(.23+.91*sin(t*(15. if r.kind==2 else 31.)+r.phase))
+  # Accelerate out of the hop, then flare and brake on final approach.
+  var progress=k-.105*sin(TAU*k)
+  var arch=sin(PI*progress)
+  var delta=r.finish-r.start
+  var aim=delta+r.bend*PI*cos(PI*progress)
+  var lift=smoothstep(0.,.14,k)*(1.-smoothstep(.79,1.,k))
+  var glide=smoothstep(.22,.37,k)*(1.-smoothstep(.63,.82,k))*smoothstep(1.6,3.8,r.span)
+  var hz=[4.3,6.3,2.5,6.9,4.9][r.kind]
+  r.beat+=TAU*hz*dt*(1.17-.29*lift+.06*sin(4.*k+r.phase))
+  var flap=sin(r.beat)
+  var flight_height=r.arc*arch*(1.12+.27*cos(PI*progress))
+  u.position=r.start.lerp(r.finish,progress)+r.bend*arch+U*(flight_height-.035*lift*(1.-glide)*flap)
+  var yaw=atan2(-aim.x,-aim.z)
+  u.rotation.y=lerp_angle(u.rotation.y,yaw,1.-exp(-dt*13.))
+  u.rotation.z=clampf(aim.cross(r.bend).y/maxf(1.,delta.length_squared())*2.4,-.52,.52)*arch
+  u.rotation.x=.32*cos(PI*progress)*lift+.31*smoothstep(.82,.94,k)*(1.-smoothstep(.94,1.,k))
+  r.legs.rotation.x=-1.46*lift
+  if r.neck:
+   r.neck.rotation=Vector3(-1.28*lift,0.,0.)
+   r.neck.get_child(0).rotation.x=1.27*lift
+  for i in 2:
+   var wing=r.wings[i]
+   var stroke=.17+(1.-.94*glide)*(.92*flap+.12*sin(2.*r.beat))
+   wing.rotation.z=(2*i-1)*stroke
+   wing.rotation.y=(2*i-1)*(.09+.24*maxf(0.,cos(r.beat))*(1.-glide))
+   wing.scale.x=1.-.23*maxf(0.,cos(r.beat))*(1.-glide)
   if r.flight<=0.:
    for w in r.wings:w.hide()
+   u.position=r.finish
    u.rotation.x=0.
+   u.rotation.z=0.
    r.wait=rng.randf_range(8.,28.)
+
+
+# Long-legged crane. Separate neck and skull pivots keep the bill level
+# while the neck reaches forward and the legs trail in flight.
+func _crane(u):
+ var silver=Color("ccd1ce")
+ var slate=Color("7e898e")
+ var hood=Color("af3730")
+ var bone=Color("bcc7ae")
+ var joint=Vector3(0,.038,-.177)
+ var neck=Node3D.new()
+ neck.position=joint
+ u.add_child(neck)
+ var crown=Vector3(0,.565,-.107)
+ b.egg(Vector3.ZERO,Vector3(.047,.047,.075),hood,12,8)
+ b.egg(U*.029,Vector3(.043,.023,.061),silver)
+ b.rod(F*.043,F*.196-U*.007,.019,bone,.002,9)
+ b.rod(F*.055-U*.013,F*.183-U*.009,.009,Color("697667"),.001,6)
+ for side in [-1.,1.]:
+  var eye=X*side*.042+U*.007+F*.019
+  b.egg(eye,Vector3(.006,.01,.011),Color("f7b73d"),8,4)
+  b.egg(eye+X*side*.005,Vector3.ONE*.005,INK,7,4)
+ b.flush(neck,crown)
+ var a=Vector3.ZERO
+ var radius=.063
+ for j in 14:
+  var t=(j+1)/14.
+  var z=-.107*t-.036*sin(TAU*t)-.031*sin(PI*t)
+  var end=Vector3(0,t*.565,z)
+  var next=.027+.036*pow(1.-t,3.)
+  b.rod(a,end,radius,hood if j>=10 else (WHITE if j>=8 else silver),next,9)
+  a=end
+  radius=next
+ b.flush(neck)
+ b.egg(Vector3.ZERO,Vector3(.116,.127,.263),silver,13,8)
+ b.egg(F*.095-U*.026,Vector3(.109,.123,.142),Color("e3e3d9"))
+ for s in [-1.,1.]:
+  b.egg(X*s*.09-F*.048,Vector3(.057,.11,.21),Color("a6b0b3"),12,7)
+  for j in 7:
+   var root=X*s*(.095+.024*sin(PI*j/6.))+U*(.094-.021*j)-F*.038
+   var end=X*s*.055-F*(.324+.038*sin(j*.68))-U*(.043+.015*j)
+   b.face(root,end,end-U*.024,root-U*.032,slate.lerp(silver,j*.104))
+   b.rod(root,root.lerp(end,.71),.007,silver,.001,4)
+ return neck
+
+func _fan(s):
+ var out=X*s
+ var elbow=out*.39+F*.159
+ var wrist=out*.63+F*.134
+ b.face(F*.157,elbow,elbow-F*.33,-F*.24,Color("d4d8d4"))
+ b.face(elbow,wrist,wrist-F*.235,elbow-F*.33,Color("aebbbf"))
+ for j in 11:
+  var t=j/10.
+  var base=elbow.lerp(wrist,1.-t)-F*.083
+  var end=out*(.966-.43*t*t)+F*(.087-.335*t)-U*.058
+  b.face(base,end,end-F*.039-out*.036,base-F*.089,INK.lightened(.09*t))
+ for j in 9:
+  var p=out*(j*.053)-F*.03
+  b.face(p,p-F*.24+out*.092,p-F*.256+out*.032,p-out*.043,Color("778389").lightened(.13*sin(j*1.9)))

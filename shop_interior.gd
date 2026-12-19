@@ -124,9 +124,10 @@ func _finish(room):
 
 func _label(pt,ml,eng,size,tint,angle=0.):
  if not menu_font:
-  menu_font=SystemFont.new()
-  menu_font.font_names=PackedStringArray(["Malayalam Sangam MN","Malayalam MN","Noto Sans Malayalam"])
-  menu_font.font_weight=620
+  # The sign face covers Malayalam and digits. Mixed-script menu
+  # rows also use punctuation such as a centred bullet and en dash.
+  menu_font=preload("res://fonts/board.tres").duplicate()
+  menu_font.fallbacks=[ThemeDB.fallback_font]
  var has_ml=menu_font.has_char(0x0d15)
  var label=world.text3(shell,pt,ml if has_ml else eng,size,angle,tint)
  if has_ml:label.font=menu_font
@@ -281,7 +282,8 @@ func _board():
    ["പഴംപൊരി","Pazhampori",1,"3 – 8"],
    ["ചായ / കട്ടൻചായ","Chaya or Kattan",1,"5 – 8"]][i]
   _label(Vector3(-2.583,y,-2.774),row[3],row[3],.00164,IVORY)
-  _label(Vector3(-1.867,y,-2.774),row[0],row[1],.00182,IVORY)
+  var dish=_label(Vector3(-1.867,y,-2.774),row[0],row[1],.00182,IVORY)
+  dish.pixel_size=minf(dish.pixel_size,.926/dish.font.get_string_size(dish.text,HORIZONTAL_ALIGNMENT_LEFT,-1,dish.font_size).x)
   var cost="%d/-"%row[2]
   _label(Vector3(-1.124,y,-2.774),cost,cost,.002,Color("f7bb60"))
  for y in [1.86,1.12]:

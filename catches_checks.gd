@@ -26,7 +26,8 @@ static func run(g):
  var spot=Vector3(g.bank_at(92.,false)+.65,.04,92.)
  g.leave_vehicle(spot)
  c.cast(g)
- g.check(not c.busy() and g.stock.branch==1,"no fishing away from the jetty without thread or a rod")
+ g.check(c.busy() and c.rig==0 and g.stock.branch==1,"Mani’s loan works on the opposite bank without consuming an untied branch")
+ c.stop(g)
  g.stock["thread"]=1
  g.active=""
  g.check(c.prompt(g) and g.active=="Fishing","cast prompt on the far bank away from the village")
@@ -54,7 +55,7 @@ static func run(g):
   c.tick(g,5.)
   c.press(g,KEY_E)
   var landing=false
-  for i in 300:
+  for i in 400:
    if not c.busy():break
    e.keycode=KEY_E
    e.pressed=c.tension<.50

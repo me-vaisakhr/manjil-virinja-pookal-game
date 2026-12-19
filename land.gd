@@ -30,6 +30,7 @@ const Woods=preload("res://woodland.gd")
 var arbor_shader:ShaderMaterial
 var wind_trees=[]
 var mango_sites=[]
+var plantains=preload("res://plantains.gd").new()
 var palm_cells={}
 var env:Environment
 var sun:DirectionalLight3D
@@ -46,13 +47,15 @@ func solid(x,z,w,d,h=3.2,y=0.0):
 
 func text3(parent,pos,words,size=.012,ang=0.0,col=ivory):
  var sign=Label3D.new()
- var labels={"CHAYA":"ചായക്കട","STORES":"പലചരക്ക് കട","POST OFFICE":"തപാൽ ഓഫീസ്","SCHOOL":"വിദ്യാലയം","KADAVU":"കടവ്"}
- if labels.has(words) and OS.get_name()=="macOS":
-  var ml=SystemFont.new()
-  ml.font_names=PackedStringArray(["Malayalam Sangam MN","Malayalam MN"])
-  ml.font_weight=700
-  sign.font=ml
+ const labels={"CHAYA":"ചായക്കട","STORES":"പലചരക്കുകട","POST OFFICE":"തപാൽ ഓഫീസ്","SCHOOL":"വിദ്യാലയം","Kadavu":"കടവ്",
+  "East bank":"കിഴക്കേക്കര","Post road":"പോസ്റ്റോഫീസ് വഴി","Paddy bend":"വയൽ വളവ്","North grove":"വടക്കേ തോപ്പ്",
+  "Ferry camp":"കടവുകേന്ദ്രം","North crossing":"വടക്കേ കടവ്","Hill ferry":"മലക്കടവ്","Paddy ferry":"വയൽക്കടവ്","South crossing":"തെക്കേ കടവ്"}
+ if labels.has(words):
+  sign.font=preload("res://fonts/board.tres")
+  sign.language="ml"
   sign.text=labels[words]
+  var width=1. if words=="Kadavu" else (1.38 if words!=words.to_upper() else 3.12)
+  size=minf(size,width/sign.font.get_string_size(sign.text,HORIZONTAL_ALIGNMENT_LEFT,-1,48).x)
  else:sign.text=words
  sign.pixel_size=size
  sign.font_size=48
@@ -111,9 +114,18 @@ func water(x,z,w,d,y):
   # Keep the moving surface inside the channel, including on the outside bends.
   var surfaces=m.mesh.surface_get_arrays(0)
   var verts=surfaces[Mesh.ARRAY_VERTEX]
+  var banks=PackedVector2Array()
+  banks.resize(verts.size())
+  var row=Vector2.ZERO
+  var last_z=INF
   for k in verts.size():
    var tz=verts[k].z+z
-   verts[k].x=lerpf(bank_at(tz,true)-.16,bank_at(tz,false)+.16,verts[k].x/w+.5)-x
+   if tz!=last_z:
+    row=Vector2(bank_at(tz,true),bank_at(tz,false))
+    last_z=tz
+   banks[k]=row
+   verts[k].x=lerpf(row.x-.16,row.y+.16,verts[k].x/w+.5)-x
+  surfaces[Mesh.ARRAY_TEX_UV2]=banks
   surfaces[Mesh.ARRAY_VERTEX]=verts
   m.mesh=ArrayMesh.new()
   m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,surfaces)
@@ -168,7 +180,7 @@ func terrain():
  for k in 2:
   for j in survey.rows.size()-1:
    # One colour draw per bank strip keeps the village seed stable.
-   var clay=bank*rr(.78,1.08)
+   var clay=bank*rr(.975,1.025)
    for i in 4:
     var a=survey.section(k,j,i)
     var q=survey.section(k,j+1,i)
@@ -176,26 +188,58 @@ func terrain():
     var d=survey.section(k,j,i+1)
     if k==0:b.face(a,q,c,d,clay)
     else:b.face(a,d,c,q,clay)
- for j in 12:water(28.75,-935.+j*170.,48.,170.,-.225)
+ var shore=ShaderMaterial.new()
+ shore.shader=Shader.new()
+ shore.shader.code="""shader_type spatial;
+ render_mode cull_disabled;
+ uniform sampler2D silt : repeat_enable, filter_linear_mipmap;
+ varying vec3 w;
+ void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+ void fragment(){
+  float grain=texture(silt,w.xz*.62).r;
+  float soil=texture(silt,w.xz*.117).r;
+  float y=w.y+.098*(soil-.5)+.06*(grain-.5);
+  vec3 bed=mix(vec3(.047,.039,.024),vec3(.155,.107,.059),smoothstep(-.223,-.071,y));
+  bed=mix(bed,vec3(.076,.111,.035),smoothstep(-.101,.005,y));
+  ALBEDO=bed*(.57+.48*soil+.44*grain);
+  ROUGHNESS=.59+.35*smoothstep(-.24,.0,w.y);
+  if(!FRONT_FACING){NORMAL=-NORMAL;}
+ }"""
+ shore.set_shader_parameter("silt",water_mat.get_shader_parameter("currents"))
+ b.flush(self).material_override=shore
+ for j in 12:water(CHANNEL_X,-935.+j*170.,48.,170.,-.225)
+ var paving=Craft.new()
  for mid in SPANS:
-  solid(28.75,mid,15.65,7.70,.39,DECK-.39)
+  solid(CHANNEL_X,mid,DECK_HALF*2.,7.70,.39,DECK-.39)
   for dx in [-1.,1.]:
-   var inner=Vector3(28.75+dx*7.81,DECK+.003,mid)
+   var inner=Vector3(CHANNEL_X+dx*(DECK_HALF-.015),DECK+.003,mid)
    var outer=inner+R*dx*.65
    outer.y=tyre_height(outer.x,mid)+.003
    slope_piece(outer-Z*3.63,outer+Z*3.63,inner+Z*3.63,inner-Z*3.63)
-   b.face(outer-Z*3.63,outer+Z*3.63,inner+Z*3.63,inner-Z*3.63,tar)
-  b.box(Vector3(28.75,DECK-.195,mid),Vector3(15.65,.39,7.70),Color("898371"))
+   # Share the road material across the expansion joint. Stop the
+   # concrete just below the wearing course so the two never flicker.
+   var edge=Vector3(CHANNEL_X+dx*DECK_HALF,DECK+.013,mid)
+   var lip=outer+UP*.01
+   var side=Z*3.85*dx
+   paving.face(edge-side,edge+side,lip+side,lip-side,tar)
+  var center=Vector3(CHANNEL_X,DECK+.013,mid)
+  var length0=R*DECK_HALF
+  var width0=Z*3.85
+  paving.face(center-length0-width0,center-length0+width0,center+length0+width0,center+length0-width0,tar)
+  b.box(Vector3(CHANNEL_X,DECK-.213,mid),Vector3(DECK_HALF*2.,.354,7.70),Color("898371"))
   for side in [-1.,1.]:
    var z=mid+side*3.73
-   solid(28.75,z,15.62,.26,1.0,DECK)
-   b.box(Vector3(28.75,DECK+.94,z),Vector3(15.62,.15,.22),ivory)
-   for j in 11:
-    b.box(Vector3(21.25+j*1.5,DECK+.49,z),Vector3(.19,1,.21),pale)
-   for x in [21.95,35.55]:
+   solid(CHANNEL_X,z,DECK_HALF*2.-.03,.26,1.0,DECK)
+   b.box(Vector3(CHANNEL_X,DECK+.94,z),Vector3(DECK_HALF*2.-.03,.15,.22),ivory)
+   var bays=ceili(DECK_HALF*2./1.5)
+   for j in bays+1:
+    var x=CHANNEL_X+(DECK_HALF-.21)*(2.*j/bays-1.)
+    b.box(Vector3(x,DECK+.49,z),Vector3(.19,1,.21),pale)
+   for x in [CHANNEL_X-PIER_OFFSET,CHANNEL_X+PIER_OFFSET]:
     b.box(Vector3(x,.38,z-side*.53),Vector3(.84,3.6,1.08),Color("766552"))
     solid(x,z-side*.53,.84,1.08,3.6,-1.42)
  b.flush(self)
+ paving.flush(self).material_override=ground_shader
  # Paddy bunds
  for z in [6.45,17.55]:
   for x in [8.8,16.5]:
@@ -319,7 +363,7 @@ func trees():
   if x>-18 and x<52 and abs(z)<44: continue
   if x>37 and abs(z+22)<10 and x<56: continue
   add_palm(templates,x,z)
- for q in [[-5,13],[-5,-2],[-16,11],[-13,17],[-6,31],[-17,-5],[-17,-24],[-6,-26],[5,25],[13,27],[18,24],[20,-1],[20,-7],[5.3,-24.5],[17,-24],[11,-34],[37,7],[39,19],[38,-4],[40,-18],[50,-17],[52,-27],[46,28],[7,37],[17,33],[-22,22],[-22,4],[-6,42]]:
+ for q in [[-5,13],[-5,-2],[-16,11],[-13,17],[-6,31],[-17,-5],[-17,-24],[-6,-26],[5,25],[13,27],[18,24],[19.25,-1],[16.1,-6.4],[5.3,-24.5],[17,-24],[11,-34],[42.4,7],[41.1,19],[42.9,-4],[41.5,-18],[50,-17],[52,-27],[46,28],[7,37],[17,33],[-22,22],[-22,4],[-6,42]]:
   add_palm(templates,q[0],q[1])
  for i in 620:
   var p=Vector3(rr(-35,58),0,rr(-48,46))
@@ -328,7 +372,7 @@ func trees():
   if p.x<0 and min(abs(p.z-5),abs(p.z-23),abs(p.z+36))<3:continue
   if p.x>39 and p.z<-10 and p.z>-30:continue
   if absf(p.x-28.75-reach_offset(p.z))<8.8 or near_building(p.x,p.z,1.3):continue
-  if in_field(p.x,p.z):
+  if in_field(p.x,p.z) or bank_clearance(p.x,p.z,.25,.25)<.2:
    for k in (54 if i%7==0 else 32):rr()
    continue
   p.y=height_at(p.x,p.z)
@@ -345,7 +389,7 @@ func add_palm(templates,x,z):
  if road_distance(x,z)<4.45 or in_turnout(x,z) or near_building(x,z,1.9):return
  var mesh=templates[rng.randi_range(0,templates.size()-1)]
  var turn=rr(-PI,PI)
- if in_field(x,z):return
+ if in_field(x,z) or bank_clearance(x,z,.3,.3)<.48:return
  var p=Vector3(x,height_at(x,z),z)
  var cell=Vector2i(roundi(x/64.),roundi(z/64.))
  if not palm_cells.has(cell):palm_cells[cell]={}
@@ -553,7 +597,7 @@ func village():
    text3(self,Vector3(x,.96,z+1.24),port[2],.0043)
  b.rod(Vector3(20,0,10.7),Vector3(20.5,2.3,10.9),.04,earth,.013)
  b.box(Vector3(19.91,.76,10.68),Vector3(1.12,.41,.08),teal*.6)
- text3(self,Vector3(19.91,.76,10.74),"KADAVU",.0045)
+ text3(self,Vector3(19.91,.76,10.74),"Kadavu",.0045)
  b.flush(self)
 
 func build_world():
@@ -574,7 +618,7 @@ func gardens():
  # Banana leaves with folded midribs and natural splits.
  # Both front plants belong behind the two-wheeler bay. Clearing the tea
  # shop alone used to shift their trunks into the Chetak and its reset slot.
- for pt in [[-10.15,14.3],[-10.25,12.55],[-12,13],[-7.1,15],[-6.4,-1.2],[-8,-.2],[5.2,-1.1],[16.2,-6],[17.4,-5.3],[20.1,26.2],[11,26.1],[16,28.2],[38,4],[40,6],[51,-23],[6,-24],[4.8,-31],[-7,-30],[-7,29],[-8.6,29.4],[-19,-2],[-17,-4],[-19,12],[-17,20],[38,24],[40,24]]:
+ for pt in [[-10.15,14.3],[-10.25,12.55],[-12,13],[-7.1,15],[-6.4,-1.2],[-8,-.2],[5.2,-1.1],[16.2,-6],[17.4,-5.3],[20.1,26.2],[11,26.1],[16,28.2],[43,4],[43.7,6],[51,-23],[6,-24],[4.8,-31],[-7,-30],[-7,29],[-8.6,29.4],[-19,-2],[-17,-4],[-19,12],[-17,20],[41,24],[42.8,24]]:
   # A 2.27 m frond can sweep another half metre with the midrib
   # offset, split tips and wind. Keep the full canopy out of every room.
   var base=Vector3(pt[0],0.,pt[1])
@@ -603,28 +647,32 @@ func gardens():
      var shift=(side*k-UP*.36+dir*.24)*(.31*sin(PI*pow(t,1.36))+.044)
      b.face(old,next,next+shift,old+shift+dir*rr(.0,.072),tint*(1+.12*k))
     old=next
-  if rr()>.47:
-   for i in 4:
-    var p=crown+Vector3(.22,-i*.138,0)
-    for j in 6:b.rod(p,p+Vector3(.16*cos(j),.12,.16*sin(j)),.054,Color("a6b536"),.028,5)
+  plantains.add(crown,rr()*TAU)
+ plantains.setup(self)
  b.flush(self).material_override=arbor_shader if arbor_shader else grass_shader
  for i in 440:
   var x=rr(4.17,5.03)*(1 if rr()>.5 else -1)
   var z=rr(-40,39)
   if abs(z+11)<4.1 or abs(z-5)<3.8 or abs(z-23)<2.7 or abs(z+36)<2.5 or abs(z-12)<1.6 or abs(z-1)<1.3:continue
   var p=Vector3(x+road(z),height_at(x+road(z),z),z)
-  if i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
+  # Keep the full reach of the swaying shrub off the seat and paper.
+  # Still consume grass random draws to preserve the village seed.
+  var seat_gap=(Vector2(p.x,p.z)-Vector2(-4.91,-.2)).abs()-Vector2(.26,1.355)
+  var bench=maxf(seat_gap.x,seat_gap.y)<.75
+  if not bench and i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
    preload("res://verge.gd").patch(b,p,i)
   for j in 8:
    var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
    var blade=Vector3(cos(j*2.4),0,sin(j*2.4))*.018
    var bend=p.lerp(tip,.62)+UP*.036
    var tint=leaf*rr(.56,1.28)
+   if bench:continue
    b.face(p-blade,p+blade,bend+blade*.6,bend-blade*.6,tint.darkened(.26))
    b.face(bend-blade*.6,bend+blade*.6,tip,tip,tint)
  for i in 64:
-  var x=rr(22.44,23.21) if i%2 else rr(33.8,34.35)
+  var inset=rr(1.47,2.23)
   var z=rr(-40,40)
+  var x=bank_at(z,i%2==1)+inset*(1. if i%2 else -1.)
   if abs(z-12)<4 or abs(z+11)<3:continue
   b.egg(Vector3(x,-.22,z),Vector3(.44,.016,.32),green*rr(.76,1.21),8,3)
   if i%6==0:

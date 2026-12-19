@@ -100,11 +100,8 @@ func choose(g):
   g.dog_timer={"sniff":1.85,"sit":2.2,"bark":.69,"lie":2.5,"sleep":3.25}[routine]*rng.randf_range(.72,1.36)
  else:
   var here=rig.root.position
-  var target=here
-  for attempt in 6:
-   target=Vector3(rng.randf_range(-5.73,-3.95),0,rng.randf_range(.65,12.3))
-   if absf(target.z-here.z)>1.6:break
-  routine="run" if absf(target.z-here.z)>4. or rng.randf()<.34 else "walk"
+  var target=g.dry_walk(here,g.dog_home,8.5,38.)
+  routine="run" if target.distance_to(here)>4. or rng.randf()<.34 else "walk"
   g.dog_target=target
   g.dog_timer=target.distance_to(here)/(.96 if routine=="walk" else 3.64)+1.2
 
@@ -128,7 +125,7 @@ func tick(g,dt,where,playing,invited,fed):
   g.dog_target=here-3.6*delta.normalized()
   g.dog_timer=2.8
  var night=g.mins>=1260. or g.mins<320.
- var accompany=fed and playing and where.x<18.9 and where.x> -6.2 and where.z> -8. and where.z<24.
+ var accompany=fed and playing and distance<28. and g.river_depth(where.x,where.z)<.05
  var stop_distance=1.62
  if accompany:stop_distance=1.21 if following else 1.93
  var nearby=playing and absf(where.y-here.y)<.9 and distance<stop_distance

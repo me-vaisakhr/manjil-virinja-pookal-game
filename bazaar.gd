@@ -70,10 +70,7 @@ func relocate(p:Vector3)->Vector3:
 func setup(g):
  if not sites.is_empty():return
  var state=g.rng.state
- if OS.get_name()=="macOS":
-  font_ml=SystemFont.new()
-  font_ml.font_names=PackedStringArray(["Malayalam Sangam MN","Malayalam MN"])
-  font_ml.font_weight=700
+ font_ml=preload("res://fonts/board.tres")
  var street=Node3D.new()
  street.name="West Bazaar"
  g.add_child(street)
@@ -238,9 +235,10 @@ func _frame(g,id,s):
  model.material_override=g.plaster
  model.visibility_range_end=126.
  model.name="Counter and tiled eaves"
- s.signboard=_label(g,shop,Vector3(0,2.688,2.12),row[1] if font_ml else title(id).to_upper(),.227)
- if font_ml:s.signboard.font=font_ml
- var caption=title(id).to_upper() if font_ml else row[7]
+ s.signboard=_label(g,shop,Vector3(0,2.688,2.12),row[1],.227)
+ s.signboard.font=font_ml
+ s.signboard.language="ml"
+ var caption=title(id).to_upper()
  _label(g,shop,Vector3(0,2.425,2.12),caption,.141,Color("ffe39c"))
  var lamp=OmniLight3D.new()
  lamp.light_color=Color("ffdfab")

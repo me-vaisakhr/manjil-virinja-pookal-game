@@ -17,6 +17,9 @@ static func run(g):
  g.board={}
  g.passengers.reset()
  g.bicycle.position=Vector3(-4.43,.04,8.6)
+ # Movement tests run without simulation ticks. Return animals to their
+ # home spots so they cannot be frozen across the scooter's exit.
+ for a in g.fauna.herd:a.root.position=a.home
  r.reset(g)
  var store=r.snapshot()
  for m in r.machines:

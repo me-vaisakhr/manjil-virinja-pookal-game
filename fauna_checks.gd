@@ -3,6 +3,8 @@ extends SceneTree
 class Trial extends "res://cast.gd":
  var fauna=preload("res://fauna.gd").new()
  var mode="foot"
+ var dog_home=Vector3.ZERO
+ var canine=CharacterBody3D.new()
  var hero
  var pos=Vector3.ZERO
  var swimming={"wet":false}
@@ -42,6 +44,7 @@ func step(n):
 func go():
  g=Trial.new()
  root.add_child(g)
+ g.add_child(g.canine)
  g.rng.seed=19840614
  g.grade()
  g.hero=g.person(Vector3.ZERO,g.ivory,g.teal)
@@ -114,6 +117,43 @@ func go():
  for r in f.herd:
   tail_checks(r)
   turn_checks(r)
+ f.family(g)
+ var kitten=f.herd[4]
+ locate(kitten.root.position+Vector3.RIGHT*1.3)
+ check(f.prompt(g,true) and g.prompt.begins_with("Pet") and not g.prompt.contains("Feed"),"Kitten at calling distance without fish")
+ f.interact(g)
+ g.actions[0][1].call()
+ step(62)
+ check(f.handling==kitten and not f.approaching and not f.feeding,"Malli walks into petting range")
+ step(95)
+ g.fish=1
+ locate(kitten.root.position+Vector3.RIGHT*1.3)
+ check(f.prompt(g,true) and g.prompt.contains("Feed fish"),"Offer fish")
+ f.interact(g)
+ g.actions[1][1].call()
+ check(g.fish==1 and f.approaching,"Keep fish until kitten arrives")
+ step(62)
+ check(g.fish==0 and f.handling==kitten and f.feeding and g.flags.has("fed_Malli"),"Kitten eats one fish")
+ step(96)
+ check(f.prompt(g,true) and not g.prompt.contains("Feed"),"Pet after feeding")
+ locate(Vector3(110.,0.,0.))
+ var furthest={}
+ for i in 480:
+  f.tick(g,.25)
+  for r in f.herd:furthest[r.title]=maxf(furthest.get(r.title,0.),r.root.position.distance_to(r.home))
+ print("Maximum roam distance in metres ",furthest)
+ check(furthest.values().filter(func(d):return d>6.).size()>=4,"Animals leave their original patches off camera")
+ var birds=preload("res://village_birds.gd").new()
+ birds.setup(g)
+ for r in birds.flock:r.wait=0.
+ var banked=false
+ var landed=false
+ for i in 480:
+  birds.tick(g,1./30.,Vector3(0.,0.,30.),i/30.)
+  for r in birds.flock:
+   if r.flight>0. and absf(r.body.rotation.z)>.1 and r.legs.rotation.x< -1.:banked=true
+   if r.flight<=0. and r.has("finish") and r.body.position==r.finish and not r.wings[0].visible and is_zero_approx(r.legs.rotation.x):landed=true
+ check(banked and landed,"Birds tuck legs, bank and fold wings on landing")
  print("Fauna checks: ",passed," passed, ",bad," failed")
  quit(1 if bad else 0)
 

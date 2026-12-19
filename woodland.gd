@@ -137,7 +137,7 @@ func mango(g,at):
 
 func orchard(g):
  r.seed=198455
- for pair in [[17.25,-1.37],[-10,-3.95],[-19.,7.4],[13.6,-29.],[40.8,10.],[17.,29.6]]:
+ for pair in [[14.42,-1.37],[-10,-3.95],[-19.,7.4],[11.,-29.],[47.,7.5],[16.,29.6]]:
   var x=pair[0]
   var z=pair[1]
   if g.near_building(x,z,2.5) or g.in_turnout(x,z) or g.road_distance(x,z)<5.7 or g.bank_clearance(x,z,2.6,2.6)<.25:continue

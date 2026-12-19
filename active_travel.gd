@@ -13,6 +13,7 @@ var backward=0.
 var front_spin=0.
 var coast_time=0.
 var walking=0.
+var pushing=0. # Side of the frame occupied by the walker.
 var stride=0.
 var check_box=BoxShape3D.new()
 var query=PhysicsShapeQueryParameters3D.new()
@@ -30,6 +31,7 @@ func _init():
  query.collision_mask=1|2|4|16
 
 func restore_bicycle(g,x=-4.43,z=8.6,yaw=0.):
+ pushing=0.
  # A saved bicycle may coincide with a new driver or a changed roadside.
  # Test both tyres and allow the actor to emerge next to a clear frame.
  var home=Vector3(-4.43,0.,8.6)
@@ -53,7 +55,62 @@ func restore_bicycle(g,x=-4.43,z=8.6,yaw=0.):
   return true
  return false
 
+func take_grip(g):
+ if g.tea:
+  g.message("Finish the tea first.")
+  return
+ var first=-1. if g.bicycle.to_local(g.actor.position).x<=0. else 1.
+ for side in [first,-first]:
+  var p=g.bicycle.to_global(Vector3(side*.62,0.,-.10))
+  p.y=g.surface_height(p.x,p.z)+.045
+  if not g.riding.dry(g,p) or g.actor.test_move(g.actor.transform,p-g.actor.position):continue
+  if g.cast.any(func(m):return m!=g.hero and m.root.visible and m.root.global_position.distance_squared_to(p)<.38):continue
+  pushing=side
+  g.actor.position=p
+  g.actor.velocity=Vector3.ZERO
+  g.heading=g.bicycle.rotation.y
+  g.hero.root.rotation.y=g.heading
+  g.fork.rotation.y=0.
+  g.speed=0.
+  return
+ g.message("Move beside the bicycle on clear ground.")
+
+func push(g,dt,move):
+ var turn=-move.x*dt*1.45
+ var course=g.heading+turn
+ var axes=Basis(U,course)
+ var step=-axes.z*move.y*dt*(1.32 if move.y>0 else .76)
+ var old=g.actor.position
+ var offset=axes*Vector3(.62*pushing,0.,-.10)
+ var centre=g.bicycle.position+step
+ var target=centre+offset
+ var half=axes.z*.565
+ var front=g.surface_height(centre.x-half.x,centre.z-half.z)
+ var rear=g.surface_height(centre.x+half.x,centre.z+half.z)
+ var slope=atan2(front-rear,AXLES)
+ centre.y=(front+rear)*.5+.03
+ g.speed=0.
+ g.actor.velocity=Vector3.ZERO
+ if move.is_zero_approx():return
+ if not g.riding.dry(g,target) or not bike_clear(g,centre,course,slope,true):return
+ var v=(target-old)*Vector3(1,0,1)/dt
+ g.actor.velocity=g.presence.walk(g,v,dt)-U*.64
+ g.actor.move_and_slide()
+ if ((g.actor.position-target)*Vector3(1,0,1)).length()>.003:
+  g.actor.position=old
+  g.actor.velocity=Vector3.ZERO
+  return
+ g.speed=(g.actor.position-old).length()/dt
+ g.heading=course
+ g.hero.root.rotation.y=course
+ g.bicycle.transform=Transform3D(axes*Basis(R,slope),centre)
+ g.fork.rotation.y=move_toward(g.fork.rotation.y,-move.x*.38,dt*3.)
+ g.spoke_angle=fposmod(g.spoke_angle+step.dot(axes.z)/RADIUS,TAU)
+ for wheel in g.wheels:wheel.basis=Basis(R,g.spoke_angle)
+ if g.gaze_return<=0.:g.yaw=lerp_angle(g.yaw,course,1.-exp(-dt*3.7))
+
 func mount_cycle(g):
+ pushing=0.
  effort=0.
  backward=0.
  coast_time=0.
@@ -90,8 +147,9 @@ func rolling(v,dt,pedal,brake,grade,grip,corner,road):
  var speed=move_toward(v+dt*acceleration,0.,dt*(roll+(limit if brake else 0.)))
  return clampf(speed,-1.05,13.)
 
-func bike_clear(g,origin,course,grade):
- if not Separation.passage(g,g.bicycle,"bike",origin,course,g.actor.position,g.heading):return false
+func bike_clear(g,origin,course,grade,led=false):
+ var previous=g.bicycle.position if led else g.actor.position
+ if not Separation.passage(g,g.bicycle,"bike",origin,course,previous,g.heading):return false
  var turn=Basis(U,course)
  var fore=-turn.z
  var frame=turn*Basis(R,grade)
@@ -102,14 +160,14 @@ func bike_clear(g,origin,course,grade):
  var world=g.get_world_3d().direct_space_state
  if not world.intersect_shape(query,1).is_empty():
   # Allow recovery if a traffic body has already pulled into a wheel.
-  query.transform=Transform3D(frame,g.actor.position+frame.y*.495)
+  query.transform=Transform3D(frame,previous+frame.y*.495)
   if world.intersect_shape(query,1).is_empty():return false
  for i in range(1,g.cast.size()):
   var person=g.cast[i].root
   if not person.visible or person.position.distance_squared_to(origin)>3.:continue
   var delta=turn.transposed()*(person.position-origin)
   if absf(delta.x)<.45 and absf(delta.z)<1.115 and absf(delta.y)<1.:
-   if origin.distance_squared_to(person.position)<g.actor.position.distance_squared_to(person.position):return false
+   if origin.distance_squared_to(person.position)<previous.distance_squared_to(person.position):return false
  return true
 
 func ride(g,dt,move,braking):
@@ -262,7 +320,10 @@ func water_motion(g,step,loaded):
   g.speed=move_toward(g.speed,0.,step*7.*smoothstep(g.CHANNEL_LIMIT-20.,g.CHANNEL_LIMIT-3.,absf(p.z)))
   if not g.near_end:g.message("Float barrier ahead. Turn around or back away.",4.)
  g.near_end=absf(p.z)>g.CHANNEL_LIMIT-20.
- var velocity=f*g.speed+right*drift
+ # Paddle forces and drag use speed through water. Add downstream flow
+ # exactly once for the bank collision sweep and subtract it on contact.
+ var current=g.current_at(p)
+ var velocity=f*g.speed+right*drift+current
  var candidate=p+velocity*step
  if g.can_float(candidate,g.heading):
   p=candidate
@@ -293,6 +354,7 @@ func water_motion(g,step,loaded):
      p=slide
      velocity.z=0.
     else:velocity=Vector3.ZERO
+  velocity-=current
   g.speed=velocity.dot(f)*.99
   drift=velocity.dot(right)*.85
  g.canoe.position=p
@@ -314,7 +376,7 @@ func paddle(g,dt,move,braking):
   float_pitch+=trim_velocity*tick
   float_roll+=heel_velocity*tick
  var p=g.canoe.position
- p.y=lerpf(p.y,-.081+.024*sin(wave)-(.024 if loaded else 0.),1.-exp(-dt*11.))
+ p.y=lerpf(p.y,g.wave_height(p,g.water_clock)+.144-(.024 if loaded else 0.),1.-exp(-dt*11.))
  g.canoe.position=p
  g.canoe.rotation=Vector3(float_pitch,g.heading,float_roll)
  g.actor.position=g.canoe.to_global(U*.33)

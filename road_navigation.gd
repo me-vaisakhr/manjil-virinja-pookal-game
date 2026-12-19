@@ -145,17 +145,40 @@ func build(g):
  signs.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  var batch=MultiMesh.new()
  batch.transform_format=MultiMesh.TRANSFORM_3D
- batch.use_colors=true
+ batch.use_custom_data=true
  var mesh=ImmediateMesh.new()
- var mat=StandardMaterial3D.new()
- mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
- mat.vertex_color_use_as_albedo=true
- mat.cull_mode=BaseMaterial3D.CULL_DISABLED
- mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
- # The nose points along local -Z.
- var pts=[Vector3(-.76,0,.13),Vector3(0,0,-.57),Vector3(.76,0,.13),Vector3(.76,0,.57),Vector3(0,0,-.11),Vector3(-.76,0,.57)]
- for id in [0,1,4,4,5,0,1,2,3,3,4,1]:mesh.surface_add_vertex(pts[id])
+ var mat=ShaderMaterial.new()
+ mat.shader=Shader.new()
+ mat.shader.code="""
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
+uniform bool moving = true;
+varying vec2 road;
+varying vec2 phase_fade;
+void vertex() {
+ road = VERTEX.xz;
+ phase_fade = INSTANCE_CUSTOM.xy;
+}
+void fragment() {
+ // Local -Z points towards the destination. Carry the light across bends.
+ float phase = phase_fade.x + road.y / 18.0;
+ float pulse = moving ? pow(0.5 + 0.5*cos(6.283185*(phase + TIME*0.75)),4.0) : 0.0;
+ float x = abs(road.x);
+ float y = road.y - x*0.78;
+ float edge = max(min(abs(y+0.85)-0.205,abs(y-0.04)-0.155),x-0.80);
+ float aa = clamp(fwidth(edge)*0.55,0.008,0.15);
+ vec3 ink = vec3(0.015,0.09,0.12);
+ vec3 fill = mix(vec3(0.06,0.96,0.80),vec3(1.0,0.82,0.22),pulse);
+ fill = mix(fill,vec3(1.0),0.72*smoothstep(-0.10,-0.025,edge));
+ ALBEDO = mix(fill,ink,smoothstep(-aa,aa,edge));
+ ALPHA = (1.0-smoothstep(0.105-aa,0.105+aa,edge))*phase_fade.y;
+}
+"""
+ mat.set_shader_parameter("moving",g.get_meta(&"route_motion",true))
+ mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,mat)
+ # Lift the nose slightly so the chevrons read at a low driving angle.
+ for v in [Vector2(-1,-1),Vector2(1,-1),Vector2(-1,1),Vector2(1,1)]:
+  mesh.surface_add_vertex(Vector3(v.x,(1.-v.y)*.09,v.y*1.25))
  mesh.surface_end()
  batch.mesh=mesh
  batch.instance_count=LIMIT
@@ -174,9 +197,8 @@ func paint(g,r):
   # Anchor spacing to the destination so reroutes do not shift the paint.
   if (r.route.size()-i)%2:continue
   batch.set_instance_transform(n,chevron(g,r,i))
-  var col=Color("70e5cf")
-  col.a=.84*(1.-smoothstep(6.,15.,n))
-  batch.set_instance_color(n,col)
+  var phase=fposmod(r.metres-r.station[i],18.)/18.
+  batch.set_instance_custom_data(n,Color(phase,1.-smoothstep(7.,14.,n),0.,1.))
   n+=1
   if n==LIMIT:break
  batch.visible_instance_count=n

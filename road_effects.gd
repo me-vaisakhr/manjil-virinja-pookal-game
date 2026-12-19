@@ -2,12 +2,13 @@ extends RefCounted
 # A single shared world-space batch. Wind and inertia act on airborne particles
 # after they leave the vehicle. No per-wheel emitters or per-particle nodes.
 const Air=preload("res://breeze.gd")
-const LIMIT=64
+const LIMIT=192
+const DROP=4
 const DUST=0
 const SMOKE=1
 const FIRE=2
 const SPARK=3
-const TINT=[Color(.74,.57,.39,.32),Color(.24,.218,.197,.48),Color(2.6,.95,.19,.93),Color(3.4,1.65,.41,1.)]
+const TINT=[Color(.74,.57,.39,.32),Color(.24,.218,.197,.48),Color(2.6,.95,.19,.93),Color(3.4,1.65,.41,1.),Color(.77,.92,1.04,.88)]
 var rng=RandomNumberGenerator.new()
 var live=[]
 var cloud=MultiMeshInstance3D.new()
@@ -124,9 +125,9 @@ func tick(g,dt:float):
   var size=a.width
   var stretch=1.
   var frame=cam
-  if a.k==SPARK:
+  if a.k==SPARK or a.k==DROP:
    a.v.y-=dt*9.8
-   stretch=2.5
+   stretch=2.5 if a.k==SPARK else clampf(.52+a.v.length()*.59,1.,4.)
    frame=cam*Basis(Vector3.BACK,atan2(-a.v.dot(cam.x),a.v.dot(cam.y)))
   else:
    a.v+=wind*dt

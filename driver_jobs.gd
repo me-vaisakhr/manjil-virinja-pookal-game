@@ -5,8 +5,7 @@ const Places=preload("res://places.gd")
 const Connections=preload("res://road_services.gd")
 const Geometry=preload("res://separation.gd")
 const Contact=preload("res://wheel_contact.gd")
-const Freight={"goods":"rice","classic":"pepper","lorry":"produce"}
-const CARGO={"lorry":[262914,46020,74388],"goods":[373224,46200,92592],"classic":[173886,35688,58152]}
+const Freight=preload("res://freight.gd")
 var courses=[]
 var services={}
 var bays=[]
@@ -27,7 +26,14 @@ func setup(g):
  for path in services:
   for bay in services[path]:
    bay.links=Connections.links(services,path,bay)
- for c in g.traffic:_assign(c,services[c.path],true)
+ var truck=0
+ for c in g.traffic:
+  if c.kind=="lorry":
+   # Different loads in the village. Keep original cargo in the regional fleet.
+   _manifest(c,[2,1,3,0,0,0,1,2,3,0][truck%10])
+   if not c.get("borrowed",false):set_load(c,c.manifest,5)
+   truck+=1
+  _assign(c,services[c.path],true)
  initialized=true
 
 func _stops(g,c):
@@ -107,8 +113,7 @@ func reset(c):
  c.erase("resting")
  c.erase("look_for_bay")
  if c.has("duty"):
-  if c.model=="goods" and c.duty.state=="handling":
-   _rice(c,5 if c.duty.loaded else 0)
+  if c.has("manifest"):set_load(c,c.manifest,5 if c.duty.loaded else 0)
   c.duty.last=INF
 
 # Before taking the first metre out of a layby, yield to a car alongside
@@ -150,9 +155,6 @@ func request(g,c,dt,goal,occupied):
  if c.has("road_speed"):
   var outskirts=smoothstep(55.,118.,maxf(absf(c.body.position.x),absf(c.body.position.z)))
   goal=lerpf(goal,goal*c.road_speed/c.target,outskirts)
- # A fresh coat of paint may have replaced the bare cargo bed.
- if c.has("empty") and not job.loaded and job.state!="handling":
-  if c.art.get_node("Body/paint").mesh!=c.empty:_load(c,false)
  var bay=job.bay
  var distance=wrapf(bay.d-c.d,-length*.5,length*.5)
  if job.state=="leaving":
@@ -194,14 +196,13 @@ func request(g,c,dt,goal,occupied):
  # If the camera follows a vehicle beyond closing, it finishes parking
  # and remains at the yard until roster() can retire it out of sight.
  job.time=minf(job.time+dt,job.period)
- if c.model=="goods":
+ if c.kind=="lorry":
   var progress=clampf((job.time/job.period-.12)*1.35,0.,1.)
   var filling=job.loaded==job.has("changed")
-  _rice(c,roundi((progress if filling else 1.-progress)*5.))
+  set_load(c,c.manifest,roundi((progress if filling else 1.-progress)*5.))
  if job.time>=job.period*.52 and not job.has("changed"):
   job.changed=true
   job.loaded=not job.loaded
-  if c.kind=="lorry" and c.model!="goods":_load(c,job.loaded)
  if job.time>=job.period:
   # Clock out only after actually reaching the yard and handing over the
   # consignment. Count it once, even if a gap in traffic takes a while.
@@ -225,6 +226,7 @@ func request(g,c,dt,goal,occupied):
   job.erase("break_left")
   job.state="leaving"
   job.time=0.
+  if c.kind=="lorry" and not job.loaded:_manifest(c,c.freight_slot+1)
   job.erase("changed")
   c.next_scan=0.
  return 0.
@@ -280,7 +282,7 @@ func _next(c):
 func _purpose(c,loaded):
  var i=c.duty.done/2
  if c.kind=="lorry":
-  var freight=Freight[c.model]
+  var freight=c.manifest
   return ["Deliver "+freight,"Unload "+freight,"Check delivery note","Unloading "+freight,"Collect receipt"] if loaded else ["Collect "+freight,"Load "+freight,"Weigh consignment","Loading "+freight,"Secure the load"]
  if c.kind=="matador":
   return ["Carry mail","Hand over mailbags","Check addresses","Unloading mailbags","Sign delivery book"] if loaded else ["Collect post","Collect outbound mail","Check seals","Loading mailbags","Sign dispatch book"]
@@ -315,8 +317,8 @@ func describe(c):
   if j.time>=j.period:
    result.action="Waiting for a gap"
    result.now=result.action+" · "+here
-  if c.model=="goods" and c.has("course") and stage==3:
-   result.now+=" · %d sacks"%(mini(c.course,4)*12)
+  if c.kind=="lorry" and stage==3:
+   result.now+=" · %d sacks"%(mini(c.course,4)*12) if c.manifest=="rice" else " · %d kg"%roundi(c.kg)
  elif leaving:
   var other=j.stops[(j.idx+1)%j.stops.size()]
   var length=j.path.get_baked_length()
@@ -354,49 +356,36 @@ func describe(c):
   result.next="Rest until morning"
  return result
 
-# In the original .kv models, the ropes and seams are embedded between
-# the last tread and the cab bulkhead of Body/paint. Keep all vertex IDs
-# intact for the coachworks' livery masks. Only remove the lashing faces.
-func _load(c,loaded):
- var panel=c.art.get_node_or_null("Body/paint")
+# The next consignment is selected only after the last one is unloaded.
+# Taking a vehicle out of service does not rewrite the driver's manifest.
+func _manifest(c,slot):
+ c.freight_slot=slot%4
+ c.manifest=Freight.options(c.model)[c.freight_slot]
+
+func set_load(c,kind,level):
+ if kind=="empty":level=0
+ if c.get("cargo")==kind and c.get("course")==level:return
+ c.cargo=kind
+ c.course=level
+ c.label=kind.capitalize()+" lorry" if level else "Empty lorry"
+ if c.has("vehicle_name"):c.label=c.vehicle_name+" · "+c.label
+ c.kg=Freight.payload(c.model,kind)*level/5.
  var sacks=c.art.get_node_or_null("Body/fabric")
- if not panel or not sacks:return
- if loaded:
-  if panel.mesh==c.get("empty"):panel.mesh=c.full
-  sacks.visible=true
-  return
- if panel.mesh!=c.get("full") and panel.mesh!=c.get("empty"):
-  var span=CARGO[c.model]
-  if panel.mesh.surface_get_array_index_len(0)!=span[0]:return
-  c.full=panel.mesh
-  var arrays=panel.mesh.surface_get_arrays(0)
-  var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
-  var a=span[1]
-  var b=span[2]
-  # The workshop pivots reference absolute index spans. Degenerate
-  # the rope faces in place so future bonnet, instrument and steering
-  # extraction still sees its exact factory offsets after unloading.
-  for i in range(a,b):indices[i]=0
-  arrays[Mesh.ARRAY_INDEX]=indices
-  c.empty=ArrayMesh.new()
-  c.empty.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-  c.empty.surface_set_material(0,panel.mesh.surface_get_material(0))
- panel.mesh=c.empty
- sacks.visible=false
+ if not sacks:return
+ Freight.show_load(c.art,kind,level)
+ var native=Freight.NATIVE[c.model]==kind
+ var full=native and (level==5 if kind=="rice" else level>=3)
+ Freight.bed(c.art,c.model,not full)
+ sacks.visible=full
+ if kind=="rice" and level:_rice(c,sacks,level)
 
 # The goods body's cargo is built in four courses of twelve sacks.
 # Remove the ties first, work down from the top, reverse to load up.
-func _rice(c,level):
- var sacks=c.art.get_node_or_null("Body/fabric")
- if not sacks or c.get("course",-1)==level:return
- c.course=level
+func _rice(c,sacks,level):
  if not c.has("stack"):c.stack=sacks.mesh
  if level==5:
   sacks.mesh=c.stack
-  _load(c,true)
   return
- _load(c,false)
- if not level:return
  if courses.is_empty():
   var a=c.stack.surface_get_arrays(0)
   var indices:PackedInt32Array=a[Mesh.ARRAY_INDEX]

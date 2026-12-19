@@ -58,6 +58,8 @@ static func apply(art,key,scheme):
  _ensure()
  if not is_instance_valid(art) or not _index.has(key):return
  if art.get_meta(&"fleet_key","")!=key:return
+ var bare=art.get_meta(&"bare_bed",false)
+ if bare:preload("res://freight.gd").bed(art,key,false)
  var parts:Dictionary=art.get_meta(&"paint_parts",{})
  var entry:Dictionary=_index[key]
  var wear=clampf(scheme.get("wear",0.),0.,1.)
@@ -94,6 +96,7 @@ static func apply(art,key,scheme):
   obj.set_meta(&"factory_mesh",original)
   obj.set_meta(&"enamel_delta",needed)
   obj.mesh=_paint(original,layer[1],needed,wear)
+ if bare:preload("res://freight.gd").bed(art,key,true)
 
 
 # Use the corresponding original vertex response to carry the five paint

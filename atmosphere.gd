@@ -28,6 +28,9 @@ uniform float night;
 uniform float cloud;
 uniform float drift;
 uniform float stars;
+uniform vec2 strike;
+uniform float flash=0.;
+
 uniform vec4 zenith:source_color;
 uniform vec4 horizon:source_color;
 uniform vec4 windward:source_color;
@@ -49,6 +52,11 @@ float points(vec2 uv){
  float bright=smoothstep(.961,1.0,r);
  float dot0=1.0-smoothstep(0.,.15+.061*bright,length(delta));
  return dot0*dot0*bright;
+}
+float fracture(float scale, float h){
+ float t=h*scale;
+ vec2 key=vec2(floor(t),strike.y*65.);
+ return mix(grain(key),grain(key+vec2(1.,0.)),fract(t))-.5;
 }
 void sky(){
  vec3 d=EYEDIR;
@@ -110,6 +118,15 @@ void sky(){
  cover=mix(cover,1.,.58*cloud*smoothstep(-.07,.068,d.y));
  base=mix(base,puffs,cover);
  base=mix(horizon.rgb,base,smoothstep(-.023,.033,d.y));
+ if(flash>.001){
+  float front=dot(d.xz,strike);
+  float side=dot(d.xz,vec2(-strike.y,strike.x));
+  float x=side+.089*fracture(17.,h)+.036*fracture(59.,h)+.012*fracture(153.,h);
+  float line=min(abs(x),abs(x+.31*max(0.,.23-h)+.017*fracture(72.,h))+.001);
+  float jag=(1.-smoothstep(.0005,.0037,line))*smoothstep(.94,.985,front)*(1.-smoothstep(.22,.34,h))*smoothstep(.012,.09,h);
+  float glow=pow(max(.0,front+.13*h),8.)*(.23+.68*body);
+  base+=vec3(.65,.78,1.)*flash*(.075+glow+2.7*jag);
+ }
  COLOR=base;
 }"""
 
@@ -131,6 +148,43 @@ func install(g):
  g.env.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
  g.env.sky.sky_material=sky_material
 
+# The storm runs in real seconds. Accelerating the village clock must never
+# accelerate flashes or change the interval between a bolt and its sound.
+var storm_rng=RandomNumberGenerator.new()
+var until_strike=1.1
+var until_thunder=-1.
+var flash_age=1.
+var flash=0.
+var ambient=.5
+var distance_km=0.
+
+func storm_tick(g,dt):
+ if not sky_material:return
+ if until_thunder>=0.:
+  until_thunder-=dt
+  if until_thunder<=0.:
+   until_thunder=-1.
+   var voice=g.loan.voice
+   if voice.online and not voice.silenced(g):
+    var inside=g.in_house or (g.travel_view and g.mode in ["drive","ride","bus","jeep"])
+    voice.one("thunder",(.36 if inside else .69)/(1.+distance_km*.32),storm_rng.randf_range(.79,1.04))
+ flash_age+=dt
+ if g.weather_amount>.82:
+  until_strike-=dt
+  if until_strike<=0. and until_thunder<0.:
+   distance_km=storm_rng.randf_range(.44,1.76)
+   until_thunder=distance_km/.343
+   until_strike=storm_rng.randf_range(10.,19.)
+   var dir=-g.cam.global_basis.z
+   var angle=atan2(dir.z,dir.x)+storm_rng.randf_range(-.46,.46)
+   sky_material.set_shader_parameter("strike",Vector2(cos(angle),sin(angle)))
+   flash_age=0.
+ elif g.weather_amount<.11:until_strike=1.1
+ if flash_age<.56 or flash>0.:
+  flash=(1.-smoothstep(.045,.56,flash_age))*exp(-flash_age*5.)/(1.+.38*distance_km)
+  sky_material.set_shader_parameter("flash",flash)
+  g.env.ambient_light_energy=ambient+.71*flash
+
 func advance(g,dt):
  var change=dt*STEP*RATES[rate]
  wind_offset=fposmod(wind_offset+dt*(.0027+.0022*cloud),100000.)
@@ -146,6 +200,7 @@ func cycle_rate(g):
 
 func label(g):
  var weather=("Rain" if rate else "Monsoon rain") if g.raining else ("Overcast" if cloud>.53 else "Fair")
+ if g.weather_amount>.82:weather="Thunderstorm"
  var period="Dawn" if g.mins<NOON else "Dusk"
  if night>.58:period="Night"
  elif daylight>.92:period="Day"
@@ -214,7 +269,8 @@ func update(g):
  g.sun.light_energy=(.236*night*moon_strength if moon_active else 1.58*solar)*(1.-cloud*.71)
  g.sun.light_color=Color("9fbfff") if moon_active else Color("ffe7c9").lerp(Color("ff9a56"),sunset).lerp(Color("c7d3db"),cloud*.78)
  g.env.ambient_light_color=Color("b0c6ff").lerp(Color("d7e7ff"),daylight).lerp(Color("8aa2d6"),night)
- g.env.ambient_light_energy=(.352+.221*daylight-.103*night+.028*moon_strength*night)*(1.-cloud*.12)
+ ambient=(.352+.221*daylight-.103*night+.028*moon_strength*night)*(1.-cloud*.12)
+ g.env.ambient_light_energy=ambient+.71*flash
  g.env.fog_density=.0043+.0058*cloud+.0025*rising
  g.env.fog_light_color=mist.lerp(Color("dedcbf"),.41*daylight*(1.-cloud))
  g.env.fog_sky_affect=.073+.19*cloud

@@ -48,7 +48,10 @@ func build(g):
  for site in g.get("hut_sites") if g.get("hut_sites")!=null else []:
   var half=site.half
   screen(site.center+UP*2.97,Vector3(half.x*2.,1.55,half.z*2.))
- screen(Vector3(8.,5.84,-5.),Vector3(11.5,5.95,11.5))
+ # Aerial roots end within 4.4 m of the trunk. Only the higher leaf
+ # canopy overhangs the new ramp, with headroom below for a raised eye.
+ screen(Vector3(8.,5.84,-5.),Vector3(8.98,5.95,8.98))
+ screen(Vector3(8.,6.26,-5.),Vector3(11.5,5.11,11.5))
  for branch in g.find_children("*","MultiMeshInstance3D",true,false):
   var key=branch.get_meta("scenery_kind","")
   if key not in ["0","1","2","3","tree","banana"]:continue

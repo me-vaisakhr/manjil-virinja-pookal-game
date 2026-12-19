@@ -21,9 +21,26 @@ var good_windows=0
 var previous_us=0
 var slowest=0.
 var span_peak=0.
+var web=OS.has_feature("web")
+var light_mode=false
+var recovery=0
+
+func web_budget(g,low):
+ light_mode=low
+ var viewport=g.get_viewport()
+ var pixels=viewport.size.x*viewport.size.y
+ var budget=960000. if low else 1640000.
+ viewport.scaling_3d_scale=clampf(sqrt(budget/maxf(1.,pixels)),.5,1.)
+ g.sun.shadow_enabled=not low
+ g.cam.far=118. if low else 178.
+
 
 func setup(g):
  if not entries.is_empty():return
+ if web:
+  detail=0
+  web_budget(g,false)
+  g.get_viewport().size_changed.connect(func():web_budget(g,light_mode))
  for car in g.traffic:
   var art=car.art
   var key=car.model
@@ -44,6 +61,7 @@ func setup(g):
   proxy.visibility_range_end=235.
   proxy.visible=false
   art.add_child(proxy)
+  if art.get_meta(&"bare_bed",false):preload("res://freight.gd").bed(art,key,true)
   art.set_meta(&"distant_skin",masks[key])
   var parts=art.get_meta(&"paint_parts").values()
   var layers=PackedInt32Array()
@@ -96,7 +114,7 @@ func tick(g,_dt):
  var now=Time.get_ticks_usec()
  var delta=(now-previous_us)*.000001
  previous_us=now
- if delta<=0. or delta>.5:return
+ if delta<=0. or delta>2.:return
  span_peak=maxf(span_peak,delta)
  # Count slow frames too. Bound a single app-switch spike and require
  # sustained headroom for recovery, avoiding shadow resolution oscillation.
@@ -108,6 +126,10 @@ func tick(g,_dt):
  span_peak=0.
  frames=0
  total=0.
+ if web:
+  if average>.041 and not light_mode:web_budget(g,true)
+  recovery=recovery+1 if average<.021 else 0
+  if light_mode and recovery>=5:web_budget(g,false)
  var level=detail
  if average>.025:
   level=maxi(0,detail-1)
@@ -125,5 +147,5 @@ func tick(g,_dt):
 func draw(h):
  if not show_stats:return
  var at=Vector2(29.,h.size.y*.55)
- h.box(Rect2(at,Vector2(380.,39.)),Color(.045,.112,.09,.93),8)
- h.line_text(at.x+12.,at.y+25.,"%d FPS    %.1f ms    peak %.1f ms    %d draws"%[Engine.get_frames_per_second(),average*1000.,slowest*1000.,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)],14,h.white)
+ h.box(Rect2(at,Vector2(425.,39.)),Color(.045,.112,.09,.93),8)
+ h.line_text(at.x+12.,at.y+25.,"%d FPS    %.1f ms    peak %.1f ms    %d draws   %d%%"%[Engine.get_frames_per_second(),average*1000.,slowest*1000.,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),roundi(100*h.get_viewport().scaling_3d_scale)],14,h.white)

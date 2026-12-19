@@ -101,13 +101,49 @@ func create_motor():
  motor_sound.unit_size=7.
  motor_sound.volume_db=-14.
 
+# Wheel braking alone lets the chassis slide sideways and yaw on a camber.
+# Keep suspension travel, pitch and roll free so a restored jeep can settle.
+func set_jeep_parked(held:bool):
+ park_time=0.
+ jeep.freeze=false
+ jeep.sleeping=false
+ jeep.axis_lock_linear_x=held
+ jeep.axis_lock_linear_z=held
+ jeep.axis_lock_angular_y=held
+ if held:
+  jeep.engine_force=0.
+  jeep.brake=45.
+  jeep.linear_velocity=UP*jeep.linear_velocity.y
+  jeep.angular_velocity.y=0.
+  car_velocity=0.
+
+# Once supported, keep the settled stance through map/pause transitions.
+# Unfreezing a VehicleBody3D resets the suspension impulses for one step.
+func update_jeep_hold(dt):
+ if jeep.axis_lock_linear_x:
+  if park_time>=.4:return
+  if absf(jeep.linear_velocity.y)<.025 and jeep.angular_velocity.length()<.045 and tires.filter(func(w):return w.is_in_contact()).size()>=3:
+   park_time+=dt
+   if park_time>=.4:
+    jeep.linear_velocity=Vector3.ZERO
+    jeep.angular_velocity=Vector3.ZERO
+    jeep.freeze=true
+    return
+  else:park_time=0.
+ if jeep.freeze:jeep.freeze=false
+
 func motor_tick(dt,move,braking,wet):
  var velocity=jeep.linear_velocity.dot(jeep.global_basis.z)
  car_velocity=velocity
  var v=absf(velocity)
  var loose=smoothstep(2.59,3.80,road_distance(jeep.position.x,jeep.position.z))
- var damp=lerpf(.85,.71,smoothstep(2.,9.,v)) if wet else 1.
- var mu=lerpf(.79,.59,loose)*damp
+ var damp=lerpf(1.,lerpf(.85,.71,smoothstep(2.,9.,v)),1. if wet else monsoon.fill*.6)
+ # Engage the front hubs on loose ground at low speed. Hysteresis
+ # keeps the transfer case from hunting on the edge of a dirt track.
+ motor.four_wheel_drive=loose>(.29 if motor.four_wheel_drive else .66) and v<(9. if motor.four_wheel_drive else 7.)
+ motor.low_range=motor.four_wheel_drive and motor.gear<=1 and v<(3.2 if motor.low_range else 1.8)
+ var crawl=(1.-smoothstep(1.8,4.2,v)) if motor.four_wheel_drive else 0.
+ var mu=lerpf(.79,.59+.085*crawl,loose)*damp
  # Keep the maximum commanded lateral acceleration within tyre grip.
  var steering_limit=minf(.577,atan((.78+.14*loose)*mu*9.81*2.032/maxf(.1,v*v)))
  var rate=clampf(steering_limit*5.5,.15,1.5)
@@ -115,26 +151,34 @@ func motor_tick(dt,move,braking,wet):
  jeep.steering=car_steer
  jeep_art.get_node("Steering").basis=Basis(Vector3(0,-.57,.82).normalized(),car_steer*1.27)
  var drive_force=motor.update(dt,velocity,move.y,braking,wet)
+ # Stay parked through boarding, cranking and gear selection.
+ if jeep.axis_lock_linear_x and drive_force!=0. and absf(move.y)>.1:set_jeep_parked(false)
  engine_on=motor.running
  var contacts_count=0
  for wheel in tires:
+  wheel.use_as_traction=not wheel.use_as_steering or motor.four_wheel_drive
   var scrub=loose*smoothstep(4.,10.,v)*absf(move.x)
   wheel.wheel_friction_slip=mu*(1.32-.15*scrub if wheel.use_as_traction else 1.32)
   if wheel.is_in_contact():contacts_count+=1
  # Aero drag scales with v². Rolling resistance needs tyre contact.
- var rolling=jeep.mass*9.81*lerpf(.018,.054,loose)*contacts_count*.25
+ var rolling=jeep.mass*9.81*lerpf(.018,.054-.017*crawl,loose)*contacts_count*.25
  var drag=.61*1.53*v*v+rolling
- jeep.apply_central_force(-jeep.global_basis.z*signf(velocity)*minf(drag,jeep.mass*v/maxf(dt,.001)))
- # Only the two rear contact patches transmit engine effort. Weight shifts
- # rearwards under throttle. Reduce longitudinal demand during hard turns.
+ if v>0.:jeep.apply_central_force(-jeep.global_basis.z*signf(velocity)*minf(drag,jeep.mass*v/maxf(dt,.001)))
+ # VehicleBody3D applies engine_force to each driven wheel in contact.
+ # Share the available torque across both axles without doubling it.
  var corner=clampf(v*v*absf(tan(car_steer))/(2.032*mu*9.81),0.,.9)
  var grip=mu*9.81*sqrt(1.-corner*corner)
  var available=.5*jeep.mass*grip*(.56 if motor.gear>0 else .43)
+ if motor.four_wheel_drive:
+  drive_force*=.5
+  available=.25*jeep.mass*grip
  jeep.engine_force=clampf(drive_force,-available,available)
  var compression=.38*motor.clutch*motor.ratio(motor.gear) if motor.throttle<.04 else 0.
  var decel=6.85 if braking else (4.28 if motor.brake_request else compression)
+ if motor.low_range and motor.running and v<.47 and absf(move.y)>.1 and (motor.shift>0. or motor.clutch<.48):
+  decel=maxf(decel,4.4)
  # VehicleWheel3D brake is an impulse per wheel, per physics tick.
- jeep.brake=minf(decel,grip*.94)*jeep.mass*dt*.25
+ jeep.brake=45. if jeep.axis_lock_linear_x else minf(decel,grip*.94)*jeep.mass*dt*.25
  if motor_sound.playing:
   motor_sound.pitch_scale=clampf(.46+motor.rpm/2190.,.5,2.4)
   motor_sound.volume_db=-16.+motor.throttle*6.
@@ -213,6 +257,7 @@ func spawn_traffic(i:int,route_i:int,path:Curve3D,start:float):
  var f=path.sample_baked(start+.64)-path.sample_baked(maxf(start-.64,0.))
  car.rotation.y=atan2(f.x,f.z)
  car.rotation.x=-atan2(f.y,Vector2(f.x,f.z).length())
+ preload("res://vehicle_names.gd").assign(state,traffic.size())
  traffic.append(state)
  state.collider.global_transform=car.global_transform
  return state
@@ -299,6 +344,9 @@ func traffic_tick(dt,player,rider,wet):
    continue
   var uphill=clampf((path.sample_baked(car.d+1.).y-u.position.y),-.25,.25)
   var effort={"taxi":2.41,"saloon":2.54,"lorry":1.67,"goods":1.48,"classic":1.72,"auto":1.99,"pinkauto":1.91,"matador":1.85}.get(car.model,1.82)
+  if car.has("kg"):
+   var chassis=preload("res://road_dynamics.gd").CHASSIS[car.model]
+   effort*=(chassis[0]+chassis[1])/(chassis[0]+car.kg)
   var adhesion=.79 if wet else 1.
   var slowdown=(4.1 if car.kind=="lorry" else 4.95)*adhesion+uphill*6.
   var pull0=clampf(effort*adhesion-uphill*5.,.85,3.)

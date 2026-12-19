@@ -236,7 +236,7 @@ func apply(g,m,dt):
  if m.root==g.hero.root:
   if not requested and not m.has("umbrella"):return
   if not m.has("umbrella"):_build(m)
-  var busy=(g.get("village_dog")!=null and g.village_dog.petting) or (g.get("well")!=null and g.well.busy) or (g.get("fauna")!=null and not g.fauna.handling.is_empty()) or (g.get("paddy")!=null and not g.paddy.action.is_empty()) or (g.get("cafe")!=null and g.cafe.locked()) or g.mode!="foot" or g.swimming.blend>.02 or not g.board.is_empty() or g.tea or g.hand_anim>0. or g.call_gesture>0.
+  var busy=(g.get("village_dog")!=null and g.village_dog.petting) or (g.get("well")!=null and g.well.busy) or (g.get("fauna")!=null and not g.fauna.handling.is_empty()) or (g.get("paddy")!=null and not g.paddy.action.is_empty()) or (g.get("cafe")!=null and g.cafe.locked()) or g.mode!="foot" or g.swimming.blend>.02 or g.swimming.get("air") or not g.board.is_empty() or g.tea or g.hand_anim>0. or g.call_gesture>0.
   var roof=not busy and _under_roof(g,m.root.global_position)
   _step(m,dt,requested and not busy and not roof,busy or (roof and g.inside(m.root.global_position)))
  elif m.get("pedestrian",false) and not m.get("passenger",false) and not m.get("regular_walker",false):

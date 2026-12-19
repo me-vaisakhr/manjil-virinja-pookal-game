@@ -7,6 +7,8 @@ const RADIUS=.356
 const FINAL_DRIVE=4.54
 const RPM_PER_MPS=60.*FINAL_DRIVE/(TAU*RADIUS)
 var gear=1
+var four_wheel_drive=false
+var low_range=false
 var automatic=true
 var rpm=0.
 var temp=32.
@@ -54,7 +56,8 @@ func change(next,velocity):
  return true
 
 func ratio(k):
- return 3.79 if k==-1 else RATIOS[k]
+ var ratio0=3.79 if k==-1 else RATIOS[k]
+ return ratio0*(1.82 if low_range else 1.)
 
 func update(dt,v,axis,brake,wet):
  var kph=absf(v)*3.6
@@ -71,7 +74,7 @@ func update(dt,v,axis,brake,wet):
  if automatic and running:
   if absf(v)<.37 and axis<-.1:change(-1,v)
   elif absf(v)<.37 and axis>.1:change(1,v)
-  elif gear<=0 and v>.37 and shift<=0.:
+  elif gear<=0 and v>.37 and shift<=0. and axis>=0.:
    # Switching from manual neutral while moving must pick a usable gear.
    var match_gear=1
    while match_gear<4 and v*RPM_PER_MPS*ratio(match_gear)>3460.:match_gear+=1
@@ -85,7 +88,10 @@ func update(dt,v,axis,brake,wet):
    if driven>up and gear<4:change(gear+1,v)
    elif gear>1 and driven<down and absf(v)*RPM_PER_MPS*ratio(gear-1)<up*.92:change(gear-1,v)
  shift=maxf(0.,shift-dt)
- brake_request=brake or (axis*v<-.16 if automatic else axis<-.1)
+ # On a slope the jeep can roll slightly while taking up the clutch.
+ # Do not cut power repeatedly when the requested gear is already in.
+ var catching=low_range and gear*axis>0. and absf(v)<.65
+ brake_request=brake or (axis*v<-.16 and not catching if automatic else axis<-.1)
  var demand=absf(axis) if automatic else maxf(0.,axis)
  if automatic and gear*axis<0:demand=0.
  if brake_request or not running:demand=0.

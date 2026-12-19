@@ -341,7 +341,11 @@ func tick(g,dt):
      w.delay=.42
   w.pose_dt=w.get("pose_dt",0.)+dt
   var d2=player.distance_squared_to(root.position)
-  if w.pose_dt>=(.10 if d2>1444. else (.05 if d2>400. else 0.)):
+  var interval=.10 if d2>1444. else (.05 if d2>400. else 0.)
+  # Keep walking and job timers running. Only defer distant limb poses.
+  if OS.has_feature("web") and d2>100. and not g.cam.is_position_in_frustum(root.global_position+Vector3.UP):
+   interval=.2
+  if w.pose_dt>=interval:
    g.pose(w.m,w.pose_dt,speed)
    w.pose_dt=0.
    FootJobs.district_pose(w)

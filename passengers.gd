@@ -19,6 +19,9 @@ func _init(village):
   new_rider("Balan","jeep",Vector3(11.55,0,-5.81),Color("b26a42"),g.ivory,false,Vector3(.331,.282,.052),.836),
   new_rider("Devaki","boat",Vector3(21.08,.125,12.79),Color("653444"),Color("edb753"),true,Vector3(0,.33,1.122),.955)]
  for r in riders:
+  # The banyan verge climbs toward the bridge. The landing has
+  # its own deck height, while the jeep queue follows the terrain.
+  if r.kind=="jeep":r.home.y=g.surface_height(r.home.x,r.home.z)+.018
   r.fare=3 if r.kind=="jeep" else 2
   r.done="school_lift" if r.kind=="jeep" else "river_lift"
   r.dest=Vector3(g.road(-33.)-3.35,0,-33.) if r.kind=="jeep" else g.dock_point(2,true)
@@ -79,6 +82,8 @@ func new_rider(who,kind,home,shirt,cloth,female,seat,size0,profile=null):
 
 func reset_one(r):
  r.erase("walk_to_school")
+ r.m.pedestrian=r.kind=="jeep"
+ r.m.grounded=[null,null]
  r.state="wait"
  r.speech=0.
  r.greet=0.
@@ -354,6 +359,11 @@ func begin(r,out,foot):
  r.m.gaze=0.
  if r.kind=="jeep":
   var h=g.Hinge.plan(r.art,"jeep",1.,r.entry.y,r.seat,r.size,r.duration)
+  # Measure the curb at the door, independently of where he waited.
+  var p=r.art.to_global(h.start)
+  p.y=g.surface_height(p.x,p.z)+.018
+  h.start.y=r.art.to_local(p).y
+  h.curb.y=h.start.y
   h.progress=1. if out else 0.
   r.h=h
   r.walk=r.entry.distance_to(h.start)/1.46
@@ -409,9 +419,14 @@ func move_rider(r,dt):
    var at=r.entry.lerp(r.h.start,rel)
    var direction=(r.h.start-r.entry)*(-1. if out else 1.)
    var angle=lerp_angle(atan2(-direction.x,-direction.z),PI*.5,smoothstep(.54,1.,rel))
-   m.root.global_transform=r.art.global_transform*Transform3D(Basis(UP,angle),at)
+   var point=r.art.to_global(at)
+   point.y=g.surface_height(point.x,point.z)+.018
+   m.pedestrian=true
+   m.root.global_transform=Transform3D(Basis(UP,r.art.global_rotation.y+angle),point)
    g.pose(m,dt,1.48)
-  else:g.Hinge.play(g,m,r.h,time if out else time-r.walk,out,dt)
+  else:
+   m.pedestrian=false
+   g.Hinge.play(g,m,r.h,time if out else time-r.walk,out,dt)
  else:
   g.boat_balance(t,signf(r.entry.x),true)
   g.Crossing.placed(g,m,r.art,r.entry,r.seat,r.size,t,out,dt)
@@ -423,6 +438,7 @@ func move_rider(r,dt):
  if not done:return
  if r.kind=="jeep":g.open_side=0
  if out:
+  m.pedestrian=r.kind=="jeep"
   m.root.global_transform=Transform3D(Basis(UP,face),r.stop)
   g.pose(m,dt,0.)
   r.greet=0. if r.kind=="bus" else 1.02
@@ -666,6 +682,8 @@ func tests():
  var start=g.cash
  var b=riders[0]
  var d=riders[1]
+ var p=b.m.root.position
+ g.check(absf(p.y-g.surface_height(p.x,p.z))<.025 and b.m.feet.all(func(f):return f.global_position.y>g.surface_height(f.global_position.x,f.global_position.z)),"Balan stands with both sandals above the sloping verge")
  tap(KEY_G)
  g.check(selected==0 and g.objective.contains("Balan"),"trip guide locates waiting jeep passenger")
  tap(KEY_Q)
@@ -674,9 +692,14 @@ func tests():
  g.check(not chosen and b.state=="wait" and start==g.cash,"declining a lift leaves the passenger waiting")
  tap(KEY_Q)
  g.choose(0)
+ var ground_error=0.
  for i in 149:
   g.engine_visuals(dt)
   tick(dt)
+  if b.time<b.walk:
+   p=b.m.root.position
+   ground_error=maxf(ground_error,absf(p.y-g.surface_height(p.x,p.z)))
+ g.check(ground_error<.025,"Balan follows the ground on his way to the jeep")
  g.check(locked("jeep") and g.jeep_art.get_node("FrontL").rotation.y< -1. and g.jeep_art.get_node("FrontR").rotation.y==0.,"Balan approaches the open passenger door")
  g.interact()
  g.check(g.mode=="foot","driver cannot cross an active boarding path")

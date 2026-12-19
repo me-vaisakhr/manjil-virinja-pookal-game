@@ -39,11 +39,13 @@ func tick(g,dt,p):
    r.goal=Vector3(rng.randf_range(24.6,32.),rng.randf_range(-.75,-.34),rng.randf_range(6.8,19.))
    r.time=rng.randf_range(2.,6.)
    r.cruise=rng.randf_range(.27,1.21)
-  var dir=away if flee else r.goal-u.position
+  var flow=g.current_at(u.position)
+  var dir=away if flee else r.goal-u.position-flow*1.45
   r.speed=move_toward(r.speed,2.35 if flee else r.cruise,dt*3.4)
   r.beat+=dt*(5.+r.speed*12.)
   u.rotation.y=rotate_toward(u.rotation.y,atan2(-dir.x,-dir.z),dt*(5.2 if flee else 1.85))
   u.rotation.x=move_toward(u.rotation.x,clampf(dir.y,-.21,.21),dt*.62)
   r.fin.rotation.y=.59*sin(r.beat)
+  u.position+=flow*dt
   u.position-=u.basis.z.normalized()*dt*r.speed*(.89+.11*cos(r.beat*2.))
   u.position=u.position.clamp(Vector3(24.,-.93,5.),Vector3(32.9,-.316,21.))

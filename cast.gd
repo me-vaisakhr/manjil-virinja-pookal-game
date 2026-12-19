@@ -5,6 +5,7 @@ const Fleet=preload("res://fleet.gd")
 var bus_art
 var bus:Node3D
 var bicycle:Node3D
+var cycle_stand
 var canoe:Node3D
 var fish_float:Node3D
 var carry:Node3D
@@ -754,6 +755,21 @@ func _step_local(w,m,root,dt):
    elif brain.cross_safe(saved,location):
     root.position=location
     w.erase("bypass_retry")
+   elif (w.west or w.who=="Sasi") and absf(saved.z-path_z(saved.x))<3.12 and location!=saved:
+    # Already on the crossing. A bend in the walking line can aim at
+    # the corner of a stopped truck. Slide along its bumper within the
+    # crossing, keeping the same clearance as every other walking step.
+    moving=0.
+    var stride=location.distance_to(saved)
+    var ahead=signf(w.route[w.next].z-saved.z)
+    for lean in [0.,.45,-.45,.87,-.87]:
+     var step=saved+Vector3(lean,0.,ahead).normalized()*stride
+     var side=(road(step.z)-step.x)*(1. if w.west else -1.)
+     if side<3.18 or side>5.52 or step.distance_squared_to(get("actor").position)<.72:continue
+     if not brain.cross_safe(saved,step) or FootJobs.pass_neighbour(self,w,step)!=step:continue
+     root.position=step
+     moving=stride/dt
+     break
    elif WalkDetour.begin(self,w,dt):
     moving=0.
    else:
@@ -777,6 +793,7 @@ func vehicles():
  add_child(bicycle)
  bicycle.position=Vector3(-4.43,.04,8.6)
  var cycle_art=Fleet.mount(bicycle,"bike")
+ cycle_stand=preload("res://cycle_stand.gd").install(cycle_art)
  wheels=[cycle_art.get_node("Wheel0"),cycle_art.get_node("Wheel1")]
  fork=cycle_art.get_node("Fork")
  wheels[1].reparent(fork,true)

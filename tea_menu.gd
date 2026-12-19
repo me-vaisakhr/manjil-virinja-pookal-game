@@ -115,10 +115,7 @@ func _init_art():
  _lettering=SystemFont.new()
  _lettering.font_names=PackedStringArray(["Chalkboard SE","Chalkboard","Georgia","Noto Serif"])
  _lettering.font_weight=700
- if OS.get_name()=="macOS":
-  _malayalam=SystemFont.new()
-  _malayalam.font_names=PackedStringArray(["Malayalam Sangam MN","Malayalam MN"])
-  _malayalam.font_weight=700
+ _malayalam=preload("res://fonts/board.tres")
  # One seamless, low-contrast layer of slate dust. Nothing changes between draws.
  var rng=RandomNumberGenerator.new()
  rng.seed=1984

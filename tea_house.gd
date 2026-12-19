@@ -151,6 +151,7 @@ func _sign():
   for k in [-1.,1.]:metal.rod(bolt+U*k*.204,bolt+U*k*.204+Z*.007,.01,IRON)
  _wear(p+Z*.055,2.696,.51,OAK,Basis.IDENTITY,80)
  var tag=_label(p+U*.006+Z*.064,"രാജന്റെ ചായക്കട","RAJAN'S TEA SHOP",.00512,INK)
+ tag.pixel_size=minf(tag.pixel_size,1.84/tag.font.get_string_size(tag.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tag.font_size).x)
  tag.visibility_range_end=81.
  tag.shaded=false
  # Small painted cup and two wisps on either end.

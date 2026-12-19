@@ -134,7 +134,7 @@ func _draw():
  menu_button(1,626,"Controls",left,top,scale_ui)
  menu_button(2,708,"Motion     On" if motion else "Motion     Off",left,top,scale_ui)
  if not status.is_empty():text_at(Vector2(67,812),status,17,GOLD)
- text_at(Vector2(68,844),"MVP     /     22.3.2",16,Color("ccdbcc"))
+ text_at(Vector2(68,844),"MVP     /     "+str(ProjectSettings.get_setting("application/config/version")),16,Color("ccdbcc"))
 
 func menu_button(idx,y,label,left,top,k):
  var r = Rect2(65,y,385,69)
@@ -249,6 +249,7 @@ func start_game():
   failed("Village failed to load. Try again.")
   return
  var tree = get_tree()
+ village.set_meta(&"route_motion",motion)
  village.startup_progress = stage
  process_mode = Node.PROCESS_MODE_ALWAYS
  tree.paused = true

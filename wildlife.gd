@@ -63,6 +63,7 @@ func _wings(root,raptor):
 func _pond(g,p,yaw,i):
  var body=Node3D.new()
  g.add_child(body)
+ p.y=g.surface_height(p.x,p.z)+.284
  body.position=p
  body.rotation.y=yaw
  var buff=Color("ad7747")
@@ -143,6 +144,7 @@ func _flush(b,g,away):
  if b.trip%3==1:bank=Vector3(17.61+sin(seed)*1.33,.38,6.+cos(seed)*1.91)
  var dest=bank if u.position.z>34. else far
  if dest.distance_to(away)<5.:dest=bank if dest==far else far
+ dest.y=g.surface_height(dest.x,dest.z)+.284
  b.start=u.position
  b.target=dest
  b.span=maxf(2.4,b.start.distance_to(dest)/6.8)
@@ -168,17 +170,20 @@ func _bird(b,g,dt,p,t):
    var peck=smoothstep(2.22,2.4,phase)*(1.-smoothstep(2.45,2.92,phase))
    b.neck.rotation=Vector3(-1.74*peck-.31-.11*sin(t+b.angle),.57*sin(t*.9+b.angle)*(1.-peck),0.)
    u.rotation.x=-.36*peck+.04*sin(t*1.9+b.angle)
+   b.legs.rotation.x=-u.rotation.x
    return
  b.flight=minf(1.,b.flight+dt/b.span)
  var f=b.flight
  var d=b.target-b.start
  var side=U.cross(d).normalized()*sin(b.angle+1.)*2.4
+ f-=.075*sin(TAU*f)
  var curl=sin(PI*f)
  u.position=b.start.lerp(b.target,f)+side*curl+U*(5.8*curl+.43*sin(PI*2.*f))
  var aim=d+side*PI*cos(f*PI)
  u.rotation.y=lerp_angle(u.rotation.y,atan2(-aim.x,-aim.z),1.-exp(-dt*10.))
  var lift=smoothstep(0.,.12,f)*(1.-smoothstep(.83,1.,f))
- u.rotation.x=.22*cos(PI*f)
+ u.rotation.z=.29*sin(b.angle+1.)*curl
+ u.rotation.x=.22*cos(PI*f)+.37*smoothstep(.86,.98,f)
  b.legs.rotation.x=-lift*1.55
  b.neck.rotation=Vector3(-.72*lift,0,0)
  for j in 2:
@@ -186,6 +191,8 @@ func _bird(b,g,dt,p,t):
   b.wings[j].rotation.z=(2*j-1)*(.12+(.93-.87*glide)*sin(t*23.1+b.angle))
  if f>=1.:
   for wing in b.wings:wing.hide()
+  u.rotation.x=0.
+  u.rotation.z=0.
   b.nest=b.target
   b.flight=0.
   landings+=1
@@ -231,9 +238,14 @@ func tick(g,dt,p,t):
   var u=k.body
   u.visible=midday and g.weather_amount<.84
   if not u.visible:continue
-  var a=t*.27+k.angle
-  u.position=k.orbit+Vector3(21.*cos(a),sin(a*1.7)*2.,24.*sin(a))
-  u.rotation=Vector3(.09*cos(a*1.7),PI-a,.18+.09*sin(a))
+  # Drift with the thermal while circling. Face the tangent to the flight.
+  var a=t*.27+k.angle+.26*sin(t*.19+k.angle)
+  var drift=Vector3(13.*sin(.073*t+k.angle),3.*sin(.115*t+k.angle),9.*cos(.087*t))
+  var next=k.orbit+drift+Vector3(21.*cos(a),sin(a*1.7)*2.,24.*sin(a))
+  var travel=next-u.position
+  u.position=next
+  if travel.length_squared()>.000001:
+   u.rotation=Vector3(clampf(travel.normalized().y,-.30,.30),atan2(-travel.x,-travel.z),.31+.09*sin(a))
   var flap=maxf(0.,sin(.88*t+k.angle)-.71)
   for j in 2:k.wings[j].rotation.z=(2*j-1)*(.12+flap*1.41*sin(t*16.3))
  for h in hunters:_hunt(h,p,t,dt,g.weather_amount)

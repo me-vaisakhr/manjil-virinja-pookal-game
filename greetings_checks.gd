@@ -6,7 +6,9 @@ static func run(g):
  var m=g.walker[7].m
  var restore=m.root.transform
  var shade=m.umbrella.node.visible
- var at=Vector3(40.,2.13,-14.37)
+ # Sample the open approach. The extended railing now crosses the old sightline.
+ var x=g.CHANNEL_X+g.DECK_HALF+3.5
+ var at=Vector3(x,g.surface_height(x,-14.37),-14.37)
  var w={"m":m,"who":"Latha","delay":0.,"shade":m.umbrella.node}
  m.root.position=at
  m.root.rotation.y=0.

@@ -458,6 +458,16 @@ func limit(g,c,target:float,dt:float)->float:
  if c.headway<INF:
   var available=c.headway-c.reserve
   wanted=minf(wanted,maxf(0.,minf(1.72*available,sqrt(maxf(0.,c.hazard*c.hazard+5.65*available)))))
+ # Choose a line before a parked vehicle forces us to stop bumper to
+ # bumper. A bicycle has its own roadside assistance routine.
+ if c.resolve_for and c.retry<=0. and c.plan.is_empty() and not c.has("bay") and c.rollback<=0. and c.reason!="junction" and c.headway<14.:
+  var parked=by_body.get(c.resolve_for)
+  if parked and parked.controlled and parked.role!="bicycle" and parked.speed<.15:
+   c.retry=.67
+   if try_pass(g,c,me):
+    scan(g,c,me,dir,range0)
+    wanted=minf(target,minf(3.9,c.curve))
+    if c.headway<INF:wanted=minf(wanted,maxf(0.,c.headway-c.reserve))
  # A walker on the shoulder can be inside the overhang swept by a
  # turning vehicle while still standing well beyond its tyre track.
  # If there is a clear corridor, make a small, slow correction before
@@ -615,17 +625,30 @@ func try_pass(g,c,me,verge=0.):
  var grid=g.walls.get_meta("district_grid")
  var width=me.h.x
  var run=6.8+me.h.y*1.2
- var length=maxf(run,c.headway)+me.h.y*2.+9.
- var neighbours0=neighbours(me,length+run+31.)
- var choices=[.35*verge,.59*verge,.82*verge] if verge else [.55,-.55,1.35,-2.4,-3.21]
+ # A stopped queue has less lead-in than a moving approach. The nose
+ # swings out first. Keep the gentler return after the rear clears.
+ var taper=run if verge else clampf(c.headway+me.h.y,3.+me.h.y,run)
+ var length=maxf(taper,c.headway)+me.h.y*2.+6.
+ var neighbours0=neighbours(me,length+run+38.)
+ # A vehicle already moving away ahead is not a fixed barrier at its
+ # current position for the entire duration of the manoeuvre. Keep it
+ # in the live headway scan and the per-frame swept clearance checks.
+ var forward=Vector2(-me.x.y,me.x.x)*(-1. if c.get("coach",false) else 1.)
+ var fixed=[]
+ for o:Hull in neighbours0:
+  var heading=Vector2(-o.x.y,o.x.x)*(-1. if o.role=="bus" else 1.)
+  if not o.person and not o.controlled and o.speed>1. and heading.dot(forward)>.82 and (o.p-me.p).dot(forward)>me.h.y+o.h.y+.4:continue
+  fixed.append(o)
+ var choices=[.35*verge,.59*verge,.82*verge] if verge else [.55,-.55,1.35,-1.45,-2.4,-3.21,-3.88]
  for sign0 in choices:
   var clear=true
-  c.plan={"from":c.d,"taper":run,"shift":sign0,"exit":length,"end":length+run}
-  for i in ceili((length+run)/.55):
-   var d=i*.55
+  c.plan={"from":c.d,"taper":taper,"shift":sign0,"exit":length,"end":length+run}
+  var stride=.29 if taper<run else .51
+  for i in ceili((length+run)/stride)+1:
+   var d=i*stride
    var q=pose(c,c.d+d)
    var p=q.origin
-   if g.road_distance(p.x,p.z)+width>3.95 or g.crossing_at(p.x,p.z) or conflict(me,q,neighbours0,.12):
+   if g.road_distance(p.x,p.z)+width>3.95 or g.crossing_at(p.x,p.z) or conflict(me,q,fixed,.12):
     clear=false
     break
    var u=axis(q)
@@ -643,9 +666,12 @@ func try_pass(g,c,me,verge=0.):
    if not clear:break
    for other:Hull in neighbours0:
     if other.person or other.speed<.5:continue
-    var rel=other.p-flat(p)
-    if rel.length_squared()>pow(other.r+me.r+other.speed*minf(4.,d*.37),2.):continue
     var f=Vector2(-other.x.y,other.x.x)*(-1. if other.role=="bus" else 1.)
+    # The swept hull above still checks following vehicles. Only
+    # approaching or crossing traffic can close an empty opposing lane.
+    if f.dot(forward)>.72:continue
+    var rel=other.p-flat(p)
+    if rel.length_squared()>pow(other.r+me.r+other.speed*minf(5.,d*.37+.8),2.):continue
     if f.dot(rel)<0. and absf(rel.cross(f))<other.h.x+width+.45:
      clear=false
      break

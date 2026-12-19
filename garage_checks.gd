@@ -84,6 +84,33 @@ static func run(g):
   loan.release(true)
   g.check(driver.visible and not loan.body and not vehicle.has_meta("borrowed") and g.mode=="foot",k+" returns to NPC service")
   g.leave_vehicle(g.START)
+ # Preview and drive each cargo via actual garage input. On hand-back,
+ # the driver must still be working on the original consignment.
+ var freight=preload("res://freight.gd")
+ for idx in [3,11,13]:
+  var k=frames[idx][0]
+  var vehicle=loan.choose(k)
+  var job=vehicle.manifest
+  var original=vehicle.course
+  Keys._key(g,KEY_Y)
+  g.viewer.display(idx)
+  var inspection=true
+  for kind in freight.EXTRA+["empty",freight.NATIVE[k]]:
+   Keys._key(g,KEY_L)
+   var t=g.viewer.truck
+   var custom=t.art.get_node("Body/Freight")
+   inspection=inspection and t.cargo==kind and custom.visible==(kind in freight.EXTRA)
+   inspection=inspection and t.art.get_node("Body/fabric").visible==(kind==freight.NATIVE[k])
+  g.check(inspection,k+" cycles three distinct loads, empty bed and original cargo")
+  for n in [3,11,13].find(idx)+1:Keys._key(g,KEY_L)
+  var chosen=g.viewer.truck.cargo
+  Keys._key(g,KEY_E)
+  var actual=vehicle.art.get_node("Body/Freight")
+  g.check(loan.active and vehicle.cargo==chosen and actual.visible and not vehicle.art.get_node("Body/fabric").visible and loan.dyn.payload==freight.KG[chosen],k+" drives with "+chosen+" and its payload")
+  g.check(vehicle.art.get_node("DistanceShell").mesh.has_meta(&"bare"),k+" hides factory load at distance")
+  loan.release(true)
+  g.check(vehicle.manifest==job and vehicle.cargo==job and vehicle.course==original,k+" restores delivery and load on hand-back")
+  g.leave_vehicle(g.START)
  # Interaction in the world, independent of studio shortcut.
  var c=g.traffic[0]
  c.vel=0.

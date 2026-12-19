@@ -95,6 +95,15 @@ func stopped():
 
 # The studio is a shortcut to the real machine, including its stored fuel and paint.
 func from_studio(k):
+ var selected=g.viewer.truck.get("cargo","") if g.viewer and g.viewer.item[0]==k else ""
+ if not _take_vehicle(k):return false
+ if selected!="" and car:
+  g.traffic_brain.jobs.set_load(car,selected,5)
+  dyn.set_payload(car.kg)
+  label=title_for(k)+" · "+selected.capitalize()
+ return true
+
+func _take_vehicle(k):
  if k in COACHES and g.bus.has_meta("clearing") or k=="bike" and g.bicycle.has_meta("clearing") or (k not in PERSONAL and k not in COACHES and not choose(k)):
   g.message("A driver is moving the bicycle. Wait for the road to clear.")
   return false
@@ -164,8 +173,6 @@ func personal(k):
   g.start_board(g.jeep_art,g.JEEP_SEAT,.844,false,"jeep",p,-1.)
   g.mode="jeep"
   g.motor.gear=1
-  g.jeep.sleeping=false
-  g.jeep.brake=0.
   g.yaw=g.jeep.rotation.y+PI
   g.pitch=.31
   g.hand_anim=0.
@@ -202,6 +209,7 @@ func begin(k,c,quick):
   slot=key+("_2" if c and c.driver=="Salim" else "")
   dyn=Dynamics.new()
   dyn.setup(key)
+  if car and car.has("kg"):dyn.set_payload(car.kg)
   if saved.has(slot):dyn.restore(saved[slot])
   if coach:
    body.set_meta("borrowed",true)

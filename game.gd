@@ -34,6 +34,7 @@ var cafe=preload("res://cafe.gd").new()
 var waiter=preload("res://waiter.gd").new()
 var hunger=preload("res://hunger.gd").new()
 var journal=preload("res://workday.gd").new()
+var river_visits=preload("res://river_visits.gd").new()
 var swimming=preload("res://swimming.gd").new()
 var staff_jobs=preload("res://staff_jobs.gd").new()
 var tea_service=preload("res://tea_service.gd").new()
@@ -181,6 +182,7 @@ func _ready():
  bus.position=route[0]
  tie_to(0)
  create_motor()
+ set_jeep_parked(true)
  if startup_progress.is_valid():await startup_progress.call("Starting Route 12",.80)
  build_traffic()
  traffic_brain.service12.signs(self)
@@ -245,6 +247,9 @@ func _ready():
  distance_lod.setup(self)
  livery.setup(self)
  if not test:
+  fauna.rng.randomize()
+  wildlife.village.rng.randomize()
+  village_dog.rng.randomize()
   if FileAccess.file_exists(SAVE):load_game()
   elif FileAccess.file_exists("user://monsoon222.json"):load_game("user://monsoon222.json")
   elif FileAccess.file_exists("user://monsoon221.json"):load_game("user://monsoon221.json")
@@ -283,6 +288,7 @@ func _ready():
  hunger.setup(self)
  cafe.setup(self)
  district_life.build(self)
+ river_visits.setup(self)
  shops.tick(self)
  bazaar.tick(self)
  routines.tick(self)
@@ -418,13 +424,15 @@ func _physics_process(dt):
  if viewer!=null or frozen or show_map or help or dialogue!="" or cafe.menu.active:
   if not jeep.freeze:jeep.freeze=true
   return
- if jeep.freeze:jeep.freeze=false
+ update_jeep_hold(dt)
  left=maxf(0,left-dt)
  game_time+=dt
  talk_clock=maxf(0.,talk_clock-dt)
  cycle+=dt
  atmosphere.advance(self,dt)
+ atmosphere.storm_tick(self,dt)
  paddy.tick(self,dt)
+ plantains.tick(self,dt)
  groves.tick(self,dt)
  shops.tick(self)
  bazaar.tick(self)
@@ -455,16 +463,17 @@ func _physics_process(dt):
  street_life(dt)
  if mode!="jeep":
   motor.update(dt,0.,0.,true,raining)
-  jeep.engine_force=0.
-  jeep.brake=42.
+  if not jeep.axis_lock_linear_x:set_jeep_parked(true)
  if jeep.position.y< -3. or jeep.global_basis.y.dot(UP)<.36:
   if not roadside.recover(self):reset_car()
  gates.tick(self,dt)
  district_life.tick(self,dt)
  walk_people(dt)
  update_life(dt)
+ if mode!="foot" or not board.is_empty():oars_and_pedals.pushing=0.
  if well.busy:well.step(self,dt)
  elif cafe.locked():speed=0.
+ elif oars_and_pedals.pushing:oars_and_pedals.push(self,dt,move)
  elif mode=="foot" and board.is_empty():on_foot(dt,move,Input.is_key_pressed(KEY_SHIFT))
  elif mode=="boat" and (passengers.locked("boat") or not board.is_empty()):
   speed=0.
@@ -509,8 +518,9 @@ func _physics_process(dt):
  pose(hero,dt,0. if swimming.blend>.58 else speed,1 if mode=="bike" else (2 if mode in ["boat","sit","jeep","bus","ride","moto"] else 0))
  if cafe.locked():cafe.pose(self,dt)
  if mode=="foot" and board.is_empty() and hero.get("heels",false) and swimming.blend<.42:
-  var wet_step=swimming.wet or pos.x>5. and pos.x<20. and pos.z>2. and pos.z<22. and absf(pos.z-12.)>1.
+  var wet_step=swimming.wet or monsoon.paddy(self,pos) or (monsoon.pool(pos.x,pos.z)>.05 and road_distance(pos.x,pos.z)<3.57)
   contacts.emit(self,"wet" if wet_step else "shoe",hero.root.global_position,-5.)
+ cycle_stand.update(self,dt)
  if mode=="bike":
   pedal_pose()
  else:
@@ -536,6 +546,9 @@ func _physics_process(dt):
  if mode=="boat" and board.is_empty():
   paddle_pose()
   blade_contact(dt)
+ if oars_and_pedals.pushing:
+  var side=oars_and_pedals.pushing
+  reach_hand(hero,1 if side<0 else 0,fork.to_global(Vector3(side*.324,.287,.132)))
  if mode=="bike":
   for k in 2:reach_hand(hero,k,fork.to_global(Vector3((-.324 if k==0 else .324),.287,.132)))
  if mode=="jeep":
@@ -568,6 +581,7 @@ func _physics_process(dt):
   hero.root.visible=false
   loan.driver.tick(dt,loan.dyn,travel_view and loan.detail==0)
  loan.crew_tick(dt)
+ monsoon.tick(self,dt)
  damage.tick(self,dt)
  stalls.tick(self,dt)
  chatter.tick(self,dt)
@@ -585,8 +599,10 @@ func _physics_process(dt):
  waiter.tick(self,serving_dt)
  cafe.tick(self,serving_dt)
  swimming.animate(self,dt)
+ river_visits.tick(self,dt)
  if well.busy:well.animate(self,dt)
  glance.tick(self,dt)
+ monsoon.react(self,dt)
  rain.position=actor.position+UP*10
  if raining:rain_cover.residual=rain.lifetime
  if rain_cover.residual>0.:
@@ -606,21 +622,25 @@ func _physics_process(dt):
  mirrors.tick(self,dt)
 
 func on_foot(dt,move,running):
+ if swimming.air>0.:
+  swimming.fly(self,dt)
+  return
  var f=Vector3(-sin(yaw),0,-cos(yaw))
  var input=f*move.y+Vector3(-f.z,0,f.x)*move.x
  if stamina<=3.:catching_breath=true
  if stamina>=17. or not running:catching_breath=false
  var fast=running and stamina>3 and not catching_breath and move.length()>.1
  var p=actor.position
- var in_paddy=p.x>5 and p.x<20 and p.z>2 and p.z<22 and abs(p.z-12)>1 or paddy.contains(p)
+ var in_paddy=monsoon.paddy(self,p)
  var size_factor=clampf(hero.profile.height/178.,.65,1.)
- var pace=(RUN_PACE if fast else WALK_PACE)*size_factor*(.67 if in_paddy else 1.0)
+ var pace=(RUN_PACE if fast else WALK_PACE)*size_factor*(lerpf(.85,.58,farm_level/.096) if in_paddy else 1.0)
  pace=swimming.pace(self,pace,fast)
  stamina=clampf(stamina+dt*(-5.0 if fast else (1.95 if move.is_zero_approx() else .67)),0,100)
  if in_house:pace=minf(pace,2.0)
  var flat=actor.velocity
  flat.y=0.
- var v=flat.move_toward(input*pace,dt*24)
+ var stream=current_at(p)*swimming.blend if swimming.wet else Vector3.ZERO
+ var v=flat.move_toward(input*pace+stream,dt*24)
  v.y=-.64 if actor.is_on_floor() else minf(0.,actor.velocity.y)-dt*18
  actor.velocity=presence.walk(self,v,dt)
  var old=actor.position
@@ -629,9 +649,12 @@ func on_foot(dt,move,running):
  swimming.after_move(self,old)
  avoid_bus(old)
  if actor.position.y< -2.5:rescue()
- if move.is_zero_approx() and v.length_squared()<.65:actor.velocity=Vector3.ZERO
+ if not swimming.wet and move.is_zero_approx() and v.length_squared()<.65:actor.velocity=Vector3.ZERO
  speed=Vector2(actor.position.x-old.x,actor.position.z-old.z).length()/maxf(dt,.001)
  var travel=actor.position-old
+ if swimming.wet:
+  travel-=stream*dt
+  swimming.through_water=Vector2(travel.x,travel.z).length()/dt
  if travel.x*travel.x+travel.z*travel.z>.000001:
   hero.root.rotation.y=rotate_toward(hero.root.rotation.y,atan2(-travel.x,-travel.z),dt*11.8)
  elif input.length_squared()>.02:
@@ -726,6 +749,7 @@ func update_camera(dt):
   cam.look_at(cam.position+Vector3(-sin(yaw)*cos(pitch),-sin(pitch),-cos(yaw)*cos(pitch)))
   return
  var pivot=actor.position+UP*(1.43*hero.profile.height/178. if mode=="foot" else (.547 if mode in ["bus","ride"] else (.67 if mode=="boat" else 1.43)))
+ if swimming.wet:pivot.y=lerpf(pivot.y,.27,swimming.blend)
  var f=Vector3(-sin(yaw)*cos(pitch),-sin(pitch),-cos(yaw)*cos(pitch))
  var wanted=dist+(5.0 if mode=="bus" else 3.4 if mode in ["jeep","ride"] else (2.4 if mode=="bike" else (-.88 if mode=="boat" else 0.)))
  if commons.seated and mode=="sit":pivot=hero.hips.global_position+UP*.46
@@ -872,7 +896,11 @@ func update_goal():
 
 var neighbour={}
 func update_prompt():
- if well.busy or village_dog.petting or catches.busy() or swimming.wet:
+ if oars_and_pedals.pushing:
+  active="Push bicycle"
+  prompt="Park bicycle   ·   W/S Walk   ·   A/D Turn   ·   X Release"
+  return
+ if well.busy or village_dog.petting or catches.busy() or swimming.wet or swimming.air>0.:
   active=""
   prompt=""
   return
@@ -883,6 +911,18 @@ func update_prompt():
   return
  village_prompt()
  routines.block(self)
+ if mode!="foot" or not board.is_empty():return
+ var leap=swimming.jump_target(self)
+ if swimming.on_bridge(self,pos) and (active=="" or active=="Closed"):
+  if leap!=null:prompt="SPACE    Jump into the river"
+  elif absf(pos.z-closest_span(pos.z))>2.:
+   if tea:prompt="Finish the tea delivery before jumping"
+   elif absf(pos.x-CHANNEL_X)>7.8:prompt="Walk along the railing toward midstream to jump"
+   else:prompt="Wait for a clear landing"
+  elif absf(pos.x-CHANNEL_X)<7.8:prompt="Move to either railing to jump into the river"
+ elif leap!=null:
+  if prompt!="" and active!="":prompt+="    ·    Space  Jump in"
+  else:prompt="SPACE    Jump into the river"
 
 func village_prompt():
  active=""
@@ -891,6 +931,7 @@ func village_prompt():
  if passengers.locked(mode):
   prompt="Wait   ·   "+passengers.chosen.who+(" is getting in" if passengers.chosen.state=="enter" else " is getting out")
   return
+ if mode=="foot" and not cafe.locked() and not groves.holding and not groves.busy() and paddy.action.is_empty() and fauna.prompt(self,true):return
  if switches.prompt(self) or gates.prompt(self):return
  if cafe.prompt(self):return
  if stalls.prompt(self):return
@@ -1005,7 +1046,7 @@ func village_prompt():
  if active=="" and groves.prompt(self):return
  if catches.prompt(self):return
  if active=="Bicycle" and traffic_brain.rescue.busy():prompt=traffic_brain.rescue.notice();return
- if active!="":prompt={"Rajan":"Talk to Rajan","Fishing":"Cast a line","Bicycle":"Ride bicycle","Bus":"Board bus · ₹1","Plant":"Plant a row","Canoe":"Paddle canoe","Sit":"Rest under the banyan","Market":"Visit the grocer","Home":"Go inside","Neighbour":"Greet "+neighbour.get("who","neighbour")}.get(active,"Visit "+active)
+ if active!="":prompt={"Rajan":"Talk to Rajan","Fishing":"Cast a line","Bicycle":"Ride bicycle   ·   X Walk beside it","Bus":"Board bus · ₹1","Plant":"Plant a row","Canoe":"Paddle canoe","Sit":"Rest under the banyan","Market":"Visit the grocer","Home":"Go inside","Neighbour":"Greet "+neighbour.get("who","neighbour")}.get(active,"Visit "+active)
  if active=="Canoe":
   if passengers.locked("boat"):active="";prompt="Wait   ·   Passenger on the planks";return
   if passengers.candidate():prompt="Paddle   ·   Q   Offer a crossing"
@@ -1054,11 +1095,19 @@ func finished(msg):
  save_game()
 
 func interact():
+ if oars_and_pedals.pushing:
+  oars_and_pedals.pushing=0.
+  update_prompt()
+  return
  if well.busy or village_dog.petting:return
  if catches.busy():catches.press(self,KEY_E);return
  if swimming.wet or chaya.active or not board.is_empty():return
  if passengers.locked(mode):return
  if mode=="drive":loan.park();return
+ if active=="Fauna":
+  update_prompt()
+  if active=="Fauna":fauna.interact(self)
+  return
  if active=="Courtyard":gates.use(self);return
  if active=="Switchboard":switches.use(self);return
  if active=="Bodywork":bodywork.interact(self);return
@@ -1090,7 +1139,7 @@ func interact():
    if absf(ground_y-actor.position.y)<.45 and not actor.test_move(actor.global_transform,out):
     actor.move_and_collide(out)
     break
-  finished("Bicycle parked. You can come back for it.")
+  finished("Bicycle parked   ·   Stand down")
   return
  if mode=="boat":
   var port=berth_at(canoe.position)
@@ -1151,8 +1200,6 @@ func interact():
    start_board(jeep_art,JEEP_SEAT,.844,false,"jeep",pos,-1.)
    mode="jeep"
    motor.gear=1
-   jeep.sleeping=false
-   jeep.brake=0.
    yaw=jeep.rotation.y+PI
    hand_anim=0.
    message("V   Cabin     W S   Drive     Space   Brake     I   Ignition     T   Auto/manual     J K   Shift     L   Lights",6)
@@ -1171,7 +1218,7 @@ func interact():
     if jobs.size()==3:tea=false
     finished(name_now+" smiles.  +₹2    ·    "+("All three teas delivered!" if jobs.size()==3 else "%d of 3 delivered"%jobs.size()))
    else:
-    message({"Leela":"“Plant the three rows just west of me. ₹2 for each.”","Mani":"“Try the rod north of the jetty. Strike when the float goes under.”","Gopi":"“Pick up the school letter across the bridge while you’re out.”"}[active],5)
+    message({"Leela":"“Plant the three rows just west of me. ₹2 for each.”","Mani":"“Take my rod to either bank. Strike when the float goes under.”","Gopi":"“Pick up the school letter across the bridge while you’re out.”"}[active],5)
   "Market":
    stalls.meena(self)
   "Post office":
@@ -1492,6 +1539,15 @@ func _unhandled_input(e):
    w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
   if frozen or help or show_map:return
   if not board.is_empty() and key!=KEY_R:return
+  if oars_and_pedals.pushing:
+   if key in [KEY_E,KEY_X]:interact()
+   if key not in [KEY_V,KEY_C,KEY_R]:return
+  if swimming.air>0. and key!=KEY_R:return
+  if key==KEY_SPACE and swimming.jump(self):return
+  if key==KEY_X and mode=="foot" and active=="Bicycle" and not traffic_brain.rescue.busy():
+   oars_and_pedals.take_grip(self)
+   update_prompt()
+   return
   if key==KEY_8 and mirrors.toggle(self):return
   if key==KEY_X and active=="Switchboard":switches.use(self,true);return
   if key in [KEY_7,KEY_KP_7] and mode in ["foot","moto","drive","jeep"]:glance.toggle(self);return
@@ -1636,8 +1692,8 @@ func save_game(path=SAVE):
  if (test and path==SAVE) or not ready_to_play:return
  var saved=actor.position if mode in ["foot","bike","fish","hen"] else START
  if cafe.locked():saved=cafe.exit_pos
- if swimming.wet:saved=swimming.last_dry if swimming.last_dry!=Vector3.ZERO else START
- var out={"route12":service_model,"motor":motor.snapshot(),"port":moored,"swing":swing,"level":farm_level,"cash":cash,"x":saved.x,"z":saved.z,"bike_x":bicycle.position.x,"bike_z":bicycle.position.z,"heading":bicycle.rotation.y,"day":day,"mins":mins,"stamina":stamina,"tea":tea,"heat":heat,"jobs":jobs,"flags":flags,"fish":fish,"planted":planted,"yaw":yaw,"mute":muted}
+ if swimming.wet or swimming.air>0.:saved=swimming.last_dry if swimming.last_dry!=Vector3.ZERO else START
+ var out={"rainwater":monsoon.fill,"route12":service_model,"motor":motor.snapshot(),"port":moored,"swing":swing,"level":farm_level,"cash":cash,"x":saved.x,"z":saved.z,"bike_x":bicycle.position.x,"bike_z":bicycle.position.z,"heading":bicycle.rotation.y,"day":day,"mins":mins,"stamina":stamina,"tea":tea,"heat":heat,"jobs":jobs,"flags":flags,"fish":fish,"planted":planted,"yaw":yaw,"mute":muted}
  out["field_notes"]=trails.book
  out["family_day"]=fauna.born
  out["game_volume"]=playback.gain
@@ -1680,6 +1736,13 @@ func load_game(path=SAVE):
  for i in 3:
   saved_looks[i]=Looks.decode(library[i]) if library is Array and library.size()>i and library[i] is Dictionary else null
  actor.position=Vector3(d.x,surface_height(d.x,d.z)+.07,d.z)
+ # An older save can lie on a strip of bank that is now underwater.
+ # Keep bridge and jetty saves on their decks and shift only submerged feet.
+ if actor.position.y<-.155 and river_depth(d.x,d.z)>.01:
+  var left=bank_at(d.z,true)
+  var right=bank_at(d.z,false)
+  var x=left-.72 if d.x<(left+right)*.5 else right+.72
+  actor.position=Vector3(x,surface_height(x,d.z)+.07,d.z)
  if path!=SAVE:actor.position=clear_new_plot(relocate_legacy(actor.position))
  if path=="user://monsoon12.json" and Vector2(d.x,d.z).distance_to(Vector2(-1.2,10.9))<.3:actor.position=START
  riding.restore(self,d.get("motos",[]))
@@ -1705,6 +1768,7 @@ func load_game(path=SAVE):
  heat=float(d.get("heat",0))
  jobs=d.jobs
  flags=d.flags
+ monsoon.fill=clampf(float(d.get("rainwater",0.)),0.,1.)
  switches.sync(self)
  fish=int(d.get("fish",0))
  planted=clampi(int(d.get("planted",0)),0,3)
@@ -1757,6 +1821,7 @@ func run_checks():
  preload("res://journey_checks.gd").run(self)
  preload("res://village20_checks.gd").run(self)
  preload("res://catches_checks.gd").run(self)
+ preload("res://river_checks.gd").run(self)
  preload("res://hire_meter_checks.gd").run(self)
  preload("res://bazaar_checks.gd").run(self)
  check(cast.size()==22 and passengers.calls.size()==4 and walker.size()==9 and walls.get_child_count()>160,"characters and collision shapes")
@@ -1797,7 +1862,7 @@ func run_checks():
  fishing(6)
  interact()
  check(catches.stage=="land" and catches.prize.visible and fish==0,"borrowed rod visibly lands the fish first")
- fishing(1.2)
+ fishing(catches.LAND_TIME+.1)
  check(fish==1 and mode=="foot","timed catch")
  try_here(new_markers.Kitchen)
  check(flags.has("supper") and fish==0,"cook supper")
@@ -1814,8 +1879,22 @@ func run_checks():
  interact()
  settle_boarding()
  check(mode=="foot","moor at jetty")
+ var parked=bicycle.transform
+ leave_vehicle(bicycle.position+Vector3(.62,.04,0))
+ oars_and_pedals.take_grip(self)
+ for i in 12:oars_and_pedals.push(self,1./60.,Vector2(0,1))
+ check(mode=="foot" and oars_and_pedals.pushing and bicycle.position.distance_to(parked.origin)>.19 and absf(bicycle.to_local(actor.position).x)>.55,"walk alongside rolling bicycle")
+ cycle_stand.update(self,.25)
+ check(cycle_stand.down==0.,"fold rear stand while walking the roadster")
+ if oars_and_pedals.pushing:interact()
+ check(not oars_and_pedals.pushing,"release bicycle on foot")
+ cycle_stand.update(self,.34)
+ check(cycle_stand.down==1.,"lower twin stand on release")
+ bicycle.transform=parked
  try_here(bicycle.position)
  check(mode=="bike","mount bicycle")
+ cycle_stand.update(self,.25)
+ check(cycle_stand.down==0.,"raise stand when riding")
  var reach_error=0.
  var max_slip=0.
  var old_crank=crank
@@ -1842,6 +1921,8 @@ func run_checks():
  speed=0
  interact()
  check(mode=="foot","park and dismount")
+ cycle_stand.update(self,.34)
+ check(cycle_stand.down==1. and cycle_stand.rotation.x==0.,"stand supports parked bicycle")
  for j in 47:move_bus(1./60.)
  try_here(bus_art.to_global(Vector3(-1.85,0,bus_entry(bus_art))))
  check(mode=="foot" and dialogue=="","boarding unavailable away from the bus door")
@@ -2133,6 +2214,7 @@ func reset_doors():
   vehicle.open=0.
 
 func rescue():
+ oars_and_pedals.pushing=0.
  if well.busy:well.cancel(self)
  if roadside.recover(self):return
  loan.release(true)
@@ -2196,10 +2278,13 @@ func update_life(dt):
  life_tick(dt,p,mode=="foot",dog_love>0,flags.get("fed",false))
  fishing_wave+=dt
  water_clock+=dt
+ river_speed=move_toward(river_speed,.43+.32*weather_amount,dt*.041)
+ river_run+=river_speed*dt
+ water_mat.set_shader_parameter("river_run",river_run)
  var f=Vector3(-sin(heading),0,-cos(heading))
  boat_blade.visible=true
  if mode!="boat":
-  canoe.position.y=-.071+.034*sin(game_time*1.8)
+  canoe.position.y=wave_height(canoe.position,water_clock)+.154
   boat_blade.transform=stowed_paddle()
   blade_wet=false
   canoe.rotation.z=.043*sin(game_time*1.47)
@@ -2210,7 +2295,7 @@ func update_life(dt):
   if m!=water_mat:m.set_shader_parameter("storm",weather_amount)
  water_mat.set_shader_parameter("rain",weather_amount)
  water_mat.set_shader_parameter("skiff",Vector2(canoe.position.x,canoe.position.z))
- water_mat.set_shader_parameter("direction",Vector2(f.x,f.z))
+ water_mat.set_shader_parameter("direction",Vector2(f.x,f.z)*(-1. if speed<0. else 1.))
  water_mat.set_shader_parameter("wake",clampf(absf(speed)/3.,0.,1.) if mode=="boat" else 0.)
  water_mat.set_shader_parameter("impact",fishing_wave)
  for bed in floodbeds:bed.position.y=farm_level
@@ -2219,7 +2304,7 @@ func update_life(dt):
   mat.set_shader_parameter("clock_s",water_clock)
   mat.set_shader_parameter("rain",weather_amount)
   mat.set_shader_parameter("foot",Vector2(p.x,p.z))
-  mat.set_shader_parameter("steps",minf(1.,absf(speed)*.62))
+  mat.set_shader_parameter("steps",0.)
  # Patrons turn to talk, raise a glass and return to their work.
  for i in range(1,7):
   var m=cast[i]
@@ -2420,8 +2505,7 @@ func reset_car():
  jeep.linear_velocity=Vector3.ZERO
  jeep.angular_velocity=Vector3.ZERO
  jeep.global_transform=Transform3D(Basis(UP,PI*.5),truck_start)
- jeep.engine_force=0.
- jeep.brake=45.
+ set_jeep_parked(true)
  if mode=="jeep":leave_vehicle(truck_start+Z*2.)
 
 func park_jeep():
@@ -2456,8 +2540,7 @@ func park_jeep():
  engine_on=false
  motor.stop()
  motor_sound.stop()
- jeep.engine_force=0.
- jeep.brake=45.
+ set_jeep_parked(true)
  start_board(jeep_art,JEEP_SEAT,.844,true,"jeep",landing,-1.)
  leave_vehicle(landing)
  message("Engine off. The jeep is parked.")
@@ -2465,6 +2548,9 @@ func park_jeep():
 func test_jeep():
  leave_vehicle(Vector3(-5,.11,5))
  reset_car()
+ # Test stopping distance on a level road. Launching straight from the
+ # banyan parking spot now takes the jeep down the sloping riverbank.
+ jeep.global_transform=Transform3D(Basis(UP,PI*.5),Vector3(-96.,surface_height(-96.,path_z(-96.))+.74,path_z(-96.)))
  for i in 75:await get_tree().physics_frame
  var contact=0
  for t in tires:
@@ -2500,7 +2586,10 @@ func test_places():
  in_house=false
  for room in rooms:
   var u=2.81 if room.kind in ["CHAYA","STORES"] else 0.
-  leave_vehicle(room.center+room.rot*Vector3(u,.08,4.73))
+  var entrance=room.center+room.rot*Vector3(u,.08,4.73)
+  # The stores now face the slope of the longer bridge approach.
+  entrance.y=maxf(entrance.y,surface_height(entrance.x,entrance.z)+.08)
+  leave_vehicle(entrance)
   yaw=atan2(room.rot.z.x,room.rot.z.z)
   for i in 176:on_foot(1./60.,Vector2(0,1),false)
   print("entry ",room.kind," ",room.rot.inverse()*(actor.position-room.center))
@@ -2595,7 +2684,7 @@ func can_float(p,course):
   if absf(pt.z)>CHANNEL_LIMIT-w:return false
   if pt.x<bank_at(pt.z,true)+w or pt.x>bank_at(pt.z,false)-w:return false
   if river_depth(pt.x,pt.z)<.03+.26*w:return false
-  if absf(pt.z-closest_span(pt.z))<3.85+w and (pt.x<22.39+w or pt.x>35.11-w):return false
+  if absf(pt.z-closest_span(pt.z))<3.85+w and absf(pt.x-CHANNEL_X)>PIER_OFFSET-.44-w:return false
   for dock in PORTS:
    if absf(dock[0]-pt.z)>1.3+w:continue
    if (pt.x-bank_at(dock[0],dock[1]))*(1. if dock[1] else -1.)<1.63+w:return false
@@ -3239,6 +3328,8 @@ func finish_people(dt):
  var phase=Engine.get_physics_frames()
  for m in cast:
   if m!=hero and (not m.root.visible or (m.root.position.distance_squared_to(pos)>2500. and (m.root.get_instance_id()+phase)%4!=0)):continue
+  if OS.has_feature("web") and m!=hero and not m.get("ride_active",false) and m.root.global_position.distance_squared_to(pos)>100.:
+   if (m.root.get_instance_id()+phase)%4!=0 and not cam.is_position_in_frustum(m.root.global_position+UP):continue
   if m.has("head") and not m.get("ride_active",false) and (m!=hero or board.is_empty()):
    var v=pos-m.root.position
    if m==hero:

@@ -30,7 +30,6 @@ var stopped=false
 var pending=""
 var elapsed=0.
 var bird=1.76
-var storm=3.5
 var scan=0.
 var doors=-1.
 var shot_index=0
@@ -358,15 +357,11 @@ func environment(g,dt):
  mix_loop(beds.rain,wet*(.23 if sheltered else .32),.93+.064*wet,dt,2.)
  mix_loop(beds.insects,night*(1.-.85*wet)*outdoor*.134,.94+.028*sin(elapsed*.68),dt,1.7)
  bird-=dt
- storm-=dt
  if bird<=0.:
   if wet<.55 and night<.75:
    var offset=Vector3(seed0.randf_range(-9.,9.),5.,seed0.randf_range(-10.,10.))
    one("koel" if seed0.randf()>.48 else "myna",.147*outdoor*(1.-night),seed0.randf_range(.87,1.11),p+offset)
   bird=seed0.randf_range(6.,16.)
- if wet>.86 and storm<=0.:
-  one("thunder",.29*outdoor,seed0.randf_range(.82,1.11))
-  storm=seed0.randf_range(29.,67.)
 
 func tick(g,owner,dt):
  if not online:return

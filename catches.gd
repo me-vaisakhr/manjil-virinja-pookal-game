@@ -47,6 +47,13 @@ var camera_pitch=0.
 var camera_distance=0.
 var casting_from=Vector3.ZERO
 const FLIGHT=.68
+const LAND_TIME=2.6
+var rod_tip
+var line_end
+var afloat=Vector3.ZERO
+var landing=0.
+var course=0.
+var breach=false
 var swing=0.
 var reeling_time=8.
 
@@ -81,11 +88,17 @@ func cast_point(g):
   var sign_x=1. if west else -1.
   var reach=(x-p.x)*sign_x
   if reach< -2.2 or reach>3.45:continue
-  var at=Vector3(x+sign_x*clampf(4.7-reach,2.4,5.8),-.21,p.z)
-  # Avoid dropping the line in the moored canoe.
-  var boat=g.canoe.to_local(at)
-  if absf(boat.x)<1. and absf(boat.z)<3.6:at.x+=sign_x*1.8
-  if g.river_depth(at.x,at.z)>.12:return at
+  # Fan away from the canoe and bridge. The camera can aim upstream
+  # or downstream, but a player looking inland can still cast straight out.
+  var aim=-cos(g.yaw)*smoothstep(.05,.77,-sin(g.yaw)*sign_x)
+  var length0=[3.8,4.9,6.2][clampi(int(g.stock.get("rod",0)),0,2)]
+  for off in [aim*2.75,0.,-2.7,2.7,-4.2,4.2]:
+   var z=p.z+off
+   if absf(z)>g.CHANNEL_LIMIT or absf(z-g.closest_span(z))<4.25:continue
+   var at=Vector3(g.bank_at(z,west)+sign_x*clampf(length0-reach,2.75,6.6),-.21,z)
+   var boat=g.canoe.to_local(at)
+   if absf(boat.x)<1.2 and absf(boat.z)<3.9:continue
+   if g.river_depth(at.x,at.z)>.29:return at
  return null
 
 func prompt(g):
@@ -99,8 +112,7 @@ func prompt(g):
   g.active="Fishing"
   if g.stock.get("rod",0)>0:g.prompt="Cast a line"
   elif g.stock.get("thread",0)>0 and g.stock.get("branch",0)>0:g.prompt="Tie branch to thread and cast"
-  elif g.pos.distance_to(g.markers.Fishing)<2.2:g.prompt="Borrow Mani’s rod and cast"
-  else:g.prompt="Fishing   ·   Check tackle"
+  else:g.prompt="Cast with Mani’s rod"
   return true
  if branch_near(g):
   g.active="Branch"
@@ -183,11 +195,12 @@ func cast(g):
   g.stock["rod"]=1
   rig=1
   g.save_game()
- elif rig==0 and g.pos.distance_to(g.markers.Fishing)>=2.2:
-  g.message("Take a mango branch with B and buy thread, or borrow a rod at Kadavu jetty.",5.)
-  return
+ afloat=at
+ landing=0.
+ breach=false
  target=at
  _begin(g,"fish",target)
+ course=g.hero.root.rotation.y
  stage="wait"
  g.bite=-1.
  g.cast_time=g.rr(1.95,4.05)
@@ -202,19 +215,30 @@ func _splash(g):
  var p=g.fish_float.position
  g.water_mat.set_shader_parameter("hook_at",Vector2(p.x,p.z))
  g.fishing_wave=0.
+ if stage in ["reel","land"]:
+  var fx=g.damage.effects
+  for i in 12:
+   var a=i*2.4
+   var v=Vector3(cos(a)*.74,1.1+.52*cos(a*1.68),sin(a)*.74)
+   fx.spawn(fx.DROP,Vector3(p.x,-.19,p.z),v,.204*v.y,.052)
+  g.contacts.emit(g,"splash",p,-11.)
 
 func _make_rig(g):
  var b=C.new()
  var wood=Color("a97142") if rig==1 else Color("404743")
  b.rod(-U*.23,U*.94,.033,wood,.022)
- b.rod(U*.94,U*2.28,.022,wood.lightened(.14),.009)
  if rig==1:b.rod(U*.91,U*1.13+Vector3(.08,0,.043),.017,wood,.005)
- for at in [-.18,.14,.93,2.19]:
+ for at in [-.18,.14,.93]:
   var r=.036 if at<.9 else (.025 if at<1. else .014)
   b.rod(U*at,U*(at+.05),r,Color("efc265"))
  g.rodmesh=b.flush(g)
- b.rod(Vector3.ZERO,U,.007,Color("fff5dd"),.005,5)
+ b.rod(Vector3.ZERO,U*1.34,.022,wood.lightened(.14),.009)
+ b.rod(U*1.25,U*1.3,.015,Color("efc265"))
+ rod_tip=b.flush(g.rodmesh,U*.94)
+ b.rod(Vector3.ZERO,U,.009,Color("fff5dd"),.005,5)
  line=b.flush(g)
+ line_end=line.duplicate()
+ g.add_child(line_end)
  # Olive pearlspot with barred flanks, copper fins and a forked tail.
  b.egg(Vector3.ZERO,Vector3(.07,.128,.218),Color("77a487"))
  for k in [-1.,1.]:
@@ -223,6 +247,11 @@ func _make_rig(g):
    b.egg(Vector3(k*(.068-.002*j*j),0,z),Vector3(.009,.093,.014),Color("365644"))
    b.egg(Vector3(k*(.076-.002*j*j),.033,z),Vector3.ONE*.011,Color("ffc777"))
   b.egg(Vector3(k*.048,.037,-.15),Vector3.ONE*.019,Color("172117"))
+  b.face(Vector3(k*.046,.03,-.1),Vector3(k*.13,-.045,-.01),Vector3(k*.124,-.04,.063),Vector3(k*.057,0,0),Color("c18346"))
+ for j in 10:
+  var z=-.131+.026*j
+  var top=.166-.56*absf(z)
+  b.face(Vector3(0,.065,z),Vector3(0,top,z),Vector3(0,top-.008,z+.025),Vector3(0,.065,z+.026),Color("bd8845"))
  prize=b.flush(g)
  fin=preload("res://river_fish.gd").tail(prize)
  prize.visible=false
@@ -314,10 +343,36 @@ func press(g,key):
 
 func _lift(g):
  stage="land"
- timer=1.12
+ timer=LAND_TIME
  target=g.fish_float.position
+ g.fish_float.hide()
  prize.visible=true
+ _bring_in(g,0.)
  _splash(g)
+
+func _bring_in(g,t):
+ landing=t
+ var side=g.hero.root.global_basis.x.normalized()
+ var pull=smoothstep(.0,.73,t)
+ var lift=smoothstep(.24,.66,t)
+ var grab=smoothstep(.59,.8,t)
+ var dart=sin(15.*t)*(1.-smoothstep(.24,.69,t))
+ var palm=g.hero.root.to_global(Vector3(-.32,1.28,-.371))
+ var mouth=target.lerp(palm,pull)+side*(.43*dart-.17*sin(PI*pull))
+ mouth.y=lerpf(target.y+.16*absf(dart),palm.y,lift)+.34*sin(PI*lift)
+ g.fish_float.position=mouth
+ var shake=(1.-.74*grab)*sin(t*57.)
+ prize.rotation=Vector3(lerpf(.13,1.38,lift)+.12*shake,course+PI+.57*dart+.36*shake,.37*shake)
+ prize.position=mouth+prize.basis.z*.203
+ fin.rotation.y=.86*sin(76.*t+.68*dart)*(1.-.76*grab)
+ if t>=.285 and not breach:
+  breach=true
+  _splash(g)
+ # Orbit to the receiving hand as it rises. Keep the fish clear of the back.
+ var focus=smoothstep(.08,.8,t)
+ g.yaw=course+.34-1.58*focus
+ g.pitch=.31-.21*focus
+ g.dist=4.15-2.05*focus
 
 func tick(g,dt):
  if not busy():return
@@ -329,11 +384,18 @@ func tick(g,dt):
    var flight=clampf(elapsed/FLIGHT,0.,1.)
    g.fish_float.position=casting_from.lerp(target,flight)+U*4.905*FLIGHT*FLIGHT*flight*(1.-flight)
    if elapsed>=FLIGHT:
-    g.fish_float.position.y+=.026*sin(elapsed*4.)
+    var drift=g.current_at(afloat)*minf(dt,elapsed-FLIGHT)
+    var next=afloat+drift
+    var local=g.canoe.to_local(next)
+    if (absf(local.x)>1.05 or absf(local.z)>3.7) and g.river_depth(next.x,next.z)>.2 and absf(next.z-g.closest_span(next.z))>4.:
+     afloat=next
+    g.fish_float.position=afloat
+    g.fish_float.position.y=g.wave_height(afloat,g.water_clock)+.008
     if elapsed-dt<FLIGHT:
      _splash(g)
      g.sound(159,.18,1.89,.15)
    if g.cast_time<=0.:
+    target=afloat
     stage="bite"
     g.bite=1.56
     g.fish_float.position.y=-.46
@@ -351,8 +413,8 @@ func tick(g,dt):
    run.z+=surge*(.76-.49*progress)
    g.fish_float.position=g.fish_float.position.lerp(run,1.-exp(-dt*9.))
    prize.visible=true
-   prize.position=g.fish_float.position-U*.126
-   prize.rotation=Vector3(.32,signf(target.x-origin.x)*1.57+surge*.62,.23*surge)
+   prize.rotation=Vector3(.22,course+PI+surge*.62,.23*surge)
+   prize.position=g.fish_float.position+prize.basis.z*.203
    fin.rotation.y=.74*sin(22.*elapsed+surge)
    if absf(surge)>.94 and g.fishing_wave>.52:_splash(g)
    if tension>=1.:_miss(g,"Too tight! The hook slipped. Release E sooner.")
@@ -360,14 +422,7 @@ func tick(g,dt):
    elif progress>=1.:
     _lift(g)
   "land":
-   var t=clampf(1.-timer/1.12,0.,1.)
-   var lift=smoothstep(.0,.87,t)
-   var palm=g.hero.root.to_global(Vector3(-.21,1.16,-.53))
-   g.fish_float.position=target.lerp(palm,lift)+U*.89*sin(PI*lift)
-   var sway=sin(t*16.)*(1.-t)
-   prize.rotation=Vector3(lerpf(.28,1.43,smoothstep(0.,.52,t)),signf(target.x-origin.x)*1.57+sway*.42,.32*sin(t*19.))
-   prize.position=g.fish_float.position+prize.basis.z*.19
-   fin.rotation.y=.74*sin(t*32.)*(1.-.63*t)
+   _bring_in(g,clampf(1.-timer/LAND_TIME,0.,1.))
    if timer<=0.:_land(g)
   "chase","scoop":
    _bird_motion(g,dt)
@@ -455,21 +510,35 @@ func pose(g):
    g.reach_hand(h,k,wait_at.lerp(wing,grab))
   if h.has_wrap and step_weight>.001:g.finish_clothes(h)
  elif busy():
-  var grip=h.root.to_global(Vector3(.126,1.14,-.38))
-  var angle=.32+.046*sin(elapsed*4.)
-  if stage=="wait":angle+=1.12*(1.-smoothstep(0.,.42,elapsed))
-  if stage=="reel":angle+=.37*tension
-  if stage=="land":angle+=.94*smoothstep(.0,.61,1.-timer/1.12)
-  var f=-h.root.global_basis.z.normalized()
-  var pole=f*cos(angle)+U*sin(angle)
+  h.root.rotation.y=course
+  var load=(tension if stage=="reel" else 0.)
+  var pump=sin(elapsed*5.)*load
+  var catch_up=smoothstep(.18,.63,landing)
+  var brace=.085+.11*load+.17*sin(PI*smoothstep(0.,.48,landing))
+  preload("res://mango_drape.gd").bend(g,h,brace)
+  h.head.rotation=Vector3(-.18+.09*catch_up,.54*catch_up,0.)
+  var grip=h.root.to_global(Vector3(.152,1.16+.18*catch_up+.08*pump,-.38))
+  var angle=.34+.04*sin(elapsed*4.)+.39*load+.12*pump+.96*catch_up
+  if stage=="wait":angle+=1.12*(1.-smoothstep(.06,.42,elapsed))
+  var pole=-h.root.global_basis.z.normalized()*cos(angle)+U*sin(angle)
   g.reach_hand(h,1,grip)
-  var hand=grip-pole*.13
-  if stage=="land":hand=hand.lerp(g.fish_float.position,smoothstep(.5,.86,1.-timer/1.12))
+  var hand=grip-pole*.12
+  hand=hand.lerp(h.root.to_global(Vector3(-.31,1.13,-.49)),smoothstep(.27,.57,landing))
+  hand=hand.lerp(g.fish_float.position,smoothstep(.56,.76,landing))
   g.reach_hand(h,0,hand)
   g.rodmesh.transform=Transform3D(Basis(Quaternion(U,pole)),grip)
-  var tip=grip+pole*2.28
-  var v=g.fish_float.position+U*.135-tip
-  line.transform=Transform3D(Basis(Quaternion(U,v.normalized())).scaled_local(Vector3(1,v.length(),1)),tip)
+  var end=g.fish_float.position+U*(0. if stage=="land" else .135)
+  var bend=.07+.26*load+.23*sin(PI*catch_up)
+  var upper=pole.lerp((end-rod_tip.global_position).normalized(),bend).normalized()
+  rod_tip.global_basis=Basis(Quaternion(U,upper))
+  var tip=rod_tip.global_position+upper*1.34
+  var middle=tip.lerp(end,.5)-U*(.18 if stage=="wait" else .025)
+  _segment(line,tip,middle)
+  _segment(line_end,middle,end)
+
+func _segment(node,a,b):
+ var delta=b-a
+ node.transform=Transform3D(Basis(Quaternion(U,delta.normalized())).scaled_local(Vector3(1,delta.length(),1)),a)
 
 func _miss(g,text):
  if bird>=0:g.fowl[bird].spooked=1.2
@@ -500,7 +569,7 @@ func stop(g):
   preload("res://hens.gd").animate(h,0.,0.,false,false)
   bird=-1
  g.fish_float.visible=false
- for obj in [g.rodmesh,line,prize]:
+ for obj in [g.rodmesh,line,line_end,prize]:
   if is_instance_valid(obj):
    obj.visible=false
    obj.queue_free()
@@ -571,7 +640,7 @@ func draw(h):
  var at=g.fish_float.position+U*.45
  if stage=="wait":
   text="Watch for the float to dip"
-  detail="Wait for the splash, then press E"
+  detail="E on the splash    ·    Esc to move along the bank"
   fraction=.5+.5*sin(elapsed*3.4)
   accent=h.mint
  elif stage=="bite":
@@ -584,7 +653,7 @@ func draw(h):
   fraction=progress
  elif stage=="land":
   text="Karimeen!"
-  detail="Coming in for a landing"
+  detail="Bringing it in…" if landing<.7 else "Caught at the riverbank"
  if stage in ["bite","wait"] and not g.cam.is_position_behind(at):
   var p=g.cam.unproject_position(at)
   if Rect2(45,170,h.size.x-90,y-290).has_point(p):

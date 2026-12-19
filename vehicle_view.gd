@@ -2,11 +2,14 @@ extends Node3D
 
 # Studio models have independent pivots and material overrides.
 const Fleet=preload("res://fleet.gd")
+const Freight=preload("res://freight.gd")
+const CARGO_BUTTON=Rect2(24,149,182,50)
+var truck={}
 const RECORDS=[
  ["taxi","Ambassador Mark 4 taxi","1982 Hindustan brochure   /   FIA 5840   ·   2,464 mm wheelbase",4.32,.34,-.49],
  ["saloon","Premier Padmini","Aamne Samne (1982)   /   FIA A-5283 (1985)   ·   2,340 mm wheelbase",3.96,.34,-.49],
  ["auto","Bajaj Type 24","Science Museum Group   ·   1982 vehicle, later photograph",2.68,.38,-.49],
- ["lorry","Tata 1210   ·   Kerala Roadways","Surviving Tata lorry   /   Round wings and woven grille",6.07,.91,-.49],
+ ["lorry","Tata 1210   ·   Goods carrier","Surviving Tata lorry   /   Round wings and woven grille",6.07,.91,-.49],
  ["bus","KSRTC ordinary bus","Route 12    /    Single rear entrance and split screen",8.68,1.45,0.],
  ["jeep","Mahindra CJ-3B","Akalmand (1984)   ·   80-inch wheelbase and canvas hood",3.54,.432,-.471],
  ["bike","Roadster bicycle","1982 Atlas roadster   /   Science Museum Group   ·   1982-1363",1.92,.56,0.],
@@ -14,9 +17,9 @@ const RECORDS=[
  ["scooter","Bajaj Chetak","150 class   /   Step-through frame and single-sided front fork",1.85,.534,0.],
  ["bullet","Enfield Bullet 350","Cast-iron single   /   Spoked wheels and a long saddle",2.19,.533,0.],
  ["pinkauto","Pink auto","Photo study   /   Enclosed nose and passenger gate",2.77,.38,-.49],
- ["goods","Tata   ·   Rice carrier","Photo study   /   Hand-painted cab and tied sacks",6.07,.95,-.49],
+ ["goods","Tata   ·   Goods lorry","Photo study   /   Hand-painted cab and tied sacks",6.07,.95,-.49],
  ["matador","Bajaj Tempo Matador","F307 photo study   /   Wide glass and a forward cab",4.66,.547,-.49],
- ["classic","Tata 1210   ·   Canvas lorry","Earlier Malabar truck   /   Stalk lamps and covered bed",6.14,.91,-.49],
+ ["classic","Tata 1210   ·   Classic lorry","Earlier Malabar truck   /   Stalk lamps and covered bed",6.14,.91,-.49],
  ["privatebus","Kadavu Motors   ·   Comet","Private service   /   Panchavadi Palam, 1984   ·   Body study",8.79,1.45,0.]]
 var index=0
 var item
@@ -101,7 +104,20 @@ func display(n):
  item=RECORDS[index]
  model=Fleet.mount(self,item[0])
  get_parent().livery.apply_one(model,item[0])
+ truck={}
+ var vehicle=get_parent().loan.choose(item[0])
+ if vehicle and vehicle.has("vehicle_name"):
+  preload("res://vehicle_names.gd").mount(model,item[0],vehicle.vehicle_name)
+  item=item.duplicate()
+  item[1]=item[1].get_slice("   ·   ",0)+"   ·   "+vehicle.vehicle_name
+ if item[0] in Freight.NATIVE:
+  var loan=get_parent().loan
+  var kind=Freight.NATIVE[item[0]]
+  if loan.key==item[0] and loan.car:kind=loan.car.get("cargo",kind)
+  truck={"model":item[0],"art":model}
+  get_parent().traffic_brain.jobs.set_load(truck,kind,5)
  if item[0]=="bike":
+  preload("res://cycle_stand.gd").install(model)
   var lever=model.get_node("CrankL")
   var platform=model.get_node("PedalL")
   platform.reparent(lever,true)
@@ -157,6 +173,18 @@ var cursor=0
 func cell(i):
  var middle=get_viewport().get_visible_rect().size/2.
  return Rect2(middle+Vector2(-505+(i%3)*340,-181+floori(i/3.)*79),Vector2(330,68))
+func cycle_load():
+ var loads=Freight.options(item[0])
+ var selected=loads[(loads.find(truck.cargo)+1)%loads.size()]
+ get_parent().traffic_brain.jobs.set_load(truck,selected,5)
+ cabin=false
+ angle_index=0
+ yaw=2.37
+ pitch=.43
+ height=-.18
+ zoom=1.19
+ adjust()
+
 func control(e):
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_TAB:
   list_open=not list_open
@@ -183,12 +211,17 @@ func control(e):
      break
   return
  if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not cabin:
+  if not truck.is_empty() and CARGO_BUTTON.has_point(e.position):
+   cycle_load()
+   return
   if Rect2(get_viewport().get_visible_rect().size.x-253,24,229,56).has_point(e.position):
    list_open=true
    cursor=index
    return
  if e is InputEventKey and e.pressed and not e.echo:
   match e.keycode:
+   KEY_L:
+    if not truck.is_empty():cycle_load()
    KEY_RIGHT,KEY_D:display(index+1)
    KEY_LEFT,KEY_A:display(index-1)
    KEY_ENTER,KEY_KP_ENTER:

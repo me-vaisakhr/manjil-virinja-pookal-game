@@ -60,7 +60,19 @@ func go():
  var paths={}
  var jobs=g.traffic_brain.jobs
  var count=g.traffic.size()
+ var titles={}
+ var loads={}
+ var handled={}
+ var stable=true
  for c in g.traffic:
+  if c.kind in ["lorry","auto","matador"]:
+   var sign0=c.art.get_node("RearName" if c.kind=="auto" else "CabName")
+   var expected=preload("res://vehicle_names.gd").NAMES[c.vehicle_name]
+   var readable=sign0.text==expected and sign0.font.has_char(0x0d15) and sign0.language=="ml"
+   if c.kind=="lorry":readable=readable and c.art.get_node("RearName").text==expected
+   check(readable and not titles.has(c.vehicle_name),c.driver+" has a distinct Malayalam nameboard "+expected)
+   titles[c.vehicle_name]=true
+  if c.kind=="lorry":loads[c.manifest]=true
   shortest=minf(shortest,c.path.get_baked_length())
   paths[c.path]=true
   visited[c.driver]=[]
@@ -90,6 +102,10 @@ func go():
    wait[c.driver]=wait.get(c.driver,0.)+dt if c.vel<.1 and j.state!="handling" else 0.
    worst=maxf(worst,wait[c.driver])
    if wait[c.driver]>30 and i%400==0:print("Long wait ",c.driver," ",c.body.position," ",c.reason," ",j.state," ",wait[c.driver])
+   if c.kind=="lorry":
+    if c.course>0 and c.cargo!=c.manifest:stable=false
+    if j.state!="handling" and c.course!=(5 if j.loaded else 0):stable=false
+    if c.course>0 and c.course<5:handled[c.cargo]=true
    if j.state=="handling":
     places[d.place]=true
     stages[d.action]=true
@@ -101,6 +117,7 @@ func go():
     summary[c.driver]=j.links
     changes+=1
     if j.done<1:transfers=false
+ check(loads.size()==6 and handled.size()==6 and stable,"Six cargoes load in stages, remain on board during travel and unload before switching jobs")
  check(g.passed.min()>0,"Through services enter Kadavu from all four directions")
  check(completed.size()==count and completed.values().min()>=2,"Every driver completes at least two jobs")
  check(stop_ok and places.size()>=23,"Only stationary vehicles complete jobs and cover the district")

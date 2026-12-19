@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/name="Manjil Virinja Pookal"
 config/icon="res://branding/hibiscus.svg"
-config/version="22.3.2"
+config/version="22.4.1"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.025, 0.085, 0.082, 1)
 config/use_custom_user_dir=true
@@ -12,6 +12,11 @@ run/main_scene="res://lobby.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 [audio]
 driver/output_latency=48
+driver/output_latency.web=90
+general/default_playback_type.web=0
+[physics]
+common/physics_ticks_per_second.web=30
+common/max_physics_steps_per_frame.web=2
 [display]
 window/size/viewport_width=1440
 window/size/viewport_height=900
@@ -25,7 +30,7 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=1
 anti_aliasing/quality/msaa_3d.web=0
-lights_and_shadows/directional_shadow/size.web=2048
+lights_and_shadows/directional_shadow/size.web=1024
 lights_and_shadows/directional_shadow/size=4096
 environment/defaults/default_clear_color=Color(0.75,0.82,0.8,1)
 [debug]

@@ -89,6 +89,11 @@ var _roll_rate=0.
 var _pitch_rate=0.
 var _lag=0.
 
+func set_payload(kg):
+ payload=kg
+ mass=_body[0]+payload
+ _inertia=mass*(wheelbase*wheelbase*.239+track*track*.078)
+
 func setup(model):
  airborne=false
  condition_loss=0.
@@ -102,9 +107,7 @@ func setup(model):
  radius=axle[2]
  track=axle[3]
  _cg_z=rear_z+wheelbase*_body[2]
- payload=_body[1]
- mass=_body[0]+payload
- _inertia=mass*(wheelbase*wheelbase*.239+track*track*.078)
+ set_payload(_body[1])
  _heavy=mass>4000.
  _diesel=_heavy or key=="matador"
  air_cooled=key=="auto" or key=="pinkauto"

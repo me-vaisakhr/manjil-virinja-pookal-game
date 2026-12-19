@@ -15,22 +15,22 @@ var focus={}
 var handling={}
 var feeding=false
 var elapsed=0.
+var approaching=false
 
 func setup(g):
  rng.seed=19840617
- # Patches deliberately separated from fast lanes, house pads and paddy bunds.
- # Names, origin, safe wander radii, height, coat and initial heading.
+ # Names, origin, height, coat and initial heading.
  for a in [
-  ["Cat","Manju",-4.83,25.7,1.32,4.7,.328,"d88745",-.15],
-  ["Cow","Lakshmi",-10.,13.45,3.2,2.9,.98,"a85129",-1.37],
-  ["Ox","Kannan",9.15,27.95,3.25,3.2,1.144,"bcb9b2",1.58],
-  ["Squirrel","Palm squirrel",13.,-5.,3.7,2.6,.174,"85685a",1.2]]:
+  ["Cat","Manju",-4.83,25.7,.328,"d88745",-.15],
+  ["Cow","Lakshmi",-10.,13.45,.98,"a85129",-1.37],
+  ["Ox","Kannan",9.15,27.95,1.144,"bcb9b2",1.58],
+  ["Squirrel","Palm squirrel",13.,-5.,.174,"85685a",1.2]]:
   var p=Vector3(a[2],g.surface_height(a[2],a[3]),a[3])
-  var r=artist.make(g,a[0],p,a[6],Color(a[7]))
-  r.merge({"title":a[1],"home":p,"span":Vector3(a[4],0,a[5]),"target":p,"clock":rng.randf_range(1.,18.),"timer":rng.randf_range(.8,4.),
+  var r=artist.make(g,a[0],p,a[4],Color(a[5]))
+  r.merge({"title":a[1],"home":p,"target":p,"clock":rng.randf_range(1.,18.),"timer":rng.randf_range(.8,4.),
    "stride":0.,"walk":0.,"speed":0.,"look":0.,"graze":0.,"nap":0.,"calm":0.,"chew":0.,"joy":0.,"alarm":0.,"update":0.,
-   "turn":0.,"tail_up":0.,"visitor":1.,"feed_until":0.,"half":Vector2(.288,1.04)*a[6] if r.bovine else Vector2(.219,.79)*a[6]})
-  r.root.rotation.y=a[8]
+   "turn":0.,"tail_up":0.,"visitor":1.,"feed_until":0.,"half":Vector2(.288,1.04)*a[4] if r.bovine else Vector2(.219,.79)*a[4]})
+  r.root.rotation.y=a[6]
   r.meal=meal(g,r)
   r.meal.visible=false
   herd.append(r)
@@ -51,7 +51,7 @@ func family(g):
    dog.root.position=p
    r={"dog":dog,"root":dog.root,"head":dog.head,"body":dog.spine,"kind":"Dog","cat":false,"squirrel":false,"bovine":false,"ox":false}
   else:r=artist.make(g,"Cat",p,.31,Color("82746b"))
-  r.merge({"young":true,"pup":pup,"title":"Kuttu" if pup else "Malli","home":p,"span":Vector3(1.1,0,3.65),"target":p,
+  r.merge({"young":true,"pup":pup,"title":"Kuttu" if pup else "Malli","home":p,"target":p,
    "clock":rng.randf_range(0.,9.),"timer":1.7,"stride":0.,"walk":0.,"speed":0.,"look":0.,"graze":0.,"nap":0.,
    "calm":0.,"chew":0.,"joy":0.,"alarm":0.,"update":0.,"turn":0.,"tail_up":0.,"visitor":1.,"feed_until":0.})
   r.meal=r.dog.meal if pup else meal(g,r)
@@ -108,22 +108,26 @@ func slide(p,v,own,dt):
 
 func available(g,r):
  if g.mode!="foot" or g.in_house or g.swimming.wet or not g.board.is_empty():return false
+ if r.cat and r.has("young"):return g.pos.distance_squared_to(r.root.position)<1.45*1.45
  var reach=(1.15 if r.squirrel else .61*minf(1.,g.hero.root.scale.y))+r.half.x
- return g.pos.distance_squared_to(nearest(r,g.pos))<reach*reach
+ var gap=g.pos-nearest(r,g.pos)
+ return absf(gap.y)<.36 and Hull.flat(gap).length_squared()<reach*reach
 
-func prompt(g):
+func prompt(g,kitten_only=false):
  focus={}
  if handling or g.tea:return false
  var best=INF
  for r in herd:
+  if kitten_only and not (r.cat and r.has("young")):continue
   if g.pos.distance_squared_to(r.root.position)<9. and available(g,r):
    var gap=g.pos.distance_squared_to(nearest(r,g.pos))
    if gap>=best:continue
    best=gap
    g.active="Fauna"
    g.prompt=("Watch   ·   " if r.squirrel or r.nap>.38 else "Visit   ·   ")+r.title+("" if r.squirrel else " the "+r.kind.to_lower())
-   if r.has("young"):g.prompt=r.title+"   ·   "+r.stage
-   if r.nap<.38 and g.day*1440.+g.mins>=food_limit(g,r):
+   if r.has("young"):
+    g.prompt=("Sleeping   ·   " if r.nap>.38 else "Pet   ·   ")+r.title+"   ·   "+r.stage
+   if r.nap<.38 and (not r.has("young") or g.fish>0) and g.day*1440.+g.mins>=food_limit(g,r):
     g.prompt+="   ·   Feed "+("grass" if r.bovine else ("mango" if r.squirrel else "fish"))
    focus=r
  return not focus.is_empty()
@@ -163,7 +167,18 @@ func food_limit(g,r):
  return float(g.flags.get("fed_"+(r.title if r.has("young") else r.kind),r.feed_until)) if "flags" in g else r.feed_until
 
 func begin(g,r,feed):
- if handling or not available(g,r):return
+ if handling or not available(g,r) or r.nap>.38:return
+ if r.cat and r.has("young") and Hull.flat(g.pos-r.root.position).length()>.66:
+  handling=r
+  approaching=true
+  elapsed=0.
+  feeding=feed
+  r.alarm=0.
+  g.message("Calling "+r.title+" over…",2.)
+  return
+ finish_approach(g,r,feed)
+
+func finish_approach(g,r,feed):
  if feed:
   if g.day*1440.+g.mins<food_limit(g,r):return
   if r.cat or r.get("pup",false):
@@ -192,33 +207,50 @@ func tick(g,dt):
  if born>=0 and last_day!=g.day:grow(g,born)
  if handling:
   elapsed+=dt
-  if elapsed>2.85 or not available(g,handling) or g.speed>.82:
+  if not available(g,handling) or g.speed>.82 or elapsed> (3.6 if approaching else 2.85):
+   if approaching:g.message("Step closer to "+handling.title+".",2.)
+   approaching=false
    handling.meal.visible=false
    handling={}
+  elif approaching and Hull.flat(g.pos-handling.root.position).length()<=.66:
+   var pet=handling
+   handling={}
+   approaching=false
+   if pet.nap<=.38:finish_approach(g,pet,feeding)
  for r in herd:
   var d2=g.pos.distance_squared_to(r.root.position)
   r.root.visible=d2<(5184. if r.bovine else 1764.)
-  if not r.root.visible:continue
   r.update+=dt
   if r.update<(.24 if d2>961. else (.069 if d2>196. else 0.)):continue
   var step=minf(.27,r.update)
   r.update=0.
   update(g,r,step)
-  pose(g,r,step)
+  if r.root.visible:pose(g,r,step)
 
-func choose_point(r,threat):
- var target=r.home
- var best=-1.
- for i in 9:
-  var pos=r.home+Vector3(rng.randf_range(-1.,1.),0,rng.randf_range(-1.,1.))*r.span
-  var score=Hull.flat(pos).distance_squared_to(Hull.flat(threat if r.alarm>0. else r.root.position))
-  if r.alarm<=0.:
-   # Animals sometimes take a few steps to a nearer patch instead of
-   # always walking the longest diagonal of the enclosure.
-   score=minf(score,.43*r.span.length_squared())*rng.randf_range(.52,1.)
+func choose_point(g,r,threat):
+ # Choose the next leg from here. A soft homeward bias takes over at dusk.
+ var here=r.root.position
+ var distance=here.distance_to(r.home)
+ var radius=22. if r.has("young") else (48. if r.bovine else 36.)
+ var homeward=smoothstep(radius*.55,radius,distance)
+ if g.mins>1020.:homeward=maxf(homeward,smoothstep(1020.,1100.,g.mins))
+ var forward=-r.root.basis.z.normalized()
+ var target=here
+ var best=-INF
+ for i in 10:
+  var direction=forward.rotated(UP,rng.randf_range(-PI,PI))
+  var length0=rng.randf_range(1.2,5. if r.has("young") else 8.)
+  var pos=here+direction*length0
+  if not g.in_region(pos.x,pos.z,2.) or g.river_depth(pos.x,pos.z)>.05:continue
+  if "walls" in g and g.walls and g.road_distance(pos.x,pos.z)<3.55:continue
+  var score=rng.randf_range(-1.,1.)+direction.dot(forward)*.52
+  score+=homeward*direction.dot(here.direction_to(r.home))*3.
+  if r.alarm>0.:score+=direction.dot(threat.direction_to(here))*3.
+  if r.has("previous"):score-=maxf(0.,1.-pos.distance_to(r.previous)/4.)*2.
   if score>best:
    best=score
    target=pos
+ r.previous=here
  r.target=target
 
 func update(g,r,dt):
@@ -234,15 +266,18 @@ func update(g,r,dt):
  var avoid=(moving_vehicle and dist<2.92) or (shy and dist<1.68)
  if avoid and r.alarm<=0. and r.calm<=0. and not night:
   r.alarm=1.9
-  choose_point(r,g.pos)
+  choose_point(g,r,g.pos)
  var observe=not moving_vehicle and r.alarm<=0. and (dist<1.63+r.half.x or (r.bovine and dist<3. and available(g,r)))
  var wait=night or r.calm>0. or observe
- if wait:
+ if approaching and handling==r and not night:
+  # Use normal movement and obstacle checks before consuming any food.
+  r.target=g.pos
+ elif wait:
   r.target=here
   r.timer=1.
  elif r.timer<=0.:
-  choose_point(r,here)
-  r.timer=10. # timeout if blocked
+  choose_point(g,r,here)
+  r.timer=rng.randf_range(8.,16.) if r.target!=here else 1.
  var delta=Hull.flat(r.target-here)
  var active=delta.length()>.046
  var speed=(.53 if r.bovine else (.65 if r.cat else .84))*(1.63 if r.alarm>0. else 1.)
@@ -267,14 +302,21 @@ func update(g,r,dt):
     if p.distance_to(other.root.position)<minf(here.distance_to(other.root.position),r.half.x+other.half.x+.28):
      clear=false
      break
+  if clear:
+   p.y=g.surface_height(p.x,p.z)
+   if g.river_depth(p.x,p.z)>.05 or absf(p.y-here.y)>.024+amount*.45:clear=false
   if clear and "walls" in g and g.walls:
    var grid=g.walls.get_meta("district_grid",{})
    var planar=Hull.flat(p)
+   # Leave space for the nose as well as the shoulders. Cats pivot in
+   # place before moving, so reserve their full turning radius.
+   var clearance=r.half.x+.13
+   if r.cat or r.get("pup",false):clearance=maxf(clearance,r.height*(1.43 if r.cat else .92)+.035)
    for wall in grid.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[]):
     if wall[3] and wall[3].disabled:continue
     var d=(planar-wall[0]).abs()-wall[1]
     var old=(Hull.flat(here)-wall[0]).abs()-wall[1]
-    if maxf(d.x,d.y)<minf(maxf(old.x,old.y),r.half.x+.13):
+    if maxf(d.x,d.y)<minf(maxf(old.x,old.y),clearance):
      clear=false
      break
    if g.road_distance(p.x,p.z)<minf(3.55,g.road_distance(here.x,here.z)):clear=false
@@ -293,7 +335,6 @@ func update(g,r,dt):
    var mid=Hull.flat(r.root.basis.z)*(.39 if r.bovine else .15)
    clear=Hull.obstacle(g,null,Hull.flat(p)-mid,axis,r.half,Hull.flat(here)-mid,axis,.085)==""
   if clear:
-   p.y=g.surface_height(p.x,p.z)
    r.root.position=p
    r.stride=fposmod(r.stride+amount/r.height/(1.62 if r.squirrel else .86),1.)
   else:r.speed=0.
@@ -451,7 +492,7 @@ func touch(r,p):
  return r.body.to_global(Vector3(width*side,height,zone+shift))
 
 func animate(g,dt):
- if not handling:return
+ if not handling or approaching:return
  var r=handling
  var m=g.hero
  var w=smoothstep(0.,.81,elapsed)*(1.-smoothstep(2.04,2.85,elapsed))
