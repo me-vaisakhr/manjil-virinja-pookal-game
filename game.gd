@@ -861,7 +861,7 @@ func update_goal():
   task=space_name
   var selected={"CHAYA":"Tea table","SCHOOL":"Blackboard","POST OFFICE":"Mail","STORES":"Fruit"}[space_name]
   goal_pos=interiors[selected]
-  objective=("Sit at the first bench" if space_name=="CHAYA" else "Explore inside · "+selected) if shops.is_open(space_name,mins) else "Closed   ·   Leave by the door"
+  objective=("Choose a free bench" if space_name=="CHAYA" else "Explore inside · "+selected) if shops.is_open(space_name,mins) else "Closed   ·   Leave by the door"
  elif in_house:
   task="AT HOME"
   objective="Cook fish curry" if fish>0 else "Radio, bed or front door"
@@ -2271,7 +2271,7 @@ func update_life(dt):
    if inside(p):
     var attire="     U   Change shirt" if not hero.profile.female and not hero.profile.child else ""
     message("At home     V   Camera"+attire+"     E   Use furniture",4)
-   elif room_for(p)=="CHAYA":message("First bench for orders   ·   Snacks by the window   ·   E   Interact")
+   elif room_for(p)=="CHAYA":message("Sit on either side of a free table   ·   Snacks by the window")
    else:message("Inside "+room_for(p).capitalize()+"  ·  Walk up to the furniture and press E.")
 
  door_pivot.rotation.y=move_toward(door_pivot.rotation.y,PI*.5 if swing else 0.,dt*3.65)

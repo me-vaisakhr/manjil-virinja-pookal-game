@@ -11,6 +11,7 @@ const TRAY_HEIGHT=.007
 const RADIUS=.173
 const LIFT=.95
 const SET_DOWN=1.19
+var kitchen=preload("res://kitchen.gd").new()
 var state="idle"
 var elapsed=0.
 var blocked=0.
@@ -72,6 +73,7 @@ func setup(g):
   g.chaya.tray.position=g.chaya.rest[1]-U*.006
   for j in 2:g.chaya.cups[j].node.position=g.chaya.rest[j]
  _make_tools(g)
+ kitchen.setup(g)
 
 func _make_tools(g):
  var b=Craft.new()
@@ -83,21 +85,12 @@ func _make_tools(g):
  cloth=b.flush(g)
  cloth.name="Counter cloth"
  cloth.hide()
- # A small brass pot on the actual kitchen surface and a moving ladle.
- pot=g.cafe_layout.kitchenTop+rot*Vector3(.034,0.,.295)
+ # The idle ladle and cooking rig share the same sambar vessel.
+ pot=g.cafe_layout.shell.to_global(kitchen.Art.POT.idli)-U*.114
  b=Craft.new()
  b.material.metallic=.53
  b.material.roughness=.29
  b.anatomical=true
- b.rod(Vector3.ZERO,U*.039,.074,BRASS,.099,32)
- b.rod(U*.039,U*.116,.099,BRASS,.093,32)
- b.ring(U*.117,X,Z,.093,.006,STEEL,30)
- b.rod(U*.116,U*.117,.088,Color("925022"),-1.,32)
- for j in 9:
-  var q=Z.rotated(U,j*2.4)*(.031+.006*j)
-  b.egg(U*.117+q,Vector3(.01,.003,.005),Color("ebc267") if j%3 else Color("566529"))
- var bowl=b.flush(g,pot)
- bowl.name="Sambar pot"
  b.egg(Vector3.ZERO,Vector3(.038,.015,.037),STEEL)
  b.rod(Vector3.ZERO,U*.27,.006,STEEL,.008,10)
  b.rod(U*.202,U*.28,.013,Color("643322"),.011,10)
@@ -106,7 +99,14 @@ func _make_tools(g):
  ladle.name="Serving ladle"
  _stir(null,null,0.)
 
+var tray_mesh:Mesh
 func _platter(g):
+ if tray_mesh:
+  var copy=MeshInstance3D.new()
+  copy.mesh=tray_mesh
+  copy.name="Steel service tray"
+  g.add_child(copy)
+  return copy
  var b=Craft.new()
  b.material.metallic=.53
  b.material.roughness=.24
@@ -117,7 +117,15 @@ func _platter(g):
  for i in 2:b.ring(U*.0074,X,Z,.096+i*.006,.00055,Color("909d9e"),36)
  var mesh=b.flush(g)
  mesh.name="Steel service tray"
+ tray_mesh=mesh.mesh
  return mesh
+
+func restore_plate(g,model,point):
+ var base=_platter(g)
+ base.global_position=point
+ model.global_transform=Transform3D(rot,point+U*TRAY_HEIGHT)
+ served.append([model,base])
+ kitchen.steam_plate(model)
 
 func _change(next:String):
  state=next
@@ -133,7 +141,10 @@ func describe():
   "approach":return {"current":"Walk over to the bench","next":"Take an order"}
   "asking":return {"current":"Listen to the order","next":"Prepare the order"}
   "prep_walk":return {"current":"Walk to the kitchen","next":"Prepare the food"}
-  "kitchen":return {"current":"Prepare a banana fritter" if dish_id=="pazhampori" else "Stir the sambar and plate the order","next":"Bring it over"}
+  "kitchen":
+   if kitchen.active:return {"current":kitchen.caption,"next":"Serve the plate"}
+   if dish_id=="simmer":return {"current":"Stir the sambar","next":"Return to the kettle"}
+   return {"current":"Prepare a banana fritter" if dish_id=="pazhampori" else "Stir the sambar and plate the order","next":"Bring it over"}
   "picking":return {"current":"Pick up the tray","next":"Bring the order"}
   "carry":return {"current":"Carry an order to the counter" if seat<0 else "Carry an order to the table","next":"Set the tray down"}
   "placing","arrived":return {"current":"Serve the customer","next":"Return to the kettle"}
@@ -149,14 +160,17 @@ func _outside():
 
 func _table_path(g,index):
  var table=_table(g,index)
- return [_at(2.31,.78),table.sideApproach,table.serve]
+ # Both runs share the gap at the right of each desk. The waiter
+ # approaches from the doorway, including when the guest faces the road.
+ return [_at(2.55,.78),g.cafe_layout.seats[table.desk].sideApproach,table.serve]
 
 func _kitchen_path(g,index):
  var q=g.cafe_layout
  if index<0:return [_at(2.72,.21),q.kitchen]
  var table=q.seats[index]
- if index==0:return [_at(2.31,-.74),q.kitchen]
- return [table.sideApproach,_at(1.364,.78),_at(2.34,-.25),q.kitchen]
+ if table.desk==2:return [q.kitchen]
+ # Carry the tray along the aisle between the rear benches and the jars.
+ return [q.seats[table.desk+3].sideApproach,q.kitchen]
 
 func _reversed(points):
  points.reverse()
@@ -292,6 +306,7 @@ func _start_delivery(g):
   _depart(g,pts,s.serveYaw,"carry","table")
 
 func _release():
+ kitchen.finish()
  _shut()
  _stir(null,null,0.)
  if is_instance_valid(tray):tray.queue_free()
@@ -531,6 +546,7 @@ func tick(g,dt):
  var speed=0.
  if state in ["approach","prep_walk","fetch","carry","return"]:
   speed=_move(g,m,dt)
+ elif state=="kitchen" and kitchen.active:speed=kitchen.step(dt)
  m.root.rotation.y=heading
  # The public cast pass also poses shopkeepers before this tick. Preserve
  # this worker's distance-driven stride across those ordinary idle poses.
@@ -545,7 +561,11 @@ func tick(g,dt):
  match state:
   "choosing","stock","transfer":_draw_stock(g,m)
   "kitchen":
-   if dish_id=="pazhampori":_plate_snack(g,m)
+   if kitchen.active:kitchen.animate(g,dt)
+   elif dish_id=="simmer":
+    _stir(g,m,smoothstep(0.,.39,elapsed)-smoothstep(3.6,4.,elapsed))
+    if elapsed>=4.:go_back(g)
+   elif dish_id=="pazhampori":_plate_snack(g,m)
    else:_stir(g,m,smoothstep(.0,.28,elapsed))
   "asking":_attend(g,m)
   "picking","carry","placing":

@@ -18,6 +18,8 @@ const MAROON=Color("802d20")
 const GREEN=Color("1d544a")
 const INK=Color("172c28")
 const FLOOR=.34
+# Centre, window and kitchen tables. A 76 cm gap separates tabletops.
+const DESKS=[-.73,-2.83,1.37]
 const TABLE=.76
 const BENCH=.445
 const COUNTER=.86
@@ -51,13 +53,19 @@ func build(g,room):
  shopfront.name="CounterStock"
  shell.add_child(shopfront)
  room.produce=shopfront
- info={"center":room.center,"rot":R,"kitchen":spot(3.09,-1.7),"kitchenTop":spot(3.60,-1.70,.855),
+ info={"shell":shell,"center":room.center,"rot":R,"kitchen":spot(3.09,-1.7),"kitchenTop":spot(3.655,-1.73,.855),
   "seats":[],"displays":[],"customer_route":[]}
  var yaw=atan2(R.z.x,R.z.z)
- for u in [.48,-1.75]:
-  info.seats.append({"pos":spot(u,-.13),"seatTop":spot(u,-.13,BENCH),"yaw":yaw,
-   "plate":spot(u,-.56,TABLE),"approach":spot(u,.78),"sideApproach":spot(u+.55,.78),
-   "side":spot(u+.55,-.13),"serve":spot(u+.55,-.56),"serveYaw":yaw+PI*.5})
+ for back in [false,true]:
+  for desk in DESKS.size():
+   var u=DESKS[desk]+.47
+   var z=-1.245 if back else -.13
+   var aisle=-1.82 if back else .44
+   var plate_z=z+(.43 if back else -.43)
+   info.seats.append({"index":info.seats.size(),"desk":desk,"back":back,"pos":spot(u,z),
+    "seatTop":spot(u,z,BENCH),"yaw":yaw+(PI if back else 0.),
+    "plate":spot(u,plate_z,TABLE),"approach":spot(u,aisle),"sideApproach":spot(u+.57,aisle),
+    "side":spot(u+.57,z),"serve":spot(u+.57,plate_z),"serveYaw":yaw+PI*.5})
  for v in [4.50,4.35,4.04,3.73,3.40,2.53,1.48,.78]:
   info.customer_route.append(spot(2.81,v,-FLOOR*clampf((v-3.4)/.95,0.,1.)))
  info.customer_route.append(info.seats[1].sideApproach)
@@ -72,10 +80,10 @@ func build(g,room):
  return info
 
 func _furniture(room):
- for u in [.48,-1.75]:
-  block(u-.47,-.6875,1.34,.615,TABLE)
-  block(u-.47,-.13,1.34,.36,BENCH)
-  _table(u-.47)
+ for u in DESKS:
+  block(u,-.6875,1.34,.615,TABLE)
+  for z in [-.13,-1.245]:block(u,z,1.34,.36,BENCH)
+  _table(u)
  # Narrow aisle behind the counter. Keep the stairs, pillars and serving
  # route distinct. A continuous slab covers the three front risers.
  block(-1.57,3.16,4.53,.77,COUNTER)
@@ -111,8 +119,8 @@ func _stock():
     _label(pos+Z*.01,["ബിസ്കറ്റ്","മുറുക്ക്","ഉണ്ട"][i],["Biscuit","Murukku","Unda"][i],.00098,INK)
 
 func _finish(room):
- metal.material.metallic=.39
- metal.material.roughness=.31
+ metal.material.metallic=.29
+ metal.material.roughness=.57
  metal.anatomical=true
  var steel=metal.flush(shell)
  steel.visibility_range_end=28.
@@ -139,15 +147,30 @@ func _label(pt,ml,eng,size,tint,angle=0.):
 func _table(u):
  # Edges are rounded with beading. Legs are offset under the top so a
  # diner has knee room. The worn bench is built from two boards.
- for bench in [false,true]:
-  var z=-.13 if bench else -.6875
+ var desk=DESKS.find(u)
+ var rng=RandomNumberGenerator.new()
+ rng.seed=1754+desk
+ for z in [-.6875,-.13,-1.245]:
+  var bench=z!=-.6875
   var top=BENCH if bench else TABLE
   var depth=.36 if bench else .615
   var n=2 if bench else 4
-  var wood=OAK if bench else HONEY
+  var wood=[Color("754328"),Color("895635"),Color("68402c")][desk]
+  if bench:wood=wood.darkened(.16 if z< -1. else .08)
+  var paint=[Color("384936"),Color("593222"),Color("244741")][desk]
   for i in n:
    var at=Vector3(u,top-.026,z+((i+.5)/n-.5)*depth)
-   c.box(at,Vector3(1.34,.052,depth/n-.002),wood*(1.-.047*(i%3)))
+   var tone=wood.darkened(rng.randf_range(.01,.19))
+   c.box(at,Vector3(1.34,.052,depth/n-.002),tone)
+   # Uneven oil-polish, short grain splits and knife nicks in the board.
+   for j in 14:
+    var mark=at+Vector3(rng.randf_range(-.54,.54),.0268,rng.randf_range(-.061,.061))
+    var run=X*rng.randf_range(.019,.122)+Z*rng.randf_range(-.006,.006)
+    var chip=Z*rng.randf_range(.0013,.0042)
+    c.face(mark-run,mark+chip,mark+run,mark-chip*.58,tone.lightened(.13) if j%3==0 else tone.darkened(.29))
+   if i==1:
+    var knot=at+X*rng.randf_range(-.47,.29)+U*.0272
+    for k in 3:c.ring(knot,X*2.,Z,.007+k*.004,.0014,tone.darkened(.37),12)
    for h in [-1,1]:
     var nail=at+X*.61*h+U*.026
     metal.rod(nail,nail+U*.001,.0045,IRON)
@@ -157,8 +180,10 @@ func _table(u):
    var post=Vector3(u+end*.128,0,z)
    for side in [-1,1]:
     var foot=post+Z*side*(depth*.5-.065)
-    c.box(foot+U*(top-.05)*.5,Vector3(.064,top-.05,.064),ROSE)
-    c.box(foot+U*.028,Vector3(.069,.056,.069),WALNUT)
+    c.box(foot+U*(top-.05)*.5,Vector3(.064,top-.05,.064),paint)
+    for h in [.092,.13,.267]:
+     c.box(foot+Z*side*.032+U*(h+rng.randf_range(-.02,.02)),Vector3(.032,.014,.002),OAK.darkened(.23))
+    c.box(foot+U*.028,Vector3(.069,.056,.069),Color("301f18"))
    c.box(post+U*(top-.089),Vector3(.06,.08,depth-.06),ROSE)
    c.box(post+U*.139,Vector3(.042,.061,depth-.1),ROSE)
    c.box(post+U*.040,Vector3(.134,.076,depth-.026),ROSE)
@@ -166,21 +191,34 @@ func _table(u):
    var start=post+U*(top-.268)
    c.rod(start,end0,.026,OAK,-1,6)
    var edge=Vector3(u,top-.025,z+end*(depth*.5-.008))
-   c.box(edge,Vector3(1.335,.037,.018),OAK)
-   c.box(edge+U*.018,Vector3(1.336,.006,.02),EDGE)
+   c.box(edge,Vector3(1.335,.037,.018),wood.darkened(.23))
+   c.box(edge+U*.018,Vector3(1.336,.006,.02),wood.lightened(.11))
+   for j in 9:
+    c.box(edge+X*rng.randf_range(-.58,.58)+U*.012+Z*end*.010,Vector3(rng.randf_range(.018,.105),.009,.003),Color("bc8958"))
    c.box(edge-U*.041-Z*end*.044,Vector3(1.182,.034,.033),ROSE)
- # Shared brass water jug, two tumblers and a little pickle pot.
+ # Different enamel, well-used bell metal and aluminium water vessels.
  var p=Vector3(u-.47,TABLE,-.835)
- metal.rod(p,p+U*.13,.057,BRASS,.063,20)
- metal.rod(p+U*.13,p+U*.16,.063,BRASS,.043,20)
- metal.rod(p+U*.16,p+U*.188,.043,BRASS,.049,20)
- metal.ring(p+U*.189,X,Z,.049,.003,TIN,22)
- metal.rod(p+U*.188,p+U*.189,.044,INK,-1,20)
- metal.ring(p+X*.063+U*.117,X,U,.045,.005,BRASS,16)
- for i in 2:
-  var q=p+Z*(.113+.075*i)
-  metal.rod(q,q+U*.098,.033,TIN,.024,18)
-  metal.ring(q+U*.005,X,Z,.034,.0018,TIN,16)
+ var alloy=[Color("987244"),Color("506b63"),Color("81857a")][desk]
+ var rim=[Color("c69b56"),Color("c4b596"),Color("a9a99a")][desk]
+ var h=[1.,1.16,.86][desk]
+ var radii=[.051,.057,.061,.063,.063,.042,.048]
+ var levels=[0.,.012,.044,.108,.13,.16,.188]
+ for i in 6:
+  var color=alloy.darkened([.54,.26,.06,.13,.22,.09][i])
+  metal.rod(p+U*levels[i]*h,p+U*levels[i+1]*h,radii[i],color,radii[i+1],22)
+ for y in [.018,.108,.114]:metal.ring(p+U*y*h,X,Z,.059 if y<.02 else .063,.0025,alloy.darkened(.33),22)
+ metal.ring(p+U*.189*h,X,Z,.049,.003,rim,22)
+ metal.rod(p+U*.188*h,p+U*.189*h,.044,INK,-1,20)
+ metal.ring(p+X*.063+U*.111*h,X,U,.045,.005,alloy,16)
+ for k in 18:
+  var angle=rng.randf_range(0.,TAU)
+  var q=p+Z.rotated(U,angle)*.0625+U*h*rng.randf_range(.054,.103)
+  metal.box(q,Vector3(rng.randf_range(.003,.024),.002,.002),alloy.darkened(.29) if k%2 else rim,Basis(U,angle))
+ for i in (1 if desk==2 else 2):
+  var q=p+Z*(.113+.075*i)+X*(.021*desk*i)
+  metal.rod(q,q+U*.098,.033,Color("88877b"),.024,18)
+  metal.ring(q+U*.005,X,Z,.034,.0018,Color("514636"),16)
+  metal.ring(q+U*.094,X,Z,.024,.002,Color("5b5a52"),16)
  var jar=p+X*.19
  c.rod(jar,jar+U*.06,.033,IVORY,.041,16)
  c.rod(jar+U*.06,jar+U*.071,.042,MAROON,.023,16)
@@ -274,17 +312,19 @@ func _board():
  c.box(Vector3(-1.884,1.593,-2.84),Vector3(2.05,1.117,.088),ROSE)
  c.box(Vector3(-1.884,1.593,-2.792),Vector3(1.957,1.025,.024),INK)
  _label(Vector3(-1.884,1.96,-2.775),"കടവ്  •  ചായക്കട","KADAVU",.0021,EDGE)
- for i in 4:
-  var y=1.76-i*.178
+ for i in 6:
+  var y=1.789-i*.117
   var row=[
-   ["ദോശ / ഇഡ്ഡലി, സാമ്പാർ","Dosa or Idli • Sambar",2,"5 – 11"],
+   ["പുട്ട് കടല / ദോശ","Puttu • Dosa","3 / 2","5 – 8"],
+   ["ഇഡ്ഡലി സാമ്പാർ","Idli • Sambar",2,"5–11 / 3–8"],
+   ["അപ്പം സ്റ്റൂ","Appam • Stew",3,"5–11 / 3–8"],
    ["ഊണ്","Rice meals",3,"11 – 3"],
    ["പഴംപൊരി","Pazhampori",1,"3 – 8"],
    ["ചായ / കട്ടൻചായ","Chaya or Kattan",1,"5 – 8"]][i]
-  _label(Vector3(-2.583,y,-2.774),row[3],row[3],.00164,IVORY)
+  _label(Vector3(-2.583,y,-2.774),row[3],row[3],.00147,IVORY)
   var dish=_label(Vector3(-1.867,y,-2.774),row[0],row[1],.00182,IVORY)
   dish.pixel_size=minf(dish.pixel_size,.926/dish.font.get_string_size(dish.text,HORIZONTAL_ALIGNMENT_LEFT,-1,dish.font_size).x)
-  var cost="%d/-"%row[2]
+  var cost=str(row[2])+"/-"
   _label(Vector3(-1.124,y,-2.774),cost,cost,.002,Color("f7bb60"))
  for y in [1.86,1.12]:
   c.box(Vector3(-1.884,y,-2.777),Vector3(1.742,.004,.003),IVORY)
@@ -358,29 +398,9 @@ func _lamps(room):
  glow.visibility_range_end=29.
 
 func _hearth():
- # Two iron stove rings leave a length of clear granite between them.
+ # The working stoves and vessels are installed by the kitchen rig.
  c.box(Vector3(3.745,.836,-1.53),Vector3(.56,.037,2.555),IRON)
- for z in [-2.34,-.551]:
-  var p=Vector3(3.738,.856,z)
-  c.rod(p,p+U*.055,.216,IRON,.194,26)
-  for i in 13:
-   var coal=p+X*.144*sin(i*.48)+Z*.144*cos(i*.48)+U*.06
-   c.egg(coal,Vector3(.031,.023,.032),MAROON if i%2 else Color("d97b33"),6,3)
-  for s in [-1,1]:c.box(p+X*.097*s+U*.079,Vector3(.031,.047,.34),IRON)
-  if z> -1.:
-   _kettle(p+U*.103)
-  else:
-   p+=U*.103
-   metal.rod(p,p+U*.21,.143,TIN,.192,28)
-   metal.rod(p+U*.21,p+U*.229,.20,TIN,.199,28)
-   c.rod(p+U*.228,p+U*.229,.188,Color("b64718"),-1,24)
-   for i in 11:
-    var at=p+Vector3(.14*cos(2.32*i),.23,.114*sin(i*2.32))
-    c.egg(at,Vector3(.021,.009,.017),Color("f7ad59") if i%3 else GREEN,7,4)
-   for s in [-1,1]:metal.ring(p+U*.187+Z*.20*s,U,Z,.042,.008,TIN,16)
- var handle=Vector3(3.82,1.36,-2.56)
- metal.rod(handle,handle+Vector3(-.058,-.181,.158),.009,IRON,.007,10)
- metal.ring(handle,Z,U,.018,.004,IRON,14)
+ preload("res://kitchen_art.gd").dress(self)
  # Wall-mounted ladles, tea strainer and nested stainless-steel plates.
  for mount in [-2.312,-.565]:
   metal.rod(Vector3(3.918,1.674,mount),Vector3(4.03,1.674,mount),.018,IRON)
@@ -456,7 +476,7 @@ func _front_wall():
  var date=Vector3(-3.451,1.546,1.353)
  c.box(date,Vector3(.542,.841,.035),IVORY)
  c.box(date-Z*.019+U*.312,Vector3(.548,.221,.007),MAROON)
- _label(date-Z*.025+U*.309,"ജൂൺ  1984","JUNE  1984",.00137,IVORY,PI)
+ _label(date-Z*.025+U*.309,"ജൂൺ","JUNE",.00137,IVORY,PI)
  for i in 30:
   var point=date+Vector3((3-(i+5)%7)*.069,.144-floori((i+5)/7.)*.1,-.021)
   _label(point,str(i+1),str(i+1),.00096,MAROON if (i+5)%7==0 else INK,PI)

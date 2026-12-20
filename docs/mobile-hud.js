@@ -14,6 +14,39 @@
   const follow = add(pad,'button','phone-follow');
   follow.dataset.key='5';
   follow.hidden=true;
+  const slate=add(pad,'section','tea-slate');
+  slate.hidden=true;
+  const heading=add(slate,'div','tea-heading');
+  const title=add(heading,'strong');
+  const purse=add(heading,'span');
+  const back=add(heading,'button');
+  back.dataset.key='Escape';
+  back.textContent='Back';
+  const subtitle=add(slate,'div','tea-subtitle');
+  const menuGrid=add(slate,'div','tea-options');
+  const dishes=[];
+  function renderMenu(data) {
+    slate.hidden=!data;
+    if(!data) return;
+    const [name,note,cash,items]=data;
+    title.textContent=name;
+    subtitle.textContent=note;
+    purse.textContent='₹'+cash;
+    menuGrid.dataset.short=String(items.length<=3);
+    items.forEach((item,i)=>{
+      if(!dishes[i]){
+        const button=add(menuGrid,'button');
+        dishes.push({button,name:add(button,'span'),cost:add(button,'b')});
+      }
+      const row=dishes[i];
+      row.name.textContent=item.label;
+      row.button.disabled=!item.enabled;
+      row.button.dataset.key=item.enabled?'1234567890AB'[i]:'';
+      row.cost.textContent=item.price==null?'›':item.stock===0?'Sold out':
+        item.price?'₹'+item.price:item.free_label||'Free';
+    });
+    while(dishes.length>items.length) dishes.pop().button.remove();
+  }
   const prefix = /^(SPACE|Space|Enter|Esc|[A-Z0-9])\s+(?=\D)/;
   const names = {E:'Use',Space:'Jump',SPACE:'Jump',Esc:'Back',Enter:'OK',Q:'Hail',V:'View',N:'Sound',M:'Map',H:'Help',I:'Bag',Y:'Garage',U:'Repair',X:'Door',R:'Rescue',B:'Horn',T:'Gear',G:'Route',L:'Lights'};
   function clean(s) {
@@ -106,7 +139,8 @@
   const rows=[];
   let lastWidth,lastHeight;
   window.KadavuHUD={paint(raw) {
-    const [w,h,labels,action,notice,mode='foot']=JSON.parse(raw);
+    const [w,h,labels,action,notice,mode='foot',menu]=JSON.parse(raw);
+    if (menu || !slate.hidden) renderMenu(menu);
     window.KadavuTouch.mode?.(mode);
     const resized=w!==lastWidth || h!==lastHeight;
     lastWidth=w;lastHeight=h;

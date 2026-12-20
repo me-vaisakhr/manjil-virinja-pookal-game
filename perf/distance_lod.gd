@@ -11,24 +11,116 @@ var smoothed_ms=0.
 var last_change=0
 var base_rate=0
 var base_steps=0
+var outdoor_far=0.
+var desktop_safe=OS.get_cmdline_user_args().has("--desktop-safe")
+var panel
+var settings_callback
+var preferences={}
+var preview_state={}
+var next_fps=0
+
+# Keep the render loop alive for the preview without advancing the clock,
+# moving the player or completing an interaction in the background.
+func _settings_event(args,g):
+ var action=args[0]
+ if action=="open":
+  if not preview_state.is_empty():return
+  preview_state={"paused":g.get_tree().paused,"hud":g.hud.visible,"mouse":Input.mouse_mode}
+  g.get_tree().paused=true
+  Input.flush_buffered_events()
+  # The dialog receives key-up events while it owns focus. Do not leave
+  # held steering, throttle or brake keys active when play resumes.
+  for code in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+   if Input.is_key_pressed(code):
+    var release=InputEventKey.new()
+    release.keycode=code
+    Input.parse_input_event(release)
+  Input.flush_buffered_events()
+  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+  g.hud.hide()
+  return
+ if preview_state.is_empty():return
+ var next=JSON.parse_string(args[1])
+ if next is Dictionary and preferences!=next:
+  preferences=next
+  web_budget(g,light_mode)
+ if action=="close":
+  g.hud.visible=preview_state.hud
+  g.hud.queue_redraw()
+  Input.mouse_mode=preview_state.mouse
+  g.get_tree().paused=preview_state.paused
+  preview_state.clear()
+  # A settings visit isn't a slow frame.
+  previous_us=0
+  sample_time=0
+  next_fps=0
+
+func _disconnect_settings():
+ panel.disconnectEngine()
+ panel=null
+ settings_callback=null
+
+# The cutaway faces the worktop. At the bench retain the street and
+# opposite buildings seen through the door, without drawing the district.
+func cafe_view(g):
+ if not web or outdoor_far<=0.:return
+ var distance=outdoor_far
+ if g.cafe.watching(g):distance=12.
+ elif g.cafe.seated:distance=32.
+ if g.cam.far!=distance:g.cam.far=distance
 
 func web_budget(g,low):
+ if preferences.get("mode","auto")!="auto":
+  # The browser selects a bounded canvas. This percentage affects only
+  # the 3D pass inside it. UI text stays at screen resolution.
+  light_mode=phone or safe or low
+  var level=tier if phone or safe else int(low)
+  if not safe and not preferences.get("adaptive",true):level=0
+  var scale=clampf(preferences.get("scale",100.)/100.,.5,1.)
+  var distance=clampf(preferences.get("distance",118.),50.,140. if phone else 200.)
+  if safe:
+   scale=minf(scale,.85 if desktop_safe else .82)
+   distance=minf(distance,72.)
+  # Keep High on the same scaled WebGL path as the other presets.
+  # At typical canvas sizes this costs a few pixels per axis
+  # and avoids rebuilding the material shaders during a live preview.
+  scale=minf(scale,.995 if phone else .999)
+  if level>0:
+   scale=maxf(.5,scale*sqrt([1.,.74,.54][level]))
+   distance=minf(distance,[118.,96.,76.][level] if phone or safe else 118.)
+  g.get_viewport().scaling_3d_scale=scale
+  g.sun.shadow_enabled=not safe and level==0 and preferences.get("shadows",false)
+  outdoor_far=distance
+  cafe_view(g)
+  return
  if not (phone or safe):
   super.web_budget(g,low)
+  outdoor_far=g.cam.far
+  cafe_view(g)
   return
  light_mode=true
  g.sun.shadow_enabled=false
- g.cam.far=72. if safe else [118.,96.,76.][tier]
+ outdoor_far=72. if safe else [118.,96.,76.][tier]
+ cafe_view(g)
  var v=g.get_viewport()
  var pixels=maxf(1.,v.size.x*v.size.y)
- var target=minf(pixels,340000. if safe else 700000.)*[1.,.74,.54][tier]
+ var budget=340000. if safe else 700000.
+ if desktop_safe:budget=1160000.
+ var target=minf(pixels,budget)*[1.,.74,.54][tier]
  # Switching between native and scaled targets on GLES changes the
  # tonemapping shader for every visible material. Keep one render path
  # across tiers, even on small phone viewports that fit the full budget.
- var ceiling=.995 if phone and not safe else 1.
+ var ceiling=.995 if desktop_safe or (phone and not safe) else 1.
  v.scaling_3d_scale=clampf(sqrt(target/pixels),.5,ceiling)
 
 func setup(g):
+ if OS.has_feature("web") and not panel:
+  var browser=JavaScriptBridge.get_interface("window")
+  if browser.hasOwnProperty("KadavuSettings"):
+   panel=browser.KadavuSettings
+   settings_callback=JavaScriptBridge.create_callback(_settings_event.bind(g))
+   preferences=JSON.parse_string(panel.connectEngine(settings_callback))
+   g.tree_exiting.connect(_disconnect_settings,CONNECT_ONE_SHOT)
  super.setup(g)
  if not web or not (phone or safe) or base_rate!=0:return
  base_rate=Engine.physics_ticks_per_second
@@ -45,11 +137,11 @@ func sample(g,ms,now):
  stable=stable+1 if ms<29. else 0
  late=late+1 if ms>40. else 0
  if now-last_change<2700:return
- var heavy=g.mode in ["jeep","drive","moto","ride","bus"] or g.chaya.busy
+ var heavy=g.mode in ["jeep","drive","moto","ride","bus"] or g.chaya.busy or g.cafe.locked()
  var next=tier
  if ms>70.:next=2
  elif late>=(1 if heavy else 2):next=mini(2,tier+1)
- elif stable>=6:next=maxi(0,tier-1)
+ elif stable>=6 and not g.cafe.locked():next=maxi(0,tier-1)
  if next==tier:return
  tier=next
  last_change=now
@@ -65,6 +157,14 @@ func sample(g,ms,now):
   else:restore_rate()
 
 func tick(g,dt):
+ if panel and preferences.get("fps",false) and Time.get_ticks_msec()>=next_fps:
+  next_fps=Time.get_ticks_msec()+1000
+  panel.frameRate(Engine.get_frames_per_second())
+ # Fast close-ups are not evidence that the whole street can be drawn
+ # at higher resolution. Avoid reallocating targets at the camera cut.
+ if web and g.cafe.locked():
+  recovery=0
+  stable=0
  super.tick(g,dt)
  if not web or not (phone or safe):return
  var now=Time.get_ticks_msec()

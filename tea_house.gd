@@ -120,6 +120,20 @@ func _portico():
   c.box(p,Vector3(.171,1.848,.065),JADE)
   _wear(p+Z*.035,.167,1.84,OAK,Basis.IDENTITY,22)
  c.box(Vector3(2.810,1.98,1.69),Vector3(2.165,.105,.066),DARK)
+ # A hand-lettered enamel strip on the old timber counter.
+ var board=Vector3(-1.59,.405,3.565)
+ c.box(board,Vector3(4.03,.432,.034),OAK)
+ c.box(board+Z*.02,Vector3(3.984,.39,.014),DARK)
+ for sign0 in [-1.,1.]:
+  c.box(board+U*.168*sign0+Z*.029,Vector3(3.919,.009,.004),GOLD)
+  c.box(board+X*1.96*sign0+Z*.029,Vector3(.009,.34,.004),GOLD)
+ var names=["പുട്ടും കടലയും","ദോശ ചമ്മന്തി","ഇഡ്ഡലി സാമ്പാർ","അപ്പം സ്റ്റൂ"]
+ var fallback=["Puttu & Kadala","Dosa & Chammanthi","Idli & Sambar","Appam & Stew"]
+ for j in 4:
+  var p=board+X*(j-1.5)*.964+Z*.036
+  _print(p,names[j],fallback[j],.876,.00291,CHALK)
+  if j!=3:c.box(p+X*.482,Vector3(.047,.047,.004),GOLD,Basis(Z,PI*.25))
+ _wear(board+Z*.031,3.977,.385,INK,Basis.IDENTITY,45)
  # The counter fascia has worn through to bare timber near the hinges.
  _wear(Vector3(-1.57,.408,3.543),4.482,.577,Color("a37947"),Basis.IDENTITY,92)
  for x in [-3.72,-2.76,-1.82,-.89,.03,.57]:
@@ -480,9 +494,9 @@ func _bill(wall,ship):
 
 func _reading():
  # The same printed edition is open at the free end of the guest table.
- preload("res://newspaper.gd").copy(shop.shell,Vector3(-2.356,.767,-.55),.76,Basis(U,.191)*Basis(X,-PI*.5))
+ preload("res://newspaper.gd").copy(shop.shell,Vector3(shop.DESKS[1]-.11,.767,-.55),.76,Basis(U,.191)*Basis(X,-PI*.5))
  # Water rings, corners repaired with thin brass plates.
- for u in [.01,-2.22]:
+ for u in shop.DESKS:
   for j in range(3):
    var old=Vector3(u-.125+.062*cos(j+u),.7607,-.719+.101*sin(j+u))
    c.ring(old,X,Z,.034,.0011,OAK.lightened(.088),18)

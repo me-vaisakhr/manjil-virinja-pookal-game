@@ -4,13 +4,19 @@ These scripts extend the existing Godot 4.7.2 mobile export. Run from the reposi
 python3 perf/build.py --extract-base /tmp/mobile-base.pck
 python3 perf/build.py /tmp/mobile-base.pck /tmp/mobile.pck --web
 node tests/touch.cjs
+node tests/graphics.cjs
+node tests/settings.cjs
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/settings.gd" -- --stream-terrain
 node web/check-loader.cjs
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/river_motion_checks.gd" -- --test
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/tea_bench.gd"
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/tea_benches.gd" -- --stream-terrain --safe-gpu --desktop-safe
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/route.gd" -- --stream-terrain --phone
 ```
 
 The route test exercises terrain streaming and the render scale settings. It does not measure browser FPS. The tea benchmark compares the original and updated liquid geometry on the same CPU.
+
+The web loader reserves the game canvas before downloading the pack. Both the engine feature check and Godot's WebGL display check reuse that canvas. Keep those checks in sync when replacing `docs/index.js`, update its SHA-256 prefix in `docs/index.html`, and run `node web/check-loader.cjs`. The graphics test also covers two delayed attempts on fresh canvases after transient failures. An explicitly disabled renderer stops immediately.
 
 Use the same pack to simulate frame pressure, recovery and entering a jeep at eight renders per second.
 
@@ -20,10 +26,15 @@ HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/mobi
 
 Use `?stats=1` on a touch browser for the local two-second frame interval meter. It samples browser animation frames. It sends no measurements off the device.
 
+The kitchen scripts are shared by the editable project and the web build. The browser wrappers for the café and dining animations inherit from those shared files. The pack builder keeps the compiled originals for base recovery.
+
 Run the mobile interaction checks and the optional WebGL route with the same base pack.
 
 ```sh
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/mobile_cafe.gd" -- --stream-terrain --phone
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/kitchen.gd" -- --stream-terrain --phone
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/cafe_walls.gd" -- --stream-terrain --phone
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/table_recovery.gd" -- --stream-terrain --safe-gpu --restore-table
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/mobile_mirrors.gd" -- --phone
 python3 tests/transitions/run.py /tmp/mobile-base.pck
 ```

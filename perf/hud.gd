@@ -1,39 +1,102 @@
 extends "res://original_hud.gd"
 
-# Keep desktop and native HUD paths untouched. Bridge one batch per changed
-# draw, preserving Godot coordinates and click regions for the phone display.
+# One batch per changed draw. Keep the layout, controls and click regions
+# in Godot and let the browser rasterize the letters at device resolution.
+var typography
+var sharp=false
 var phone_ui
 var labels=[]
 var action=""
 var notice=""
 var previous=""
 var touch=false
+var previous_frozen=false
 func _ready():
  super._ready()
  if OS.has_feature("web"):
-  phone_ui=JavaScriptBridge.get_interface("KadavuHUD")
-  touch=phone_ui!=null
+  # Desktop loads the same page without installing the touch HUD.
+  var browser=JavaScriptBridge.get_interface("window")
+  if browser.hasOwnProperty("KadavuHUD"):
+   phone_ui=browser.KadavuHUD
+   touch=phone_ui!=null
+  elif browser.hasOwnProperty("KadavuType"):
+   typography=browser.KadavuType
+
+func _exit_tree():
+ if typography:typography.clear()
+
+func desktop_label(x,y,value,sz,color,anchor):
+ labels.append([snappedf(x,.1),snappedf(y,.1),str(value),snappedf(sz,.1),color.to_html(),anchor])
 
 func _draw():
+ if g and g.ready_to_play and g.distance_lod.panel and previous_frozen!=g.frozen:
+  previous_frozen=g.frozen
+  g.distance_lod.panel.pause(g.frozen)
  if not touch:
+  # Custom canvas transforms in the map, help, inspection and dialogue
+  # panels must stay in Godot. Empty the browser layer on those transitions.
+  sharp=typography!=null and g!=null and g.ready_to_play and g.wardrobe==null and g.viewer==null and not g.show_map and not g.frozen and not g.help and not g.playback.opened and not g.inspection.active and g.dialogue==""
+  labels.clear()
   super._draw()
+  if typography:
+   var batch=JSON.stringify([size.x,size.y,labels])
+   if batch!=previous:
+    previous=batch
+    typography.paint(batch)
+  sharp=false
   return
  labels.clear()
  action=""
  notice=""
- super._draw()
+ var ready=g and g.ready_to_play
  var state="foot"
- if g and g.ready_to_play:
+ var menu=null
+ if ready:
   state=g.mode if g.board.is_empty() else "boarding"
   if state=="foot" and g.swimming.wet and g.swimming.blend>.47:state="swim"
- var frame=JSON.stringify([size.x,size.y,labels,action,notice,state])
+ if ready and g.cafe.menu.active:
+  var slate=g.cafe.menu
+  state="slate"
+  menu=[slate.title,slate.subtitle,g.cash,slate.rows]
+ elif ready and g.dialogue.begins_with("Rajan chettan"):
+  state="slate"
+  var choices=[]
+  for entry in g.actions:choices.append({"label":entry[0],"enabled":true})
+  menu=["Rajan chettan",g.dialogue.get_slice("\n",1),g.cash,choices]
+ elif ready and g.chaya.active:
+  state="cooking"
+  notice=g.chaya.phase_label()
+  action="Space  Skip pour"
+ elif ready and g.cafe.locked():
+  state="cooking" if g.cafe.watching(g) else "serving"
+  notice=g.cafe.headline
+  action=_table_actions(g.cafe,state)
+ else:super._draw()
+ var frame=JSON.stringify([size.x,size.y,labels,action,notice,state,menu])
  if frame!=previous:
   previous=frame
   phone_ui.paint(frame)
 
+func _table_actions(c,state):
+ if state=="cooking":return "Space  Skip cooking · Esc  Cancel order"
+ match c.phase:
+  "served":
+   var use="Drink" if c.customer.id in c.Food.SIP else "Eat"
+   if g.cash<c.customer.cost:return "Esc  Leave"
+   return "E  "+use+" · V  View · Esc  Leave"
+  "eat":return "V  View · Esc  Leave"
+  "more":
+   if c.customer.get("seat",c.COUNTER)==c.SHELF:return "E  Finish"
+   return "E  Order again · Esc  "+("Stand up" if c.seated else "Leave")
+  "service","waiting":return "Space  "+("Normal speed" if c.speed_up else "Hurry")+" · Esc  Cancel"
+ return "Esc  Leave"
+
 func line_text(x,y,text,sz=20,c=white,font=null,center=false):
  if not touch:
-  super.line_text(x,y,text,sz,c,font,center)
+  # The compiled HUD predates the underwater camera.
+  if g.swimming.wet and "Strong stroke" in str(text):text="WASD  Swim    Shift  Strong stroke    Ctrl  Look underwater"
+  if sharp:desktop_label(x,y,text,sz,c,"middle" if center else "start")
+  else:super.line_text(x,y,text,sz,c,font,center)
   return
  if center and sz==16 and str(text).ends_with(" m") and y<=219:
   x=marker_x(x,y-41)

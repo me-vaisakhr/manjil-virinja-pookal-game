@@ -38,8 +38,8 @@ static func run(g):
   clear=clear and _open(g,access,access)
  var approach=Vector3(q.kitchen.x,q.kitchen.y,r[4].z)
  clear=clear and _open(g,r[4],approach) and _open(g,approach,q.kitchen)
- g.check(contacts and q.seats.size()==2,"Both chayakada benches and tabletops make physical contact at the seated and serving heights")
- g.check(clear,"Room, entrance, kitchen, snack displays and both serving aisles clear a standing player")
+ g.check(contacts and q.seats.size()==6,"All six chayakada benches and tabletops make physical contact at the seated and serving heights")
+ g.check(clear,"Room, entrance, kitchen, snack displays and all serving aisles clear a standing player")
  var stocked=true
  for group in items:
   for id in ["banana","biscuit","murukku","unda"]:

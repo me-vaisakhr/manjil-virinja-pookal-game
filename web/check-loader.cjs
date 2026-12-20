@@ -35,7 +35,36 @@ scope.KadavuLoading = {
   }
 }
 vm.createContext(scope)
-vm.runInContext(read('index.js').toString(), scope)
+const engineCode = read('index.js').toString()
+const engineVersion = require('node:crypto').createHash('sha256').update(engineCode).digest('hex').slice(0, 16)
+assert.ok(read('index.html').toString().includes('src="index.js?v=' + engineVersion + '"'))
+vm.runInContext(engineCode, scope)
+let gl = null
+scope.document.createElement = () => ({getContext: () => gl})
+assert.equal(scope.Engine.isWebGLAvailable(2), false)
+gl = {isContextLost: () => true, getContextAttributes: () => ({})}
+assert.equal(scope.Engine.isWebGLAvailable(2), false)
+gl = {isContextLost: () => false, getContextAttributes: () => null}
+assert.equal(scope.Engine.isWebGLAvailable(2), false)
+gl = {isContextLost: () => false, getContextAttributes: () => ({})}
+assert.equal(scope.Engine.isWebGLAvailable(2), true)
+// Both the loader and the WASM display driver must reuse the reserved
+// canvas. A second context may be unavailable even when the first is fine.
+const canvas = {width: 16, height: 16, getContext: type => type === 'webgl2' ? gl : null}
+let extraCanvases = 0
+scope.document.createElement = () => {extraCanvases++; return {getContext: () => null}}
+scope.GodotConfig = {canvas}
+const driver = engineCode.match(/function _godot_js_display_has_webgl\(p_version\).*?(?=function _godot_js_display_)/)
+assert.ok(driver, 'Review the WebGL preflight when updating the Godot runtime')
+const hasWebGL = vm.runInContext('(' + driver[0] + ')', scope)
+const missingGraphics = () => scope.Engine.getMissingFeatures({threads:false, canvas}).some(item => item.includes('WebGL'))
+assert.equal(missingGraphics(), false)
+assert.equal(hasWebGL(2), true)
+assert.equal(canvas.width, 16)
+gl = {isContextLost: () => true}
+assert.equal(missingGraphics(), true)
+assert.equal(hasWebGL(2), false)
+assert.equal(extraCanvases, 0)
 vm.runInContext(shell + `
   window.expectedWasm = config.fileSizes['index.wasm'];
   window.expectedPack = compressedSize;

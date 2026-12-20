@@ -12,8 +12,10 @@ const STOCK=["biscuit","murukku","unda","banana"]
 const ITEMS={
  "chaya":["Chaya","Pulled milk tea  ·  150 ml",1,18,300,1200],
  "kattan":["Kattan chaya","Black tea  ·  150 ml",1,12,300,1200],
- "dosa":["Dosa & sambar","Roast dosa with coconut chutney",2,45,300,660],
- "idli":["Idli & sambar","Two steamed idlis with chutney",2,42,300,660],
+ "puttu":["Puttu & kadala","Rice puttu, coconut and black chickpea curry",3,56,300,1200],
+ "dosa":["Dosa & chammanthi","Crisp roast dosa with coconut chutney",2,45,300,1200],
+ "appam":["Appam & stew","Lacy appam with coconut vegetable stew",3,48,300,1200],
+ "idli":["Idli & sambar","Two steamed idlis with hot sambar",2,42,300,1200],
  "meals":["Rice meals","Rice, sambar, thoran and pickle",3,65,660,900],
  "pazhampori":["Pazhampori","Ripe banana in a crisp batter",1,26,900,1200],
  "banana":["Banana","A ripe banana from the bunch",1,23,300,1200],
@@ -41,6 +43,7 @@ var pending=""
 var exit_pos=Vector3.ZERO
 var entrance=[]
 var table={}
+var stall=preload("res://tea_stall.gd").new()
 var gaze=Vector3.ZERO
 var lens=Vector3.ZERO
 var camera_start=true
@@ -54,10 +57,16 @@ var inspect={}
 
 func setup(g):
  table=g.cafe_layout.seats[0]
+ if "bazaar" in g and not g.bazaar.sites.is_empty():
+  stall.setup(g)
+  var local=stall.shell.to_local(g.actor.position)
+  if absf(local.x)<1.51 and local.z> -1.52 and local.z<2.47:
+   g.actor.position=stall.point
+   g.pos=g.actor.position
  sync_stock(g)
  # Saves from the old floor plan may put the capsule in a new bench.
  if g.room_for(g.actor.position)=="CHAYA":
-  g.actor.position=g.cafe_layout.center+g.cafe_layout.rot*Vector3(1.49,.37,-1.42)
+  g.actor.position=g.cafe_layout.center+g.cafe_layout.rot*Vector3(2.65,.37,.56)
   g.pos=g.actor.position
 
 func radio_position(g):
@@ -69,7 +78,7 @@ func watch(g):
  _counter(g)
 
 func locked():return phase!=""
-func owns_kettle():return not course.is_empty() or locked()
+func owns_kettle():return not course.is_empty() or (locked() and not at_stall())
 func npc_busy(m):return not guest.is_empty() and guest.m.root==m.root
 func sync_stock(g):
  if today==g.day:return
@@ -88,8 +97,11 @@ func sell(g,id):
   _refresh(g)
 func available(g,id):
  if not ITEMS.has(id):return false
+ return on_slate(g,id) and stock.get(id,1)>0
+func on_slate(g,id):
  var info=ITEMS[id]
- return g.mins>=info[4] and g.mins<info[5] and stock.get(id,1)>0
+ if id in ["idli","appam"] and g.mins>=660. and g.mins<900.:return false
+ return g.mins>=info[4] and g.mins<info[5]
 func price(g,id):
  return 0 if id=="chaya" and int(g.flags.get("first_glass",-1))!=g.day else ITEMS[id][2]
 func _row(g,id):
@@ -110,18 +122,45 @@ func _enter(s):
 func _table_ready(g):
  return course.is_empty() and not g.chaya.busy and g.waiter.state=="idle" and not g.hunger.aisle_busy
 
+func at_stall():
+ return seated and table.get("stall",false)
+
+func _stall_menu(g):
+ _enter("ask")
+ var rows=[]
+ for id in stall.MENU:
+  if not on_slate(g,id):continue
+  var row=_row(g,id)
+  row.erase("free_label")
+  row.price=ITEMS[id][2]
+  row.enabled=g.cash>=row.price
+  rows.append(row)
+ menu.open(g,rows,stall.NAME,"West Bazaar   ·   5 AM – 8 PM",_stall_order.bind(g))
+
+func _stall_order(id,g):
+ if id=="":
+  _enter("more")
+  return
+ if id not in stall.MENU or not on_slate(g,id) or g.cash<ITEMS[id][2]:
+  _leave(g)
+  return
+ var model=food.make(g,id)
+ model.global_transform=Transform3D(Basis(U,table.yaw),table.plate-stall.shell.global_basis.z*.33)
+ customer={"m":g.hero,"seat":table.index,"id":id,"model":model,"cost":ITEMS[id][2]}
+ _enter("pour_stall")
+
 func open_menu(g):
  sync_stock(g)
  var rows=[]
  for id in ITEMS:
-  if g.mins>=ITEMS[id][4] and g.mins<ITEMS[id][5]:
+  if on_slate(g,id):
    rows.append(_row(g,id))
  menu.open(g,rows,"Rajan’s chayakada",_title(g),_select.bind(g))
 
 func _select(id,g):
  if id=="":
   if seated:
-   if g.waiter.state=="asking" and not course.is_empty() and course.seat==0:
+   if g.waiter.state=="asking" and not course.is_empty() and not course.get("npc",false):
     g.waiter.go_back(g)
     course={}
    _enter("more")
@@ -139,7 +178,7 @@ func _select(id,g):
   inspect={}
   return
  inspect={}
- if seated and g.waiter.state=="asking" and not course.is_empty() and course.seat==0:
+ if seated and g.waiter.state=="asking" and not course.is_empty() and not course.get("npc",false):
   course.id=id
   _start_prep(g)
  else:
@@ -161,7 +200,7 @@ func _display_choice(id,g):
   var inside=inspect.inside
   inspect={}
   if inside:
-   g.message("Walk to the bench near the door and press E to sit.")
+   g.message("Sit on either side of a free table to order.")
   else:open_menu(g)
   return
  _select(id,g)
@@ -172,6 +211,7 @@ func _rel(g):
 func prompt(g):
  if locked():return true
  if g.mode!="foot" or not g.board.is_empty():return false
+ if stall.prompt(g):return true
  var q=_rel(g)
  if absf(q.x)>4.65 or q.z>5.52 or q.z< -3.:return false
  var inside=g.room_for(g.actor.position)=="CHAYA"
@@ -187,55 +227,66 @@ func prompt(g):
   if distance<nearest:
    nearest=distance
    target=d
- if not target.is_empty() and (inside or q.x<-.68):
+ if not target.is_empty() and ((inside and q.z< -1.88) or (not inside and q.x<-.68)):
   g.active="Display"
   g.prompt=("Take a banana" if target.id=="banana" else "Open "+ITEMS[target.id][0].to_lower()+" jar")+"   ·   "+("₹1" if stock[target.id]>0 else "Sold out")
   return true
  if not inside:return false
  g.active=""
  g.prompt=""
- if q.x< -1.50 and absf(q.x+2.287)<.92 and q.z>.27:
+ if absf(q.x+2.287)<.72 and q.z>.79:
   g.active="Shop radio"
   g.prompt="Switch off the radio" if g.radio_playing and g.radio_shop else "Tune the radio"
- elif q.x>2.20 and q.z<.19:
+ elif (q.x>2.72 and q.z<.19) or (q.x<-.72 and q.z< -2.06):
   g.active="Kitchen board"
-  g.prompt="See what’s cooking"
- elif q.x<-.72 and q.z< -1.05:
-  g.active="Kitchen board"
-  g.prompt="Read the menu board"
- elif q.x< -1.05 and q.z> -1.05:
-  g.active="Dining room"
-  g.prompt="Shared bench   ·   Check for diners"
- elif q.z> -1.02 and q.x<=2.28:
-  g.active="Tea table"
-  g.prompt="Sit down and order" if q.z>=.27 else "Walk around to the back of the bench"
+  g.prompt="See what’s cooking" if q.x>0. else "Read the menu board"
  else:
-  g.active="Dining room"
-  g.prompt="Find a table"
+  var place=nearest_seat(g)
+  if not place.is_empty():
+   g.active="Tea table"
+   g.prompt="Sit at the "+["middle","window","kitchen"][place.desk]+" table"
+  else:
+   g.active="Dining room"
+   g.prompt="Find a free bench"
  return true
+
+func nearest_seat(g):
+ # Measure to the whole plank, including both ends, instead of testing
+ # a fixed rectangle. Leave the visiting diner and their tray room.
+ var best={}
+ var distance=1.38*1.38
+ var occupied=not guest.is_empty() or not g.hunger.guest.is_empty()
+ for s in g.cafe_layout.seats:
+  if occupied and s.desk==1:continue
+  var d=g.cafe_layout.rot.transposed()*(g.actor.position-s.pos)
+  var dx=d.x-clampf(d.x,-1.14,.20)
+  var score=dx*dx+d.z*d.z
+  if score<distance:
+   distance=score
+   best=s
+ return best
 
 func interact(g):
  match g.active:
+  "Bazaar tea":
+   if g.shops.is_open("CHAYA",g.mins):_sit(g,stall.seat_at(g.actor.position))
   "Shop radio":
    g.radio_playing=not (g.radio_playing and g.radio_shop)
    g.radio_shop=g.radio_playing
    g.radio_time=0.
    g.message("A tune on the shop radio." if g.radio_playing else "Radio off.")
   "Tea table":
-   if g.hunger.aisle_busy or g.waiter.state!="idle":
-    g.message("Let them pass, then take the bench.")
-   elif _rel(g).z<.27:
-    g.message("Walk round to the open side of the bench.")
-   else:_sit(g)
+   var place=nearest_seat(g)
+   if not place.is_empty():_sit(g,place)
+   else:g.message("That table is occupied. Try another bench.")
   "Kitchen board":
    var list0=[]
    for id in ITEMS:
     if id in STOCK:continue
-    if g.mins>=ITEMS[id][4] and g.mins<ITEMS[id][5]:list0.append(_row(g,id))
+    if on_slate(g,id):list0.append(_row(g,id))
    menu.open(g,list0,"Today’s specials",_title(g),_board_choice.bind(g))
   "Dining room":
-   var occupied=not guest.is_empty() or not g.hunger.guest.is_empty()
-   g.message(("A customer has the far bench. " if occupied else "")+"Take the bench near the door. Rajan will come over.",4.2)
+   g.message("Approach either side of a free table to sit and order.",4.2)
   "Display":
    if not course.is_empty() and course.id==target.id:g.message("Rajan is serving from that jar.")
    else:_menu_for_stock(g,target)
@@ -244,7 +295,7 @@ func interact(g):
 
 func _board_choice(id,g):
  if id=="":return
- g.message("For "+ITEMS[id][0].to_lower()+", sit at the bench closest to the door and press E.",4.)
+ g.message("For "+ITEMS[id][0].to_lower()+", take any free bench.",4.)
 
 func _new_visit(g):
  g.hand_anim=0.
@@ -257,20 +308,35 @@ func _new_visit(g):
  pending=""
  g.left=0.
  _close_lid()
-func _sit(g):
+func _sit(g,place={}):
  _new_visit(g)
  seated=true
- var q=_rel(g)
+ table=place if not place.is_empty() else g.cafe_layout.seats[0]
+ if at_stall():
+  exit_pos=table.approach
+  entrance=[g.actor.position]
+  var local=stall.shell.to_local(g.actor.position)
+  if local.z>2.38:entrance.append(table.sideApproach)
+  entrance.append(table.side)
+  _boost(g,maxf(0.,.315-.35*g.hero.profile.height/178.),table.seatTop,true)
+  _enter("enter")
+  return
  var room=g.cafe_layout
- exit_pos=g.cafe_layout.center+g.cafe_layout.rot*Vector3(1.87,.345,-.25)
+ var q=_rel(g)
+ var side=room.rot.transposed()*(table.side-room.center)
+ var aisle=room.rot.transposed()*(table.sideApproach-room.center)
+ # Leave on the same clear side as the chosen bench. A player already
+ # standing in its serving gap needn't walk the long way around.
+ exit_pos=table.approach
  entrance=[g.actor.position]
- if q.z>.24 and q.x<.87:
-  entrance.append(room.center+room.rot*Vector3(q.x,.34,.78))
- entrance.append(table.sideApproach)
+ if absf(q.x-side.x)>.32:
+  entrance.append(room.center+room.rot*Vector3(q.x,.34,aisle.z))
+  entrance.append(table.sideApproach)
  entrance.append(table.side)
  _boost(g,maxf(0.,.315-.35*g.hero.profile.height/178.),table.seatTop,true)
  _enter("enter")
 func _counter(g):
+ table=g.cafe_layout.seats[0]
  var value=pending
  var first=exit_pos if locked() else g.actor.position
  _new_visit(g)
@@ -298,6 +364,7 @@ func _boost(g,height,p,seat):
   for j in [-1,1]:b.box(Vector3(i*(w*.5-.03),stool*.5,j*(w*.5-.03)),Vector3(.045,stool,.045),wood.darkened(.2))
  booster=b.flush(g,p)
 func _take_display(g,d):
+ table=g.cafe_layout.seats[0]
  _new_visit(g)
  pending=d.id
  chosen_shelf=d
@@ -330,6 +397,7 @@ func _free_order(g,order):
   n.hide()
   n.queue_free()
  if order==course:
+  g.waiter.kitchen.finish()
   if course.get("stage","")=="pull":g.chaya.cancel(g)
   g.waiter.go_back(g)
   course={}
@@ -337,7 +405,7 @@ func _free_order(g,order):
 func _leave(g):
  if menu.active:menu.close()
  diner.cancel()
- if not course.is_empty() and course.seat!=1:_free_order(g,course)
+ if not course.is_empty() and not course.get("npc",false):_free_order(g,course)
  _free_order(g,customer)
  customer={}
  _close_lid()
@@ -364,16 +432,16 @@ func _leave(g):
  g.update_camera(1.)
  g.save_game()
 
-# The two benches can turn over independently. Reserve the same narrow aisle
+# Tables can turn over independently. Reserve the same narrow aisle
 # for one arrival at a time and give an outstanding player order priority.
 func can_share():
- return not locked() or (seated and phase in ["served","eat","more"])
+ return not locked() or at_stall() or (seated and table.desk!=1 and phase in ["served","eat","more"])
 
 func request_npc(g,m,id):
  if not can_share() or not guest.is_empty() or not _table_ready(g) or not available(g,id):return false
  if id in STOCK and stock[id]<=1 and customer.get("id","")==id and phase in ["served","eat"]:return false
  if not g.waiter.call_table(g,1):return false
- guest={"m":m,"seat":1,"id":id,"cost":0,"model":null,"stage":"call"}
+ guest={"m":m,"npc":true,"seat":1,"id":id,"cost":0,"model":null,"stage":"call"}
  course=guest
  return true
 
@@ -394,11 +462,13 @@ func _start_prep(g):
  else:
   g.waiter.prepare(g,id)
   course.stage="cook"
- if course.seat!=1:_enter("service")
+ if not course.get("npc",false):_enter("service")
 
 func _send(g):
  var id=course.id
- var model=food.make(g,id)
+ var model=course.get("model")
+ if not is_instance_valid(model):model=food.make(g,id)
+ g.waiter.kitchen.finish()
  model.hide()
  course.model=model
  if course.seat==COUNTER:g.waiter.counter(g,model,counter_point(g))
@@ -408,20 +478,20 @@ func _send(g):
 func _service(g,dt):
  var waiter=g.waiter
  if course.is_empty():return
- if course.seat==1 and (not course.m.root.visible or not g.cast[1].root.visible):
+ if course.get("npc",false) and (not course.m.root.visible or not g.cast[1].root.visible):
   cancel_npc(g,course.m)
   return
  match course.stage:
   "call":
    if waiter.state=="asking" and waiter.elapsed>=.54:
-    if course.seat==1:_start_prep(g)
+    if course.get("npc",false):_start_prep(g)
     else:
      _enter("ask")
      course.stage="choice"
      open_menu(g)
   "boil":
    if waiter.state=="idle" and not g.chaya.busy:
-    if g.chaya.begin(g,course.seat!=1):course.stage="pull"
+    if g.chaya.begin(g,not course.get("npc",false)):course.stage="pull"
   "pull":
    if not g.chaya.busy:
     g.chaya.cancel(g)
@@ -434,11 +504,20 @@ func _service(g,dt):
   "fetch":
    if waiter.state=="stock":_send(g)
   "cook":
-   if waiter.state=="kitchen" and waiter.elapsed>1.86:_send(g)
+   if waiter.state!="kitchen":return
+   if waiter.kitchen.recipes.has(course.id):
+    if not waiter.kitchen.active:
+     course.model=food.make(g,course.id)
+     waiter.kitchen.begin(g,course.id,course.model)
+     if not course.get("npc",false):
+      speed_up=false
+      elapsed=0.
+    elif waiter.kitchen.done():_send(g)
+   elif waiter.elapsed>1.86:_send(g)
   "deliver":
    if waiter.state=="arrived":
     if course.id in ["banana","pazhampori"]:course.model.rotate_y(PI)
-    if course.seat==1:
+    if course.get("npc",false):
      sell(g,course.id)
      g.hunger.eating(course.m)
      visitor.begin(g,course.m,course.model,course.id,true)
@@ -448,6 +527,9 @@ func _service(g,dt):
      _enter("served")
     course={}
     waiter.go_back(g)
+
+func watching(g):
+ return phase=="service" and course.get("stage")=="cook" and not course.get("npc",false) and g.waiter.kitchen.active
 
 func _drink_or_eat(g):
  if phase!="served" or customer.is_empty():return
@@ -465,7 +547,7 @@ func _drink_or_eat(g):
 func _complete(g):
  var id=customer.id
  sell(g,id)
- if id=="chaya":g.flags.first_glass=g.day
+ if id=="chaya" and not at_stall():g.flags.first_glass=g.day
  g.cash-=customer.cost
  g.stamina=minf(g.stamina+ITEMS[id][3],100.)
  _enter("more")
@@ -478,11 +560,16 @@ func handle(g,e):
  if e.keycode==KEY_ESCAPE:
   if seated and phase in ["served","eat","more","waiting","service"]:
    diner.cancel()
-   if not course.is_empty() and course.seat==0:_free_order(g,course)
+   if not course.is_empty() and not course.get("npc",false):_free_order(g,course)
    _free_order(g,customer)
    customer={}
    _enter("rise")
   else:_leave(g)
+  return true
+ if watching(g) and e.keycode in [KEY_SPACE,KEY_E,KEY_ENTER,KEY_KP_ENTER]:
+  _send(g)
+  speed_up=false
+  _draw_status(g)
   return true
  if e.keycode==KEY_V:
   alternate=not alternate
@@ -500,7 +587,8 @@ func handle(g,e):
    _free_order(g,customer)
    customer={}
    pending=""
-   if seated:_enter("waiting")
+   if at_stall():_stall_menu(g)
+   elif seated:_enter("waiting")
    else:open_menu(g)
  return true
 
@@ -523,14 +611,18 @@ func _draw_status(g):
   "enter","lower","rise":
    headline="Getting up" if phase=="rise" else "Taking a seat"
    hint=cancel
-  "waiting":headline="Rajan is finishing another order" if not course.is_empty() and course.seat==1 else "Waiting for Rajan"
+  "waiting":headline="Rajan is finishing another order" if not course.is_empty() and course.get("npc",false) else "Waiting for Rajan"
   "ask":headline="What would you like?"
+  "pour_stall":headline="Balan serves "+ITEMS[customer.id][0].to_lower()
   "display":
    headline="Taking a banana" if pending=="banana" else "Opening the jar"
    hint=cancel
   "service":
    headline=g.waiter.describe().current
-   if g.waiter.state=="approach":headline="Rajan is coming to take your order"
+   if watching(g):
+    headline=g.waiter.kitchen.caption
+    hint="Space   Skip cooking       Esc   Cancel order"
+   elif g.waiter.state=="approach":headline="Rajan is coming to take your order"
    elif g.waiter.state=="asking":headline="What would you like?"
    elif g.waiter.state in ["kitchen","prep_walk"]:headline="Preparing "+ITEMS[pending][0].to_lower()
    elif g.waiter.state in ["carry","placing","picking"]:headline="Rajan brings your "+ITEMS[pending][0].to_lower()
@@ -552,7 +644,9 @@ func _draw_status(g):
    hint="E   Finish      Esc   Leave" if customer.get("seat",COUNTER)==SHELF else "E   Order again      Esc   "+("Stand up" if seated else "Leave")
 
 func tick(g,dt):
+ stall.tick(g,dt)
  sync_stock(g)
+ g.waiter.kitchen.ambient(g,dt)
  if not guest.is_empty() and visitor.active:
   visitor.tick(g,dt)
   if not visitor.active:
@@ -563,8 +657,9 @@ func tick(g,dt):
  if not g.shops.is_open("CHAYA",g.mins):
   if not guest.is_empty():cancel_npc(g,guest.m)
   if locked() and phase not in ["served","eat","more"]:
+   var who="Balan" if at_stall() else "Rajan"
    _leave(g)
-   g.message("Rajan closed for the night. No charge.")
+   g.message(who+" closed for the night. No charge.")
   if phase=="more":_leave(g)
   if locked() and phase=="eat":
    diner.tick(g,dt)
@@ -574,14 +669,20 @@ func tick(g,dt):
  if locked():elapsed+=dt
  _service(g,dt)
  if not locked():return
- if phase=="lower" and elapsed>=.90:_enter("waiting")
+ if phase=="lower" and elapsed>=.90:
+  if at_stall():_stall_menu(g)
+  else:_enter("waiting")
+ if phase=="pour_stall" and elapsed>=1.5:
+  customer.model.global_position=table.plate
+  g.contacts.emit(g,"glass",table.plate,-14.)
+  _enter("served")
  if phase=="rise" and elapsed>=.90:
   _leave(g)
   return
  if phase=="waiting" and _table_ready(g):
-  course={"m":g.hero,"id":pending,"seat":0 if seated else COUNTER,"model":null,"stage":"call"}
+  course={"m":g.hero,"id":pending,"seat":table.index if seated else COUNTER,"model":null,"stage":"call"}
   if pending=="" and seated:
-   if g.waiter.call_table(g,0):_enter("service")
+   if g.waiter.call_table(g,table.index):_enter("service")
    else:course={}
   elif pending!="":
    if available(g,pending):_start_prep(g)
@@ -594,7 +695,7 @@ func tick(g,dt):
  elif phase=="eat":
   diner.tick(g,dt)
   if not diner.active:_complete(g)
- if phase in ["service","waiting"] and elapsed>55.:
+ if phase in ["service","waiting"] and elapsed>55. and not watching(g):
   _leave(g)
   g.message("The aisle is blocked. Your order has been cancelled without charge.")
   return
@@ -647,6 +748,10 @@ func pose(g,dt):
 var alternate=false
 func camera(g,dt):
  if not locked() or g.chaya.active:return
+ if watching(g):
+  g.waiter.kitchen.shot(g.cam)
+  camera_start=true
+  return
  var m=g.hero
  m.root.show()
  var layout=g.cafe_layout
@@ -656,7 +761,14 @@ func camera(g,dt):
  var from=Vector3.ZERO
  var where=m.root.global_position
  var meal=phase in ["served","eat","more","display"]
- if seated:
+ if at_stall():
+  var near=stall.shell.global_basis
+  var side=1. if table.index==0 else -1.
+  from=table.pos+near*Vector3(side*(1.44 if alternate else 1.07),1.43,-.74)
+  goal=face.lerp(table.plate+U*.14,.48) if meal else table.pos+U*1.08-near.z*.40
+ elif seated:
+  # Frame the face and plate from across the table on either bench.
+  if table.back:r=Basis(U,table.yaw)
   if phase in ["enter","lower","rise"]:
    from=table.pos+r*Vector3(-1.31,1.66,-1.32)
    goal=table.pos+r*Vector3(.43,1.,.17)
@@ -669,6 +781,10 @@ func camera(g,dt):
    var angle=Vector3(.81,1.46,-1.22) if alternate else Vector3(-.77,1.47,-1.22)
    from=table.pos+r*angle
    goal=face.lerp(table.plate+U*.09,.43)
+  var local=layout.rot.transposed()*(from-layout.center)
+  local.x=clampf(local.x,-3.78,3.31)
+  local.z=clampf(local.z,-2.18,1.11)
+  from=layout.center+layout.rot*local
  else:
   var pos0=r.transposed()*(where-layout.center)
   var in_room=g.room_for(where)=="CHAYA"

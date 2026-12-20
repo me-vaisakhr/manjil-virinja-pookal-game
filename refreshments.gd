@@ -14,8 +14,8 @@ const FRIED=Color("d17a26")
 const BLACK=Color("46301f")
 const SALT=Color("fff3ce")
 const SIP=["chaya","kattan","water"]
-const DISH=["dosa","idli","meals"]
-const PORTIONS={"dosa":3,"idli":2,"meals":3,"banana":3,"pazhampori":3,"biscuit":2,"murukku":2,"unda":2}
+const DISH=["puttu","appam","dosa","idli","meals"]
+const PORTIONS={"puttu":3,"appam":3,"dosa":3,"idli":2,"meals":3,"banana":3,"pazhampori":3,"biscuit":2,"murukku":2,"unda":2}
 # One mesh per portion. Copies share their mesh but carry their own transforms.
 static var _meshes:Dictionary={}
 
@@ -54,7 +54,9 @@ func make(parent:Node3D,id:String)->Node3D:
   if id in DISH:
    _part(obj,"SteelPlate",_plate)
    _part(obj,"LeafAndBowls",_bowls)
-   _part(obj,"Curries",_curries)
+   var curry=_part(obj,"Curry_"+id,_curries.bind(id))
+   curry.name="Curries"
+   _part(obj,"Side_"+id,_side.bind(id))
   _portions(obj,id,false)
  return obj
 
@@ -260,20 +262,61 @@ func _bowls(b):
   _lathe(b,p,[Vector2(r*.84,0),Vector2(r,.028),Vector2(r-.002,.028),Vector2(r*.8,.003)],METAL,26)
   _hoop(b,p+U*.028,r,.0015,METAL,26)
 
-func _curries(b):
- var p=Vector3(.085,.01,-.05)
- b.rod(p,p+U*.017,.032,Color("9f3a15"),.037,30)
- for j in 10:
-  var t=Z.rotated(U,j*2.39996)*(.008*sqrt(j+1.))
-  var v=p+t+U*.017
-  b.box(v,Vector3(.008,.004,.009),[Color("649039"),Color("df7027"),Color("f3bd5a")][j%3],Basis(U,j*.35))
- b.rod(p+Vector3(-.013,.018,-.019),p+Vector3(.014,.019,-.007),.004,Color("477231"),.004,7)
- p=Vector3(-.006,.01,-.094)
- b.rod(p,p+U*.018,.022,Color("f7e5bf"),.028,26)
- for j in 13:
-  var v=p+Z.rotated(U,j*2.4)*.006*sqrt(j+1.)+U*.018
-  b.egg(v,Vector3.ONE*.0012,BLACK,5,3)
- b.egg(p+Vector3(-.008,.018,.003),Vector3(.009,.002,.004),Color("497b33"),8,4)
+const SAUCE={"idli":Color("c85b1b"),"dosa":Color("efe0bb"),"appam":Color("f8deb0"),"puttu":Color("853811"),"meals":Color("af4617")}
+const BOWL=Vector3(.085,.01,-.05)
+func _curries(b,id):
+ b.rod(BOWL,BOWL+U*.017,.032,SAUCE[id],.037,30)
+ garnish(b,BOWL+U*.017,id,.033)
+
+static func garnish(b,p,id,r):
+ var count=26 if id=="puttu" else 15
+ for j in count:
+  var v=p+Z.rotated(U,j*2.39996)*(r*sqrt((j+.2)/count)*.9)
+  match id:
+   "puttu":
+    b.egg(v,Vector3(.005,.004,.005),[Color("562316"),Color("a75520"),Color("71301b")][j%3],7,4)
+    b.egg(v+U*.003,Vector3(.002,.0015,.002),Color("cc803d"),5,3)
+   "dosa":b.egg(v,Vector3.ONE*.0013,BLACK,5,3)
+   _:
+    b.box(v,Vector3(.008,.004,.009),[Color("649039"),Color("df7027"),Color("f3bd5a")][j%3],Basis(U,j*.35))
+ for j in 2:
+  var a=p+U*.003+X*(.004+j*.006)
+  var tip=a+Vector3(.011-j*.015,.002,.014)
+  b.rod(a,tip,.003,Color("3c571a"),.0005,6)
+ if id=="dosa":b.rod(p-X*.017+U*.002,p+Z*.01+U*.003,.003,Color("982914"),.001)
+
+func _side(b,id):
+ var p=Vector3(-.006,.01,-.094)
+ var side="idli" if id=="dosa" else "dosa"
+ b.rod(p,p+U*.018,.022,SAUCE[side],.028,26)
+ garnish(b,p+U*.018,side,.024)
+
+# Three independent sections break away at coconut seams.
+func _puttu(b,i):
+ var a=Vector3(-.105+.065*i,.034,.032)
+ var white=Color("fff8dd")
+ b.rod(a,a+X*.065,.027,Color("e8cc9e"),.027,32)
+ for u in [0.,.061]:
+  b.rod(a+X*u,a+X*(u+.004),.0276,white,-1,30)
+ for j in 106:
+  var f=fposmod(j*.61803,1.)
+  var v=a+X*f*.065+Z.rotated(X,j*.144)*.0267
+  var col=white if f<.09 or f>.91 else [Color("c79660"),Color("fbe5b8"),Color("ead1a1")][j%3]
+  b.egg(v,Vector3(.002,.0017,.0019),col,5,3)
+
+# Thin lacy rim, thicker fermented centre, one wedge per bite.
+func _appam(b,i):
+ var p=Vector3(-.037,.0075,.026)
+ for j in range(i*18,i*18+18):
+  var a=Z.rotated(U,TAU*j/54.)
+  var d=Z.rotated(U,TAU*(j+1)/54.)
+  var rim=.080+.0015*sin(j*2.4)
+  var edge=Color("e6af66").lightened(.155*(1.+sin(j*2.2)))
+  b.face(p+U*.019,p+a*.049+U*.008,p+d*.049+U*.008,p+U*.019,Color("fff7df"))
+  b.face(p+a*.049+U*.008,p+a*rim+U*.017,p+d*(.080+.0015*sin((j+1)*2.4))+U*.017,p+d*.049+U*.008,edge)
+  for k in 4:
+   var r=.053+.024*fposmod(j*.415+k*.295,1.)
+   b.egg(p+a*r+U*(.008+(r-.049)*.30),Vector3(.0017,.0008,.0017),Color("a76a32"),5,3)
 
 func _food(b,id,i,held):
  match id:
@@ -285,6 +328,8 @@ func _food(b,id,i,held):
     var p=center+Z.rotated(U,j*2.4+i)*r+U*(.033-.011*pow(r/.046,2.))
     b.egg(p,Vector3(.0018,.00075,.0017),Color("e2d4ba").lightened(.17*(j%3)),6,3)
   "dosa":_dosa(b,i)
+  "puttu":_puttu(b,i)
+  "appam":_appam(b,i)
   "meals":_meals(b,i)
   "pazhampori":_fritter(b,i)
   "banana":_banana(b,i,held)
@@ -463,10 +508,14 @@ func _small_bite(b,id):
  match id:
   "murukku":_coil(b,U*.008,.024,.51,.89,36)
   "biscuit":_biscuit(b,0)
+  "puttu","appam":
+   b.egg(U*.012,Vector3(.021,.014,.018),SALT,11,6)
+   b.egg(U*.016+X*.012,Vector3(.01,.01,.012),SAUCE[id],8,5)
+   if id=="puttu":b.egg(U*.023+X*.014,Vector3.ONE*.005,Color("71301b"),7,4)
   "dosa":
    b.box(U*.011,Vector3(.038,.011,.023),NUT,Basis(Z,.2))
    b.box(U*.015,Vector3(.029,.011,.023),Color("f1bd65"),Basis(Z,-.28))
-   b.egg(Vector3(.012,.011,.001),Vector3(.009,.007,.013),Color("b64213"),8,5)
+   b.egg(Vector3(.012,.011,.001),Vector3(.009,.007,.013),SAUCE[id],8,5)
   _:
    var color=Color("b76c36") if id=="unda" else SALT
    b.egg(U*.013,Vector3(.018,.013,.015),color,12,7)

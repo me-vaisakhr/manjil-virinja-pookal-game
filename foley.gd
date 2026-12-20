@@ -14,7 +14,7 @@ func setup(g):
   emitter.max_distance=22.
   emitter.max_db=-5.
   emitters.append(emitter)
- for kind in ["wood","shoe","wet","latch","splash","pull","tea","glass"]:bank[kind]=make_sample(kind)
+ for kind in ["wood","shoe","wet","latch","splash","pull","tea","glass","sizzle"]:bank[kind]=make_sample(kind)
 
  for kind in DINING:
   bank[kind]=make_sample(kind)
@@ -93,7 +93,7 @@ func _food(kind:String,variant:int):
 
 func make_sample(kind):
  if kind in DINING:return _food(kind,0)
- var length={"wet":.24,"wood":.22,"shoe":.18,"latch":.32,"splash":.32,"pull":.424,"tea":1.09,"glass":.32}[kind]
+ var length={"wet":.24,"wood":.22,"shoe":.18,"latch":.32,"splash":.32,"pull":.424,"tea":1.09,"glass":.32,"sizzle":1.72}[kind]
  var wav=AudioStreamWAV.new()
  wav.mix_rate=RATE
  wav.format=AudioStreamWAV.FORMAT_16_BITS
@@ -112,7 +112,12 @@ func make_sample(kind):
   low=lerpf(low,a,.32)
   soft=lerpf(soft,low,.097)
   var v=0.
-  if kind=="tea":
+  if kind=="sizzle":
+   # High hiss from the hot iron with short, irregular bursts of steam.
+   phase*=.952
+   if absf(a)>.994:phase=.45+.32*absf(low)
+   v=((a-low)*(.14+phase)+.17*(low-soft))*smoothstep(0.,.065,u)*(1.-smoothstep(.29,1.,u))
+  elif kind=="tea":
    phase+=TAU*(440.+900.*u+low*450.)/RATE
    var bubbles=sin(phase)*.065+sin(phase*2.26)*.031
    v=(bubbles+.42*soft+.22*(low-soft)+a*.036)*pow(maxf(0.,sin(PI*u)),.67)

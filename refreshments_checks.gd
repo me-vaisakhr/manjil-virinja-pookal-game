@@ -54,9 +54,9 @@ func _run():
    m.position=Vector3(offset*.34-.34,0.,-.10)
   elif id in food.SIP:
    check(box.size.x<.061 and box.size.z<.061,id+" grip")
-   m.position=Vector3((offset-8)*.105+.213,0.,.156)
+   m.position=Vector3((offset-food.PORTIONS.size())*.105+.213,0.,.156)
   else:
-   m.position=Vector3([-.51,-.307,-.153,-.049,.053][offset-3],0.,.156)
+   m.position=Vector3([-.51,-.307,-.153,-.049,.053][offset-food.DISH.size()],0.,.156)
   for j in range(31):
    var f=1.-j/30.
    food.remaining(m,f,f*1.35,Vector3.BACK)

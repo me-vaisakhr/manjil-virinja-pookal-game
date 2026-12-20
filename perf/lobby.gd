@@ -18,6 +18,9 @@ func stage(label:String,fraction:float):
 func prime_views(g):
  var camera=g.cam
  var original=camera.global_transform
+ var normal_range=camera.far
+ # These views need the nearby materials, not all the distant scenery.
+ camera.far=12.
  var board=g.chaya.board
  var visible_before=board.visible
  var jeep=g.jeep_art
@@ -38,6 +41,10 @@ func prime_views(g):
  await super.stage("Preparing the tea counter",.991)
  tea.stream.hide()
  board.visible=visible_before
+ g.waiter.kitchen.prime(camera,true)
+ await super.stage("Warming the griddle",.9915)
+ g.waiter.kitchen.prime(camera,false)
+ camera.far=26.
 
  # The view back down the road differs from the spawn view even when
  # the save starts indoors. Cover both directions in separate frames.
@@ -69,12 +76,16 @@ func prime_views(g):
   rear.global_transform=mirror.pose(i)
   # Cover a wider turn than the stationary mirror shows at the kerb.
   var field=rear.fov
+  var rear_range=rear.far
+  rear.far=18.
   rear.fov=82.
   mirror.views[i].render_target_update_mode=SubViewport.UPDATE_ONCE
   mirror.lenses[i].show()
   await super.stage("Checking the mirrors",.997+i*.001)
   rear.fov=field
+  rear.far=rear_range
   mirror.views[i].render_target_update_mode=SubViewport.UPDATE_DISABLED
  for lens in mirror.lenses:lens.hide()
  mirror._select(null)
  camera.global_transform=original
+ camera.far=normal_range

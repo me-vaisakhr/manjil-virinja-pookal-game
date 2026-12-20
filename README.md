@@ -8,11 +8,23 @@ An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the R
 
 ## Play
 
+Open **Graphics** beside fullscreen or press **F2**. Choose **Auto**, **Smooth**, **Balanced** or **High**, or set 3D resolution, view distance and sun shadows yourself. Adaptive quality reduces detail when frames slow down. The FPS counter shows the current frame rate in the village.
+
+Opening Graphics pauses gameplay. Hold **Preview** to see the scene without the panel. **Apply** saves these choices in this browser. **Cancel** or **Esc** restores the previous settings. Choose **Defaults** and then **Apply** to return to Auto. Compatibility mode keeps separate settings and limits detail.
+
+**High** uses up to twice the screen's CSS resolution on each axis, with a limit of 5.5 million pixels on desktop and 1.35 million on phones. **3D target** shows the requested scene resolution. Adaptive quality can reduce it during play. For a sharper picture with fewer effects, select High and switch off sun shadows.
+
 Use a browser with WebGL 2. On a phone, rotate to landscape, use the left stick to move or steer and swipe to look around. Tap **Use** to interact and **More** for extra controls. On desktop, use the keyboard and mouse.
 
 The first download is about 55 MiB including the engine, game assets and lobby artwork. Use the arrow keys and Enter or click to choose a menu item. While loading, browse four illustrated gameplay tips with the left and right arrows or pause the slideshow. Turn off Motion for a still title screen and village loader. Story Mode is marked Coming soon and cannot be selected yet. Press **H** for help, **M** for the map and **E** to interact. See the [play guide](Play2232.txt) for driving controls, jobs and activities.
 
 The browser uses its own local save. Clearing site data can remove it. On macOS the game retains the Kadavu Monsoon 22.3.2 save folder and bundle identifier. Close the older build before playing so only one copy writes your progress.
+
+If **Graphics interrupted** appears, choose **Restart in compatibility mode**, then **Start Game** in the same tab. The web game saves when Rajan serves a hot meal at the bench. If the save finished before the interruption, the restart can return you to that plate. The meal is charged only when you finish eating.
+
+If WebGL 2 is disabled in an embedded browser, choose **Copy game link** and paste it into a standalone browser on the same device. Copied links use standard graphics. Add `?graphics=safe` for lighter rendering. Both modes require WebGL 2. Saves stay in the browser and site where you played.
+
+At **Rajan’s chayakada**, approach either side of any free table and press **E** or tap **Use**. Rajan will come to your bench after he finishes any current order. For a quicker stop, open **Bag → Find a shop → Balan’s tea stall** to mark the tea counter next to the West Bazaar grocery on the map. Both shops open at 5 AM and close at 8 PM.
 
 ### River and movement in 22.6
 

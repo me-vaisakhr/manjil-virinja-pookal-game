@@ -88,6 +88,8 @@ func handle(g,e)->bool:
    KEY_DOWN,KEY_S:_move(1)
    KEY_E,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:_pick(g,selected)
    KEY_0,KEY_KP_0:_pick(g,9)
+   KEY_A:_pick(g,10)
+   KEY_B:_pick(g,11)
    _:
     if e.keycode>=KEY_1 and e.keycode<=KEY_9:_pick(g,e.keycode-KEY_1)
     elif e.keycode>=KEY_KP_1 and e.keycode<=KEY_KP_9:_pick(g,e.keycode-KEY_KP_1)
@@ -128,6 +130,14 @@ func _init_art():
 func _fit(h,font:Font,x,y,width,s,pt,col,align=HORIZONTAL_ALIGNMENT_LEFT):
  s=str(s)
  while pt>13 and font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>width:pt-=1
+ if font!=_malayalam and h.get("sharp"):
+  var area=_area(h.size) if active else Rect2(0.,0.,WIDTH,h.size.y)
+  var scale0=area.size.x/WIDTH
+  if align==HORIZONTAL_ALIGNMENT_CENTER:x+=width*.5
+  elif align==HORIZONTAL_ALIGNMENT_RIGHT:x+=width
+  var at=area.position+Vector2(x,y)*scale0
+  h.desktop_label(at.x,at.y,s,pt*scale0,col,["start","middle","end"][align])
+  return
  h.draw_string(font,Vector2(x,y),s,align,width,pt,col)
 
 func _frame(h,height):
@@ -169,7 +179,7 @@ func _item(h,r,i):
  var ink=PENCIL if focus else CHALK if r.enabled else DIM
  var secondary=Color("365242") if focus else CELADON if r.enabled else DIM
  var price_ink=ink if focus or not r.enabled else HONEY
- var n=str((i+1)%10)
+ var n=str((i+1)%10) if i<10 else ("A" if i==10 else "B")
  if focus:
   h.box(Rect2(23,y+1,WIDTH-46,ROW-2),HONEY,5)
  elif i>0 and selected!=i-1:

@@ -1,0 +1,150 @@
+/* Keep these controls at CSS resolution, independent of the 3D render scale. */
+#graphics-open,#graphics-fps,#graphics-feedback {
+ position:fixed;z-index:12;top:max(12px,env(safe-area-inset-top));right:calc(var(--right) + 52px);
+ display:flex;align-items:center;justify-content:center;gap:8px;border:var(--rim);
+ background:var(--glass);color:#fff5da;box-shadow:var(--lift);border-radius:24px;
+ font:650 14px/1.25 system-ui,sans-serif;touch-action:manipulation;
+}
+#graphics-open {height:44px;width:auto;padding:0 17px}
+#graphics-open svg {width:21px;color:var(--gold)}
+#graphics-open:hover {background:#17483e}
+#expand[hidden] ~ #graphics-open {right:var(--right)}
+body[data-scene="error"] .place {display:none}
+/* The 1440 × 900 HUD uses aspect-expand. Reserve its clock and audio row. */
+body[data-scene="playing"] {--graphics-top:calc(min(20.5vh,12.8vw) + 10px)}
+body[data-scene="playing"] :is(#expand,#graphics-open) {top:var(--graphics-top)}
+body[data-scene="playing"] #graphics-open {width:44px;padding:0}
+body[data-scene="playing"] #graphics-open span {display:none}
+body:has(#pad:not([hidden])) #graphics-open {top:clamp(70px,24vh,140px)}
+body:has(#tea-slate:not([hidden])) :is(#graphics-open,#expand,#graphics-fps),
+body.settings-open :is(#expand,#graphics-open,#graphics-fps,#pad,#canvas+svg) {visibility:hidden}
+#graphics-fps,#graphics-feedback {pointer-events:none;font-size:13px;padding:7px 13px;white-space:nowrap}
+#graphics-fps {font-variant-numeric:tabular-nums;color:#b6f4d2;top:var(--graphics-top);right:calc(var(--right) + 104px);margin-top:7px}
+#expand[hidden] ~ #graphics-fps {right:calc(var(--right) + 52px)}
+body:has(#pad:not([hidden])) #graphics-fps {top:clamp(70px,24vh,140px)}
+#graphics-feedback {top:auto;bottom:var(--bottom);right:50%;transform:translateX(50%);background:#082c28}
+@media(orientation:portrait) {
+ .handheld body:has(#pad:not([hidden])) #graphics-open {top:max(12px,env(safe-area-inset-top))}
+ .handheld #graphics-fps {display:none}
+}
+
+#graphics-settings {
+ --pad-x:clamp(18px,3.6vw,32px);--line:#ffefc723;--muted:#abc7bc;
+ color:#fff5db;background:#0b2b26;max-width:none;max-height:calc(100% - 36px);
+ width:min(480px,100% - 36px);border:1px solid #fce0ad59;border-radius:22px;padding:0;
+ margin:auto max(18px,3vw,env(safe-area-inset-right)) auto auto;
+ font:550 16px/1.3 system-ui,sans-serif;box-shadow:0 20px 72px #0014108c;
+ overflow:hidden;overscroll-behavior:contain;-webkit-tap-highlight-color:transparent;
+ color-scheme:dark;
+}
+#graphics-settings[open] {display:flex;flex-direction:column}
+#graphics-settings::backdrop {background:linear-gradient(90deg,#0217133b,#031c18a6)}
+#graphics-settings.preview,#graphics-settings.preview::backdrop {opacity:0}
+#graphics-settings button {
+ width:auto;height:44px;display:flex;justify-content:center;align-items:center;gap:7px;
+ font:650 14px/1 system-ui,sans-serif;border-radius:10px;touch-action:manipulation;
+}
+#graphics-settings :focus-visible {outline:2px solid #ffdc99;outline-offset:3px}
+#graphics-settings svg {width:18px;height:18px}
+.settings-banner {
+ display:flex;align-items:flex-start;justify-content:space-between;flex:none;
+ padding:27px 18px 22px var(--pad-x);background:
+ linear-gradient(0deg,#0b2b26,transparent 70%),linear-gradient(90deg,#062820f5,#03252299 45%,#06292114),
+ url('river.webp') center 44%/cover;
+}
+.settings-kicker {font-size:11px;color:var(--gold);text-transform:uppercase;letter-spacing:.19em;font-weight:750}
+#settings-title {font:normal 44px/1.06 Georgia,serif;color:#fff4d6;margin:5px 0 0;letter-spacing:-.025em}
+#graphics-settings #settings-close {border-radius:50%;width:44px;border:var(--rim);background:#052420ce;margin-top:-10px}
+#graphics-settings #settings-close svg {width:22px;height:22px}
+.settings-body {padding:0 var(--pad-x);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#92c3aa6b transparent}
+.settings-label,.settings-range,.settings-switches label,.settings-note {display:flex;align-items:center;justify-content:space-between}
+.settings-label {margin:4px 0 11px}
+#settings-custom {font-size:13px;color:var(--gold)}
+#settings-presets {display:grid;grid-template-columns:repeat(4,1fr);background:#041e1b;border-radius:14px;padding:4px;gap:2px;border:1px solid var(--line)}
+#settings-presets button {flex-direction:column;height:62px;font-size:13px;padding:0;gap:5px;color:#dfeddf}
+#settings-presets button svg {width:20px;height:20px;stroke-width:1.7}
+#settings-presets [aria-pressed=true],#graphics-settings #settings-apply {
+ color:#142f25;background:linear-gradient(#ffdb93,#ffc46b);box-shadow:0 2px 6px #00151248,inset 0 1px #fff0c9;
+}
+#settings-presets [aria-pressed=false]:hover {background:#1d4135}
+#settings-description,.settings-note,.settings-switches small {
+ display:block;color:var(--muted);font:500 13px/1.4 system-ui,sans-serif;
+}
+#settings-description {margin:9px 0 20px}
+.settings-range {flex-wrap:wrap;cursor:pointer;min-height:61px}
+.settings-range output {font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.settings-range input {
+ width:100%;appearance:none;-webkit-appearance:none;height:36px;margin:0;cursor:pointer;touch-action:pan-y;
+ background:linear-gradient(to right,var(--gold) var(--fill),#416158 var(--fill)) center/100% 5px no-repeat;
+}
+.settings-range input::-webkit-slider-thumb {
+ appearance:none;-webkit-appearance:none;width:19px;height:19px;background:#ffe4ae;
+ border:3px solid #ffbf57;box-shadow:0 1px 6px #0006;border-radius:50%;
+}
+.settings-range input::-moz-range-thumb {width:14px;height:14px;background:#ffe4ae;border:3px solid #ffbf57;border-radius:50%;box-shadow:0 1px 6px #0006}
+.settings-switches {margin-top:6px}
+.settings-switches label {border-top:1px solid var(--line);min-height:51px;gap:10px;padding:10px 0;cursor:pointer}
+.settings-switches small {margin-top:2px}
+.settings-switches input {
+ appearance:none;-webkit-appearance:none;cursor:pointer;border-radius:15px;flex:none;
+ background:#38594f;width:45px;height:26px;padding:4px;margin:0;border:0;
+}
+.settings-switches input::before {content:"";width:18px;height:18px;display:block;background:#f6f5e4;border-radius:50%}
+.settings-switches input:checked {background:var(--gold)}
+.settings-switches input:checked::before {transform:translateX(19px);background:#15372a}
+.settings-switches label:has(:disabled) {opacity:.64;cursor:default}
+.settings-switches input:disabled {cursor:default}
+.settings-note {display:flex;min-height:48px;gap:5px;padding:3px 0 10px}
+#graphics-settings #settings-preview {white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:var(--gold);font-size:13px}
+.settings-actions {padding:15px var(--pad-x) 18px;display:flex;gap:10px;border-top:1px solid var(--line);background:#082620;flex:none}
+#graphics-settings #settings-defaults {padding:0 4px;margin-right:auto;color:#c1d9c9;font-size:13px}
+#graphics-settings #settings-cancel {border:1px solid #d7ebd452;padding:0 18px}
+#graphics-settings #settings-apply {min-width:28%}
+#graphics-settings #settings-apply:hover {filter:brightness(1.07)}
+@media(max-width:550px) {
+ #graphics-settings {width:100%;max-height:100%;margin:auto;border-radius:16px}
+ .settings-actions {gap:7px;padding-bottom:max(13px,env(safe-area-inset-bottom))}
+ #settings-presets button {font-size:12px}
+ #graphics-settings #settings-cancel {padding:0 10px}
+}
+@media(max-height:740px) {
+ .settings-banner {padding-top:17px;padding-bottom:12px}
+ #settings-title {font-size:36px}
+ #settings-description {margin-bottom:12px}
+ .settings-switches label {min-height:45px;padding:8px 0}
+ .settings-actions {padding-block:10px}
+}
+@media(min-width:560px) and (max-height:610px) {
+ #graphics-settings {
+  --pad-x:20px;width:min(830px,100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
+  margin:auto;max-height:calc(100% - 12px - env(safe-area-inset-bottom));border-radius:16px;font-size:14px;
+ }
+ .settings-banner {padding:9px 12px 4px var(--pad-x);background-position:center 44%;align-items:center}
+ #settings-title {font-size:29px;margin:0}
+ .settings-kicker {font-size:9px}
+ #graphics-settings #settings-close {margin:0}
+ .settings-body {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"presets switches" "sliders switches" "sliders note";grid-template-rows:auto 1fr auto;column-gap:24px}
+ .settings-profiles {grid-area:presets}
+ .settings-label {margin:0 0 5px;font-size:13px}
+ #settings-presets button {font-size:12px;height:42px;gap:3px}
+ #settings-presets button svg {width:16px;height:16px}
+ #settings-description {margin:5px 0 9px;font-size:12px}
+ .settings-sliders {grid-area:sliders}
+ .settings-range {min-height:40px;font-size:13px}
+ .settings-range input {height:27px}
+ .settings-switches {grid-area:switches;display:grid;margin:0}
+ .settings-switches label {min-height:50px}
+ .settings-switches label:first-child {border-top:0}
+ .settings-switches small {font-size:12px}
+ .settings-note {grid-area:note;padding:0;min-height:36px;font-size:12px}
+ .settings-actions {padding-block:6px}
+ #graphics-settings #settings-apply {min-width:20%}
+}
+@media(min-width:560px) and (max-height:360px) {
+ #graphics-settings {max-height:calc(100% - max(10px,env(safe-area-inset-bottom)))}
+ .settings-banner {padding-block:2px}
+ .settings-actions {padding-block:4px}
+ .settings-switches label {min-height:44px;padding:5px 0}
+ #settings-description {margin:3px 0 4px}
+ .settings-switches small {font-size:11px}
+}

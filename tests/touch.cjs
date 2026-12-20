@@ -33,6 +33,11 @@ assert(!win.KadavuTouch)
 env.navigator.maxTouchPoints=5
 vm.runInNewContext(source,env)
 assert(pad.hidden)
+// A failed graphics attempt can replace the canvas before entering the village.
+const liveCanvas=new Element()
+liveCanvas.dispatchEvent=canvas.dispatchEvent
+canvas.dispatchEvent=()=>assert.fail('Input dispatched to the discarded canvas')
+doc.getElementById=()=>liveCanvas
 win.KadavuTouch.start()
 assert(!pad.hidden)
 pad.emit('pointerdown',1,stick,50,2)
@@ -66,13 +71,13 @@ pad.emit('pointerdown',7,stick,0,50)
 pad.emit('lostpointercapture',7)
 assert.equal(log.findLast(e=>e.code==='KeyA').type,'keyup')
 assert.equal(log.at(-1).type,'keyup')
-canvas.emit('webglcontextlost')
+win.KadavuTouch.stop()
 assert(pad.hidden)
 console.log('Passed desktop, mobile start, movement, sprint, steering, camera, actions, dialogue, interruption and release checks')
 
 // Run mobile HUD output through the same pointer handler as the joystick.
 const nodes=[];
-doc.getElementById=id=>id==='pad'?pad:canvas;
+doc.getElementById=id=>id==='pad'?pad:liveCanvas;
 doc.createElement=()=>{
  const node=new Element();
  node.children=[];
@@ -146,3 +151,32 @@ assert.match(buttonStyle,/\bwidth:auto/);
 assert.match(buttonStyle,/\bheight:auto/);
 assert.match(buttonStyle,/overflow-wrap:anywhere/);
 console.log('Passed touch HUD, notifications, contextual actions and driving shortcuts');
+
+// The evening slate fills all twelve slots. Test the same pointer and key
+// translation used for both the hot dishes and the last two rows.
+const menuView=items=>win.KadavuHUD.paint(JSON.stringify([1970,900,[],'','','foot',
+  ['Rajan’s chayakada','Evening tea',50,items]]));
+const dishes=Array.from({length:12},(_,i)=>({label:'Item '+i,price:1,enabled:true}));
+dishes[2]={label:'Puttu & kadala',price:3,enabled:true};
+dishes[8]={label:'Biscuit',price:1,enabled:false,stock:0};
+menuView(dishes);
+const slate=nodes.find(n=>n.id==='tea-slate'),grid=nodes.find(n=>n.id==='tea-options');
+assert(!slate.hidden);
+assert.equal(grid.children.length,12);
+assert.deepEqual(grid.children[2].children.map(n=>n.textContent),['Puttu & kadala','₹3']);
+assert(grid.children[8].disabled);
+assert.equal(grid.children[8].dataset.key,'');
+assert.equal(grid.children[8].children[1].textContent,'Sold out');
+for(const [i,key] of [[2,'Digit3'],[9,'Digit0'],[10,'KeyA'],[11,'KeyB']]){
+  pad.emit('pointerdown',12,grid.children[i]);
+  pad.emit('pointerup',12);
+  assert.equal(log.at(-1).code,key);
+  assert.equal(log.at(-1).type,'keyup');
+}
+menuView(dishes.slice(0,2));
+assert.equal(grid.children.length,2);
+paint('Space  Skip cooking · Esc  Cancel order','Pouring the batter');
+assert(slate.hidden);
+assert.deepEqual(options.children.map(el=>el.dataset.key),['Space','Escape']);
+assert.equal(info.textContent,'Pouring the batter');
+console.log('Passed touch chayakada menu, prices, stock and cooking actions');

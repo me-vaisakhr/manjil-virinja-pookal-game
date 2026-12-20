@@ -267,6 +267,7 @@ func curry(g):
 
 func directory(g,page=0):
  var rows=[]
+ if page==0:rows.append(g.cafe.stall.directory_row(g))
  for id in ["grocery","produce","market","textile","sandals","watches","barber","repair"].slice(3*page,3*page+3):
   var b=g.bazaar
   rows.append([b.title(id)+"    ·    "+b.hours(id),locate.bind(g,id)])

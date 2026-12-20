@@ -6,8 +6,8 @@ const Dining=preload("res://dining.gd")
 const Jobs=preload("res://pedestrian_jobs.gd")
 const CRAFT=preload("res://craft.gd")
 const U=Vector3.UP
-const FULL={"meals":250.,"dosa":215.,"idli":194.,"pazhampori":134.,"banana":113.,"biscuit":90.,"murukku":103.,"unda":111.}
-const NAMES={"meals":"rice and sambar","dosa":"dosa","idli":"idli","pazhampori":"pazhampori","banana":"a banana","biscuit":"a biscuit","murukku":"murukku","unda":"an unda"}
+const FULL={"puttu":235.,"appam":204.,"meals":250.,"dosa":215.,"idli":194.,"pazhampori":134.,"banana":113.,"biscuit":90.,"murukku":103.,"unda":111.}
+const NAMES={"puttu":"puttu and kadala","appam":"appam and stew","meals":"rice and sambar","dosa":"dosa","idli":"idli","pazhampori":"pazhampori","banana":"a banana","biscuit":"a biscuit","murukku":"murukku","unda":"an unda"}
 var guest={}
 var aisle_busy=false
 var queue=[]
@@ -73,7 +73,10 @@ func _fed(g,w,id):
   g.flags.last_meals[w.who]=w.next_meal
 
 func _choose(g,w):
- var items=["meals","idli" if w.who=="Suma" else "dosa","dosa","idli"]
+ var items=["meals"]
+ if g.mins<660.:
+  if int(g.day)%3==2:items.append("puttu" if w.who=="Mary" else "appam")
+  items.append_array(["idli" if w.who=="Suma" else "dosa","dosa","idli"])
  if w.m.profile.child:items.append_array(["banana","pazhampori","biscuit"])
  elif w.who=="Mary":items.append_array(["pazhampori","murukku"])
  else:items.append_array(["unda","banana"])

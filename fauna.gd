@@ -243,6 +243,7 @@ func choose_point(g,r,threat):
   var pos=here+direction*length0
   if not g.in_region(pos.x,pos.z,2.) or g.river_depth(pos.x,pos.z)>.05:continue
   if "walls" in g and g.walls and g.road_distance(pos.x,pos.z)<3.55:continue
+  if r.bovine and "walls" in g and g.walls and _blocked_by_wall(g.walls,r,here,pos):continue
   var score=rng.randf_range(-1.,1.)+direction.dot(forward)*.52
   score+=homeward*direction.dot(here.direction_to(r.home))*3.
   if r.alarm>0.:score+=direction.dot(threat.direction_to(here))*3.
@@ -252,6 +253,28 @@ func choose_point(g,r,threat):
    target=pos
  r.previous=here
  r.target=target
+
+func _blocked_by_wall(walls,r,here,p):
+ var grid=walls.get_meta("district_grid",{})
+ var planar=Hull.flat(p)
+ var start=Hull.flat(here)
+ var clearance=r.half.x+.13
+ # Animals can pivot, look around and graze without taking a step.
+ # Reserve the full sweep of the neck joint, neck and head (including
+ # the ox's horns) in withers-height units, even on distant updates.
+ if r.bovine:clearance=r.height*(.473+.613+.425)+.035
+ elif r.cat or r.get("pup",false):clearance=maxf(clearance,r.height*(1.43 if r.cat else .92)+.035)
+ for wall in grid.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[]):
+  if wall[3] and wall[3].disabled:continue
+  var d=(planar-wall[0]).abs()-wall[1]
+  if maxf(d.x,d.y)>=clearance:continue
+  var old=(start-wall[0]).abs()-wall[1]
+  # Round the corners of the larger cattle footprint and always let an
+  # animal move out of a tight spot, e.g. when a gate closes beside it.
+  var gap=d.length() if r.bovine and d.x>0. and d.y>0. else maxf(d.x,d.y)
+  var prior=old.length() if r.bovine and old.x>0. and old.y>0. else maxf(old.x,old.y)
+  if gap<minf(prior,clearance):return true
+ return false
 
 func update(g,r,dt):
  r.clock+=dt
@@ -306,19 +329,7 @@ func update(g,r,dt):
    p.y=g.surface_height(p.x,p.z)
    if g.river_depth(p.x,p.z)>.05 or absf(p.y-here.y)>.024+amount*.45:clear=false
   if clear and "walls" in g and g.walls:
-   var grid=g.walls.get_meta("district_grid",{})
-   var planar=Hull.flat(p)
-   # Leave space for the nose as well as the shoulders. Cats pivot in
-   # place before moving, so reserve their full turning radius.
-   var clearance=r.half.x+.13
-   if r.cat or r.get("pup",false):clearance=maxf(clearance,r.height*(1.43 if r.cat else .92)+.035)
-   for wall in grid.get(Vector2i(floori(p.x/8.),floori(p.z/8.)),[]):
-    if wall[3] and wall[3].disabled:continue
-    var d=(planar-wall[0]).abs()-wall[1]
-    var old=(Hull.flat(here)-wall[0]).abs()-wall[1]
-    if maxf(d.x,d.y)<minf(maxf(old.x,old.y),clearance):
-     clear=false
-     break
+   clear=not _blocked_by_wall(g.walls,r,here,p)
    if g.road_distance(p.x,p.z)<minf(3.55,g.road_distance(here.x,here.z)):clear=false
   if clear and "cast" in g:
    for person in g.cast:

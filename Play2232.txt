@@ -134,17 +134,21 @@ Look at someone and press 5 when their name appears. The panel shows what they a
 
 Rajan’s chayakada   /   5 AM to 8 PM
 
-Walk up the steps on the right of the shop as you face the counter. Inside, approach the back of the wooden bench nearest the door and press E at “Sit down and order”. Rajan comes over to take your order. Give people room to pass in the doorway. If the kitchen is busy, wait for Rajan to finish serving the previous order.
+Walk up the steps on the right of the shop as you face the counter. Approach either side or end of a free table. Press E or tap Use to sit. Rajan takes your order at the bench once he finishes serving any other customer.
 
-Click an item on the slate, press its number, or use the arrows and Enter. Press Space to speed up service. The E key during chaya adi skips the pour and leaves your order in progress. After Rajan sets the glass or plate down, press E to take it and eat or drink. V changes the viewing angle. When you finish, press E to order again or Esc to get up.
+Tap or click an item on the slate, press its shortcut, or use the arrows and Enter. Press Space to speed up service while Rajan walks over. During a cooking scene, press Space or tap Skip cooking to go straight to serving. Esc or Cancel order stops the order without a charge. The E key during chaya adi skips the pour and leaves your order in progress. After Rajan sets the glass or plate down, press E to take it and eat or drink. V changes the viewing angle. When you finish, press E to order again or Esc to get up.
 
 At the street counter press E and choose “Order food or drinks” or “Watch Rajan pull tea”. The latter also leaves you a drink you can take. A 150 ml serving of milk tea passes between the steel tumbler and glass three times. The delivery flask for Leela remains a separate errand.
 
-The first milk tea each game day is on the house. Water is always free. Later glasses of chaya, kattan chaya and individual snacks are ₹1 each. From 5 AM to 11 AM, order dosa or two idlis with sambar and coconut chutney for ₹2. From 11 AM to 3 PM the rice meal is ₹3. From 3 PM to 8 PM Rajan serves pazhampori for ₹1. Those hours and prices are gameplay choices.
+The first milk tea each game day is on the house. Water is always free. Later glasses of chaya, kattan chaya and individual snacks are ₹1 each. Order puttu with kadala curry (₹3) or dosa with coconut chammanthi (₹2) throughout the day. At breakfast (5–11 AM) and evening tea (3–8 PM), Rajan also serves two idlis with sambar (₹2) and appam with vegetable stew (₹3). From 11 AM to 3 PM the rice meal is ₹3. From 3 PM to 8 PM Rajan serves pazhampori for ₹1. Those hours and prices are gameplay choices.
 
 Use E near a jar or the hanging bunch on either side of the shop. Pick a biscuit, murukku, ari unda or banana, then E to eat. Press E to finish or Esc to leave. Both displays draw from the same six portions of each snack, replenished each game day. Cash, stock and energy settle with your final bite or sip. Leaving early cancels your serving. Your purse and the remaining portions appear on the slate. E also works at the menu board and wall radio. The small jars by the stove are kitchen props.
 
-Mary and Suma stop for meals. Unni and Latha can take a snack break after school. Look at a villager and press 5 to follow their current job. A hungry visitor waits for a clear passage, sits at the second table, orders and eats before returning to their route. Other walkers can take packed-food breaks. Drivers and shopkeepers do not have individual meal schedules in this version.
+Mary and Suma stop for meals. Unni and Latha can take a snack break after school. Look at a villager and press 5 to follow their current job. A hungry visitor waits for a clear passage, sits at the window table, orders and eats before returning to their route. Other walkers can take packed-food breaks. Drivers and shopkeepers do not have individual meal schedules in this version.
+
+Balan’s tea stall   /   5 AM to 8 PM
+
+Open the bag with I or tap More and choose Bag. Choose Find a shop, then Balan’s tea stall, to mark it beside the grocery in West Bazaar. Sit at either end of the bench for chaya or kattan (₹1), free water or afternoon pazhampori (₹1 from 3 PM). Rajan’s complimentary first tea is separate.
 
 River crossing
 Walk into the river away from the jetty rails. For an easy first crossing, head east from the tea shop, just north of the Kadavu landing. Use the same movement keys through the shallows. Deep water starts a breaststroke and releasing the keys treads water. Hold Shift for a stronger stroke. Walk back out at a low bank. Saving midstream brings you back to dry ground. The moored canoe and bridge piers are solid.

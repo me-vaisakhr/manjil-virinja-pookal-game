@@ -1,5 +1,5 @@
 (() => {
-  const canvas = document.getElementById('canvas');
+  let canvas;
   const option = new URL(location.href).searchParams.get('touch');
   if (option === '0' || (!navigator.maxTouchPoints && option !== '1')) return;
   const pad = document.createElement('div');
@@ -141,6 +141,13 @@
   pad.addEventListener('contextmenu',e=>e.preventDefault());
   for (const event of ['blur','pagehide','orientationchange','kadavu-reset']) window.addEventListener(event,reset);
   document.addEventListener('visibilitychange',reset);
-  canvas.addEventListener('webglcontextlost',()=>{reset();pad.hidden=true;},true);
-  window.KadavuTouch={mode,start(){if (!window.KadavuGraphics.lost) pad.hidden=false;}};
+  window.KadavuTouch={
+    mode,
+    start(){
+      // WebGL startup may have replaced a lost canvas before the lobby.
+      canvas=document.getElementById('canvas');
+      if (!window.KadavuGraphics.lost) pad.hidden=false;
+    },
+    stop(){reset();pad.hidden=true;}
+  };
 })();

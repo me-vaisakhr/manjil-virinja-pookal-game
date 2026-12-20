@@ -510,6 +510,7 @@ func bus_line():
  draw_polyline(line,LINE,3.,true)
 
 func special_places():
+ if zoom>=6. and not transit:place(planar(g.cafe.stall.point),g.cafe.stall.NAME,1)
  if not g.journal.target.is_empty() and g.journal.info.has("point"):
   var npc=g.journal.target
   var end=planar(g.journal.info.point)

@@ -50,7 +50,10 @@ footer{bottom:max(4.7vh,20px)}
 #status{margin-right:auto}
 #bytes{color:#cedcd2;font-weight:500;font-size:.9em}
 #percent{color:var(--gold);font-size:1.25em;font-weight:800}
-#retry{background:var(--gold);color:#062224;border-radius:6px;width:auto;white-space:nowrap;padding:0 18px;font:inherit}
+#retry,#copy-link{background:var(--gold);color:#062224;border-radius:6px;width:auto;white-space:nowrap;padding:0 18px;font:inherit}
+#copy-link:not([hidden]) + #retry{background:transparent;color:var(--paper);border:1px solid #fff5dd54}
+#game-link{width:min(50vw,24em);padding:10px;font:inherit;border-radius:6px;border:0}
+@media(max-width:760px){.info:has(#copy-link:not([hidden])){flex-wrap:wrap}.info:has(#copy-link:not([hidden])) #status{flex-basis:100%}}
 @media(max-aspect-ratio:11/10){
  header{top:4vh}.place{font-size:10px;letter-spacing:.1em;padding:7px 10px}
  article:after{background:linear-gradient(0deg,#04191b 2%,#03191be8 28%,transparent 75%)}
@@ -94,14 +97,17 @@ footer{bottom:max(4.7vh,20px)}
 <footer>
  <div class="track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><img src="bus.svg" alt=""></div>
  <div class="info"><span id="status" role="status">Preparing the journey…</span><span id="bytes"></span><span id="percent">0%</span>
+ <input id="game-link" type="text" readonly hidden aria-label="Game link">
+ <button id="copy-link" hidden>Copy game link</button>
  <button id="retry" hidden onclick="location.reload()">Try again</button></div>
 </footer>
 </div>
 <div id="graphics-lost" hidden role="alertdialog" aria-labelledby="graphics-title">
 <section><h2 id="graphics-title">Graphics interrupted</h2>
-<p>Your browser lost its WebGL connection. Restart with lighter graphics to return to the lobby. Unsaved progress may be lost.</p>
+<p>Your browser lost its WebGL connection. Close other game tabs, then restart with lighter graphics. You can resume from the last save.</p>
 <button id="graphics-retry">Restart in compatibility mode</button></section></div>
-<link rel="stylesheet" href="touch.css?v=4">
+<link rel="stylesheet" href="touch.css?v=5">
+<link rel="stylesheet" href="settings.css?v=3">
 <div id="rotate">
  <img src="title.webp" alt="Manjil Virinja Pookal">
  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="6" y="18" width="52" height="28" rx="6"/><path d="M51 30v4M15 12Q28-1 44 10m-1-7 2 8-9 1M49 52Q36 65 20 54m1 7-2-8 9-1"/></svg>
@@ -110,10 +116,57 @@ footer{bottom:max(4.7vh,20px)}
 </div>
 <button id="expand" aria-label="Enter fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
 <dialog id="install"><h2>Play full screen</h2><p></p><form method="dialog"><button>Got it</button></form></dialog>
+<button id="graphics-open" hidden title="Graphics settings (F2)" aria-label="Graphics settings" aria-haspopup="dialog" aria-controls="graphics-settings" aria-keyshortcuts="F2">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>Graphics</span>
+</button>
+<span id="graphics-fps" hidden></span>
+<div id="graphics-feedback" role="status" hidden></div>
+<dialog id="graphics-settings" aria-labelledby="settings-title">
+ <div class="settings-banner">
+  <div><div class="settings-kicker">Kadavu &nbsp; / &nbsp; Settings</div><h2 id="settings-title">Graphics</h2></div>
+  <button id="settings-close" aria-label="Close without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+ </div>
+ <div class="settings-body">
+  <div class="settings-profiles">
+   <div class="settings-label">Quality preset <span id="settings-custom" hidden>Custom</span></div>
+   <div id="settings-presets" role="group" aria-label="Quality preset">
+    <button data-preset="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v6m-3-3h6"/></svg>Auto</button>
+    <button data-preset="smooth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a10 10 0 1 1 18 0M12 14l5-5M7 14H5m7-6V6"/><circle cx="12" cy="15" r="1.6"/></svg>Smooth</button>
+    <button data-preset="balanced"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5"/></svg>Balanced</button>
+    <button data-preset="high"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 10 5l8 14H2Zm12-8 3-4 5 12h-4M7 11l3 2 3-2"/></svg>High</button>
+   </div>
+   <div id="settings-description" aria-live="polite"></div>
+  </div>
+  <div class="settings-sliders">
+   <label class="settings-range" for="settings-scale">3D target <output for="settings-scale" id="settings-percent"></output>
+    <input id="settings-scale" type="range" min="50" max="100" step="1" aria-label="3D resolution">
+   </label>
+   <label class="settings-range" for="settings-distance">View distance <output for="settings-distance" id="settings-metres"></output>
+    <input id="settings-distance" type="range" min="50" max="200" step="1" aria-label="View distance">
+   </label>
+  </div>
+  <div class="settings-switches">
+   <label>Sun shadows<input type="checkbox" role="switch" id="settings-shadows"></label>
+   <label><span>Adaptive quality<small>Lower detail when frames slow down</small></span><input type="checkbox" role="switch" id="settings-adaptive"></label>
+   <label>FPS counter<input type="checkbox" role="switch" id="settings-fps"></label>
+  </div>
+  <div class="settings-note">
+   <span id="settings-hint"></span>
+   <button id="settings-preview" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Hold to preview</button>
+  </div>
+ </div>
+ <div class="settings-actions">
+  <button id="settings-defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Defaults</button>
+  <button id="settings-cancel">Cancel</button>
+  <button id="settings-apply">Apply</button>
+ </div>
+</dialog>
 <script src="screen.js"></script>
-<script src="touch.js?v=5"></script>
-<script src="mobile-hud.js?v=2"></script>
-<script src="graphics.js?v=2252"></script>
+<script src="touch.js?v=7"></script>
+<script src="mobile-hud.js?v=3"></script>
+<script src="desktop-hud.js?v=2"></script>
+<script src="graphics.js?v=2261"></script>
+<script src="settings.js?v=2"></script>
 <script id="features" type="application/json">[
   {"image":"taxi","tag":"On the road","title":"Take the wheel","detail":"Borrow an Ambassador taxi and follow the winding roads through Kadavu.","key":"V","action":"Switch to the driver’s view"},
   {"image":"river","tag":"By the water","title":"Cast a line","detail":"Borrow Mani’s rod at the north end of the jetty. Watch the float for a bite.","key":"E","action":"Reel in when the float dips"},
@@ -211,6 +264,7 @@ window.KadavuLoading = (() => {
     progress,
     interrupted,
     show(motion) {
+      window.KadavuSettings?.scene('loading');
       starting = true;
       paused = paused || !motion || reduce.matches;
       progress('Opening the map',0);
@@ -219,8 +273,12 @@ window.KadavuLoading = (() => {
       sync();
     },
     hide() {
+      window.KadavuSettings?.scene(starting && checkpoint === 'Welcome to Kadavu' ? 'playing' : 'lobby');
       if (starting) {
-        if (checkpoint === "Welcome to Kadavu") window.KadavuTouch?.start();
+        if (checkpoint === "Welcome to Kadavu") {
+          window.KadavuGraphics?.ready?.();
+          window.KadavuTouch?.start();
+        }
         starting = false;
         checkpoint = '';
         try { sessionStorage.removeItem(key); } catch {}
@@ -229,21 +287,39 @@ window.KadavuLoading = (() => {
       sync();
       byId('canvas').focus();
     },
-    error(message) {
+    error(message, needsBrowser) {
+      window.KadavuSettings?.scene('error');
       byId('status').textContent = message;
       byId('bytes').hidden = byId('percent').hidden = track.hidden = true;
       byId('retry').hidden = false;
+      if (!needsBrowser) return;
+      const copy = byId('copy-link');
+      copy.hidden = false;
+      copy.onclick = async () => {
+        const link = new URL(location.pathname, location.origin);
+        try {
+          await navigator.clipboard.writeText(link.href);
+          copy.textContent = 'Link copied';
+        } catch {
+          const input = byId('game-link');
+          input.value = link.href;
+          input.hidden = false;
+          copy.hidden = true;
+          input.focus();
+          input.select();
+        }
+      };
     }
   };
 })();
 </script>
-<script src="index.js?v=2965f8ea24be5e83"></script>
+<script src="index.js?v=0be16627d22481f5"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":122027856,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":122250048,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-7becb08d6c73ecbd.bin';
+const packURL = 'assets-26b98b6518ca19da.bin';
 config.fileSizes['index.wasm'] = Number('10114302');
-const compressedSize = Number('45624552');
+const compressedSize = Number('45703189');
 let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;
@@ -289,19 +365,29 @@ async function loadLobby(engine) {
 }
 async function boot() {
   if (!window.Engine) throw Error('The game engine could not be downloaded.');
-  const missing = Engine.getMissingFeatures({threads:false});
+  config.canvas = await window.KadavuGraphics.prepare();
+  window.KadavuSettings.prepare();
+  const missing = Engine.getMissingFeatures({threads:false, canvas:config.canvas});
+  if (missing.some(item => item.includes('WebGL'))) {
+    throw Error('The graphics connection dropped before the game could load. Quit and reopen the browser, then try again.');
+  }
   if (!window.DecompressionStream || !window.TransformStream) missing.push('streaming decompression');
   if (missing.length) throw Error('Please use a current browser with '+missing.join(', ')+'.');
   config.onProgress = bytes => {engineBytes=bytes;update()};
+  config.onPrintError = window.KadavuGraphics.onPrintError;
   const engine = window.KadavuGraphics.engine = new Engine(config);
   await Promise.all([engine.init(config.executable),loadVillage(engine),loadLobby(engine)]);
+  if (window.KadavuGraphics.lost || !Engine.isWebGLAvailable(2, config.canvas)) {
+    throw Error('The graphics connection dropped while downloading the game. Please try again.');
+  }
   await engine.start({args:['--main-pack','index.pck',...window.KadavuGraphics.args]});
+  if (window.KadavuGraphics.lost) return;
   window.KadavuLoading.hide();
 }
 boot().catch(err=>{
   console.error(err);
   failed = true;
-  window.KadavuLoading.error(err.message || 'Could not load the game.');
+  window.KadavuLoading.error(err.message || 'Could not load the game.', window.KadavuGraphics?.needsBrowser);
 });
 </script>
 </body>

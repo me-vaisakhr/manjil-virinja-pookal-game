@@ -16,6 +16,19 @@ func finish_terrain(staging_web):
     await get_tree().process_frame
     cam.far=reach
 
+# The village has just enabled 3D behind the loading screen. Compile the
+# weather passes without submitting the entire district in the same frame.
+func _prime_weather():
+ if not OS.has_feature("web"):
+  await super._prime_weather()
+  return
+ var normal_range=cam.far
+ cam.far=4.
+ await super._prime_weather()
+ for distance in [16.,44.,normal_range]:
+  cam.far=distance
+  await RenderingServer.frame_post_draw
+
 # When the renderer falls behind, the physics step cap discards elapsed time.
 # Keep the boarding animation moving without enlarging any collision step.
 var boarding_clock=0
@@ -37,3 +50,10 @@ func boarding_pose(dt):
   boarding_clock=now
   previous_elapsed=board.elapsed+dt
  super.boarding_pose(dt)
+
+# Guide the player to the closest usable table in the shared layout.
+func update_goal():
+ super.update_goal()
+ if objective=="Choose a free bench":
+  var place=cafe.nearest_seat(self)
+  if not place.is_empty():goal_pos=place.approach

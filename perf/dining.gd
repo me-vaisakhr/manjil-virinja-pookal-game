@@ -1,4 +1,4 @@
-extends "res://original_dining.gd"
+extends "res://shared_dining.gd"
 
 # All diners share three shapes. Keep a single recently used skin for
 # each grip per diner so appearance changes never accumulate resources.

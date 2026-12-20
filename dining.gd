@@ -320,6 +320,8 @@ func _snack(g,j,t,w):
 
 func _from_plate(i):
  match id:
+  "puttu":return Vector3((i-1)*.065-.008,.055,.032)
+  "appam":return Vector3((i-1)*.048-.035,.039,.03)
   "idli":return Vector3(-.078+.092*i,.038,-.019+.06*i)
   "dosa":return Vector3(-.002+(i-1)*.071,.062,.033)
   "meals":return [Vector3(-.041,.039,.025),Vector3(.021,.039,.053),Vector3(-.002,.039,-.008)][i]
@@ -359,4 +361,5 @@ func _plate(g,j,t,w):
  in_hand=_piece.visible
  dipping=dip>.95
  _ik(g,frame,PINCH,w)
- _label="Dipping into sambar" if dip>.06 else ("Taking a bite" if close>.38 else ("Chewing" if chew>.001 else ("Tearing the dosa" if id=="dosa" else "Picking up a bite")))
+ var dipping_label={"puttu":"Mixing in kadala curry","dosa":"Dipping into chammanthi","appam":"Soaking up the stew"}.get(id,"Dipping into sambar")
+ _label=dipping_label if dip>.06 else ("Taking a bite" if close>.38 else ("Chewing" if chew>.001 else ("Tearing the dosa" if id=="dosa" else "Picking up a bite")))
