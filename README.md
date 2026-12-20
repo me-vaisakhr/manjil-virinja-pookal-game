@@ -8,7 +8,9 @@ An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the R
 
 ## Play
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. The first download is about 55 MiB including the engine, game assets and lobby artwork. Use the arrow keys and Enter or click to choose a menu item. While loading, browse four illustrated gameplay tips with the left and right arrows or pause the slideshow. Turn off Motion for a still title screen and village loader. Story Mode is marked Coming soon and cannot be selected yet. Press **H** for help, **M** for the map and **E** to interact. See the [play guide](Play2232.txt) for driving controls, jobs and activities.
+Use a browser with WebGL 2. On a phone, rotate to landscape, use the left stick to move or steer and swipe to look around. Tap **Use** to interact and **More** for extra controls. On desktop, use the keyboard and mouse.
+
+The first download is about 55 MiB including the engine, game assets and lobby artwork. Use the arrow keys and Enter or click to choose a menu item. While loading, browse four illustrated gameplay tips with the left and right arrows or pause the slideshow. Turn off Motion for a still title screen and village loader. Story Mode is marked Coming soon and cannot be selected yet. Press **H** for help, **M** for the map and **E** to interact. See the [play guide](Play2232.txt) for driving controls, jobs and activities.
 
 The browser uses its own local save. Clearing site data can remove it. On macOS the game retains the Kadavu Monsoon 22.3.2 save folder and bundle identifier. Close the older build before playing so only one copy writes your progress.
 
@@ -29,4 +31,8 @@ godot --headless --script res://bridge_jump_checks.gd -- --test
 
 ## Publish
 
-Install matching Godot export templates, Python 3 and cwebp. Run `sh web/build.sh` to regenerate `docs/`. Run `node web/check-loader.cjs` with Node 22 or newer to check the exported asset loader. Serve that folder over HTTP to test. Commit the generated files alongside the source. The Publish game workflow checks the loader on Node 24 and deploys only `docs/` from `main` using GitHub Actions. The web build stages a copy of the project, saves the vehicle meshes as native Godot resources and checks each render buffer against the original. Both the engine and game pack use content-hashed gzip files. The loader decompresses them as they arrive and compiles WebAssembly as a stream.
+GitHub Pages serves the mobile and desktop browser release from `docs/`. The mobile release uses a later Godot web export than the editable 22.5.0 project. Its browser controls and HUD are in `docs/`. The GDScript overrides in `perf/` prepare the first camera views and tea animation during loading, reuse geometry and adapt to slow frames.
+
+Follow the [mobile build and test instructions](perf/README.md) to recover the base export and rebuild the three compressed game files. Run `node tests/touch.cjs` and `node web/check-loader.cjs` with Node 22 or newer. Serve `docs/` over HTTP to test. Commit the generated files alongside the source. The Publish game workflow checks the loader on Node 24 and deploys `docs/` from `main`.
+
+To export the older editable project separately, install matching Godot export templates, Python 3 and cwebp. Run `WEB_TARGET="$PWD/build/web" sh web/build.sh`. Running the legacy exporter without setting a separate target replaces the Pages build.

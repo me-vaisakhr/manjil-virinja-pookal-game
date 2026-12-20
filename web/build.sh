@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-target="$(pwd)/docs"
+target="${WEB_TARGET:-$(pwd)/docs}"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 godot --headless --import

@@ -1,0 +1,137 @@
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm')
+const source=fs.readFileSync('docs/touch.js','utf8')
+class Element {
+  constructor(key){this.dataset={key};this.listeners={};this.style={};this.classList={toggle(){},remove(){},add(){}}}
+  addEventListener(name,fn){this.listeners[name]=fn}
+  emit(type,pointerId,target=this,clientX=0,clientY=0){
+    this.listeners[type]({type,pointerId,target,clientX,clientY,preventDefault(){},stopPropagation(){}})
+  }
+  setAttribute(){}
+  setPointerCapture(){}
+  contains(el){return el===choice}
+  getBoundingClientRect(){return {width:100,left:0,top:0}}
+  closest(){return this}
+}
+const win=new Element(),doc=new Element(),pad=new Element(),stick=new Element()
+const ignition=new Element(),jumpLabel=new Element();
+const canvas=new Element(),panel=new Element(),more=new Element(),knob=new Element()
+const choice=new Element('2'),use=new Element('E'),jump=new Element('Space')
+panel.hidden=true // Mirrors the initial hidden attribute in the markup
+const log=[]
+canvas.dispatchEvent=e=>log.push(e)
+doc.body={append(){}}
+doc.getElementById=()=>canvas
+doc.createElement=()=>pad
+panel.querySelector=()=>ignition;
+pad.querySelector=s=>({'.jump span':jumpLabel,'#stick':stick,'#more':more,aside:panel})[s]
+stick.querySelector=()=>knob
+win.KadavuGraphics={lost:false}
+class Input {constructor(type,p){Object.assign(this,{type},p)}}
+const env={window:win,document:doc,navigator:{maxTouchPoints:0},location:{href:'https://example.test/'},URL,KeyboardEvent:Input,MouseEvent:Input,PointerEvent:Input}
+vm.runInNewContext(source,env)
+assert(!win.KadavuTouch)
+env.navigator.maxTouchPoints=5
+vm.runInNewContext(source,env)
+assert(pad.hidden)
+win.KadavuTouch.start()
+assert(!pad.hidden)
+pad.emit('pointerdown',1,stick,50,2)
+assert.deepEqual(log.map(e=>e.code),['KeyW','ShiftLeft'])
+pad.emit('pointerdown',2,pad,110,110)
+pad.emit('pointermove',2,pad,131,124)
+assert.equal(log.at(-1).movementX,21)
+assert.equal(log.at(-1).movementY,14)
+pad.emit('pointerup',2)
+assert.equal(log.at(-1).type,'mouseup')
+pad.emit('pointerdown',3,jump)
+assert.equal(log.at(-1).code,'Space')
+pad.emit('pointercancel',3)
+assert.equal(log.at(-1).type,'keyup')
+pad.emit('pointermove',1,pad,90,80)
+assert(log.some(e=>e.code==='KeyS'))
+assert(log.some(e=>e.code==='KeyD'))
+pad.emit('pointerdown',4,use)
+assert.equal(log.at(-1).code,'KeyE')
+win.emit('blur')
+for(const code of new Set(log.map(e=>e.code).filter(Boolean))){
+ assert.deepEqual(log.filter(e=>e.code===code).map(e=>e.type),['keydown','keyup'])
+}
+pad.emit('pointerdown',5,more)
+assert(!panel.hidden)
+pad.emit('pointerdown',6,choice)
+pad.emit('pointerup',6)
+assert(panel.hidden)
+assert.equal(log.at(-1).code,'Digit2')
+pad.emit('pointerdown',7,stick,0,50)
+pad.emit('lostpointercapture',7)
+assert.equal(log.findLast(e=>e.code==='KeyA').type,'keyup')
+assert.equal(log.at(-1).type,'keyup')
+canvas.emit('webglcontextlost')
+assert(pad.hidden)
+console.log('Passed desktop, mobile start, movement, sprint, steering, camera, actions, dialogue, interruption and release checks')
+
+// Run mobile HUD output through the same pointer handler as the joystick.
+const nodes=[];
+doc.getElementById=id=>id==='pad'?pad:canvas;
+doc.createElement=()=>{
+ const node=new Element();
+ node.children=[];
+ node.append=el=>{node.children.push(el);el.parent=node};
+ node.remove=()=>{if(node.parent) node.parent.children.splice(node.parent.children.indexOf(node),1)};
+ nodes.push(node);
+ return node;
+};
+pad.append=()=>{};
+vm.runInNewContext(fs.readFileSync('docs/mobile-hud.js','utf8'),env);
+const paint=(action,notice='')=>win.KadavuHUD.paint(JSON.stringify([1970,900,
+ ['I  Bag & shops    M  Map    H  Help    Y  Garage','5   Follow Mani','Shift N  Audio','N'].map((s,i)=>[50,119+i*20,s,16,'ffffffff',false]),action,notice]));
+paint('Weed · Heading 61%','I   Bag, shops & animals     E   Interact     J   Paper     H   Help');
+const [type,tray,info,options,follow]=nodes;
+assert.deepEqual(type.children.map(n=>n.textContent),['More · Bag, map & garage','Follow Mani','Sound','N']);
+assert.equal(info.textContent,''); // No duplicate welcome notice above the action
+const weed=options.children[0];
+assert.deepEqual(weed.children.map(n=>n.textContent),['Weed','Heading 61%']);
+paint('Weed · Heading 62%','Harvest in 5 hours');
+assert.equal(options.children[0],weed);
+assert.equal(weed.children[1].textContent,'Heading 62%');
+assert.equal(info.textContent,'Harvest in 5 hours');
+for (const [action,code] of [['Weed · Heading 61%','KeyE'],['Q   Hail a passing driver','KeyQ'],['SPACE    Brake','Space'],['4  Umbrella','Digit4']]) {
+ paint(action);
+ pad.emit('pointerdown',10,options.children[0]);
+ pad.emit('pointerup',10);
+ assert.equal(log.at(-1).code,code);
+ assert.equal(log.at(-1).type,'keyup');
+}
+paint('Drive   ·   X   Door    O   Bonnet    U   Repair');
+assert.deepEqual(options.children.map(n=>n.children[0].textContent),['Drive','Door','Bonnet','Repair']);
+const journal=(labels)=>win.KadavuHUD.paint(JSON.stringify([1970,900,
+ labels.map(([x,y,s])=>[x,y,s,16,'ffffffff',false]),'','']));
+journal([[46,173,'5'],[71,173,'Follow Mani'],[1676,59,'KADAVU   /   DAY 01'],[1676,121,'Overcast · Day'],[50,853,'Energy']]);
+assert.equal(options.children.length,0);
+assert.equal(follow.hidden,false);
+assert.equal(follow.textContent,'Follow Mani');
+assert.deepEqual(type.children.map(n=>n.textContent),['','','KADAVU · 01','Overcast','Energy']);
+assert(parseFloat(type.children[4].style.maxWidth) < 72*100/1970);
+pad.emit('pointerdown',11,follow);
+pad.emit('pointerup',11);
+assert.equal(log.at(-1).code,'Digit5');
+journal([[316,174,'M   Map    5   Stop']]);
+assert.equal(follow.textContent,'Stop');
+journal([]);
+assert.equal(follow.hidden,true);
+win.KadavuHUD.paint(JSON.stringify([1970,900,[],'Park and step out',
+ 'V   Cabin     W S   Drive     Space   Brake     I   Ignition     T   Auto/manual     J K   Shift     L   Lights','jeep']));
+assert.equal(ignition.textContent,'Ignition');
+assert.equal(jumpLabel.textContent,'Brake');
+assert.equal(knob.textContent,'Drive');
+assert.equal(info.textContent,'Use the stick to drive · More for ignition & gears');
+paint('');
+assert.equal(ignition.textContent,'Bag');
+assert.equal(jumpLabel.textContent,'Jump');
+assert.equal(knob.textContent,'Move');
+const css=fs.readFileSync('docs/touch.css','utf8');
+const buttonStyle=css.match(/#pad #phone-options button\{([^}]+)\}/)[1];
+assert.match(buttonStyle,/\bwidth:auto/);
+assert.match(buttonStyle,/\bheight:auto/);
+assert.match(buttonStyle,/overflow-wrap:anywhere/);
+console.log('Passed touch HUD, notifications, contextual actions and driving shortcuts');
