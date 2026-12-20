@@ -16,7 +16,7 @@ The browser uses its own local save. Clearing site data can remove it. On macOS 
 
 ### River and movement in 22.6
 
-From the Kadavu jetty, look down beside the canoe or toward the bridge to see fish and submerged plants. Swim out past the shallows and hold **Ctrl** to look underwater. Turn the camera as usual and release **Ctrl** to surface. This changes the camera only. Swimming depth and current still follow the river simulation.
+From the Kadavu jetty, look down beside the canoe or toward the bridge to see fish and submerged plants. Swim out past the shallows and hold **Ctrl** on a keyboard or **Look** on the touch controls to see underwater. Turn the camera as usual and release to surface. This changes the camera only. Swimming depth and current still follow the river simulation.
 
 In 22.6.1, the cycling mundu folds over both knees with one continuous border. The fold releases when you step off the bicycle. Your saved mundu style stays the same. Walk toward the centre of the veranda stairs for a measured step on each tread.
 
@@ -38,8 +38,8 @@ godot --headless --script res://river_motion_checks.gd -- --test
 
 ## Publish
 
-GitHub Pages serves the mobile and desktop browser release from `docs/`. The mobile release uses a later Godot web export than the editable 22.5.0 project. Its browser controls and HUD are in `docs/`. The GDScript overrides in `perf/` prepare the first camera views and tea animation during loading, reuse geometry and adapt to slow frames.
+GitHub Pages serves the mobile and desktop browser release from `docs/`. The mobile release combines the terrain streaming and graphics settings of the 22.5.2 web export with shared gameplay scripts and shaders from the editable project. Its browser controls and HUD are in `docs/`. The GDScript overrides in `perf/` prepare the first camera views and tea animation during loading, reuse geometry and adapt to slow frames.
 
 Follow the [mobile build and test instructions](perf/README.md) to recover the base export and rebuild the three compressed game files. Run `node tests/touch.cjs` and `node web/check-loader.cjs` with Node 22 or newer. Serve `docs/` over HTTP to test. Commit the generated files alongside the source. The Publish game workflow checks the loader on Node 24 and deploys `docs/` from `main`.
 
-To export the older editable project separately, install matching Godot export templates, Python 3 and cwebp. Run `WEB_TARGET="$PWD/build/web" sh web/build.sh`. Running the legacy exporter without setting a separate target replaces the Pages build.
+To export the standalone desktop browser build separately, install matching Godot export templates, Python 3 and cwebp. Run `WEB_TARGET="$PWD/build/web" sh web/build.sh`. Running the legacy exporter without setting a separate target replaces the Pages build.

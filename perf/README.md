@@ -1,9 +1,11 @@
-These scripts extend the existing Godot 4.7.2 mobile export. Run from the repository root with Python 3. The baseline must be the original export, before applying the overrides.
+These scripts extend the existing Godot 4.7.2 mobile export. Run from the repository root with Python 3. The build takes the gameplay scripts and river and cycling shaders from the repository root, retaining the mobile streaming, HUD and graphics overrides. The baseline must be the original export, before applying the overrides.
 
 ```sh
 python3 perf/build.py --extract-base /tmp/mobile-base.pck
 python3 perf/build.py /tmp/mobile-base.pck /tmp/mobile.pck --web
 node tests/touch.cjs
+node web/check-loader.cjs
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/river_motion_checks.gd" -- --test
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/tea_bench.gd"
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/route.gd" -- --stream-terrain --phone
 ```

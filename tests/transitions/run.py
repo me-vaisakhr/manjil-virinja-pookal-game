@@ -15,6 +15,8 @@ with TemporaryDirectory() as folder:
     site = tmp / 'web'
     dist = tmp / 'docs'
     copytree(root / 'perf', tmp / 'perf')
+    for pattern in ('*.gd', '*.gdshader', '*.gdshaderinc', 'project.godot'):
+        for source in root.glob(pattern):copyfile(source, tmp / source.name)
     copytree(root / 'docs', dist)
     with (tmp / 'perf/game.gd').open('a') as game:
         game.write((tests / 'route.gd.inc').read_text())

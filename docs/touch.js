@@ -42,16 +42,16 @@
     movement=motor?'Drive':value==='boat'?'Paddle':value==='bike'?'Pedal':'Move';
     pad.classList.toggle('driving', movement!=='Move');
     knob.textContent=movement;
-    jumpLabel.textContent=movement==='Move'?'Jump':'Brake';
+    jumpLabel.textContent=value==='swim'?'Look':movement==='Move'?'Jump':'Brake';
     ignition.textContent=motor?'Ignition':'Bag';
   }
   function key(k, down) {
     if (held.has(k) === down) return;
     if (down) held.add(k); else held.delete(k);
-    const code = k==='Shift'?'ShiftLeft':/^[A-Z]$/.test(k)?'Key'+k:/^\d$/.test(k)?'Digit'+k:k;
+    const code = k==='Control'?'ControlLeft':k==='Shift'?'ShiftLeft':/^[A-Z]$/.test(k)?'Key'+k:/^\d$/.test(k)?'Digit'+k:k;
     const value = k==='Space'?' ':k.length===1?k.toLowerCase():k;
     canvas.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',
-      {code,key:value,bubbles:true,cancelable:true,shiftKey:held.has('Shift')}));
+      {code,key:value,bubbles:true,cancelable:true,shiftKey:held.has('Shift'),ctrlKey:held.has('Control')}));
   }
   function steer(x,y) {
     const r = bounds ||= stick.getBoundingClientRect(), radius = r.width/2;
@@ -88,8 +88,9 @@
     const p = {x:e.clientX,y:e.clientY,el};
     if (el===more) { menu(panel.hidden);return; }
     if (el.dataset.key) {
-      if (held.has(el.dataset.key)) return;
-      p.key = el.dataset.key;
+      // Store the key at press time so leaving the water never sticks Ctrl.
+      p.key = el.dataset.key==='Space' && pad.dataset.mode==='swim'?'Control':el.dataset.key;
+      if (held.has(p.key)) return;
       el.classList.add('held');
       key(p.key,true);
     } else if (el===stick && moving==null) {

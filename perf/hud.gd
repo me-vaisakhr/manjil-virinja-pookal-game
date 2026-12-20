@@ -23,7 +23,9 @@ func _draw():
  notice=""
  super._draw()
  var state="foot"
- if g and g.ready_to_play:state=g.mode if g.board.is_empty() else "boarding"
+ if g and g.ready_to_play:
+  state=g.mode if g.board.is_empty() else "boarding"
+  if state=="foot" and g.swimming.wet and g.swimming.blend>.47:state="swim"
  var frame=JSON.stringify([size.x,size.y,labels,action,notice,state])
  if frame!=previous:
   previous=frame
@@ -52,7 +54,7 @@ func hot_action(mid,w,h):
  elif g.prompt!="":
   notice=g.prompt
  elif g.swimming.wet:
-  notice="Move to swim · Push to the rim for a stronger stroke"
+  notice="Hold Look to see underwater" if g.swimming.blend>.47 else "Move to swim · Push to the rim for a stronger stroke"
  elif g.mode=="foot" and (g.raining or g.umbrellas.requested):
   action="4  "+("Stow umbrella" if g.umbrellas.requested else "Umbrella")
  if g.bonnet and g.mode=="foot" and g.jeep.position.distance_to(g.pos)<3.1:

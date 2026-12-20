@@ -1,4 +1,20 @@
-extends "res://original_game.gd"
+extends "res://shared_game.gd"
+
+# Keep the terrain streaming and camera ramp from the mobile base when
+# loading the shared game script instead of the older compiled game.gdc.
+func finish_terrain(staging_web):
+ await survey.stream(self,startup_progress)
+ stream_terrain=survey.streaming
+ if staging_web:
+  var far_plane=cam.far
+  var gradual=distance_lod.phone or distance_lod.safe
+  if gradual:cam.far=20.
+  get_viewport().disable_3d=false
+  if gradual:
+   for reach in [44.,far_plane]:
+    await RenderingServer.frame_post_draw
+    await get_tree().process_frame
+    cam.far=reach
 
 # When the renderer falls behind, the physics step cap discards elapsed time.
 # Keep the boarding animation moving without enlarging any collision step.

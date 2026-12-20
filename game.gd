@@ -153,6 +153,7 @@ var lantern:OmniLight3D
 
 signal village_loaded
 var startup_progress: Callable
+var stream_terrain=false
 
 func _ready():
  Engine.max_fps=60
@@ -310,7 +311,7 @@ func _ready():
  # Select the actual camera's fleet before the first playable draw. Finish
  # the particle warm-up while the loader still owns the screen and input.
  if not test:distance_lod.select_meshes(self)
- if staging_web:get_viewport().disable_3d=false
+ await finish_terrain(staging_web)
  await _prime_weather()
  playback.setup(self)
  ready_to_play=true
@@ -318,6 +319,11 @@ func _ready():
  if test:run_checks()
  elif roadside.legacy:roadside.offer(self)
  else:message("I   Bag, shops & animals     E   Interact     J   Paper     H   Help",6.2)
+
+# The mobile export streams the outer districts and gradually expands
+# the initial draw distance. The native survey is already complete.
+func finish_terrain(staging_web):
+ if staging_web:get_viewport().disable_3d=false
 
 func msg_time():
  var m=village_clock.display_minute(mins)
@@ -411,6 +417,7 @@ func update_sky():
 
 func _physics_process(dt):
  if not ready_to_play:return
+ if stream_terrain:survey.stream(self)
  playback.tick(self,dt)
  loan.voice.tick(self,loan,dt)
  if playback.opened:

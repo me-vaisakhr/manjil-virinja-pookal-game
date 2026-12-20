@@ -62,6 +62,21 @@ func go():
  var sink=Sink.new()
  hud.touch=true
  hud.phone_ui=sink
+ var started_wet=g.swimming.wet
+ var start_blend=g.swimming.blend
+ g.swimming.wet=true
+ g.swimming.blend=1.
+ hud.queue_redraw()
+ await process_frame
+ await process_frame
+ assert(sink.data[5]=="swim")
+ g.swimming.wet=started_wet
+ g.swimming.blend=start_blend
+ hud.queue_redraw()
+ await process_frame
+ await process_frame
+ assert(sink.data[5]=="foot")
+ print("PASS Touch underwater control appears while swimming and resets on land")
  l.sample(g,110.,5000)
  assert(l.tier==2 and Engine.max_physics_steps_per_frame==1 and Engine.physics_ticks_per_second==24)
  l.select_meshes(g)

@@ -5,6 +5,7 @@ from hashlib import md5,sha256
 import gzip,sys
 # A clone can recover the exact pre-overlay export from the three Pages
 # chunks. This avoids tracking another copy of the 45 MB download.
+root=Path(__file__).resolve().parents[1]
 extract=sys.argv[1]=='--extract-base'
 if extract:
  parts=sorted(Path('docs').glob('assets-*.bin'))
@@ -37,12 +38,35 @@ if extract:
    entries[remap]=entries.pop(key)
    offsets.append(unpack_from('<Q',entries.pop(remap[:-6]))[0])
  assert offsets
- del out[base+min(offsets):]
+ # Shared scripts and shaders follow the overrides in the pack.
+ start=min(offsets)
+ entries={k:v for k,v in entries.items() if unpack_from('<Q',v)[0]<start}
+ if 'original_project.binary' in entries:
+  entries['project.binary']=entries.pop('original_project.binary')
+ del out[base+start:]
 else:
  for path in sorted(Path('perf').glob('*.gd')):
   name=path.name
   entries['original_'+name+'.remap']=entries.pop(name+'.remap')
   add(name,path.read_bytes())
+ # Reuse the mobile terrain, graphics and lobby. Overlays are appended
+ # after the original data so that --extract-base still round-trips it.
+ add('shared_game.gd',(root/'game.gd').read_bytes())
+ for stem in ('cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda'):
+  name=stem+'.gd'
+  remap=name+'.remap'
+  if remap in entries:entries['original_'+remap]=entries.pop(remap)
+  add(name,(root/name).read_bytes())
+ for name in ('cycling_mundu.gdshader','river_bubbles.gdshader','river_floor.gdshader','river_leaves.gdshader','river_light.gdshaderinc','river_surface.gdshader'):
+  add(name,(root/name).read_bytes())
+ # Keep the base project settings intact, including the web save path.
+ original=entries.pop('project.binary')
+ entries['original_project.binary']=original
+ offset,size=unpack_from('<QQ',original)
+ settings=src[base+offset:base+offset+size]
+ version=next(line.split('"')[1] for line in (root/'project.godot').read_text().splitlines() if line.startswith('config/version=')).encode()
+ assert settings.count(b'22.5.2')==1 and len(version)==6
+ add('project.binary',settings.replace(b'22.5.2',version))
 pack_into('<Q',out,32,len(out))
 out.extend(pack('<I',len(entries)))
 for name,data in sorted(entries.items()):
