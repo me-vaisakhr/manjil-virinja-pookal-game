@@ -8,14 +8,14 @@ class Element {
   }
   setAttribute(){}
   setPointerCapture(){}
-  contains(el){return el===choice}
+  contains(el){return el===choice || el===visits}
   getBoundingClientRect(){return {width:100,left:0,top:0}}
   closest(){return this}
 }
 const win=new Element(),doc=new Element(),pad=new Element(),stick=new Element()
 const ignition=new Element(),jumpLabel=new Element();
 const canvas=new Element(),panel=new Element(),more=new Element(),knob=new Element()
-const choice=new Element('2'),use=new Element('E'),jump=new Element('Space')
+const visits=new Element('F6'),choice=new Element('2'),use=new Element('E'),jump=new Element('Space')
 panel.hidden=true // Mirrors the initial hidden attribute in the markup
 const log=[]
 canvas.dispatchEvent=e=>log.push(e)
@@ -67,6 +67,12 @@ pad.emit('pointerdown',6,choice)
 pad.emit('pointerup',6)
 assert(panel.hidden)
 assert.equal(log.at(-1).code,'Digit2')
+assert.match(panel.innerHTML,/data-key="F6">Christmas & village visits/)
+pad.emit('pointerdown',15,more)
+pad.emit('pointerdown',16,visits)
+pad.emit('pointerup',16)
+assert(panel.hidden)
+assert.deepEqual(log.slice(-2).map(e=>[e.type,e.code]),[['keydown','F6'],['keyup','F6']])
 pad.emit('pointerdown',7,stick,0,50)
 pad.emit('lostpointercapture',7)
 assert.equal(log.findLast(e=>e.code==='KeyA').type,'keyup')
@@ -100,6 +106,8 @@ paint('Weed · Heading 62%','Harvest in 5 hours');
 assert.equal(options.children[0],weed);
 assert.equal(weed.children[1].textContent,'Heading 62%');
 assert.equal(info.textContent,'Harvest in 5 hours');
+paint('', 'F6   Christmas & village visits     E   Interact     I   Bag     H   Help');
+assert.equal(info.textContent,'More · Christmas & village visits');
 for (const [action,code] of [['Weed · Heading 61%','KeyE'],['Q   Hail a passing driver','KeyQ'],['SPACE    Brake','Space'],['4  Umbrella','Digit4']]) {
  paint(action);
  pad.emit('pointerdown',10,options.children[0]);

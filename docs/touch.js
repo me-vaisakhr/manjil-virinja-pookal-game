@@ -27,7 +27,8 @@
     ['Q','Hail'],['I','Bag'],['M','Map'],['V','View'],['P','Pause'],
     ['X','Door'],['T','Gear'],['L','Lights'],['U','Repair'],['B','Horn'],
     ['8','Mirrors'],['C','Zoom'],['J','Down'],['K','Up'],['Y','Garage'],
-    ['H','Help'],['N','Sound'],['G','Route'],['R','Rescue'],['Enter','OK']
+    ['H','Help'],['N','Sound'],['G','Route'],['R','Rescue'],['Enter','OK'],
+    ['F6','Christmas & village visits']
   ];
   panel.innerHTML = keys.map(([code,label]) =>
     '<button data-key="'+code+'">'+(label||code)+'</button>').join('');

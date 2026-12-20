@@ -45,7 +45,7 @@ if extract:
   entries['project.binary']=entries.pop('original_project.binary')
  del out[base+start:]
 else:
- for path in sorted(Path('perf').glob('*.gd')):
+ for path in sorted((root/'perf').glob('*.gd')):
   name=path.name
   entries['original_'+name+'.remap']=entries.pop(name+'.remap')
   add(name,path.read_bytes())
@@ -54,13 +54,18 @@ else:
  for stem in ('game','cafe','dining'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
  for stem in ('cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
-              'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna'):
+              'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
+              'christmas','christmas_yard','christmas_tree','christmas_church','christmas_crib',
+              'christmas_carol','kadavu_shrines','kadavu_prayer'):
   name=stem+'.gd'
   remap=name+'.remap'
   if remap in entries:entries['original_'+remap]=entries.pop(remap)
   add(name,(root/name).read_bytes())
  for name in ('cycling_mundu.gdshader','river_bubbles.gdshader','river_floor.gdshader','river_leaves.gdshader','river_light.gdshaderinc','river_surface.gdshader'):
   add(name,(root/name).read_bytes())
+ for name in ('carol','temple','mosque','church'):
+  path='fleet/noel_'+name+'.kv'
+  add(path,(root/path).read_bytes())
  # Keep the base project settings intact, including the web save path.
  original=entries.pop('project.binary')
  entries['original_project.binary']=original

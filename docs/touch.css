@@ -39,6 +39,8 @@
 #pad .use svg{width:28px;height:28px}
 #pad aside{position:absolute;right:calc(var(--right) + 165px);bottom:50%;transform:translateY(50%);width:min(345px,100% - var(--left) - var(--right) - 170px);border-radius:19px;padding:9px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#06241ef5}
 #pad aside button{height:clamp(36px,13vh,52px);width:auto;font-size:10px;min-width:0;border-radius:10px}
+#pad aside button[data-key="F6"]{grid-column:1/-1;color:#ffe1a3;height:34px}
+@media (max-height:365px){#pad aside button{height:clamp(31px,12vh,42px)}}
 #pad aside strong{font-size:14px;color:#ffd68e}
 #pad aside button.held strong{color:inherit}
 #pad .hint{position:absolute;top:23%;font-size:11px;left:50%;transform:translateX(-50%);background:#08291fe6;padding:9px 15px;border-radius:16px;pointer-events:none;text-align:center;width:max-content;max-width:78%;line-height:1.6;animation:hintOut .3s 4s forwards}

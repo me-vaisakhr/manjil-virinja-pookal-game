@@ -50,6 +50,7 @@
   const prefix = /^(SPACE|Space|Enter|Esc|[A-Z0-9])\s+(?=\D)/;
   const names = {E:'Use',Space:'Jump',SPACE:'Jump',Esc:'Back',Enter:'OK',Q:'Hail',V:'View',N:'Sound',M:'Map',H:'Help',I:'Bag',Y:'Garage',U:'Repair',X:'Door',R:'Rescue',B:'Horn',T:'Gear',G:'Route',L:'Lights'};
   function clean(s) {
+    if (/^F6 +/.test(s)) return 'More · Christmas & village visits';
     s=s.trim();
     if (/^I +Bag.*Garage/.test(s)) return 'More · Bag, map & garage';
     // The welcome hint already covers these actions. Keep the centre clear.

@@ -1,4 +1,5 @@
 extends "res://transport.gd"
+var feast=preload("res://christmas.gd").new()
 const Hud=preload("res://hud.gd")
 var local_bus=preload("res://passengers.gd")
 var passengers
@@ -314,11 +315,12 @@ func _ready():
  await finish_terrain(staging_web)
  await _prime_weather()
  playback.setup(self)
+ feast.setup(self)
  ready_to_play=true
  village_loaded.emit()
  if test:run_checks()
  elif roadside.legacy:roadside.offer(self)
- else:message("I   Bag, shops & animals     E   Interact     J   Paper     H   Help",6.2)
+ else:message("F6   Christmas & village visits     E   Interact     I   Bag     H   Help",6.2)
 
 # The mobile export streams the outer districts and gradually expands
 # the initial draw distance. The native survey is already complete.
@@ -626,6 +628,7 @@ func _physics_process(dt):
  update_goal()
  update_prompt()
  update_camera(dt)
+ feast.tick(dt)
  river_life.view(self,dt,Input.is_key_pressed(KEY_CTRL))
  if not board.is_empty():vehicle_camera(dt)
  chaya.camera(self,dt)
@@ -933,6 +936,7 @@ func update_prompt():
   return
  village_prompt()
  routines.block(self)
+ feast.prompt()
  if mode!="foot" or not board.is_empty():return
  var leap=swimming.jump_target(self)
  if swimming.on_bridge(self,pos) and (active=="" or active=="Closed"):
@@ -1117,6 +1121,7 @@ func finished(msg):
  save_game()
 
 func interact():
+ if active=="Village visit":feast.menu();return
  if oars_and_pedals.pushing:
   oars_and_pedals.pushing=0.
   update_prompt()
@@ -1561,6 +1566,7 @@ func _unhandled_input(e):
    var w=get_window()
    w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
   if frozen or help or show_map:return
+  if key==KEY_F6:feast.menu();return
   if not board.is_empty() and key!=KEY_R:return
   if oars_and_pedals.pushing:
    if key in [KEY_E,KEY_X]:interact()

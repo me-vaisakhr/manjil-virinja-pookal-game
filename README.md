@@ -6,6 +6,12 @@
 
 An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Route 12 bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
 
+## Christmas in Kadavu
+
+While on foot, press **F6** or open **More → Christmas & village visits** on a phone. Choose the carol party, the pulkoodu and church, the temple courtyard, the mosque or the tea shop. The evening procession and paper stars look brightest after sunset. On a keyboard **]** cycles the speed of the village clock. **N** toggles sound.
+
+The carol and the bells come from their locations in the village. The church, temple and mosque show brief moments of prayer. See [festival sound and testing notes](tools/noel/README.md).
+
 ## Play
 
 Open **Graphics** beside fullscreen or press **F2**. Choose **Auto**, **Smooth**, **Balanced** or **High**, or set 3D resolution, view distance and sun shadows yourself. Adaptive quality reduces detail when frames slow down. The FPS counter shows the current frame rate in the village.
