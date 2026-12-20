@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/name="Manjil Virinja Pookal"
 config/icon="res://branding/hibiscus.svg"
-config/version="22.5.0"
+config/version="22.6.1"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.025, 0.085, 0.082, 1)
 config/use_custom_user_dir=true

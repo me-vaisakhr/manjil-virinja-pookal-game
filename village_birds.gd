@@ -16,7 +16,7 @@ func setup(g):
  var sites=[
   [Vector2(-4.1,4.),Vector2(-5.,11.),Vector2(4.,-4.),Vector2(-45.,5.)],
   [Vector2(-4.,2.3),Vector2(7.,11.6),Vector2(15.,12.),Vector2(-4.,16.)],
-  [Vector2(9.,6.),Vector2(17.,17.),Vector2(13.,5.),Vector2(17.,7.)],
+  [Vector2(9.,6.),Vector2(17.,17.),Vector2(13.,5.),Vector2(17.,7.),Vector2(7.5,15.2),Vector2(14.8,20.),Vector2(7.,8.4)],
   [Vector2(-5.4,6.),Vector2(-5.,20.),Vector2(-5.,-33.),Vector2(-48.,5.4)],
   [Vector2(-4.9,15.),Vector2(6.,-3.),Vector2(19.,24.),Vector2(15.,-4.)]]
  for kind in TYPES.size():
@@ -98,6 +98,9 @@ func tick(g,dt,player,t):
     r.neck.get_child(0).rotation.x=1.18*dip
     r.torso.rotation.x=-.19*dip
    else:r.torso.rotation.x=-.51*pow(peck,6)
+   if r.kind==2 and r.get("rest",0.)>0.:
+    r.rest=maxf(0.,r.rest-dt)
+    continue
    if r.wait>0. and d>10.:continue
    # Prefer an unoccupied landing clear of the approaching player.
    var best=-INF
@@ -110,6 +113,15 @@ func tick(g,dt,player,t):
     if point.distance_squared_to(Vector2(u.position.x,u.position.z))<25.:score-=4.
     for other in flock:
      if other.kind==r.kind and other.site==index:score-=2.
+    if r.kind==2:
+     # Enough runway for a real launch and flare. A paddy already
+     # claimed by another crane is not a landing site.
+     var distance2=point.distance_squared_to(Vector2(u.position.x,u.position.z))
+     score+=minf(distance2,168.)*.075
+     for other in flock:
+      if other==r or other.kind!=2:continue
+      var target=other.finish if other.flight>0. else other.body.position
+      if point.distance_squared_to(Vector2(target.x,target.z))<3.6:score-=24.
     if score>best:
      choice=index
      best=score
@@ -123,9 +135,20 @@ func tick(g,dt,player,t):
    r.arc=clampf(distance*rng.randf_range(.20,.34),1.1,10.)
    r.bend=(r.finish-r.start).cross(U).normalized()*minf(distance*.22,6.)*rng.randf_range(-1.,1.)
    r.torso.rotation.x=0.
-   for w in r.wings:w.show()
+   if r.kind==2:
+    r.span=1.06+distance/5.65
+    r.flight=r.span
+    r.arc=clampf(distance*.153,.66,2.62)
+    r.beat=1.20
+    r.launch=u.rotation.y
+    r.bend*=.6
+   else:
+    for w in r.wings:w.show()
   r.flight=maxf(0.,r.flight-dt)
   var k=1.-r.flight/r.span
+  if r.kind==2:
+   _fly_crane(r,k,dt)
+   continue
   # Accelerate out of the hop, then flare and brake on final approach.
   var progress=k-.105*sin(TAU*k)
   var arch=sin(PI*progress)
@@ -159,6 +182,53 @@ func tick(g,dt,player,t):
    u.rotation.z=0.
    r.wait=rng.randf_range(8.,28.)
 
+
+# Flap through the push-off, streamline the neck and trail both legs.
+# A brief crouch and turn set the heading before forward acceleration.
+func _fly_crane(r,k,dt):
+ var u=r.body
+ var seconds=k*r.span
+ var prep=smoothstep(0.,.245,seconds)
+ var remaining=r.flight
+ var travel=clampf((seconds-.21)/(r.span-.36),0.,1.)
+ var progress=travel-.112*sin(TAU*travel)
+ var path=r.finish-r.start
+ var arc=sin(PI*progress)
+ var heading=path+r.bend*PI*cos(PI*progress)
+ var flight=smoothstep(0.,.46,seconds-.21)*(1.-smoothstep(.0,.59,.76-remaining))
+ var bank=clampf(heading.cross(r.bend).y/maxf(1.,path.length_squared())*1.7,-.28,.28)
+ var open=smoothstep(.05,.32,seconds)*smoothstep(.0,.29,remaining)
+ var glide=smoothstep(.24,.44,travel)*(1.-smoothstep(.58,.78,travel))
+ var compress=.071*sin(PI*prep)+.043*sin(PI*clampf((.26-remaining)/.26,0.,1.))
+ r.beat+=dt*TAU*(2.42-.58*flight+.24*(1.-prep))
+ var flap=sin(r.beat)
+ var upward=r.arc*arc*(1.+.12*cos(PI*progress))
+ u.position=r.start.lerp(r.finish,progress)+r.bend*arc+U*(upward-compress-.026*flap*flight*(1.-glide))
+ u.rotation.y=lerp_angle(r.launch,atan2(-heading.x,-heading.z),prep)
+ u.rotation.z=bank*arc
+ u.rotation.x=.17*cos(PI*progress)*flight+.19*smoothstep(.80,.91,travel)*(1.-smoothstep(.91,1.,travel))
+ r.legs.scale.y=1.-compress/r.feet
+ r.legs.rotation.x=-1.49*flight
+ r.neck.rotation=Vector3(-.08-1.40*flight-.30*sin(PI*prep),0.,0.)
+ r.neck.get_child(0).rotation.x=-r.neck.rotation.x-u.rotation.x-.056
+ for j in 2:
+  var wing=r.wings[j]
+  var side=2.*j-1.
+  wing.visible=open>.01
+  var recover=maxf(0.,cos(r.beat))
+  var stroke=.11+(1.-.92*glide)*(.78*flap+.104*sin(2.*r.beat))
+  wing.rotation.z=side*lerpf(.32,stroke,open)
+  wing.rotation.y=side*lerpf(-1.43,-.048-.24*recover*(1.-glide),open)
+  wing.rotation.x=.12*cos(r.beat-.54)*(1.-glide)
+  wing.scale.x=lerpf(.26,1.-.125*recover*(1.-glide),open)
+ if remaining<=0.:
+  u.position=r.finish
+  u.rotation.x=0.
+  u.rotation.z=0.
+  r.legs.rotation.x=0.
+  r.legs.scale.y=1.
+  r.wait=rng.randf_range(9.,22.)
+  r.rest=1.3
 
 # Long-legged crane. Separate neck and skull pivots keep the bill level
 # while the neck reaches forward and the legs trail in flight.

@@ -226,6 +226,7 @@ func begin(k,c,quick):
    c.vel=0.
    c.open=0.
    if c.door:c.door.rotation.y=0.
+  if coach and "service_contact" in g:g.service_contact.release()
   contact=Contact.new()
   contact.setup(g,key,body,art)
   if quick:

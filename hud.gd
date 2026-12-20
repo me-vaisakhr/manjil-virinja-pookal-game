@@ -253,7 +253,7 @@ func hot_action(mid,w,h):
  else:
   var controls="WASD   Walk     Shift   Run     3   Trails" if g.mode=="foot" else "W A S D    Walk      Shift    Run"
   if g.swimming.wet:
-   controls="W A S D    Swim      Shift    Strong stroke" if g.swimming.blend>.5 else "W A S D    Wade      ·      Shallow water"
+   controls="WASD  Swim    Shift  Strong stroke    Ctrl  Look underwater" if g.swimming.blend>.5 else "W A S D    Wade      ·      Shallow water"
   elif g.mode=="foot" and (g.raining or g.umbrellas.requested):
    controls+="      4    "+("Stow umbrella" if g.umbrellas.requested else "Umbrella")
   box(Rect2(mid-235,h-86,470,48),panel,14)

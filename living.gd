@@ -211,6 +211,7 @@ func make_yard():
  solid(-4.91,-.2,.52,2.71,.54)
  boat_blade=Fleet.mount(canoe,'paddle')
  boat_blade.visible=false
+ river_life.setup(self)
  fish_school.setup(self)
 
 var fish_school=preload("res://river_fish.gd").new()

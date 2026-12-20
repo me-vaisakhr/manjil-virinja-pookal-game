@@ -13,6 +13,7 @@ var hearth:OmniLight3D
 var stream_time=0.0
 var house_sites=[]
 var house_radii=[]
+var verandas=preload("res://veranda.gd").new()
 var fields_wet=.04
 
 # The map, traffic paths, road paint and tyre grip sample these same roads.
@@ -325,7 +326,8 @@ func collide_top(origin,turn,width,depth):
  slope_piece(p-right+f,p+right+f,p+right-f,p-right-f)
  var edge=origin+f
  var lip=turn.x*1.03
- var foot=edge+turn.z*.95
+ verandas.add(edge,turn,minf(1.03,width*.5))
+ var foot=edge+turn.z*verandas.EXTENT
  slope_piece(foot-lip,foot+lip,edge+lip+VECUP*.34,edge-lip+VECUP*.34)
 
 func building_y(x,z):
@@ -537,116 +539,7 @@ func add_rolling_ground(progress=Callable()):
  await survey.build(self,progress)
 
 func make_water():
- var sh=Shader.new()
- sh.code="""shader_type spatial;
- render_mode cull_disabled;
- uniform float clock_s=0.;
- uniform float rain=0.;
- uniform vec2 skiff=vec2(23.55,12.);
- uniform vec2 direction=vec2(0.,-1.);
- uniform vec2 foot=vec2(0.);
- uniform float wake=0.;
- uniform float steps=0.;
- uniform float impact=10.;
- uniform vec2 hook_at=vec2(25.,10.3);
- uniform vec3 visitor_a=vec3(0.,0.,-4.);
- uniform vec3 visitor_b=vec3(0.,0.,-4.);
- uniform vec3 blade_in=vec3(0.,0.,-4.);
- uniform vec3 blade_out=vec3(0.,0.,-4.);
- float oar_ring(vec2 uv0,vec3 event0,float t){
-  float age=t-event0.z;
-  float arc=length(uv0-event0.xy);
-  float d=arc-age*.78;
-  float fade=(1.-smoothstep(.06,1.62,age))*smoothstep(0.,.08,age);
-  return fade*(1.-smoothstep(.0,.062,abs(d))+.38*(1.-smoothstep(.0,.048,abs(d+.143))));
- }
- uniform float pond=0.;
- uniform float river_run=0.;
- uniform vec3 step_a=vec3(0.,0.,-4.);
- uniform vec3 step_b=vec3(0.,0.,-4.);
- uniform vec3 step_c=vec3(0.,0.,-4.);
- uniform vec3 step_d=vec3(0.,0.,-4.);
- varying vec3 w;
- varying float foam;
- uniform sampler2D currents : repeat_enable, filter_linear_mipmap;
- // Two overlapping parcels of water slide down the channel. Re-seed
- // each while invisible so the velocity gradient never stretches the map.
- vec2 drift(vec2 p,float travel,float t) {
-  vec2 q=p-vec2(0.,travel);
-  float broad=texture(currents,q*vec2(.074,.052)+vec2(.009,-.005)*t).r;
-  float fine=texture(currents,q*vec2(.19,.38)+vec2(.007,-.034)*t+broad*.063).r;
-  return vec2(broad,fine)-.5;
- }
- float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
- void vertex(){
-  w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-  float t=clock_s;
-  vec2 a=w.xz-skiff;
-  float along=-dot(a,direction);
-  float side=abs(dot(a,vec2(-direction.y,direction.x)));
-  float wave=sin(w.x*2.+w.z*.88-t*2.)*.034+sin(w.z*3.1-w.x*1.24-t*2.8)*.021;
-  float v=side-.28*along-.26;
-  foam=(1.-smoothstep(.06,.54,abs(v)))*smoothstep(-1.,2.,along)*(1.-smoothstep(3.,10.,along))*wake;
-  float ring=length(w.xz-foot);
-  float ripple=.025*sin(11.*ring-8.*t)*exp(-ring)*steps;
-  VERTEX.y+=wave*mix(1.,.12,pond)+foam*.092+ripple;
- }
- void fragment(){
-  float t=clock_s;
-  vec2 uv=w.xz;
-  float r=length(uv-foot);
-  float splash=steps*exp(-r*.96)*smoothstep(.52,.96,sin(r*14.-t*11.));
-  float channel=max(1.,UV2.y-UV2.x);
-  float bank=max(0.,min(w.x-UV2.x,UV2.y-w.x));
-  float speed=smoothstep(.035,.365,bank/channel)*(1.-pond);
-  vec2 stream=mix(vec2((uv.x-UV2.x)/channel*22.5,uv.y),uv,pond);
-  float phase=fract(river_run/8.);
-  float other=fract(phase+.5);
-  vec2 waves=mix(drift(stream,(phase-.5)*8.*speed,t),
-                 drift(stream,(other-.5)*8.*speed,t),abs(2.*phase-1.));
-  float crosswind=texture(currents,uv*vec2(.33,.21)+vec2(-.033,.008)*t+waves*.07).r-.5;
-  if(pond>.5){
-   splash+=.86*(oar_ring(uv,step_a,t)+oar_ring(uv,step_b,t)+oar_ring(uv,step_c,t)+oar_ring(uv,step_d,t));
-  }
-  vec2 broken=uv+vec2(crosswind,waves.y)*.16;
-  float eddy=oar_ring(broken,blade_in,t)+.74*oar_ring(broken,blade_out,t);
-  float flecks=smoothstep(-.18,.29,waves.y+crosswind);
-  splash+=flecks*(eddy*.43+.38*(oar_ring(broken,visitor_a,t)+oar_ring(broken,visitor_b,t)));
-
-  float cast=length(uv-hook_at);
-  splash+=smoothstep(.0,.42,impact)*(1.-smoothstep(1.,2.7,impact))*(1.-smoothstep(.01,.12,abs(cast-impact*1.18)));
-  vec2 grid=uv*2.3;
-  float k=fract(t*1.94+hash(floor(grid)));
-  vec2 jitter=vec2(hash(floor(grid)+4.7),hash(floor(grid)+9.8))-.5;
-  float ring=length(fract(grid)-vec2(.5)-jitter*.35)-.31*k;
-  float drops=(1.-smoothstep(.0,.042,abs(ring)))*(1.-k)*rain;
-  // Small slopes scatter skylight while the centre remains dark. Work
-  // in world coordinates so the surface stays put as the camera turns.
-  float chop=mix(1.+rain*.32,.44,pond);
-  vec2 slope=vec2(.21*crosswind+.095*waves.x,.29*waves.y-.054*crosswind)*chop;
-  slope+=vec2(.11,-.16)*(drops+eddy*.56+splash*.5+foam);
-  vec3 normal_w=normalize(vec3(slope.x,1.,slope.y));
-  NORMAL=normalize(mat3(VIEW_MATRIX)*normal_w);
-  vec3 gaze=normalize(w-CAMERA_POSITION_WORLD);
-  float grazing=pow(1.-clamp(dot(normal_w,-gaze),0.,1.),3.);
-  float shade=texture(currents,uv*.037+waves*.04).r;
-  float deep=smoothstep(.98,6.4,bank+waves.x*.68+shade*.65);
-  vec3 shallows=mix(vec3(.124,.135,.062),vec3(.042,.114,.072),shade);
-  vec3 water=mix(shallows,vec3(.012,.065,.054),deep);
-  water*=.89+.36*shade+.17*waves.y;
-  // Approximate the irregular reflection of shaded banks without a
-  // second scene render. Ripples break up the reflected canopy edge.
-  vec3 reflected=reflect(gaze,normal_w);
-  float shore=mix(uv.x-UV2.x,UV2.y-uv.x,step(0.,reflected.x));
-  float canopy=texture(currents,vec2(uv.y*.061+reflected.z*.47,reflected.y*.45)+slope*.6).r;
-  float edge=(1.-smoothstep(.5,3.+canopy*8.,shore))*(1.-pond);
-  vec3 sky=mix(vec3(.205,.292,.304),vec3(.058,.102,.055),edge);
-  water=mix(water,sky,(.07+grazing*.56)*(1.-rain*.26));
-  water=mix(water,vec3(.086,.112,.041)+.022*waves.y,pond*.62);
-  ALBEDO=water+vec3(.39,.46,.39)*(foam*.74+drops*.54+splash*.79);
-  ROUGHNESS=.37+.10*rain;
-  SPECULAR=.24;
- }"""
+ var sh=preload("res://river_surface.gdshader")
  var mat=ShaderMaterial.new()
  mat.shader=sh
  var noise=FastNoiseLite.new()

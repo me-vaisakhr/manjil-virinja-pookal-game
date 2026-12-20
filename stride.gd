@@ -44,10 +44,25 @@ static func gait(g,m,dt:float,speed:float):
  var shoes=[]
  var frame=m.root.global_basis.orthonormalized()
  var ground=m.root.global_position
+ var steps=g.verandas.near_run(ground) if m.get("avatar",false) and "verandas" in g else null
+ var strength=0.
+ if steps:
+  var s=(ground-steps.start).dot(steps.inside)
+  strength=g.verandas.weight(s)*smoothstep(.59,.94,absf(frame.z.dot(steps.inside)))
+  if strength>0.:
+   var beat=cos(PI*s/g.verandas.RUN)
+   wave=lerpf(wave,beat*signf(-frame.z.dot(steps.inside)),strength)
+   m.gait=maxf(m.gait,strength*.93)
+   m.body.rotation.x-=.072*strength*weight
  var hip=Vector3(-.018*weight*sin(TAU*q),.762+.002*sin(idle),0.)
  var walk_y=.709-(.027+.006*young)*cos(2.*TAU*q)
  var run_y=.698-(.036+.007*young)*cos(2.*TAU*(q-.113))
  hip.y=lerpf(hip.y,lerpf(walk_y,run_y,run),weight)
+ if strength>0.:
+  # Average support under the pelvis rather than bobbing over each edge.
+  var d=clampf((ground-steps.start).dot(steps.inside)/g.verandas.RUN,0.,3.)
+  var level=steps.start.y+g.verandas.RISE*d
+  hip.y=lerpf(hip.y,.713+(level-ground.y)/stature-.013*cos(TAU*d),strength)
  for i in 2:
   var side=i*2.-1.
   var t=fposmod(q+.5*i,1.)
@@ -95,6 +110,11 @@ static func gait(g,m,dt:float,speed:float):
   var sa=sin(angle)
   var sole=.035*ca-.051*sa+Vector2(.026*ca,.136*sa).length()
   foot.y=clampf(((ahead+back)*.5-ground.y)/stature,-.12,.13)+sole+lift*weight
+  if strength>0.:
+   var step_at=g.verandas.contact(steps,ground,-frame.z,stature,i,weight)
+   foot=foot.lerp(frame.inverse()*(step_at-ground)/stature,strength)
+   angle*=1.-strength
+   anchored[i]=null
   swing.append(foot)
   shoes.append(angle)
   var socket=hip+m.body.basis*(X*(side*.104))

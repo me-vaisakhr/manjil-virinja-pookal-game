@@ -10,7 +10,7 @@ godot --headless --import
 project="$stage/project"
 mkdir -p "$project/fleet"
 godot --headless --script web/bake_fleet.gd -- "$project/fleet"
-cp ./*.gd ./*.uid ./*.gdshader ./*.tscn project.godot export_presets.cfg "$project/"
+cp ./*.gd ./*.uid ./*.gdshader ./*.gdshaderinc ./*.tscn project.godot export_presets.cfg "$project/"
 cp -R branding fonts web "$project/"
 # Loaded directly from the gallery by the web shell.
 rm "$project/branding/chayakada.webp" "$project/branding/chayakada.webp.import"

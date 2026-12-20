@@ -89,13 +89,10 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
    sew_leg(folds,skirt,.0019,.007)
    b.rod(Vector3(0,-.315,0),Vector3(0,-.348,0),.042,skin,.036,14)
   else:
-   var knee_colour=skirt if long_form else skin
+   var knee_colour=skirt if long_form and not preload("res://identity.gd").can_tuck(p) else skin
    b.egg(Vector3.ZERO,Vector3(.064,.064,.065),knee_colour,14,8)
-   b.rod(Vector3.ZERO,Vector3(0,-.056,.004),.064,knee_colour,.061,14)
-   b.rod(Vector3(0,-.056,.004),Vector3(0,-.123,.009),.061,knee_colour,.067,14)
-   b.rod(Vector3(0,-.123,.009),Vector3(0,-.223,.008),.067,skin,.051,14)
-   b.rod(Vector3(0,-.223,.008),Vector3(0,-.303,0),.051,skin,.04,14)
-   b.rod(Vector3(0,-.302,0),Vector3(0,-.348,0),.04,skin,.036,14)
+   # Continuous rings avoid cracks between slightly tilted calf sections.
+   sew_leg([[0.,.064],[.056,.061],[.123,.066],[.166,.062],[.223,.05],[.303,.04],[.348,.036]],skin,0.)
    if p.get("child",false) and p.footwear==3 and bottom in [8,9]:
     b.rod(Vector3(0,-.177,.009),Vector3(0,-.346,0),.065,Color("ede6d8"),.043,18)
     b.rod(Vector3(0,-.175,.009),Vector3(0,-.207,.007),.066,Color("ede6d8").darkened(.045),.064,18)
@@ -201,6 +198,7 @@ uniform vec3 al;
 uniform vec3 ar;
 uniform vec3 up_dir;
 uniform float seated;
+uniform bool ankle_length;
 uniform float squat = 0.;
 uniform float gait;
 uniform float cut;
@@ -341,6 +339,40 @@ void vertex() {
  p+=up_dir*(flap*length(breeze)*.03);
  float floor_y=dot(hem_ankle,up_dir)+.016;
  p+=up_dir*max(0.,floor_y-dot(p,up_dir))*tail*(1.-gait*.66);
+ // Constrain the cloth at the height of each shin. During a stride the
+ // rear heel crosses the old interpolated panel, especially in a breeze.
+ if(ankle_length && seated<.05 && squat<.03 && t>.35){
+  float support=smoothstep(.35,.77,t);
+  for(int leg=0;leg<2;leg++){
+   vec3 k=leg==0?kl:kr;
+   vec3 f=leg==0?al:ar;
+   vec3 base=vec3(leg==0?-.104:.104,0.,0.);
+   float along=clamp((p.y-k.y)/min(-.042,f.y-k.y),0.,1.);
+   vec3 line=mix(k,f,along);
+   if(p.y>k.y)line=mix(base,k,clamp(p.y/min(-.045,k.y),0.,1.));
+   float ease=1.-smoothstep(.018,.082,abs(line.y-p.y));
+   float reach=.105-.014*along+.02*smoothstep(.75,1.,along);
+   float dx=abs(p.x-line.x);
+   float lift0=support*ease*(1.-smoothstep(.92,1.45,dx/reach));
+   float extra=reach*sqrt(max(.10,1.-.84*dx*dx/(reach*reach)));
+   float side0=sign(v);
+   p.z-=side0*max(0.,(p.z-line.z)*side0+extra+.019)*lift0;
+   // Leave space on the outside seam for the forward knee.
+   float seam0=smoothstep(.62,.94,abs(u))*support*ease;
+   p.x+=sign(u)*max(0.,sign(u)*(line.x-p.x)+reach)*seam0;
+  }
+  // A continuous back panel bridges the two heels. A cloth row cannot
+  // follow the inside of a bent knee and still cover the trailing calf.
+  float back_span=smoothstep(.11,.58,-v)*smoothstep(.09,.45,-p.y);
+  float seat=mix(.139,.114,smoothstep(.17,.47,-p.y));
+  float heel_z=max(al.z,ar.z);
+  float back_edge=seat+max(-.044,heel_z)*smoothstep(.045,.49,-p.y);
+  p.z=mix(p.z,max(p.z,back_edge+.63*ripple),back_span);
+  // Follow each ankle across the hem without lifting the opposite side.
+  float ankle_y=mix(al.y,ar.y,smoothstep(-.132,.132,p.x));
+  float drape_end=ankle_y+.039+.012*abs(u);
+  p.y=mix(p.y,drape_end,smoothstep(1.59,1.95,t)*back_span);
+ }
  VERTEX=p;
  vec3 out_dir=normalize(right*x+axis*z);
  vec3 across=right*z-axis*x;
@@ -385,9 +417,10 @@ void fragment(){
  var end=(1.954 if long_form else (1.202 if school else (1.081 if tunic else 1.014)))
  var loose=1. if school else (.61 if sari else (.5 if long_form else (.48 if tunic else .28)))
  mat.set_shader_parameter("loose",loose)
+ mat.set_shader_parameter("ankle_length",long_form)
  mat.set_shader_parameter("breeze",Vector3.ZERO)
  var stations=[-.368,-.302,-.226,-.135,0.,.16,.32,.51,.72]
- if long_form:stations.append_array([.85,.937,1.,1.072,1.18,1.302,1.51,1.66,1.79])
+ if long_form:stations.append_array([.85,.937,1.,1.072,1.18,1.25,1.302,1.38,1.45,1.51,1.59,1.66,1.72,1.79])
  elif school:stations.append_array([.85,.937,1.02])
  elif tunic:stations.append(.858)
  stations.append_array([end-.125,end-.113,end-.106,end-.093,end-.084,end-.067,end-.054,end-.048,end-.02,end-.013,end])
@@ -491,7 +524,7 @@ void fragment(){
  return wrap
 
 func finish_clothes(m,squat:float=0.):
- if not m.has_wrap or (m.get("ride_active",false) and m.folds[0].visible):
+ if not m.has_wrap or m.get("cycle_fold",false) or (m.get("ride_active",false) and m.folds[0].visible):
   m.wrap.visible=false
   return
  var wrap:MeshInstance3D=m.wrap
@@ -526,6 +559,8 @@ func blend_clip(a,b0,t):
  for i in 12:a[i]=lerpf(a[i],b0[i],t)
  return a
 func pose(model,dt,speed,mode=0):
+ if model.get("cycle_fold",false) and mode!=1:
+  preload("res://rider.gd").cycle_wrap(model,false)
  preload("res://nuance.gd").clear_pose(model)
  if model.get("throw_twist",false):
   model.hips.basis=Basis.IDENTITY

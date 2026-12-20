@@ -23,6 +23,7 @@ var b=Craft.new()
 var rng=RandomNumberGenerator.new()
 var walls:StaticBody3D
 var water_mat:ShaderMaterial
+var river_life=preload("res://river_garden.gd").new()
 var zone_marks=[]
 var sprout=[]
 var bulbs=[]
@@ -189,22 +190,8 @@ func terrain(progress=Callable()):
     if k==0:b.face(a,q,c,d,clay)
     else:b.face(a,d,c,q,clay)
  var shore=ShaderMaterial.new()
- shore.shader=Shader.new()
- shore.shader.code="""shader_type spatial;
- render_mode cull_disabled;
- uniform sampler2D silt : repeat_enable, filter_linear_mipmap;
- varying vec3 w;
- void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
- void fragment(){
-  float grain=texture(silt,w.xz*.62).r;
-  float soil=texture(silt,w.xz*.117).r;
-  float y=w.y+.098*(soil-.5)+.06*(grain-.5);
-  vec3 bed=mix(vec3(.047,.039,.024),vec3(.155,.107,.059),smoothstep(-.223,-.071,y));
-  bed=mix(bed,vec3(.076,.111,.035),smoothstep(-.101,.005,y));
-  ALBEDO=bed*(.57+.48*soil+.44*grain);
-  ROUGHNESS=.59+.35*smoothstep(-.24,.0,w.y);
-  if(!FRONT_FACING){NORMAL=-NORMAL;}
- }"""
+ shore.shader=preload("res://river_floor.gdshader")
+ river_life.bed=shore
  shore.set_shader_parameter("silt",water_mat.get_shader_parameter("currents"))
  b.flush(self).material_override=shore
  for j in 12:water(CHANNEL_X,-935.+j*170.,48.,170.,-.225)
@@ -459,7 +446,7 @@ func house(x,z,ang,paint,kind=""):
   b.box(Vector3(.05,1.34,1.69),Vector3(1.21,1.98,.1),wood)
  b.box(Vector3(0,-.26,0),Vector3(8.9,1.2,6.8),Color("803d2e") if kind=="CHAYA" else Color("984e35"))
  for i in 3:
-  b.box(Vector3(0,.052*(3-i),3.53+.31*i),Vector3(2.13,.106*(3-i),.38),Color("997259"))
+  b.box(Vector3(0,.052*(3-i),3.53+verandas.RUN*i),Vector3(2.13,.106*(3-i),.38),Color("997259"))
  # timber rafters and detailed veranda
  for i in 17:b.box(Vector3(i*.55-4.4,2.897,2.8),Vector3(.105,.15,2.39),wood)
  for i in 11:b.box(Vector3(0,2.968,-3.55+i*.7),Vector3(9.48,.12,.12),wood)
@@ -542,7 +529,7 @@ func house(x,z,ang,paint,kind=""):
  if kind=="CHAYA" or kind=="STORES":
   var steps=center+turn*Vector3(2.81,0,0)
   collide_top(steps,turn,1.86,6.8)
-  for k in 3:b.box(Vector3(2.81,.052*(3-k),3.53+.31*k),Vector3(1.86,.106*(3-k),.38),Color("ad8966"))
+  for k in 3:b.box(Vector3(2.81,.052*(3-k),3.53+verandas.RUN*k),Vector3(1.86,.106*(3-k),.38),Color("ad8966"))
  for horizontal in [-4.57,4.57]:
   for k in 10:
    var dr=Vector3(horizontal,2.91,-3.56+.75*k)

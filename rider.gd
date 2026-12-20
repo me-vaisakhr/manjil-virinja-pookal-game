@@ -81,6 +81,60 @@ static func _panel(b,parent,p,calf:bool,high_hem:bool,tunic:bool):
    b.face(_fold(low,u,width,calf),_fold(high,u,width,calf),_fold(high,v,width,calf),_fold(low,v,width,calf),hue)
  return b.flush(parent)
 
+# A single sheet runs from the waistband to a shared hem. Only its knee
+# supports and waistband move. Keep the mesh for the next time we mount.
+static func _cycle_drape(m):
+ var p=m.profile
+ # The walking rig paints cloth on the thighs underneath its long
+ # wrap. The bike exposes the knees, including their inner edges.
+ if preload("res://identity.gd").can_tuck(p):
+  m.cycle_skin=StandardMaterial3D.new()
+  m.cycle_skin.albedo_color=p.skin
+  m.cycle_skin.roughness=.86
+  m.cycle_skin.cull_mode=BaseMaterial3D.CULL_DISABLED
+  m.leg_materials=[m.legs[0].material_override,m.legs[1].material_override]
+ var cloth=PlaneMesh.new()
+ cloth.orientation=PlaneMesh.FACE_Z
+ cloth.subdivide_width=95
+ cloth.subdivide_depth=19
+ var mat=ShaderMaterial.new()
+ mat.shader=preload("res://cycling_mundu.gdshader")
+ var dye:Color=p.shirt if m.tunic else p.cloth
+ mat.set_shader_parameter(&"dye",Vector3(dye.r,dye.g,dye.b))
+ mat.set_shader_parameter(&"braid",Vector3(p.trim.r,p.trim.g,p.trim.b))
+ mat.set_shader_parameter(&"border",p.border)
+ mat.set_shader_parameter(&"checks",p.pattern==2 if m.tunic else p.bottom==2)
+ mat.set_shader_parameter(&"tucked",m.has("cycle_skin"))
+ mat.set_shader_parameter(&"waist",[1.,.92,1.05,1.11,.97][p.build]*(.96 if p.female else 1.)*(1.09 if m.tunic else 1.))
+ var drape=MeshInstance3D.new()
+ drape.name="CyclingDrape"
+ drape.mesh=cloth
+ drape.material_override=mat
+ drape.custom_aabb=AABB(Vector3(-.5,-.52,-.62),Vector3(1.,.92,1.))
+ m.root.add_child(drape)
+ return drape
+
+static func cycle_wrap(m,enabled):
+ if not m.has_wrap:return
+ if not m.has("cycle_drape"):
+  if not enabled:return
+  m.cycle_drape=_cycle_drape(m)
+ var drape:MeshInstance3D=m.cycle_drape
+ if m.has("cycle_skin") and enabled!=m.get("cycle_fold",false):
+  for i in 2:
+   m.legs[i].material_override=m.cycle_skin if enabled else m.leg_materials[i]
+ m.cycle_fold=enabled
+ m.wrap.visible=not enabled
+ drape.visible=enabled
+ if not enabled:return
+ # Read the solved leg pose in bicycle space so handlebar lean rotates
+ # only the waistband and never pulls the bottom off the pedalling knee.
+ drape.position=m.root.to_local(m.hips.global_position)
+ var mat:ShaderMaterial=drape.material_override
+ mat.set_shader_parameter(&"belt",m.body.basis)
+ mat.set_shader_parameter(&"knee_l",drape.to_local(m.knees[0].global_position))
+ mat.set_shader_parameter(&"knee_r",drape.to_local(m.knees[1].global_position))
+
 static func _prepare(m):
  if m.has("gripping"):return
  var b=Craft.new()

@@ -14,6 +14,12 @@ The first download is about 55 MiB including the engine, game assets and lobby a
 
 The browser uses its own local save. Clearing site data can remove it. On macOS the game retains the Kadavu Monsoon 22.3.2 save folder and bundle identifier. Close the older build before playing so only one copy writes your progress.
 
+### River and movement in 22.6
+
+From the Kadavu jetty, look down beside the canoe or toward the bridge to see fish and submerged plants. Swim out past the shallows and hold **Ctrl** to look underwater. Turn the camera as usual and release **Ctrl** to surface. This changes the camera only. Swimming depth and current still follow the river simulation.
+
+In 22.6.1, the cycling mundu folds over both knees with one continuous border. The fold releases when you step off the bicycle. Your saved mundu style stays the same. Walk toward the centre of the veranda stairs for a measured step on each tread.
+
 ## Develop
 
 Open `project.godot` in **Godot 4.7.2** and press **F5**. The main scene is `lobby.tscn`. Startup warms the vehicle mesh cache before building `village.tscn` in stages.
@@ -27,6 +33,7 @@ godot --headless --script res://indicator_checks.gd -- --test
 godot --headless --script res://reverse_checks.gd -- --test
 godot --headless --script res://passing_checks.gd -- --test
 godot --headless --script res://bridge_jump_checks.gd -- --test
+godot --headless --script res://river_motion_checks.gd -- --test
 ```
 
 ## Publish

@@ -201,6 +201,7 @@ func _ready():
   traffic_brain.coach.d=traffic_brain.service12.stops[6]
   bus.position=route[6]
   bus.rotation.y=PI
+ service_contact.fit(self)
  actor=CharacterBody3D.new()
  add_child(actor)
  actor.position=START
@@ -618,6 +619,7 @@ func _physics_process(dt):
  update_goal()
  update_prompt()
  update_camera(dt)
+ river_life.view(self,dt,Input.is_key_pressed(KEY_CTRL))
  if not board.is_empty():vehicle_camera(dt)
  chaya.camera(self,dt)
  cafe.camera(self,dt)
@@ -641,6 +643,8 @@ func on_foot(dt,move,running):
  var size_factor=clampf(hero.profile.height/178.,.65,1.)
  var pace=(RUN_PACE if fast else WALK_PACE)*size_factor*(lerpf(.85,.58,farm_level/.096) if in_paddy else 1.0)
  pace=swimming.pace(self,pace,fast)
+ if not swimming.wet and not input.is_zero_approx():
+  pace=lerpf(minf(pace,.91*size_factor),pace,verandas.pace(p,input))
  stamina=clampf(stamina+dt*(-5.0 if fast else (1.95 if move.is_zero_approx() else .67)),0,100)
  if in_house:pace=minf(pace,2.0)
  var flat=actor.velocity
@@ -702,6 +706,9 @@ func pedal_pose():
   shin.global_basis=Basis(Quaternion(Vector3.DOWN,(ankle-shin.global_position).normalized()))
   hero.feet[k].global_basis=platforms[k].global_basis.slerp(Basis(UP,heading),walk_back)
 
+ preload("res://rider.gd").cycle_wrap(hero,true)
+
+var service_contact=preload("res://bus_contact.gd").new()
 var bus_steer=0.
 var bus_rotations={}
 func steer_bus(dt,travel,turn):
@@ -730,12 +737,14 @@ func move_bus(dt,mixed=false):
  bus_art.get_node("ConductorHead").rotation.y=lerp_angle(bus_art.get_node("ConductorHead").rotation.y,1.36 if opening else -.37,dt*4.)
  bus_art.get_node("DriverHead").rotation.y=.13*sin(cars_clock*1.38)+(.51 if opening else 0.)
  if not opening:bus_invited=false
+ if bus_wait>0. or bus_door>.001:service_contact.fit(self)
  if bus_wait>0:
   bus_wait=maxf(0,bus_wait-dt)
   bus_speed=0
   return
  if bus_door>.001:return
  traffic_brain.move_coach(self,dt,not test or mixed)
+ service_contact.fit(self)
 
 func update_camera(dt):
  if loan.controls_camera():return
@@ -1414,6 +1423,7 @@ func select_service(key):
  if passengers:
   passengers.change_coach(replacement)
  service_model=key
+ service_contact.fit(self)
  livery.apply_one(bus_art,key)
 
 var viewer=null
@@ -2299,6 +2309,7 @@ func update_life(dt):
  for m in [grass_shader,ground_shader,plaster,water_mat]:
   m.set_shader_parameter("clock_s",water_clock)
   if m!=water_mat:m.set_shader_parameter("storm",weather_amount)
+ river_life.update(self)
  water_mat.set_shader_parameter("rain",weather_amount)
  water_mat.set_shader_parameter("skiff",Vector2(canoe.position.x,canoe.position.z))
  water_mat.set_shader_parameter("direction",Vector2(f.x,f.z)*(-1. if speed<0. else 1.))
@@ -2706,12 +2717,13 @@ func blade_contact(dt):
  # Keep the last two outward-moving rings fixed to the water after the
  # blade comes out. No ripple or sound for a stroke above the surface.
  var tip=boat_blade.to_global(Vector3.DOWN*1.91)
- var submerged=tip.y<-.225
+ var level=wave_height(tip,water_clock)
+ var submerged=tip.y<level
  var load=absf(pull)>.065
  if load and submerged!=blade_wet and water_clock-previous_blade>.19:
   var point=tip
   var dir=-boat_blade.global_basis.y
-  if absf(dir.y)>.05:point+=dir*((-.225-tip.y)/dir.y)
+  if absf(dir.y)>.05:point+=dir*((level-tip.y)/dir.y)
   var key="blade_in" if submerged else "blade_out"
   water_mat.set_shader_parameter(key,Vector3(point.x,point.z,water_clock))
   contacts.emit(self,"pull" if submerged else "splash",point,-8. if submerged else -13.)
