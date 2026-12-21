@@ -613,6 +613,7 @@ func landmarks():
  if pin!=Vector2.INF:labels.append(Rect2(pin_pt-Vector2(10,25),Vector2(20,28)))
  special_places()
  preload("res://courts.gd").pins(self)
+ if not transit:service_pins()
  for c in g.traffic:
   if c.body.visible and not transit:activity(c.body.position,Color("c9eee3"),2.1 if zoom<2. else 3.6)
  if zoom>=3.:
@@ -681,3 +682,54 @@ func suggested_route():
  for pair in [[paper(planar(g.pos)),path[0]],[path[-1],paper(navigator.destination)]]:
   if pair[0].distance_to(pair[1])>6.:
    draw_dashed_line(pair[0],pair[1],BRICK,2.6,5.)
+
+# Keep the route target at the actual entrance even when icons fan out.
+func service_pin(point,caption,symbol):
+ var anchor=paper(point)
+ if not Rect2(Vector2.ZERO,size).has_point(anchor):return
+ for radius in [0.,32.,50.,68.]:
+  for i in (1 if radius==0. else 16):
+   var pt=anchor+Vector2.UP.rotated(i*TAU/16.)*radius
+   var hit=Rect2(pt-Vector2.ONE*13.,Vector2.ONE*26.)
+   if not free_space(hit):continue
+   labels.append(hit.grow(1.))
+   places.push_front([hit,point,caption])
+   var focus=pin==point or hit.has_point(get_local_mouse_position())
+   if radius>0.:draw_line(anchor,pt,Color("827050"),1.,true)
+   if focus or zoom>=6.:place(point,caption,1,focus)
+   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","garage":"465460"}[symbol]
+   draw_circle(pt,12.,SPICE if focus else CREAM,true,-1.,true)
+   draw_circle(pt,10.5,Color(ink),true,-1.,true)
+   var lines=[]
+   match symbol:
+    "shop":lines=[[ -7,0,-5,-5,5,-5,7,0,-7,0],[-5,0,-5,5,5,5,5,0],[0,5,0,1]]
+    "home":lines=[[-7,0,0,-6,7,0],[-4,-1,-4,5,4,5,4,-1],[0,5,0,1]]
+    "post":lines=[[-6,-4,6,-4,6,4,-6,4,-6,-4,0,1,6,-4]]
+    "school":lines=[[-7,-2,0,-6,7,-2,0,1,-7,-2],[-4,0,-4,3,0,5,4,3,4,0]]
+    "tea":lines=[[-6,-2,3,-2,2,4,-5,4,-6,-2],[3,-2,6,-2,6,1,3,2],[-4,-4,-4,-6],[0,-4,0,-6]]
+    "boat":lines=[[-7,1,7,1,4,5,-4,5,-7,1],[0,1,0,-6,5,-2,0,-2]]
+    "garage":lines=[[-5,5,2,-2],[1,-6,0,-2,2,0,6,-1]]
+   for path in lines:
+    var points=PackedVector2Array()
+    for j in range(0,path.size(),2):points.append(pt+Vector2(path[j],path[j+1]))
+    draw_polyline(points,CREAM,1.65,true)
+   return
+
+func service_pins():
+ for item in [["Market","Grocery","shop"],["Rajan","Chayakada","tea"],["Home","Home","home"],["School","School","school"],["Post office","Post office","post"]]:
+  service_pin(planar(g.markers[item[0]]),item[1],item[2])
+ service_pin(planar(g.cafe.stall.point),g.cafe.stall.NAME,"tea")
+ if zoom<6.:
+  service_pin(planar(g.bazaar.sites.market.point),"West Bazaar","shop")
+ else:
+  for id in g.bazaar.sites:
+   service_pin(planar(g.bazaar.sites[id].point),g.bazaar.ROW[id][0],"garage" if id=="repair" else "shop")
+ for i in g.PORTS.size():
+  service_pin(planar(g.dock_point(i,false)),g.PORTS[i][2]+" jetty","boat")
+ var shown=[]
+ for lot in g.frontages:
+  if lot.kind!="shop":continue
+  var at=planar(lot.entry)
+  if zoom<6. and shown.any(func(other):return other.distance_to(paper(at))<70.):continue
+  shown.append(paper(at))
+  service_pin(at,lot.get("caption","Shop"),"shop")

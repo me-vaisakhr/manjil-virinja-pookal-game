@@ -81,7 +81,7 @@ var stove_flame:MeshInstance3D
 var well=preload("res://well21.gd").new()
 var stir_time=0.
 var farm_level=.03
-var dog_home=Vector3(-4.25,0,2.14)
+var dog_home=Vector3(-4.25,0,4.35)
 var dog_target=dog_home
 var dog_timer=1.
 var hand_anim=0.

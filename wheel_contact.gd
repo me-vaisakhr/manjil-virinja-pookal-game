@@ -118,9 +118,16 @@ func _map():
   elif size.x>4. or size.z>4.:label="Building"
   _add(p.x,p.z,size.x,size.z,label,obj)
  # Narrow props that have no character collision volume.
- for id in Platforms.BENCHES.size():
-  var stop=Platforms.pole(g,id)
-  _add(stop.x,stop.z,.18,.18,"Bus stop")
+ var line=g.traffic_brain.service12 if "traffic_brain" in g and g.traffic_brain!=null else null
+ if line!=null and not line.posts.is_empty():
+  for id in line.posts.size():
+   var stop=line.posts[id]
+   var along=line.forward(id).abs()
+   _add(stop.x,stop.z,2.36*along.x+.18,2.36*along.z+.18,"Bus stop")
+ else:
+  for id in Platforms.BENCHES.size():
+   var stop=Platforms.pole(g,id)
+   _add(stop.x,stop.z,.18,.18,"Bus stop")
  _add(20.,10.7,.15,.15,"Jetty sign")
  for z in [6.45,17.55]:_add(12.68,z,14.9,8.55,"Flooded field")
 

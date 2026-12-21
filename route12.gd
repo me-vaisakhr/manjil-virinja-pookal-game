@@ -164,14 +164,14 @@ func kerb(g,i,along=0.,side=2.52):
 func signs(g):
  var c=preload("res://craft.gd").new()
  for id in CALLS.size():
-  var p=kerb(g,id,.42,2.77)
+  var p=kerb(g,id,.42,3.12)
   if id in [0,1,2]:
    # Keep the existing bench and pole. Add a directional plate underneath.
    p=pole(g,id)
   else:
    c.box(p+U*1.04,Vector3(.102,2.32,.102),Color("67432c"))
   posts.append(p)
-  var ang=atan2(-forward(id).x,-forward(id).z)
+  var ang=atan2(-forward(id).x,-forward(id).z)+PI*.5
   var rot=Basis(U,ang)
   var center=p+U*(1.91 if id<3 else 2.41)
   var place=Places.MALAYALAM[CALLS[id][1]][CALLS[id][0]]

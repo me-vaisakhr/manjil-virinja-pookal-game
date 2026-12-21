@@ -231,22 +231,11 @@ func terrain(progress=Callable()):
  for z in [6.45,17.55]:
   for x in [8.8,16.5]:
    water(x,z,6.9,8.5,.011)
-   for dx in [-3.58,3.58]:
-    for n in [-1.,1.]:
-     var rim=Vector3(x+dx+n*.18,.098,z)
-     var low=Vector3(x+dx+n*.36,0,z)
-     slope_piece(rim-Z*4.4,low-Z*4.4,low+Z*4.4,rim+Z*4.4)
-     b.face(rim-Z*4.4,low-Z*4.4,low+Z*4.4,rim+Z*4.4,green)
-    solid(x+dx,z,.36,8.8,.098)
-    b.box(Vector3(x+dx,.033,z),Vector3(.36,.13,8.8),leaf)
-   for dz in [-4.35,4.35]:
-    for n in [-1.,1.]:
-     var rim=Vector3(x,.082,z+dz+n*.165)
-     var low=Vector3(x,0,z+dz+n*.335)
-     slope_piece(rim-R*3.75,low-R*3.75,low+R*3.75,rim+R*3.75)
-     b.face(rim-R*3.75,low-R*3.75,low+R*3.75,rim+R*3.75,green)
-    solid(x,z+dz,7.5,.33,.082)
-    b.box(Vector3(x,.027,z+dz),Vector3(7.5,.11,.33),green)
+   var bank_faces=PackedVector3Array()
+   var beds=preload("res://paddy_beds.gd")
+   var index=(0 if z<10. else 2)+(0 if x<10. else 1)
+   beds.bank(b,beds.VILLAGE_BEDS[index],bank_faces)
+   col_mesh(bank_faces)
    b.flush(self)
    # Paddy now owns the growing plants. Advance the original seeded
    # scenery sequence so old saves retain the same trees and props.
@@ -350,8 +339,13 @@ func trees():
   if x>-18 and x<52 and abs(z)<44: continue
   if x>37 and abs(z+22)<10 and x<56: continue
   add_palm(templates,x,z)
- for q in [[-5,13],[-5,-2],[-16,11],[-13,17],[-6,31],[-17,-5],[-17,-24],[-6,-26],[5,25],[13,27],[18,24],[19.25,-1],[16.1,-6.4],[5.3,-24.5],[17,-24],[11,-34],[42.4,7],[41.1,19],[42.9,-4],[41.5,-18],[50,-17],[52,-27],[46,28],[7,37],[17,33],[-22,22],[-22,4],[-6,42]]:
+ for q in [[-5,13],[-5,-2],[-16,11],[-13,17],[-6,31],[-17,-5],[-17,-24],[-6,-26],[5,25],[13,27],[18,24],[19.25,-1],[16.1,-6.4],[3.9,-29.],[17,-24],[11,-34],[42.4,7],[41.1,19],[42.9,-4],[41.5,-18],[50,-17],[52,-27],[46,28],[7,37],[17,33],[-22,22],[-22,4],[-6,42]]:
   add_palm(templates,q[0],q[1])
+ # Small palm stands behind the tiled roofs, away from the field crossing.
+ var before_palms=rng.state
+ for spot in [[-18,30],[-16,33],[-19,36],[-18,39],[7,28],[10,30],[14,29],[16,26],[18,30],[18,-31],[14,-32],[15,-28],[10,-30],[-18,-30],[-19,-34],[57,7],[60,10],[58,15],[56,18]]:
+  add_palm(templates,spot[0],spot[1])
+ rng.state=before_palms
  for i in 620:
   var p=Vector3(rr(-35,58),0,rr(-48,46))
   if abs(p.x)<4.85 or abs(p.z+11)<4 or (p.x>4 and p.x<37 and p.z<24 and p.z>-9) or (p.x>21 and p.x<36):continue
@@ -377,6 +371,9 @@ func add_palm(templates,x,z):
  var mesh=templates[rng.randi_range(0,templates.size()-1)]
  var turn=rr(-PI,PI)
  if in_field(x,z) or bank_clearance(x,z,.3,.3)<.48:return
+ for site in VILLAGE_PLAN:
+  var local=(Vector2(x,z)-Vector2(site[0],site[1])).rotated(site[2]*PI*.5)
+  if local.y>3. and local.y<10. and absf(local.x)<1.75:return
  var p=Vector3(x,height_at(x,z),z)
  var cell=Vector2i(roundi(x/64.),roundi(z/64.))
  if not palm_cells.has(cell):palm_cells[cell]={}
@@ -546,9 +543,9 @@ func village():
  for id in Platforms.BENCHES.size():
   var near_stop=Platforms.pole(self,id)
   b.rod(near_stop,near_stop+UP*2.63,.055,wood)
-  b.box(near_stop+UP*2.45,Vector3(1.48,.56,.1),red)
-  text3(self,near_stop+Vector3(0,2.45,.062),"BUS",.008)
-  text3(self,near_stop+Vector3(0,2.45,-.062),"BUS",.008,PI)
+  b.box(near_stop+UP*2.45,Vector3(.1,.56,1.48),red)
+  text3(self,near_stop+Vector3(.062,2.45,0),"BUS",.008,PI*.5)
+  text3(self,near_stop+Vector3(-.062,2.45,0),"BUS",.008,-PI*.5)
   var seat=Platforms.bench(self,id)
   b.box(seat+UP*.52,Vector3(.45,.1,2.6),wood)
   for off in [-1,1]:

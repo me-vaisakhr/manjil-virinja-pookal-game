@@ -143,9 +143,10 @@ func bank_at(z:float,left:bool)->float:
  return x+reach_offset(z)+edge*taper
 # Shared by grading, scenery and traversal. Columns are X, Z, facing in
 # quarter turns, wall finish and (optionally) the public room at that site.
+const STORE_Z=-21.5
 const VILLAGE_PLAN=[
  [-9,5,1,2,"CHAYA"],[-11,23,1,3,"HOME"],[-11,-36,1,0,"SCHOOL"],
- [8,-18,0,4,"STORES"],[50,1,-1,2],[-11,-21.6,0,0],[-21,-20.9,0,5],
+ [8,STORE_Z,0,4,"STORES"],[50,1,-1,2],[-11,-21.6,0,0],[-21,-20.9,0,5],
  [46,-27,0,0,"POST OFFICE"],[49,14,-1,2],
  [-26,32,1,1],[-23,16,1,1],[-28,1,1,1],[-25,-33,1,1],
  [13,39,2,2],[43,33,2,2],[12,-42,0,0],[44,-43,0,0],[59,-39,0,0]]
@@ -181,7 +182,7 @@ func grade():
   var x=site[0]
   var z=site[1]
   var h=natural(x,z)
-  if x>=-11 and x<=18 and z>=-18:h=0.
+  if (x>=-11 and x<=18 and z>=-18) or (x==8 and z==STORE_Z):h=0.
   if x==-11 and z==-36:h=.44
   if x==46:h=1.22
   for i in range(floori(x/8.)-2,floori(x/8.)+3):
@@ -294,7 +295,7 @@ func surface_height(x,z):
   var local=(Vector2(x,z)-plot.p).rotated(plot.angle)
   if absf(local.x)<2.76 and local.y>=-.9 and local.y<=4.7:return plot.level+.354
   if absf(local.x)<1.575 and local.y>4.7 and local.y<5.42:return plot.level+.354*(5.42-local.y)/.72
- if absf(z)>50. and absf(z)<77. and (x< -24. or x>9.) and x> -51. and x<20.:
+ if (z>1.6 and z<22.4 and x>4.8 and x<20.5) or (absf(z)>50. and absf(z)<77. and (x< -24. or x>9.) and x> -51. and x<20.):
   a=maxf(a,preload("res://paddy_beds.gd").bund(x,z))
  for port in PORTS:
   if absf(z-port[0])>1.27:continue
@@ -402,6 +403,7 @@ func install_textures():
  ground_shader=ShaderMaterial.new()
  ground_shader.shader=Shader.new()
  ground_shader.shader.code=prefix+common+static_vertex+"""
+ uniform sampler2D paths : filter_linear,repeat_disable;
  uniform float deck_y;
  uniform float channel_x;
  uniform float deck_half;
@@ -462,6 +464,8 @@ func install_textures():
  soil=mix(soil,vec3(.39,.16,.067),.32+.28*patchwork);
  float fringe=(cloud-.5)*.22+(detail-.5)*.24;
  grass=smoothstep(.04,.96,grass+fringe);
+ float track=texture(paths,uv/2048.0+vec2(.5)).r;
+ grass*=1.-smoothstep(.18,.85,track+fringe);
  vec3 ground=mix(soil,meadow,grass);
  ground=mix(ground,vec3(.32,.29,.087),grass*(1.-grass)*1.38);
  // Weathered bitumen with broad repairs, pale stone chips and a

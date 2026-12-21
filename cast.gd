@@ -675,7 +675,7 @@ func people():
  person(Vector3(13,.005,11.49),Color("7a322c"),Color("df9146"),1,true,-.2)
  person(Vector3(18.49,.005,12.48),Color("7a9b92"),ivory,0,false,1.9)
  person(Vector3(5.5,0,-4.6),ivory,Color("ece4ca"),2,false,1.27)
- person(Vector3(8,.32,-15.34),Color("c88334"),ivory,0,false,PI)
+ person(Vector3(8,.32,STORE_Z+2.66),Color("c88334"),ivory,0,false,PI)
  person(Vector3(44.53,0,-28.95),ivory,teal,0,true,PI)
  for route in [
   [Vector3(3.35,0,31),Vector3(3.35,0,-7),Vector3(3.35,0,-26)],

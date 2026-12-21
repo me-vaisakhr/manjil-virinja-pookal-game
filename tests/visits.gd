@@ -7,6 +7,15 @@ func check():
  if not g.ready_to_play:await g.village_loaded
  g.test=true
  g.set_physics_process(false)
+ for model in ["bus","privatebus"]:
+  for slope in [-.14,.14]:
+   var drive=preload("res://road_dynamics.gd").new()
+   drive.setup(model)
+   for frame in 300:drive.update(1./60.,0.,0.,false,false,slope,1.)
+   assert(drive.speed==0. and drive.lateral==0.)
+   for frame in 180:drive.update(1./60.,1.,0.,false,false,0.,1.)
+   assert(drive.speed>.3)
+ print("PASS bus hill hold and release")
  var f=g.feast
  var before=g.mins
  g.mins=1204
@@ -23,6 +32,10 @@ func check():
  print("PASS school material at 20:04 ",g.plaster.get_class())
  var line=g.traffic_brain.service12
  assert(f.sites.size()==9 and line.order.size()==27)
+ for id in line.posts.size():
+  var lateral=absf((line.posts[id]-g.route[id]).dot(Vector3.UP.cross(line.forward(id))))
+  assert(lateral>1.48,"stop board intrudes into lane "+str(id))
+ print("PASS board clearance ",line.posts.size())
  var painted=0
  for label in g.find_children("*","Label3D",true,false):
   if not label.has_meta("paint_width"):continue
@@ -36,6 +49,9 @@ func check():
  g.hud.queue_redraw()
  for frame in 4:await process_frame
  print("MAP ",g.hud.atlas.places.size()," labels")
+ for name0 in ["Grocery","Chayakada","Home","School","Post office","West Bazaar"]:
+  assert(g.hud.atlas.places.any(func(item):return item[2]==name0),name0)
+ print("PASS village map destinations")
  g.show_map=false
  g.hud.queue_redraw()
  var atlas=g.hud.atlas
@@ -113,4 +129,44 @@ func check():
   g.interact()
   assert(f.scene_time<0.)
  print("PASS prayer scenes, timed visits and Route 12")
+ g.mins=960
+ g.update_life(.016)
+ for room in g.rooms:
+  var u=2.81 if room.kind in ["CHAYA","STORES"] else 0.
+  var entrance=room.center+room.rot*Vector3(u,0,6.15)
+  entrance.y=g.surface_height(entrance.x,entrance.z)+.08
+  g.in_house=false
+  g.leave_vehicle(entrance)
+  g.pos=entrance
+  if g.stream_terrain:await g.survey.stream(g)
+  await physics_frame
+  await physics_frame
+  g.yaw=atan2(room.rot.z.x,room.rot.z.z)
+  for frame in 230:
+   g.on_foot(1./60.,Vector2(0,1),false)
+   if g.room_for(g.actor.position)==room.kind:break
+  print("WALK ",room.kind," ",room.rot.inverse()*(g.actor.position-room.center))
+  assert(g.room_for(g.actor.position)==room.kind,room.kind)
+ print("PASS public doorways")
+ g.yaw=0.
+ g.leave_vehicle(Vector3(-4.8,.18,23.))
+ g.pos=g.actor.position
+ if g.stream_terrain:await g.survey.stream(g)
+ await physics_frame
+ await physics_frame
+ for frame in 210:g.on_foot(1./60.,Vector2(-1,0),false)
+ g.pos=g.actor.position
+ print("HOME veranda ",g.pos)
+ assert(g.pos.x< -8.35 and g.pos.x> -9.55)
+ g.update_prompt()
+ print("HOME prompt ",g.active)
+ g.interact()
+ g.update_life(.55)
+ await physics_frame
+ await physics_frame
+ assert(g.swing and g.door_block.disabled)
+ for frame in 93:g.on_foot(1./60.,Vector2(-1,0),false)
+ g.update_life(.01)
+ assert(g.in_house and g.actor.position.y>.3)
+ print("PASS home gate, steps and door")
  quit()

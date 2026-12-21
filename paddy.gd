@@ -55,22 +55,7 @@ func _pond(g,r):
  var b=Craft.new()
  var c=r.get_center()
  var faces=PackedVector3Array()
- var corners=[]
- for d in [-Beds.TOE,-Beds.WIDTH,Beds.WIDTH,Beds.TOE]:
-  var half=r.size*.5+Vector2.ONE*d
-  var ring=[]
-  for s in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
-   var p=c+half*s
-   ring.append(Vector3(p.x,Beds.RIDGE if absf(d)<.2 else 0.,p.y))
-  corners.append(ring)
- for j in 3:
-  for k in 4:
-   var a=corners[j][k]
-   var v=corners[j][(k+1)%4]
-   var w=corners[j+1][(k+1)%4]
-   var p=corners[j+1][k]
-   b.face(a,v,w,p,[Color("685135"),Color("78803c"),Color("6b753a")][j])
-   faces.append_array(PackedVector3Array([a,w,v,a,p,w]))
+ Beds.bank(b,r,faces)
  g.col_mesh(faces)
  var mud=r.grow(-Beds.TOE+.005)
  b.box(Vector3(c.x,-.013,c.y),Vector3(mud.size.x,.039,mud.size.y),Color("735232"))

@@ -29,6 +29,7 @@ var compact_yards={}
 var c=Craft.new()
 var malayalam
 var lot_size=112.
+var path_mask:Image
 var yard=preload("res://plots16.gd").new()
 
 func build(g):
@@ -36,6 +37,7 @@ func build(g):
  rng.seed=19840618
  yard.setup(g)
  yard.local_buildings()
+ _walkways()
  # Reserve the grounds before allocating any of the outlying homes or
  # their gated compounds. Include the approach from the Route 12 stop.
  for plot in world.holy_sites.plots:
@@ -61,10 +63,13 @@ func build(g):
  for across in [false,true]:
   for r in 5:_corridor(across,r)
  _resettle_houses()
+ world.ground_shader.set_shader_parameter("paths",ImageTexture.create_from_image(path_mask))
+ path_mask=null
  _groves()
  # Survey secondary signs last to preserve seeded lots, footpaths and trees.
  _hamlets()
  _understory()
+ _shade_lanes()
  _flush()
  yard=null
  world=null
@@ -482,7 +487,10 @@ func _site(pt,across,side,kind,label=""):
  else:
   _place(kind,a,angle)
  yard.add_frontage(a,angle,"hut" if is_hut else ("shop" if kind==2 else "house"),entry)
+ var direction=Vector2(face0.x,face0.z)
+ _footpath(pt+direction*3.3,Vector2(entry.x,entry.z),direction)
  if kind==2:
+  world.frontages.back().caption=label
   var face=Basis(U,angle).z
   _label(a+face*3.65+U*2.84,label,angle,.00825,MILK,true,5.52)
  _reserve(original.x,original.y,reserve_x,reserve_z)
@@ -716,3 +724,50 @@ func _understory():
     clear=false
     break
   if clear:_place("fern",_base(x,z),i*1.85,randf_in(.52,1.17))
+
+# A single mask follows the same terrain triangles as the grass, without
+# floating path meshes or an extra draw call per gate.
+func _walkways():
+ path_mask=Image.create(2048,2048,false,Image.FORMAT_L8)
+ path_mask.fill(Color.BLACK)
+ for lot in world.frontages:
+  var front=Vector2(lot.forward.x,lot.forward.z)
+  var origin=Vector2(lot.center.x,lot.center.z)
+  var gate=Vector2(lot.entry.x,lot.entry.z)
+  _footpath(origin+front*3.3,gate,front)
+ for site in world.VILLAGE_PLAN:
+  if site.size()<5 or site[4]=="HOME":continue
+  var frame=Basis(U,site[2]*PI*.5)
+  var door=frame*Vector3(2.81 if site[4] in ["STORES","CHAYA"] else 0.,0,3.45)
+  var start=Vector2(site[0]+door.x,site[1]+door.z)
+  var front=Vector2(frame.z.x,frame.z.z).round()
+  _footpath(start,start+front,front)
+
+
+func _footpath(start,gate,front):
+ var end=gate
+ for step in 36:
+  if world.road_distance(end.x,end.y)<3.6:break
+  var next=end+front*.65
+  if world.bank_clearance(next.x,next.y,.65,.65)<.4:break
+  if world.road_distance(next.x,next.y)>world.road_distance(end.x,end.y)+.12:break
+  if absf(world.height_at(next.x,next.y)-world.height_at(end.x,end.y))>.38:break
+  end=next
+ var mid=(gate+end)*.5
+ var half=(gate-end).abs()*.5+Vector2.ONE
+ _extra_yard(mid.x,mid.y,half.x,half.y)
+ var a=(start+Vector2.ONE*1024.).floor()
+ var b=(end+Vector2.ONE*1024.).floor()
+ path_mask.fill_rect(Rect2i(a.min(b)-Vector2.ONE,(a-b).abs()+Vector2.ONE*2.),Color.WHITE)
+
+func _shade_lanes():
+ # Staggered clusters leave gaps for views across the paddy.
+ rng.seed=198909
+ for across in [true,false]:
+  for r in 5:
+   for t in range(-854,855,29):
+    var side=rng.randf_range(-1.,1.)
+    var base=_lane(across,r,t+randf_in(-10.,10.),signf(side)*randf_in(12.,32.))
+    for j in 4:
+     var pt=base+Vector2(randf_in(-9.,9.),randf_in(-8.,8.))
+     _plant(pt,["palm","palm","tree","banana"][j],randf_in(.79,1.23))

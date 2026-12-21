@@ -145,7 +145,7 @@ var task=""
 var objective_color=Color("ffcf66")
 var markers={
  "Rajan":Vector3(-5.18,0,5),"Leela":Vector3(13,0,11.49),"Mani":Vector3(18.49,0,12.48),"Gopi":Vector3(5.5,0,-4.6),
- "Market":Vector3(8,0,-14.09),"Post office":Vector3(46,0,-22.64),"Home":Vector3(-7.1,0,23),"School":Vector3(-7.1,0,-36),
+ "Market":Vector3(8,0,STORE_Z+3.91),"Post office":Vector3(46,0,-22.64),"Home":Vector3(-7.1,0,23),"School":Vector3(-7.1,0,-36),
  "Fishing":Vector3(20.45,0,10.15),"Canoe":Vector3(20.59,0,12.07),"Sit":Vector3(8,0,-2.74)
 }
 var jobs_done=["Leela","Mani","Gopi"]

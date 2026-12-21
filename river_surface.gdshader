@@ -137,8 +137,9 @@ render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
   float halo=pow(glint,6.)*(1.-rain)*smoothstep(.0,.27,sun.y);
   water=mix(water,sky,fresnel+clouds*.10+.155*halo);
   if(pond>.5){
-   water=mix(scene,light*vec3(.129,.174,.075),.4);
-   water=mix(water,sky,.1+.76*fresnel);
+   vec3 silt=mix(vec3(.083,.071,.029),vec3(.173,.145,.061),shade);
+   water=mix(scene,light*silt,.57);
+   water=mix(water,sky,.045+.39*fresnel);
   }else if(gaze.y>0.){
    // Snell window when looking up from below the waterline.
    float window=smoothstep(.626,.694,angle);

@@ -352,6 +352,9 @@ func _step(h,axis,turn,brake,wet,grade,grip):
  var direction=axis if automatic else signf(gear)*maxf(0.,axis)
  if running and direction*grade>.015 and absf(speed)<.18 and direction*v<0. and absf(grade)<mu:
   v=0.
+ # Service brake hold at bus stops. Release immediately on pedal input.
+ if key in ["bus","privatebus"] and absf(axis)<.01 and absf(speed)<.22 and absf(grade)<mu:
+  v=0.
  var angular=(a*f_side-b*rear_y)/_inertia
  var damping=.085+2.32*smoothstep(.071,.244,absf(rear_slip))
  var spin=(yaw_rate+angular*h)/(1.+damping*h)

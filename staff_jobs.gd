@@ -29,7 +29,7 @@ func setup(g):
    g.tea_cups.append(cup.node)
   else:
    # Counter surfaces are measured from the building's slab, not sea level.
-   var base=g.building_y(8.,-18.) if i==5 else g.building_y(46.,-27.)
+   var base=g.building_y(8.,g.STORE_Z) if i==5 else g.building_y(46.,-27.)
    var surface=base+(1.2 if i==5 else 1.29)
    if i==6:m.root.position.z=-28.76
    m.root.position.y=base+.345
