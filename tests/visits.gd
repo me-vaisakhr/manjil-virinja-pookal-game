@@ -8,6 +8,19 @@ func check():
  g.test=true
  g.set_physics_process(false)
  var f=g.feast
+ var before=g.mins
+ g.mins=1204
+ g.update_life(.016)
+ var school=false
+ for node in g.get_children():
+  if node is MeshInstance3D and node.material_override==g.plaster and Vector2(node.position.x,node.position.z).distance_to(Vector2(-11,-36))<.1:
+   school=true
+ if g.has_method("finish_terrain") and FileAccess.file_exists("res://shared_game.gd"):
+  assert(g.plaster is StandardMaterial3D and g.plaster.vertex_color_use_as_albedo)
+  assert(g.plaster.albedo_texture.get_width()==256 and not g.plaster.emission_enabled)
+ assert(school)
+ g.mins=before
+ print("PASS school material at 20:04 ",g.plaster.get_class())
  var line=g.traffic_brain.service12
  assert(f.sites.size()==9 and line.order.size()==27)
  var total=0.
@@ -22,6 +35,13 @@ func check():
  assert(absf(total-line.path.get_baked_length())<.1)
  for i in f.sites.size():
   var s=f.sites[i]
+  assert(s.has_node("Laterite entrance"))
+  var boundary=0
+  for box in s.get_node("Walls").get_children():
+   if absf(box.position.z-25.)<.01:
+    assert(absf(box.position.x)-box.shape.size.x*.5>1.5)
+    boundary+=1
+  assert(boundary==4)
   assert(s.position.distance_to(line.posts[18+i])<45.)
   var center=s.to_global(Vector3(0,0,15.))
   var p=Vector2(center.x,center.z)

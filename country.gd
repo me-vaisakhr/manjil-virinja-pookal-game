@@ -3,7 +3,7 @@ const VECUP=Vector3.UP
 var monsoon=preload("res://monsoon.gd").new()
 var grass_shader:ShaderMaterial
 var ground_shader:ShaderMaterial
-var plaster:ShaderMaterial
+var plaster:Material
 var floor_forms:StaticBody3D
 var floodbeds=[]
 var door_pivot:Node3D
@@ -333,6 +333,12 @@ func collide_top(origin,turn,width,depth):
 func building_y(x,z):
  return height_at(x,z)
 
+func make_plaster(code):
+ var mat=ShaderMaterial.new()
+ mat.shader=Shader.new()
+ mat.shader.code=code
+ return mat
+
 func install_textures():
  # World-space detail remains at the same scale whatever the size of a wall.
  var common="""float hash21(vec2 p){
@@ -370,9 +376,7 @@ func install_textures():
  ROUGHNESS=.84-storm*.28;
  if(!FRONT_FACING){NORMAL=-NORMAL;}
  }"""
- plaster=ShaderMaterial.new()
- plaster.shader=Shader.new()
- plaster.shader.code=prefix+common+static_vertex+surface
+ plaster=make_plaster(prefix+common+static_vertex+surface)
  grass_shader=ShaderMaterial.new()
  grass_shader.shader=Shader.new()
  grass_shader.shader.code=prefix+common+"""uniform vec2 breeze;

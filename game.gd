@@ -2338,7 +2338,10 @@ func update_life(dt):
   canoe.rotation.z=.043*sin(game_time*1.47)
  var gust=Air.sample(water_clock,Vector3.ZERO,weather_amount)
  grass_shader.set_shader_parameter("breeze",Vector2(gust.x,gust.z))
- for m in [grass_shader,ground_shader,plaster,water_mat]:
+ if plaster is StandardMaterial3D:
+  plaster.roughness=.84-weather_amount*.28
+ else:plaster.set_shader_parameter("storm",weather_amount)
+ for m in [grass_shader,ground_shader,water_mat]:
   m.set_shader_parameter("clock_s",water_clock)
   if m!=water_mat:m.set_shader_parameter("storm",weather_amount)
  river_life.update(self)

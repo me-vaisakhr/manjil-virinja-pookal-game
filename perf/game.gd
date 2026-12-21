@@ -1,5 +1,27 @@
 extends "res://shared_game.gd"
 
+# Avoid the procedural plaster fragment shader on WebGL. Multiply the
+# authored vertex colours by one shared, mipmapped tile in world space.
+func make_plaster(_code):
+ var grain=FastNoiseLite.new()
+ grain.seed=143
+ grain.frequency=.11
+ grain.fractal_octaves=4
+ var tile=grain.get_seamless_image(256,256)
+ var pixels=tile.get_data()
+ for i in pixels.size():pixels[i]=209+int(pixels[i]*.18)
+ tile=Image.create_from_data(256,256,false,Image.FORMAT_L8,pixels)
+ tile.generate_mipmaps()
+ var mat=StandardMaterial3D.new()
+ mat.vertex_color_use_as_albedo=true
+ mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ mat.roughness=.84
+ mat.albedo_texture=ImageTexture.create_from_image(tile)
+ mat.uv1_triplanar=true
+ mat.uv1_world_triplanar=true
+ mat.uv1_scale=Vector3.ONE*.45
+ return mat
+
 # Keep the terrain streaming and camera ramp from the mobile base when
 # loading the shared game script instead of the older compiled game.gdc.
 func finish_terrain(staging_web):

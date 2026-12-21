@@ -62,6 +62,28 @@ func _audio(n,track,p,radius,db):
  player.position=p
  sounds.append(player)
 
+# Low laterite boundary with a lime coping and an open pedestrian gate.
+func _entrance(court,index):
+ var wall=preload("res://craft.gd").new()
+ var stone=[Color("88452f"),Color("9d5439"),Color("713d2c"),Color("ad6444")]
+ var lime=[Color("d9c9a9"),Color("cda57b"),Color("d4ceb2")][index%3]
+ for side in [-1,1]:
+  var mid=Vector3(side*4.88,.28,25.)
+  wall.box(mid,Vector3(5.84,.54,.34),Color("593d31"))
+  for row in 3:
+   for j in range(10+row%2):
+    var width=.292 if row%2 and j in [0,10] else .584
+    var x=clampf((j+.5-.5*(row%2))*.584,.146,5.694)
+    wall.box(Vector3(side*(1.96+x),.099+row*.18,25.),Vector3(width-.012,.168,.38),stone[posmod(j*3+row+side+index,4)])
+  wall.box(mid+Y*.315,Vector3(5.88,.09,.46),lime)
+  var pier=Vector3(side*1.82,0.,25.)
+  wall.box(pier+Y*.47,Vector3(.49,.94,.51),lime*.84)
+  wall.box(pier+Y*.97,Vector3(.60,.10,.62),stone[1])
+  wall.box(pier+Y*1.043,Vector3(.53,.05,.55),lime)
+  _block(court,mid.x,25.,5.88,.46,.64)
+  _block(court,pier.x,25.,.55,.56,1.07)
+ wall.flush(court).name="Laterite entrance"
+
 func setup(game):
  g=game
  var original=g.rng.state
@@ -121,14 +143,7 @@ func setup(game):
    yard._garden(court)
    yard._home(court,-12.1,17.,PI*.5,["edba74","eabaad","fff5ca"][i%3])
    _block(court,-12.1,17.,6.55,8.28,3.5)
-  var posts=preload("res://craft.gd").new()
-  for j in range(-4,5):
-   var x=j*1.38
-   var base=Vector3(x,0,25.)
-   posts.rod(base,base+Y*.66,.116,Color("715d47"),.099,8)
-   posts.rod(base+Y*.50,base+Y*.59,.105,Color("f3d799"),.105,8)
-   _block(court,x,25.,.21,.21,.66)
-  posts.flush(court)
+  _entrance(court,i)
  group=_node(church,"CarolParty",Vector3.ZERO)
  band.setup(g,group)
  _ground_party()
