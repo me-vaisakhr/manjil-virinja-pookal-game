@@ -107,9 +107,19 @@ static func _lane(g,along_x:bool,street:int,s:float,dir:float,margin:float)->Vec
 static func _point(g,path:Curve3D,p:Vector2):
  path.add_point(Vector3(p.x,g.tyre_height(p.x,p.y)+.49,p.y))
 
+static var baked=null
 static func make_path(g,stops)->Curve3D:
  var path=Curve3D.new()
  path.bake_interval=.48
+ if baked==null:
+  baked={}
+  if FileAccess.file_exists("res://lanes.bin"):
+   var file=FileAccess.open("res://lanes.bin",FileAccess.READ)
+   if file:baked=file.get_var()
+ var points=baked.get(str(stops))
+ if points!=null:
+  for point in points:path.add_point(point)
+  return path
  var legs=[]
  var cuts=[]
  # Adapt to the skew of each junction. With fixed-distance cuts, a

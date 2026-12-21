@@ -74,6 +74,12 @@ footer{bottom:max(4.7vh,20px)}
 #graphics-lost section{max-width:26rem}
 #graphics-lost h2{color:var(--gold);margin:0}
 #graphics-retry{width:auto;height:auto;min-height:48px;background:var(--gold);color:#092021;font:inherit;font-weight:700;border:none;border-radius:8px;padding:14px 18px;cursor:pointer}
+#entry{position:fixed;inset:0;z-index:2;background:linear-gradient(90deg,#031917f5,transparent 88%),url(chayakada.webp) 65% center/cover;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(10px,2vh,20px);padding:var(--edge)}
+#entry img{width:min(74vw,54vh,430px);margin-bottom:2vh}
+#entry button{width:min(72vw,310px);border-radius:9px;font:700 clamp(16px,2vh,21px) system-ui;height:clamp(44px,7vh,64px);border:1px solid #fff5dd54;background:#062426da}
+#entry #play-now{background:var(--gold);color:#102c29}
+#loading:has(#entry:not([hidden])) > :not(#entry){visibility:hidden}
+#entry small{color:#fff2d4}
 </style>
 <link rel="manifest" href="game.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,6 +89,12 @@ footer{bottom:max(4.7vh,20px)}
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Manjil Virinja Pookal"></canvas>
 <div id="loading">
+<section id="entry">
+ <img src="title.webp" alt="Manjil Virinja Pookal">
+ <button id="play-now">Play now →</button>
+ <button id="open-lobby">Lobby &amp; controls</button>
+ <small id="entry-progress">Preparing Kadavu…</small>
+</section>
 <div id="gallery"></div>
 <header>
  <img src="title.webp" alt="Manjil Virinja Pookal">
@@ -162,8 +174,8 @@ footer{bottom:max(4.7vh,20px)}
  </div>
 </dialog>
 <script src="screen.js"></script>
-<script src="touch.js?v=8"></script>
-<script src="mobile-hud.js?v=4"></script>
+<script src="touch.js?v=9"></script>
+<script src="mobile-hud.js?v=5"></script>
 <script src="desktop-hud.js?v=2"></script>
 <script src="graphics.js?v=2261"></script>
 <script src="settings.js?v=2"></script>
@@ -247,7 +259,37 @@ window.KadavuLoading = (() => {
     event.preventDefault();
     seek(index()+(event.key==='ArrowRight'?1:-1));
   });
+  const entry=byId('entry');
+  let launch='', ready=false;
+  function select(mode) {
+    if (launch || entry.hidden) return;
+    launch=mode;
+    entry.hidden=true;
+    if (ready) finishBoot();
+  }
+  function finishBoot() {
+    ready=true;
+    if (launch==='play') {
+      byId('canvas').focus();
+      // The lobby listens on the next engine frame, after _ready completes.
+    } else if (launch==='lobby') window.KadavuLoading.hide();
+    else byId('entry-progress').textContent='Download complete';
+  }
+  byId('play-now').onclick=()=>select('play');
+  byId('open-lobby').onclick=()=>select('lobby');
+  window.addEventListener('keydown',event=>{
+    if (!entry.hidden && event.key==='Enter' && !event.target.closest?.('button')) {
+      event.preventDefault();select('play');
+    }
+  });
+  let highWater=0;
   function progress(label, value, bytes='') {
+    if (!entry.hidden) byId('entry-progress').textContent=bytes || 'Preparing Kadavu…';
+    if (!launch || launch==='play') {
+      highWater=Math.max(highWater,starting ? .36+.64*value : .36*value);
+      value=highWater;
+      if (!starting && label==='Opening the lobby') label='Starting the engine';
+    }
     if (starting && checkpoint !== label) {
       checkpoint = label;
       try { sessionStorage.setItem(key, label); } catch {}
@@ -263,8 +305,12 @@ window.KadavuLoading = (() => {
   return {
     progress,
     interrupted,
+    finishBoot,
+    waiting() {return !ready || !entry.hidden || launch==="play";},
+    quickPlay() {return ready && launch==='play' && !starting;},
     show(motion) {
       window.KadavuSettings?.scene('loading');
+      if (launch==='lobby') highWater=0;
       starting = true;
       paused = paused || !motion || reduce.matches;
       progress('Opening the map',0);
@@ -283,11 +329,14 @@ window.KadavuLoading = (() => {
         checkpoint = '';
         try { sessionStorage.removeItem(key); } catch {}
       }
+      launch='done';
       overlay.hidden = true;
       sync();
       byId('canvas').focus();
     },
     error(message, needsBrowser) {
+      entry.hidden=true;
+      launch='error';
       window.KadavuSettings?.scene('error');
       byId('status').textContent = message;
       byId('bytes').hidden = byId('percent').hidden = track.hidden = true;
@@ -315,17 +364,17 @@ window.KadavuLoading = (() => {
 </script>
 <script src="index.js?v=0be16627d22481f5"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":123903264,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":124558960,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-e23c37727f4139b8.bin';
+const packURL = 'assets-8255852b97918c1e.bin';
 config.fileSizes['index.wasm'] = Number('10114302');
-const compressedSize = Number('47136438');
+const compressedSize = Number('47713730');
 let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;
   const total = compressedSize + config.fileSizes['index.wasm'];
   const done = Math.min(total, downloaded + engineBytes);
-  const progress = Math.floor(done * 1000 / total);
+  const progress = Math.floor(done * 200 / total);
   if (progress === lastProgress) return;
   lastProgress = progress;
   const label = done < total ? 'Downloading game' : 'Opening the lobby';
@@ -340,8 +389,13 @@ async function loadVillage(engine) {
   }});
   const stream = count.readable.pipeThrough(new DecompressionStream('gzip'));
   async function receive() {
+    // Fetch one chunk ahead while inflating the previous response in order.
+    const part=i=>fetch(packURL.slice(0,-4)+'-'+i+'.bin',{cache:'force-cache'}).catch(error=>({error}));
+    let pending=part(0);
     for (let i=0; i<3; i++) {
-      const res = await fetch(packURL.slice(0,-4)+'-'+i+'.bin');
+      const res = await pending;
+      if (i<2) pending=part(i+1);
+      if (res.error) throw res.error;
       if (!res.ok) throw Error('Game download failed ('+res.status+').');
       await res.body.pipeTo(count.writable,{preventClose:i<2});
     }
@@ -382,7 +436,7 @@ async function boot() {
   }
   await engine.start({args:['--main-pack','index.pck',...window.KadavuGraphics.args]});
   if (window.KadavuGraphics.lost) return;
-  window.KadavuLoading.hide();
+  window.KadavuLoading.finishBoot();
 }
 boot().catch(err=>{
   console.error(err);

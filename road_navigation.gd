@@ -35,6 +35,7 @@ func target(a):
  if a.pin!=Vector2.INF and (trip=="" or priority==trip):
   return [a.pin,a.pin_name,1.2 if a.pin_name==g.stalls.guided else 9.]
  var pos=a.planar(g.goal_pos)
+ if g.trails.book.has("tiffin") and g.task.begins_with("TIFFIN RUN"):return [pos,g.trails.destination(),3.]
  if trip=="jeep":
   if g.mode=="jeep":return [a.planar(g.passengers.chosen.dest),"School gate",5.2]
   return [a.planar(g.jeep.global_position),"Balan’s jeep",3.]

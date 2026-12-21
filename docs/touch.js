@@ -23,7 +23,7 @@
   const stick = pad.querySelector('#stick'), knob = stick.querySelector('b');
   const more = pad.querySelector('#more'), panel = pad.querySelector('aside');
   const keys = [
-    ['1'],['2'],['3'],['4'],['5'],
+    ['1'],['2'],['3','3 · Trails'],['4'],['5'],
     ['Q','Hail'],['I','Bag'],['M','Map'],['V','View'],['P','Pause'],
     ['X','Door'],['T','Gear'],['L','Lights'],['U','Repair'],['B','Horn'],
     ['8','Mirrors'],['C','Zoom'],['J','Down'],['K','Up'],['Y','Garage'],

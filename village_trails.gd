@@ -21,8 +21,16 @@ func open(g):
  var rows=[]
  for page in ["Village walk","Birdwatching","Village life"]:
   rows.append(["%s   ·   %d / 5"%[page,count_of(page)],start.bind(g,page)])
+ if book.has("tiffin"):
+  rows.append(["Tiffin run · Options",offer.bind(g)])
+ elif book.get("paid_day",-1)!=g.day:
+  rows.append(["Rajan’s tiffin run · Rs 12 + tip",offer.bind(g)])
  rows.append(["Close",g.stay])
- g.menu("Field notebook   ·   ₹5 for each completed page\nChoose a trail to follow. Your discoveries carry over to tomorrow.",rows)
+ var note="Choose a trail to follow. Your discoveries carry over to tomorrow."
+ if book.has("best_run"):
+  note="Tiffin runs   ·   %d completed   ·   Best %ds"%[int(book.get("runs",1)),ceili(book.best_run)]
+  if book.get("paid_day",-1)==g.day:note+="   ·   New order tomorrow"
+ g.menu("Field notebook   ·   Rs 5 for each completed page\n"+note,rows)
 
 func start(g,page):
  active=page
@@ -47,10 +55,13 @@ func stamp(g,page,i,label):
  var total=count_of(page)
  if total==5:g.cash+=5
  if total==5 or active==page:
-  g.message(label+"   ·   "+page+"  %d/5"%total+("    +₹5" if total==5 else "    3   Notebook"),4.)
+  g.message(label+"   ·   "+page+"  %d/5"%total+("    +Rs 5" if total==5 else "    3   Notebook"),4.)
  g.save_game()
 
 func tick(g,dt):
+ if book.has("tiffin"):
+  var run=book.tiffin
+  if run.stop>0:run.elapsed+=dt
  scan-=dt
  if scan>0. or g.mode!="foot" or g.swimming.wet:return
  scan=.38
@@ -69,3 +80,78 @@ func tick(g,dt):
   if g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
    stamp(g,"Birdwatching",r.kind,Birds.TYPES[r.kind])
    break
+
+# One order each day. Only time spent playing with the tins counts.
+# The same book as the field notes persists both the route and its payout.
+const CUSTOMERS=[
+ ["School","The headmaster","The bell’s about to ring. Just in time!"],
+ ["Post office","The postmaster","I’ve been sorting letters since dawn. Thank you!"],
+ ["West bazaar","The fish seller","I’ll save a karimeen for Rajan."],
+ ["Kadavu jetty","Mani","A hot meal before I cast again!"]]
+
+func offer(g):
+ if book.has("tiffin"):
+  g.menu("Rajan’s tiffin run   ·   "+destination()+"\nDeliver both tins for Rs 12. Finish in 90 seconds for Rs 6 extra.",[["Keep going",g.stay],["Give up this run",cancel.bind(g)]])
+  return
+ if book.get("paid_day",-1)==g.day:return
+ var a=(int(g.day)-1)%4
+ var b=(a+1+int(g.day/4)%3)%4
+ g.menu("Rajan   “Two meals, still hot. Which way first?”\nPick up at the tea shop. Rs 12 for both, plus Rs 6 within 90 seconds.",[
+  [CUSTOMERS[a][0]+" first",accept.bind(g,a,b)],
+  [CUSTOMERS[b][0]+" first",accept.bind(g,b,a)],["Maybe later",g.stay]])
+
+func accept(g,a,b):
+ if book.has("tiffin") or book.get("paid_day",-1)==g.day:return
+ book.tiffin={"first":a,"last":b,"stop":0,"elapsed":0.}
+ g.hud.atlas.clear_pin()
+ g.save_game()
+ g.message("Collect both tins outside Rajan’s tea shop.",4.)
+
+func cancel(g):
+ book.erase("tiffin")
+ g.save_game()
+ g.message("Rajan has taken back the order.")
+
+func customer():
+ return int(book.tiffin.first if book.tiffin.stop==1 else book.tiffin.last)
+
+func destination():
+ return "Chayakada" if book.tiffin.stop==0 else CUSTOMERS[customer()][0]
+
+func target(g):
+ if book.tiffin.stop==0:return ROUTE[0][1]
+ return ROUTE[[2,3,1,4][customer()]][1]
+
+func goal(g):
+ if not book.has("tiffin") or g.mode not in ["foot","jeep","drive","moto","bike"] or g.in_house or g.hailed or g.passengers.chosen:return false
+ var run=book.tiffin
+ var bonus=maxi(0,ceili(90.-run.elapsed))
+ g.task="TIFFIN RUN   ·   "+("Collect both tins" if run.stop==0 else ("%d / 2   ·   "%[int(run.stop)-1]+("%ds for tip"%bonus if bonus else "Rs 12 guaranteed")))
+ g.goal_pos=target(g)
+ g.objective="Meet Rajan outside" if run.stop==0 else "Deliver to "+destination()
+ return true
+
+func nearby(g):
+ return book.has("tiffin") and g.mode=="foot" and not g.in_house and not g.swimming.wet and g.board.is_empty() and not g.cafe.locked() and not g.chaya.active and not g.catches.busy() and g.pos.distance_to(target(g))<3.4
+
+func handoff(g):
+ if not nearby(g):return
+ var run=book.tiffin
+ if run.stop==0:
+  run.stop=1
+  g.finished("Rajan   “Mind the gravy!”   ·   "+destination()+" first")
+  return
+ var person=CUSTOMERS[customer()]
+ if run.stop==1:
+  run.stop=2
+  g.finished(person[1]+"   “"+person[2]+"”")
+  return
+ var tip=run.elapsed<=90.
+ var pay=18 if tip else 12
+ var best=book.get("best_run",INF)
+ book.best_run=minf(best,run.elapsed)
+ book.runs=int(book.get("runs",0))+1
+ book.paid_day=g.day
+ book.erase("tiffin")
+ g.cash+=pay
+ g.finished("Both delivered in %ds   ·   +Rs %d"%[ceili(run.elapsed),pay]+(" including tip" if tip else "")+("   ·   Personal best!" if run.elapsed<best else ""))

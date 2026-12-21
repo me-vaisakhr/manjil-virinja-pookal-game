@@ -328,7 +328,8 @@ func _ready():
  village_loaded.emit()
  if test:run_checks()
  elif roadside.legacy:roadside.offer(self)
- else:message("F6   Christmas & village visits     E   Interact     I   Bag     H   Help",6.2)
+ elif trails.book.has("tiffin"):message("Tiffin run   ·   "+trails.destination())
+ elif trails.book.get("paid_day",-1)!=day:message("Rajan needs a tiffin runner   ·   3   Trails   ·   Earn up to Rs 18",6.2)
 
 # The mobile export streams the outer districts and gradually expands
 # the initial draw distance. The native survey is already complete.
@@ -425,6 +426,11 @@ func update_sky():
  atmosphere.update(self)
 
 
+# Match secondary animation work to the rendered frame. Driving, collision,
+# and player input still run at the full physics tick rate.
+var crowd_elapsed=0.
+var last_visual_frame=-1
+var visual_elapsed=0.
 func _physics_process(dt):
  if not ready_to_play:return
  if feast.scene_time>=0.:
@@ -432,7 +438,9 @@ func _physics_process(dt):
   feast.cinematic(dt)
   hud.queue_redraw()
   return
- if stream_terrain:survey.stream(self)
+ var frame=Engine.get_process_frames()
+ var draw_step=not stream_terrain or last_visual_frame!=frame
+ if stream_terrain and draw_step:survey.stream(self)
  playback.tick(self,dt)
  loan.voice.tick(self,loan,dt)
  if playback.opened:
@@ -453,6 +461,15 @@ func _physics_process(dt):
  if viewer!=null or frozen or show_map or help or dialogue!="" or cafe.menu.active:
   if not jeep.freeze:jeep.freeze=true
   return
+ last_visual_frame=frame
+ # Coalesce at most two 60 Hz crowd steps during frame catch-up.
+ # Player movement, camera and vehicle controls still run each tick.
+ crowd_elapsed+=dt
+ var crowd_step=draw_step or crowd_elapsed>=1./30.
+ var crowd_dt=crowd_elapsed
+ if crowd_step:crowd_elapsed=0.
+ var visual_dt=dt+visual_elapsed
+ visual_elapsed=0. if draw_step else visual_dt
  update_jeep_hold(dt)
  left=maxf(0,left-dt)
  game_time+=dt
@@ -461,7 +478,7 @@ func _physics_process(dt):
  atmosphere.advance(self,dt)
  atmosphere.storm_tick(self,dt)
  paddy.tick(self,dt)
- plantains.tick(self,dt)
+ if draw_step:plantains.tick(self,visual_dt)
  groves.tick(self,dt)
  shops.tick(self)
  bazaar.tick(self)
@@ -486,9 +503,9 @@ func _physics_process(dt):
  if mode=="foot":move=Vector2.ZERO if startup_progress.is_valid() or cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
  loan.idle(dt)
  bodywork.tick(self,dt)
- if not loan.coach:move_bus(dt)
- traffic_tick(dt,actor.position,mode in ["bus","jeep","boat","ride","drive"],raining)
- engine_visuals(dt)
+ if crowd_step and not loan.coach:move_bus(crowd_dt)
+ if crowd_step:traffic_tick(crowd_dt,actor.position,mode in ["bus","jeep","boat","ride","drive"],raining)
+ if draw_step:engine_visuals(visual_dt)
  street_life(dt)
  if mode!="jeep":
   motor.update(dt,0.,0.,true,raining)
@@ -496,8 +513,9 @@ func _physics_process(dt):
  if jeep.position.y< -3. or jeep.global_basis.y.dot(UP)<.36:
   if not roadside.recover(self):reset_car()
  gates.tick(self,dt)
- district_life.tick(self,dt)
- walk_people(dt)
+ if crowd_step:
+  district_life.tick(self,crowd_dt)
+  walk_people(crowd_dt)
  update_life(dt)
  if mode!="foot" or not board.is_empty():oars_and_pedals.pushing=0.
  if well.busy:well.step(self,dt)
@@ -533,7 +551,7 @@ func _physics_process(dt):
  hire_meter.tick(self,dt)
  wading.tick(self,dt)
  if mode!="foot" or not board.is_empty():swimming.clear()
- inertia.update(self,dt)
+ if crowd_step:inertia.update(self,crowd_dt)
  sync_home()
  pos=actor.position
  hero.root.position=pos
@@ -614,11 +632,11 @@ func _physics_process(dt):
  damage.tick(self,dt)
  stalls.tick(self,dt)
  chatter.tick(self,dt)
- finish_people(dt)
- fauna.animate(self,dt)
- village_dog.animate(self,dt)
- groves.animate(self,dt)
- paddy.animate(self,dt)
+ if draw_step:finish_people(visual_dt)
+ if draw_step:fauna.animate(self,visual_dt)
+ if draw_step:village_dog.animate(self,visual_dt)
+ if draw_step:groves.animate(self,visual_dt)
+ if draw_step:paddy.animate(self,visual_dt)
  staff_jobs.tick(self,dt)
  commons.tick(self,dt)
  distance_lod.tick(self,dt)
@@ -630,13 +648,13 @@ func _physics_process(dt):
  swimming.animate(self,dt)
  river_visits.tick(self,dt)
  if well.busy:well.animate(self,dt)
- glance.tick(self,dt)
+ if draw_step:glance.tick(self,visual_dt)
  monsoon.react(self,dt)
  rain.position=actor.position+UP*10
  if raining:rain_cover.residual=rain.lifetime
  if rain_cover.residual>0.:
   rain_cover.residual-=dt
-  rain_cover.collect(self)
+  if draw_step:rain_cover.collect(self)
  lantern.position=actor.position+UP*2.1
  update_goal()
  update_prompt()
@@ -649,8 +667,8 @@ func _physics_process(dt):
  if well.busy:well.camera(self,dt)
  paper.tick(self,dt)
  journal.tick(self,dt)
- glass_rain.tick(self,dt)
- mirrors.tick(self,dt)
+ if draw_step:glass_rain.tick(self,visual_dt)
+ if draw_step:mirrors.tick(self,visual_dt)
 
 func on_foot(dt,move,running):
  if swimming.air>0.:
@@ -814,6 +832,7 @@ func update_camera(dt):
   if view_dist>.61:cam.look_at(pivot)
 
 func update_goal():
+ if trails.goal(self):return
  if mode in ["fish","hen"]:
   goal_pos=pos
   task="KARIMEEN" if mode=="fish" else "THE HEN YARD"
@@ -950,6 +969,10 @@ func update_prompt():
  village_prompt()
  routines.block(self)
  feast.prompt()
+ if trails.nearby(self) and active not in ["Court","Fauna","Courtyard","Switchboard"]:
+  active="Tiffin"
+  prompt="Pick up both tins" if trails.book.tiffin.stop==0 else "Hand over a tiffin"
+  return
  if mode!="foot" or not board.is_empty():return
  var leap=swimming.jump_target(self)
  if swimming.on_bridge(self,pos) and (active=="" or active=="Closed"):
@@ -1135,6 +1158,7 @@ func finished(msg):
 
 func interact():
  if feast.scene_time>=0.:feast.end_prayer();return
+ if active=="Tiffin":trails.handoff(self);return
  if active=="Court":feast.begin_prayer();return
  if active=="Village visit":feast.menu();return
  if oars_and_pedals.pushing:

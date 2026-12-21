@@ -1,11 +1,26 @@
 extends "res://original_lobby.gd"
 
+func _process(delta):
+ if OS.has_feature("web") and web_loader and not busy and web_loader.quickPlay():
+  start_game()
+  return
+ if not busy:super._process(delta)
+
+func _input(event):
+ if OS.has_feature("web") and web_loader and web_loader.waiting():return
+ super._input(event)
+
 # GL Compatibility compiles a new program when a material first meets a
 # different lighting / geometry combination. Render representative views
 # behind the existing overlay while the village is paused. Reuse the real
 # viewport, cameras and materials without triggering any gameplay events.
+var resumed_at=0
 func stage(label:String,fraction:float):
+ # Batch small repeated jobs while leaving lighting and shader warmups intact.
+ if OS.has_feature("web") and fraction<.97 and status==label and Time.get_ticks_usec()-resumed_at<10000:
+  return
  await super.stage(label,fraction)
+ resumed_at=Time.get_ticks_usec()
  # This is the last paused progress event, before the export begins
  # advancing the village. "Welcome to Kadavu" arrives after that.
  if web_loader and label=="Starting village life" and get_tree().paused:

@@ -6,6 +6,7 @@ const PERIOD=4320.
 const Craft=preload("res://craft.gd")
 const COLORS=[Color("438037"),Color("77a93a"),Color("b8c33d"),Color("edc137"),Color("d99626")]
 var sites=[]
+var cells={}
 var meshes=[]
 var bud
 var stalk
@@ -15,6 +16,9 @@ var spare=[]
 var refresh=0.
 
 func add(crown,phase,scale=1.):
+ var cell=Vector2i(floori(crown.x/32.),floori(crown.z/32.))
+ if not cells.has(cell):cells[cell]=[]
+ cells[cell].append(sites.size())
  sites.append({"crown":crown,"angle":phase,"size":scale,"start":fposmod(crown.x*331.+crown.z*573.,PERIOD)})
 
 func _mesh(b,g):
@@ -132,7 +136,10 @@ func tick(g,dt):
     active[i].root.hide()
     spare.append(active[i])
     active.erase(i)
-  for i in sites.size():
-   if sites[i].crown.distance_squared_to(g.pos)<31.*31. and not active.has(i):_show(g,i)
+  var cell=Vector2i(floori(g.pos.x/32.),floori(g.pos.z/32.))
+  for x in range(cell.x-1,cell.x+2):
+   for z in range(cell.y-1,cell.y+2):
+    for i in cells.get(Vector2i(x,z),[]):
+     if sites[i].crown.distance_squared_to(g.pos)<31.*31. and not active.has(i):_show(g,i)
  for i in active:
   grow(active[i],fposmod(g.day*1440.+g.mins+sites[i].start,PERIOD)/PERIOD)

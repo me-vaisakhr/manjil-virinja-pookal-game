@@ -53,7 +53,14 @@ else:
  # after the original data so that --extract-base still round-trips it.
  for stem in ('game','cafe','dining','atlas'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
- for stem in ('paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
+ # Paths are stable for this build. Keep gameplay and live traffic dynamic.
+ import shutil,subprocess,tempfile
+ if shutil.which('godot'):
+  with tempfile.TemporaryDirectory() as folder:
+   cache=Path(folder)/'lanes.bin'
+   subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
+   add('lanes.bin',cache.read_bytes())
+ for stem in ('circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'christmas','christmas_yard','christmas_tree','christmas_church','christmas_crib',
               'christmas_carol','kadavu_shrines','kadavu_prayer'):

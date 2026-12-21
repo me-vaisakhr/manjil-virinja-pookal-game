@@ -169,4 +169,25 @@ func check():
  g.update_life(.01)
  assert(g.in_house and g.actor.position.y>.3)
  print("PASS home gate, steps and door")
+ g.in_house=false
+ g.trails.book={}
+ for pair in [[0,1],[3,2]]:
+  var balance=g.cash
+  g.trails.accept(g,pair[0],pair[1])
+  for stop in 3:
+   g.trails.book=JSON.parse_string(JSON.stringify(g.trails.book))
+   assert(g.trails.book.tiffin.stop==stop)
+   g.leave_vehicle(g.trails.target(g))
+   g.update_goal()
+   g.update_prompt()
+   print("Tiffin ",g.task," ",g.active," ",g.objective)
+   assert(g.active=="Tiffin" and g.task.begins_with("TIFFIN RUN"))
+   if stop==2:g.trails.book.tiffin.elapsed=90. if pair[0]==0 else 91.
+   g.interact()
+  g.trails.handoff(g)
+  g.trails.accept(g,0,1)
+  assert(not g.trails.book.has("tiffin") and g.cash==balance+(18 if pair[0]==0 else 12))
+  g.day+=1
+ assert(g.trails.book.runs==2 and g.trails.book.best_run==90.)
+ print("PASS tiffin routes, restore, bonus boundary and daily payout")
  quit()
