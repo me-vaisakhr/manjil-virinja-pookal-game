@@ -107,9 +107,11 @@ func animate(t):
 func _home(parent,x,z,turn,paint):
  var node=Node3D.new()
  parent.add_child(node)
+ node.name="RoadsideHome"
  node.position=Vector3(x,0,z)
  node.rotation.y=turn
- b.box(Y*.19,Vector3(8.3,.38,6.6),Color("966750"))
+ for j in 3:b.box(Vector3(0,.052*(3-j),3.46+.31*j),Vector3(2.14,.106*(3-j),.33),Color("804631"))
+ b.box(Y*.17,Vector3(8.3,.34,6.6),Color("966750"))
  b.box(Y*1.78-Z*.69,Vector3(8.08,2.84,4.94),Color(paint))
  for side in [-1,1]:
   var q=X*side*2.36+Y*1.76+Z*1.8
@@ -157,12 +159,12 @@ func _palm(parent,x,z,scale_factor):
 func _garden(parent):
  for side in [-1,1]:
   for a in range(9):
-   var p=Vector3(side*(7.6+rng.randf_range(.0,1.1)),0,a*2.5-6.)
-   b.egg(p+Y*.41,Vector3(1.24,.71,1.43),Color("46752b")*rng.randf_range(.76,1.2),7,4)
+   var p=Vector3(side*(7.05+rng.randf_range(.0,.34)),0,a*2.5-6.)
+   b.egg(p+Y*.41,Vector3(.59,.71,1.27),Color("46752b")*rng.randf_range(.76,1.2),7,4)
    for k in 9:
     var v=Vector3(rng.randf_range(-.85,.85),rng.randf_range(.72,1.14),rng.randf_range(-.8,.8))
     b.egg(p+v,Vector3.ONE*.093,Color("f25437") if a%2 else Color("ffc02a"),5,3)
-  for j in range(4):_palm(parent,side*(9.5+rng.randf_range(.25,2.9)),-9.+j*5.,.84+rng.randf_range(0.,.43))
+  for j in range(3):_palm(parent,side*(9.5+rng.randf_range(.25,2.9)),-9.+j*5.,.84+rng.randf_range(0.,.43))
   for j in range(3):_palm(parent,side*(.9+j*4.),-11.-rng.randf()*2.8,.83+rng.randf_range(.0,.5))
  _batch(parent)
 
@@ -188,11 +190,7 @@ func build(g,church,temple,mosque,marker):
   var m=g.palm_model()
   palms.append(m.mesh)
   m.free()
- for site in [church,temple,mosque]:_garden(site)
- for i in 4:
-  var s=1 if i%2 else -1
-  _home(church,s*12.1,13.+9.*floori(i/2.),-s*PI/2.,["edba74","97cdb9","eabaad","fff5ca"][i])
-  if i<2:_palm(church,s*7.6,21.72,1.11)
+ _garden(church)
  # Paved path is level with the village soil. Leave the crossroad open.
  b.box(Vector3(0,-.062,15.33),Vector3(16.,.132,20.8),Color("9b5e42"))
  for i in range(9):

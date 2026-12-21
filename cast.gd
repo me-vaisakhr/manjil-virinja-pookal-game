@@ -142,7 +142,7 @@ func sew_leg(rows,dye,crease,waves=0.):
     b.face(prior[j],prior[k],ring[k],ring[j],light)
   prior=ring
 
-func cobble(p,j):
+func cobble(p,j,empty=false):
  var leather=Color("693f26") if p.footwear==1 else Color("38291f")
  var barefoot=p.footwear==2
  var shoe=p.footwear==3
@@ -156,14 +156,15 @@ func cobble(p,j):
    var h=Vector3(0,.043+.006*k,-.085+.011*k)
    b.rod(h-R*.029,h+R*.029,.0028,Color("a28160"))
   return
- var low=-.022 if barefoot else 0.
- b.egg(Vector3(0,low,-.022),Vector3(.059,.052 if not barefoot else .039,.092),p.skin,18,10)
- b.egg(Vector3(0,low-.012,-.093),Vector3(.065,.027,.061),p.skin,16,8)
- for k in 5:
-  var w=.016-.00135*k
-  var toe=Vector3(j*(-.047+.026*k),low-.018,-.153+.002*k*k)
-  b.egg(toe,Vector3(w,w,.026-.0018*k),p.skin,10,6)
-  b.egg(toe+Vector3(0,w*.81,-.01),Vector3(.6*w,.002,.54*w),p.skin.lightened(.23),9,5)
+ if not empty:
+  var low=-.022 if barefoot else 0.
+  b.egg(Vector3(0,low,-.022),Vector3(.059,.052 if not barefoot else .039,.092),p.skin,18,10)
+  b.egg(Vector3(0,low-.012,-.093),Vector3(.065,.027,.061),p.skin,16,8)
+  for k in 5:
+   var w=.016-.00135*k
+   var toe=Vector3(j*(-.047+.026*k),low-.018,-.153+.002*k*k)
+   b.egg(toe,Vector3(w,w,.026-.0018*k),p.skin,10,6)
+   b.egg(toe+Vector3(0,w*.81,-.01),Vector3(.6*w,.002,.54*w),p.skin.lightened(.23),9,5)
  if barefoot:return
  if p.footwear==0:
   for side in [-1,1]:

@@ -35,9 +35,35 @@ func prepare(g):
   var side=f.normalized().orthogonal()
   var center=p+side*44.
   var plot={"kind":i%3,"road":p,"p":center,"angle":deg_to_rad(68.) if i%3==2 else atan2(-side.x,-side.y),"level":g.height_at(center.x,center.y)}
+  # Houses belong to the public lane, outside the worship precinct.
+  # Keep the mosque facing Mecca and use its road-side flank.
+  plot.homes=[]
+  var offsets=[Vector2(-14.,14.),Vector2(14.,14.),Vector2(-24.,11.),Vector2(24.,11.)] if i==0 else [Vector2(-14.,14.)]
+  if plot.kind==2:offsets=[Vector2(-16.,12.)]
+  for offset in offsets:
+   var turn=-PI*.5 if plot.kind==2 else 0.
+   var front=Vector2(sin(turn),cos(turn))
+   var door=offset+front*3.3
+   var start=center+door.rotated(-plot.angle)
+   var heading=front.rotated(-plot.angle)
+   var end=start
+   for step in 100:
+    if g.road_distance(end.x,end.y)<3.65:break
+    end+=heading*.5
+   plot.homes.append({"at":offset,"turn":turn,"start":start,"end":end})
   plots.append(plot)
   for x in range(-1,2):
    for z in range(-1,2):grid[Vector2i((center/48.).floor())+Vector2i(x,z)]=plot
+
+static func staff_lane(plot):
+ var lane=[Vector3(-2.8,0.,12.),Vector3(-5.,0.,19.),Vector3(-10.,0.,19.)]
+ if plot.kind==2:
+  lane.append(Vector3(-20.5,0.,19.))
+  lane.append(Vector3(-20.5,0.,12.))
+ else:
+  lane.append(Vector3(-14.,0.,19.))
+  lane.append(Vector3(-14.,0.,18.))
+ return lane
 
 func grade(x,z,h):
  var plot=grid.get(Vector2i(floori(x/48.),floori(z/48.)))
@@ -91,24 +117,7 @@ static func decorate(g,site,i):
  b.box(Vector3(0,-.094,6),Vector3(13.,.20,28.),Color("ad825c") if k!=1 else Color("bd9369"))
  b.flush(site)
  if k==1:
-  b=preload("res://craft.gd").new()
-  var gold=Color("f5b83e")
-  var stone=Color("27232b")
-  var o=Vector3(0,.83,-.28)
-  b.box(o,Vector3(.84,.16,.36),gold)
-  b.ring(o+Vector3(0,.93,0),Vector3.RIGHT,Vector3.UP,.48,.034,gold,36)
-  b.rod(o+Vector3(0,.12,.08),o+Vector3(.055,.8,.08),.184,Color("eed254"),.11,16)
-  b.egg(o+Vector3(0,.89,.08),Vector3(.185,.28,.124),stone)
-  b.egg(o+Vector3(0,1.246,.08),Vector3(.146,.17,.139),stone,18,10)
-  b.rod(o+Vector3(0,1.37,.08),o+Vector3(0,1.63,.08),.16,gold,.024,16)
-  for s in [-1,1]:
-   var elbow=o+Vector3(s*.256,.82,.13)
-   b.rod(o+Vector3(s*.115,1.04,.09),elbow,.055,stone)
-   b.rod(elbow,o+Vector3(.16*s,1.13,.24),.044,stone)
-   b.egg(o+Vector3(.055*s,1.26,.21),Vector3(.022,.012,.009),gold)
-   for j in 10:b.egg(o+Vector3(.16*s,.69+j*.04,.197),Vector3.ONE*.036,gold if j%3 else Color("b63519"))
-  b.rod(o+Vector3(-.24,1.19,.25),o+Vector3(.44,1.08,.25),.018,gold)
-  b.flush(site).name="Krishna"
+  preload("res://krishna.gd").new().place(site)
  var hinge=Vector3(0,.74,.065) if k==1 else Vector3(0,0,5.18 if k==0 else 4.64)
  var width=[1.47,.626,1.58][k]
  for side in [-1,1]:
@@ -135,22 +144,29 @@ static func decorate(g,site,i):
 static func opened(k,m):
  return (m>=300 and m<1200) if k==0 else ((m>=300 and m<690) or (m>=1020 and m<1200)) if k==1 else (m>=285 and m<1275)
 
+const TEMPLE_HOURS=[330,660,1110]
+const PUJA_MINUTES=17
+
 static func service(k,m,day):
  # Monday is day one. Times are a fictional local December timetable.
- var hours=[[360,1020],[330,660,1110],[330,750,945,1095,1200]][k]
+ var hours=[[360,1020],TEMPLE_HOURS,[330,750,945,1095,1200]][k]
  if k==0 and day%7==0:hours=[345,420,540,630,1020]
  if k==2 and day%7==5:hours=[330,780,945,1095,1200]
  for h in hours:
-  if m>=h and m<h+[38,17,14][k]:return true
+  if m>=h and m<h+[38,PUJA_MINUTES,14][k]:return true
  return false
 
-static func update(site,k,m,dt):
+static func update(site,k,m,dt,raining):
  var on=opened(k,m)
  if site.get_meta("opened",-1)!=int(on):
   site.set_meta("opened",int(on))
   site.get_node("Walls/Gate").set_deferred("disabled",on)
   if k==1:site.get_node("Krishna").visible=on
  var lit=on and (m<435 or m>=1050)
+ if k==1:
+  var exposed=site.get_node("ExposedWicks")
+  var burning=lit and not raining
+  if exposed.visible!=burning:exposed.visible=burning
  if site.get_meta("lit",-1)!=int(lit):
   site.set_meta("lit",int(lit))
   for node in site.get_children():

@@ -43,6 +43,23 @@ func build(g):
  for plot in world.holy_sites.plots:
   var gate=plot.p+Vector2(sin(plot.angle),cos(plot.angle))*25.
   _reserve(plot.p.x,plot.p.y,20.,20.)
+  for home in plot.homes:
+   var center=plot.p+home.at.rotated(-plot.angle)
+   _reserve(center.x,center.y,6.5,6.5)
+   _trail(home.start,home.end)
+  var last=Vector2(-5.,19.)
+  for point in preload("res://courts.gd").staff_lane(plot).slice(2):
+   var next=Vector2(point.x,point.z)
+   _trail(plot.p+last.rotated(-plot.angle),plot.p+next.rotated(-plot.angle))
+   last=next
+  var beyond=plot.p+Vector2(sin(plot.angle),cos(plot.angle))*28.
+  _trail(plot.p+Vector2(sin(plot.angle),cos(plot.angle))*19.,beyond)
+  if plot.kind==2:
+   # Round the corner before turning towards the bus stop.
+   var corner=plot.p+Vector2(-11.,28.).rotated(-plot.angle)
+   _trail(beyond,corner)
+   beyond=corner
+  _trail(beyond,plot.road)
   for j in 7:
    var path=gate.lerp(plot.road,j/6.)
    _reserve(path.x,path.y,8.,8.)
@@ -743,6 +760,14 @@ func _walkways():
   var front=Vector2(frame.z.x,frame.z.z).round()
   _footpath(start,start+front,front)
 
+
+# Sample the centre line instead of filling a diagonal path's bounding box.
+func _trail(a,b):
+ var count=maxi(1,ceili(a.distance_to(b)*2.))
+ for j in count+1:
+  var p=a.lerp(b,float(j)/count)
+  path_mask.fill_rect(Rect2i(Vector2i(p.round())+Vector2i(1023,1023),Vector2i(2,2)),Color.WHITE)
+  if j%4==0:_reserve(p.x,p.y,1.65,1.65)
 
 func _footpath(start,gate,front):
  var end=gate

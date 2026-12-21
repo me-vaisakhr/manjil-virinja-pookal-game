@@ -63,7 +63,7 @@ else:
  for stem in ('circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'christmas','christmas_yard','christmas_tree','christmas_church','christmas_crib',
-              'christmas_carol','kadavu_shrines','kadavu_prayer'):
+              'rain_cover','christmas_carol','krishna','kadavu_shrines','kadavu_prayer'):
   name=stem+'.gd'
   remap=name+'.remap'
   if remap in entries:entries['original_'+remap]=entries.pop(remap)

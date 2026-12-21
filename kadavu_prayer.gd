@@ -120,6 +120,14 @@ func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="f
    b.rod(Vector3(0,1.19,-.37),Vector3(0,1.222,-.37),.09,KASAVU,.14,14)
    for j in [-1,0,1]:b.egg(Vector3(.065*j,1.265,-.375),Vector3(.017,.047,.017),Color("ffbc32"))
    m.lamp=b.flush(m.body)
+   _supplies(m,site,b)
+   var out=atan2(m.at.x-PREP.x,m.at.z-PREP.z)
+   var shrine=atan2(PREP.x-OFFER.x,PREP.z-OFFER.z)
+   var steps=atan2(OFFER.x-STEPS.x,OFFER.z-STEPS.z)
+   m.route=[[0.,m.at,m.face],[.7,m.at,out],[1.9,PREP,out],[2.6,PREP,PI/2],
+    [13.,PREP,PI/2],[14.,PREP,shrine],[16.,OFFER,shrine],[17.,OFFER,0.],
+    [26.,OFFER,0.],[27.,OFFER,steps],[30.,STEPS,steps],[31.,STEPS,PI],
+    [34.5,STEPS,PI],[35.5,STEPS,0.],[38.,m.at,0.],[40.,m.at,m.face]]
  else:people.append(m)
  footwear(m,index%2)
  return m
@@ -266,13 +274,111 @@ func shoes(m,off,spot):
   shoe.position=spot+Vector3(.154*j,.084,0.) if off else Vector3.ZERO
   shoe.visible=m.root.visible
 
-func walk(m,from,to,u,dt):
+func walk(m,from,to,u,dt,minutes=0.):
  m.root.position=from.lerp(to,u)
  var delta=to-from
  m.root.rotation.y=atan2(-delta.x,-delta.z)
- host.pose(m,dt,1.36,0)
+ var speed=delta.length()*host.atmosphere.STEP/minutes if minutes>0. else 1.36
+ host.pose(m,dt,speed,0)
  host.finish_clothes(m)
  if m.has("beads"):m.beads.visible=false
+
+# Work in the mandapam, clear of the two doors and the centre aisle.
+const PREP=Vector3(-1.24,.354,2.44)
+const OFFER=Vector3(-.15,.354,.69)
+const STEPS=Vector3(-.92,.354,4.03)
+const TRAY=Vector3(-.065,1.065,-.321)
+const BLOOMS=[Color("ffb316"),Color("fff4cb"),Color("d93238"),Color("fff4cb"),Color("ff931e")]
+
+func _flower(b,p,c):
+ for j in 6:
+  b.egg(p+Z.rotated(Y,j*TAU/6.)*.022,Vector3(.019,.016,.019),c,6,3)
+ b.egg(p+Y*.014,Vector3(.017,.013,.017),KASAVU,6,3)
+
+const DISH=Vector3(.04,1.229,.224)
+
+func _offering(i):
+ return DISH+Vector3((i-2)*.071,.036,.049*sin(i*PI*.5))
+
+func _supplies(m,site,b):
+ b.rod(DISH-Y*.875,DISH-Y*.802,.133,KASAVU,.059,14)
+ b.rod(DISH-Y*.802,DISH-Y*.058,.041,Color("ac6b26"),.029,12)
+ b.rod(DISH-Y*.058,DISH,.048,KASAVU,.201,18)
+ b.ring(DISH,X,Z,.201,.009,KASAVU)
+ var table=PREP+Vector3(-.414,0,-.197)
+ for dx in [-.12,.12]:
+  for dz in [-.19,.19]:
+   b.rod(table+Vector3(dx,0,dz),table+Vector3(dx,.847,dz),.032,Color("603423"))
+ b.box(table+Y*.85,Vector3(.346,.054,.494),Color("894726"))
+ var bowl=table+Y*.88
+ b.rod(bowl,bowl+Y*.09,.091,Color("b97423"),.159,16)
+ b.ring(bowl+Y*.09,X,Z,.157,.009,KASAVU)
+ for j in 15:
+  _flower(b,bowl+Y*(.104 if j<10 else .129)+X.rotated(Y,j*TAU/10.)*(.115 if j<10 else .052),BLOOMS[j%5])
+ b.flush(site).name="FlowerBasket"
+ b.rod(-Y*.016,Y*.008,.137,Color("c58528"),.168,20)
+ b.ring(Y*.008,X,Z,.167,.008,KASAVU)
+ m.tray=b.flush(m.body,TRAY)
+ m.flowers=[]
+ for j in 5:
+  _flower(b,Vector3.ZERO,BLOOMS[j])
+  m.flowers.append(b.flush(site))
+ m.basket=bowl+Y*.155
+
+# Start and finish each round at the service position. Derive progress
+# from village time so leaving and streaming back in requires no replay.
+func _pooja(m,now,t,dt):
+ var start=302. if now<690. else 1022.
+ var end=688. if now<690. else 1198.
+ for h in Courts.TEMPLE_HOURS:
+  if now>=h+Courts.PUJA_MINUTES:start=maxf(start,h+Courts.PUJA_MINUTES)
+  elif h>now:end=minf(end,h)
+ var duration=(end-start)/maxf(1.,roundf((end-start)/10.))
+ var u=fposmod(now-start,duration)*40./duration
+ var route=m.route
+ var j=1
+ while j<route.size()-1 and u>route[j][0]:j+=1
+ var a=route[j-1]
+ var b=route[j]
+ var phase=(u-a[0])/(b[0]-a[0])
+ var speed=a[1].distance_to(b[1])*40.*host.atmosphere.STEP/(duration*(b[0]-a[0]))
+ m.root.position=a[1].lerp(b[1],phase)
+ m.root.rotation.y=lerp_angle(a[2],b[2],smoothstep(0.,1.,phase))
+ host.pose(m,dt,speed,0)
+ var pick=clampf((u-3.)/2.,0.,5.)
+ var give=clampf((u-17.)/1.5,0.,5.)
+ var blessing=smoothstep(30.,31.,u)*(1.-smoothstep(33.5,34.5,u))
+ var bow=sin(PI*smoothstep(24.5,26.,u))
+ m.head.rotation.x=-.33*smoothstep(2.,3.,u)*(1.-smoothstep(13.,14.,u))-.37*bow-.13*blessing
+ m.head.rotation.y=.08*sin(t*1.7)
+ m.tray.visible=true
+ _reach(m,0,TRAY+Vector3(-.031,-.04,.052),Basis(X,PI*.5))
+ var wrist=Vector3(.22,.927,-.221)
+ var palm=Basis(X,.78)
+ var site=m.root.get_parent()
+ for i in 5:
+  var flower=m.flowers[i]
+  var slot=TRAY+Y*.034+X.rotated(Y,i*TAU/5.)*.089
+  var plate=site.to_local(m.body.to_global(slot))
+  var altar=_offering(i)
+  var placing=u>=17.
+  var amount=clampf((give if placing else pick)-i,0.,1.)
+  var progress=smoothstep(.16,.75,amount)
+  var from=plate if placing else m.basket
+  var to=altar if placing else plate
+  flower.visible=u>=3. and (placing or pick>i)
+  flower.position=from.lerp(to,progress)+Y*.136*sin(PI*progress)
+  if amount>0. and amount<1.:
+   var reach=smoothstep(0.,.16,amount)*(1.-smoothstep(.75,1.,amount))
+   var target=m.body.to_local(site.to_global(flower.position))+Vector3(0,.047,.046)
+   wrist=wrist.lerp(target,reach)
+   palm=Basis(X,.78+.31*reach)
+ if blessing>0.:
+  wrist=wrist.lerp(Vector3(.246,1.381,-.326),blessing)
+  palm=Basis(X,lerpf(.78,PI-.16,blessing))
+ _reach(m,1,wrist,palm)
+ host.finish_clothes(m)
+ Portrait.animate(m,smoothstep(.99,1.,sin(t*1.8)),Vector2(0,m.head.rotation.x),.012,0.,0.)
 
 func duty(m,t,dt):
  var k=m.prayer
@@ -283,14 +389,33 @@ func duty(m,t,dt):
  var away=minf(now-shift[0],shift[1]-now)
  # The parish house and the priest's quarters are off the side path.
  m.root.visible=away>=-4.
- if m.has("lamp"):m.lamp.visible=lead
+ if k==Prayer.ANJALI:
+  m.hips.basis=Basis.IDENTITY
+  m.head.rotation=Vector3.ZERO
+  m.lamp.visible=lead
+  if not lead and away>=2.:
+   shoes(m,true,Vector3(-2.86,0,6.68))
+   _pooja(m,now,t,dt)
+   return
+  m.tray.hide()
+  for i in m.flowers.size():
+   m.flowers[i].visible=lead
+   if lead:m.flowers[i].position=_offering(i)
  var door=Vector3(-.42 if k!=1 else -1.,0.,6.45)
  shoes(m,away>=0.,Vector3(-2.86,0,6.68))
  if not m.root.visible:return
- var home=Vector3(-8.52,0.,13. if m.site_id==0 else 17.)
  if away<0.:
-  if now<shift[0]:walk(m,home,door,(away+4.)/4.,dt)
-  else:walk(m,door,home,-away/4.,dt)
+  var path=[door]+Courts.staff_lane(host.holy_sites.plots[m.site_id])
+  if now<shift[0]:path.reverse()
+  var distance=0.
+  for j in range(1,path.size()):distance+=path[j-1].distance_to(path[j])
+  var remaining=distance*(1.+away/4. if now<shift[0] else -away/4.)
+  for j in range(1,path.size()):
+   var length0=path[j-1].distance_to(path[j])
+   if remaining<=length0 or j==path.size()-1:
+    walk(m,path[j-1],path[j],minf(remaining/length0,1.),dt)
+    break
+   remaining-=length0
  elif away<2.:
   if now<shift[0]+2.:walk(m,door,m.at,away/2.,dt)
   else:walk(m,m.at,door,1.-away/2.,dt)
@@ -327,6 +452,10 @@ func visit(m,site,i,j,t,dt):
  var lane=signf(m.at.x)*.64
  var gate=Vector3(lane,0,6.48)
  var rack=Vector3(1.86+(j%3)*.48,0,6.52)
+ # Stop outside the prayer rows, with a separate pair of sandals beside each lane.
+ if k==Prayer.ANJALI:
+  gate=Vector3(m.at.x,0.,9.55)
+  rack=gate+Vector3(signf(m.at.x)*.42-.077,0.,0.)
  shoes(m,left>=3.4,rack)
  if not enabled:return
  if k==Prayer.ANJALI and (m.has('kuri') or not inbound):
@@ -366,12 +495,25 @@ func visit(m,site,i,j,t,dt):
    if amount<.76:walk(m,path,edge,amount/.76,dt)
    else:walk(m,edge,gate,(amount-.76)/.24,dt)
    if not inbound:m.root.rotation.y+=PI
-  elif inbound:walk(m,path,gate,amount,dt)
-  else:walk(m,gate,path,1.-amount,dt)
+  elif inbound:walk(m,path,gate,amount,dt,3.22-begin)
+  else:walk(m,gate,path,1.-amount,dt,3.22-begin)
  elif left<3.58:
   m.root.position=gate
+  if k==Prayer.ANJALI:
+   var heading=atan2(path.x-gate.x,path.z-gate.z)
+   m.root.rotation.y=lerp_angle(heading+(0. if inbound else PI),0. if inbound else PI,smoothstep(3.22,3.58,left))
   host.pose(m,dt,0.,0)
   m.body.rotation.x=-.56*sin(PI*(left-3.22)/.36)
+ elif k==Prayer.ANJALI and left<4.78:
+  var duration=gate.distance_to(m.at)*host.atmosphere.STEP/1.22
+  var progress=clampf((left-3.58)/duration,0.,1.)
+  if progress<1.:
+   if inbound:walk(m,gate,m.at,progress,dt,duration)
+   else:walk(m,m.at,gate,1.-progress,dt,duration)
+  else:
+   m.root.position=m.at
+   host.pose(m,dt,0.,0)
+   m.root.rotation.y=lerp_angle(0. if inbound else PI,m.face,smoothstep(3.58+duration,4.78,left))
  elif left<4.78:
   var amount=(left-3.58)/1.2
   if inbound:walk(m,gate,m.at,amount,dt)
@@ -389,6 +531,8 @@ func tick(t,sites,dt):
   if eye.distance_squared_to(site.global_position)>72.*72.:
    m.root.visible=false
    for shoe in m.shoes:shoe.visible=false
+   if m.has("flowers"):
+    for flower in m.flowers:flower.hide()
    continue
   nearest[i%3]=i
   duty(m,t,dt)

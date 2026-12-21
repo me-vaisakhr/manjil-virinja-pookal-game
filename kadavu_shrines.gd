@@ -140,7 +140,8 @@ void fragment(){
    glow.face(p,v+a*.024*k,tip,v-a*.024*k,Color("ffdc6a"))
   sparkle(v,.29*k)
 
- func nilavilakku(p,k,levels):
+ func nilavilakku(p,k,levels,wicks=null):
+  var source=self if wicks==null else wicks
   gold.rod(p,p+U*.09*k,.27*k,BRASS,.15*k,12)
   gold.rod(p+U*.08*k,p+U*.32*k,.151*k,BRASS,.053*k,12)
   gold.rod(p+U*.32*k,p+U*(.59+.332*levels)*k,.062*k,BRASS,.044*k)
@@ -152,7 +153,7 @@ void fragment(){
    gold.rod(at-U*.072*k,at,.08*k,BRASS,r,16)
    gold.rod(at,at+U*.025*k,r,RIM,r*1.02,16)
    gold.rod(at+U*.025*k,at+U*.029*k,r*.95,TEAK,r*.95,16)
-   for j in 8:flame(at+Z.rotated(U,j*TAU/8.)*r*.96+U*.024*k,k)
+   for j in 8:source.flame(at+Z.rotated(U,j*TAU/8.)*r*.96+U*.024*k,k)
   finial(p+U*(.485+.332*levels)*k,k*.85)
 
  func pillar(x,z,floor_y,beam_y,paint,trim):
@@ -308,8 +309,15 @@ void fragment(){
   # The central lamp stands on its own granite base.
   var lamp=Z*5.472
   b.rod(lamp,lamp+U*.193,.404,RUBBLE,.35,10)
-  nilavilakku(lamp+U*.19,1.118,6)
-  light(parent,lamp+U*1.762+Z*.29,1.76,4.6,Color("ffac44"))
+  # Only the six-tier lamp is beyond the tiled eaves. Keep its brass
+  # in the shared metalwork mesh when the wicks are extinguished.
+  var exposed=Node3D.new()
+  exposed.name="ExposedWicks"
+  parent.add_child(exposed)
+  var outer=Workshop.new()
+  nilavilakku(lamp+U*.19,1.118,6,outer)
+  outer.finish(exposed)
+  light(exposed,lamp+U*1.762+Z*.29,1.76,4.6,Color("ffac44"))
   light(parent,Vector3(0.,1.7,.83),1.42,3.36,Color("ffab4f"))
 
  # Recessed timber arches frame the qibla niche and the open pillared hall.

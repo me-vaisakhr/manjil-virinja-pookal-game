@@ -63,11 +63,24 @@ func _audio(n,track,p,radius,db):
  sounds.append(player)
 
 # Low laterite boundary with a lime coping and an open pedestrian gate.
+func _boundary(court,wall,mid,size,lime):
+ wall.box(mid+Y*.38,size+Y*.84,Color("8c4932"))
+ wall.box(mid+Y*.84,size+Vector3(.09,.1,.09),lime)
+ _block(court,mid.x,mid.z,size.x,size.z,.89)
+
 func _entrance(court,index):
  var wall=preload("res://craft.gd").new()
  var stone=[Color("88452f"),Color("9d5439"),Color("713d2c"),Color("ad6444")]
  var lime=[Color("d9c9a9"),Color("cda57b"),Color("d4ceb2")][index%3]
  for side in [-1,1]:
+  # Leave a two-metre service opening on the residence side.
+  var spans=[[-15.,18.],[20.,25.]] if side<0 else [[-15.,25.]]
+  for span in spans:
+   _boundary(court,wall,Vector3(side*7.79,0.,(span[0]+span[1])*.5),Vector3(.32,0.,span[1]-span[0]),lime)
+  for z in [-15.,-8.,-1.,6.,13.,18.,20.,24.6]:
+   var post=Vector3(side*7.79,0.,z)
+   wall.box(post+Y*.46,Vector3(.44,.92,.44),lime*.86)
+   wall.box(post+Y*.96,Vector3(.51,.08,.51),lime)
   var mid=Vector3(side*4.88,.28,25.)
   wall.box(mid,Vector3(5.84,.54,.34),Color("593d31"))
   for row in 3:
@@ -82,6 +95,7 @@ func _entrance(court,index):
   wall.box(pier+Y*1.043,Vector3(.53,.05,.55),lime)
   _block(court,mid.x,25.,5.88,.46,.64)
   _block(court,pier.x,25.,.55,.56,1.07)
+ _boundary(court,wall,Vector3(0,0,-15.),Vector3(15.6,0.,.32),lime)
  wall.flush(court).name="Laterite entrance"
 
 func setup(game):
@@ -108,7 +122,7 @@ func setup(game):
  for i in sites.size():
   var site=sites[i]
   Courts.decorate(g,site,i)
-  Courts.update(site,i%3,g.mins,0.)
+  Courts.update(site,i%3,g.mins,0.,g.raining)
   if i%3==0:
    for side in [-1,1]:
     _block(site,side*5.43,-1.,.5,12.9,7.)
@@ -145,17 +159,26 @@ func setup(game):
  _block(church,-5.7,9.,4.,3.4,2.)
  _block(church,5.55,9.4,2.75,2.75,3.)
  for side in [-1,1]:
-  for z in [13.,22.]:_block(church,side*12.1,z,6.55,8.28,3.5)
   for z in [8.,15.8,23.6]:_block(church,side*6.98,z,.14,.14,4.)
  marker=_node(g,"Carols",Vector3(-4.72,g.height_at(-4.72,2.65),2.65),1.28)
  yard.build(g,church,temple,mosque,marker)
  # A residence on the side path for the duty rota.
  for i in sites.size():
   var court=sites[i]
-  if i>0:
-   yard._garden(court)
-   yard._home(court,-12.1,17.,PI*.5,["edba74","eabaad","fff5ca"][i%3])
-   _block(court,-12.1,17.,6.55,8.28,3.5)
+  if i>0:yard._garden(court)
+  var homes=g.holy_sites.plots[i].homes
+  for j in homes.size():
+   var h=homes[j]
+   yard._home(court,h.at.x,h.at.y,h.turn,["edba74","97cdb9","eabaad","fff5ca"][(i+j)%4])
+   var house=Vector3(h.at.x,0.,h.at.y)
+   var frame=Basis(Y,h.turn)
+   var body=house-frame.z*.63
+   _block(court,body.x,body.z,5.24 if h.turn else 8.3,8.3 if h.turn else 5.24,3.5)
+   for side in [-1,1]:
+    for x in [1.32,3.81]:
+     var post=house+frame*Vector3(side*x,0,3.)
+     _block(court,post.x,post.z,.34,.34,3.)
+   g.collide_top(court.to_global(house),court.global_basis*frame,8.3,6.6)
   _entrance(court,i)
  group=_node(church,"CarolParty",Vector3.ZERO)
  band.setup(g,group)
@@ -182,14 +205,78 @@ func march(t):
  var x=fposmod(a+2.,32.)-2.
  band.walk_mix=maxf(1.-smoothstep(3.75,4.25,absf(x-4.)),1.-smoothstep(3.75,4.25,absf(x-24.)))
 
+# Keep the equipped item in the wardrobe. Swap only the two meshes so
+# walking, ankle IK and the prayer camera share the same barefoot state.
+var shoe_owner
+var pair
+var shod=[]
+var bare=[]
+var barefoot_site
+
+func _prepare_pair(m):
+ shoe_owner=m.root
+ pair=Node3D.new()
+ pair.name="PlayerFootwear"
+ shod.clear()
+ bare.clear()
+ var previous=g.b
+ g.b=preload("res://craft.gd").new()
+ g.b.anatomical=true
+ var skin=m.profile.duplicate()
+ skin.footwear=2
+ for j in 2:
+  var side=2*j-1
+  shod.append(m.feet[j].mesh)
+  g.cobble(skin,side)
+  var foot=g.b.flush(pair)
+  bare.append(foot.mesh)
+  foot.free()
+  g.cobble(m.profile,side,true)
+  g.b.flush(pair,Vector3(.092*side,.066,0.))
+ g.b=previous
+
+func _footwear():
+ var m=g.hero
+ if not m or not m.has("feet"):return
+ if not is_instance_valid(shoe_owner) or shoe_owner!=m.root:
+  if is_instance_valid(pair):
+   pair.hide()
+   pair.queue_free()
+   pair=null
+  barefoot_site=null
+ var inside=null
+ var local=Vector3.ZERO
+ if g.mode=="foot" and m.profile.footwear!=2:
+  for site in sites:
+   if site.global_position.distance_squared_to(g.pos)>30.*30.:continue
+   local=site.to_local(g.pos)
+   if absf(local.x)<7.79 and local.z> -15. and local.z<25.:
+    inside=site
+    break
+ if inside==barefoot_site:return
+ if inside:
+  if not is_instance_valid(pair):_prepare_pair(m)
+  if not pair.get_parent():inside.add_child(pair)
+  elif pair.get_parent()!=inside:pair.reparent(inside,false)
+  var side_gate=local.x< -6. and absf(local.z-19.)<1.5
+  pair.position=Vector3(-8.23,0.,20.57) if side_gate else Vector3(2.22,0.,25.48)
+  pair.rotation.y=-PI*.5 if side_gate else 0.
+  pair.scale=m.root.scale
+  pair.show()
+ else:
+  pair.hide()
+ for j in 2:m.feet[j].mesh=bare[j] if inside else shod[j]
+ barefoot_site=inside
+
 func pose(t):
+ _footwear()
  var elapsed=absf(t-clock)
  clock=t
  march(t)
  var eye=g.cam.global_position
  for i in sites.size():
   var site=sites[i]
-  Courts.update(site,i%3,g.mins,elapsed)
+  Courts.update(site,i%3,g.mins,elapsed,g.raining)
   var near=eye.distance_squared_to(site.global_position)<164.*164.
   if near!=site.visible:site.visible=near
  var nearby=eye.distance_squared_to(group.global_position)<58.*58.

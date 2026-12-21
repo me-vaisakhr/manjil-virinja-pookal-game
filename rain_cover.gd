@@ -70,6 +70,33 @@ func vehicle(art,observer):
  var half_size=Vector3(bounds.x,(bounds.w-low)*.5,(bounds.z-bounds.y)*.5)
  add_box(art.global_transform,center,half_size)
 
+# The festival buildings are built outside g.rooms. Use roof footprints
+# in site coordinates so the open courtyard and the steps still get rain.
+func courtyard_roofs(g,observer):
+ for i in g.feast.sites.size():
+  var site=g.feast.sites[i]
+  if site.global_position.distance_squared_to(observer)>56.*56.:continue
+  var frame=site.global_transform
+  if site.global_position.distance_squared_to(observer)<33.*33.:
+   match i%3:
+    0:
+     # Nave and the higher centre under the ridge.
+     add_box(frame,Vector3(0,2.5,-1.35),Vector3(6.38,2.75,6.56))
+     add_box(frame,Vector3(0,6.,-1.42),Vector3(3.25,.79,6.49))
+    1:
+     # Mandapam, inner shrine and two separate lamp galleries.
+     add_box(frame,Vector3(0,1.52,2.391),Vector3(3.1,1.765,2.61))
+     add_box(frame,Vector3(0,1.32,-3.32),Vector3(3.25,1.55,3.25))
+     for side in [-1,1]:
+      add_box(frame,Vector3(side*4.739,1.2,2.846),Vector3(2.174,1.45,1.))
+    2:
+     add_box(frame,Vector3(0,1.81,-.362),Vector3(6.834,2.056,6.175))
+  for house in g.holy_sites.plots[i].homes:
+   var origin=Vector3(house.at.x,0.,house.at.y)
+   if (frame*origin).distance_squared_to(observer)>30.*30.:continue
+   var home=frame*Transform3D(Basis(Vector3.UP,house.turn),origin)
+   add_box(home,Vector3(0,1.35,0),Vector3(4.52,1.60,3.74))
+
 func collect(g):
  count=0
  included.clear()
@@ -79,6 +106,7 @@ func collect(g):
  if g.mode=="ride" and g.ride:vehicle(g.ride.art,observer)
  vehicle(g.bus_art,observer)
  vehicle(g.jeep_art,observer)
+ courtyard_roofs(g,observer)
  var home=Vector3(-11.65,1.45,23.)
  if observer.distance_squared_to(home)<900.:add_box(Transform3D.IDENTITY,home,Vector3(4.58,1.73,4.83))
  for room in g.rooms:

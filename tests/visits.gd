@@ -65,10 +65,91 @@ func check():
  for i in line.order.size():
   total+=fposmod(line.stops[line.order[i]]-line.stops[line.order[i-1]],line.path.get_baked_length())
  assert(absf(total-line.path.get_baked_length())<.1)
+ var original=g.hero.profile.duplicate(true)
+ var origin=g.pos
+ for style in [0,1,3,2]:
+  var look=original.duplicate(true)
+  look.footwear=style
+  g.apply_appearance(look)
+  var equipped=[g.hero.feet[0].mesh,g.hero.feet[1].mesh]
+  for court in f.sites:
+   for entry in [Vector3(0,0,24.8),Vector3(-7.6,0,19.)]:
+    g.pos=court.to_global(entry)
+    f._footwear()
+    assert(g.hero.profile.footwear==style)
+    if style!=2:
+     assert(f.pair.visible and f.pair.get_parent()==court and f.pair.get_child_count()==2)
+     for j in 2:assert(g.hero.feet[j].mesh!=equipped[j])
+    else:assert(f.barefoot_site==null)
+    g.pos=court.to_global(entry+(Vector3.BACK if entry.x==0 else Vector3.LEFT))
+    f._footwear()
+    assert(not is_instance_valid(f.pair) or not f.pair.visible)
+    for j in 2:assert(g.hero.feet[j].mesh==equipped[j])
+ g.pos=origin
+ g.apply_appearance(original)
+ print("PASS player footwear at both gates, all styles and nine sites")
  for i in f.sites.size():
   var s=f.sites[i]
   assert(s.has_node("Laterite entrance"))
   if i%3==1:
+   var was_raining=g.raining
+   g.mins=318
+   for wet in [false,true,false]:
+    g.raining=wet
+    f.pose(f.clock+.02)
+    assert(s.get_node("ExposedWicks").visible==(not wet))
+    assert(s.get_node("Lamplight").visible and s.get_node("LampBloom").visible)
+   g.mins=600
+   f.pose(f.clock+.02)
+   assert(not s.get_node("ExposedWicks").visible)
+   g.raining=was_raining
+   print("PASS temple rain ",i)
+   var priest=f.prayers.leaders[i]
+   for phase in [4.,8.,14.,22.,25.,32.,39.]:
+    g.mins=302.+phase*(28./3.)/40.
+    f.prayers.duty(priest,phase,.016)
+    assert(priest.root.visible and priest.tray.visible and not priest.lamp.visible)
+    assert(priest.hands[1].global_transform.is_finite())
+    if phase==8.:
+     assert(priest.root.position.is_equal_approx(f.prayers.PREP))
+     assert(priest.flowers.filter(func(petal):return petal.visible).size()==3)
+    if phase==25.:
+     assert(priest.root.position.is_equal_approx(f.prayers.OFFER))
+     for j in 5:assert(priest.flowers[j].position.is_equal_approx(f.prayers._offering(j)))
+    if phase==32.:assert(priest.root.position.is_equal_approx(f.prayers.STEPS))
+   g.mins=331.
+   f.prayers.duty(priest,1.,.016)
+   assert(priest.lamp.visible and not priest.tray.visible)
+   g.mins=720.
+   f.prayers.duty(priest,1.,.016)
+   assert(not priest.root.visible and not priest.flowers[0].visible)
+   print("PASS flower preparation, offering, blessing and lamp service ",i)
+   if i==1:
+    var visitors=f.prayers
+    var old_seed=visitors.seed0
+    visitors.seed0=42
+    for j in [2,3,4]:
+     var person=visitors.people[j]
+     var reached=false
+     var departed=false
+     var previous=INF
+     for sample in 2400:
+      g.mins=310.+sample*.1
+      visitors.visit(person,s,i,j,f.clock,.4)
+      if not person.root.visible:continue
+      var z=person.root.position.z
+      if not reached:
+       assert(z>=person.at.z-.001 and z<=previous+.001)
+       reached=absf(z-person.at.z)<.001
+      else:
+       assert(z>=previous-.001,"Visitor backtracked toward lamp")
+       if z>10.:
+        departed=true
+        break
+      previous=z
+     assert(reached and departed)
+    visitors.seed0=old_seed
+    print("PASS temple visitor walks including scooter rider")
    var gate=s.to_global(Vector3(1.05,1.18,25.))
    var prayer=s.to_global(Vector3(1.05,1.18,1.75))
    var ray=PhysicsRayQueryParameters3D.create(gate,prayer)
@@ -93,6 +174,22 @@ func check():
   g.mins=330
   f.visit(s,8.)
   await physics_frame
+  g.rain_cover.collect(g)
+  var mask=g.rain_cover
+  var check_rain=preload("res://rain_checks.gd")
+  assert(mask.material==g.rain.draw_pass_1.material)
+  assert(check_rain.dry(mask,s.to_global(Vector3(.7,1.65,2.4))))
+  assert(not check_rain.dry(mask,s.to_global(Vector3(0,1.65,9.))))
+  if i%3==1:
+   for side in [-1,1]:
+    assert(check_rain.dry(mask,s.to_global(Vector3(side*2.91,3.,4.74))))
+    assert(check_rain.dry(mask,s.to_global(Vector3(side*4.739,1.5,3.3))))
+   assert(not check_rain.dry(mask,s.to_global(Vector3(0,1.8,5.47))))
+   assert(not check_rain.dry(mask,s.to_global(Vector3(0,5.4,2.4))))
+  for house in g.holy_sites.plots[i].homes:
+   var porch=Vector3(house.at.x,1.6,house.at.y)+Vector3.BACK.rotated(Vector3.UP,house.turn)*3.2
+   assert(check_rain.dry(mask,s.to_global(porch)))
+  print("PASS indoor rain cover ",i)
   g.update_prompt()
   print("VISIT ",i," ",g.prompt)
   assert(g.active=="Court")
@@ -110,6 +207,7 @@ func check():
   g._unhandled_input(e)
   assert(f.scene_time<0. and g.cam.global_transform.is_equal_approx(view))
   assert(not g.flags.has("kuri_day"))
+  if original.footwear!=2:assert(f.barefoot_site==s and g.hero.feet[0].mesh==f.bare[0])
   g.interact()
   g._physics_process(11.1)
   assert(g.flags.has("kuri_day")== (i%3==1))
@@ -148,6 +246,33 @@ func check():
   print("WALK ",room.kind," ",room.rot.inverse()*(g.actor.position-room.center))
   assert(g.room_for(g.actor.position)==room.kind,room.kind)
  print("PASS public doorways")
+ var walked=0
+ for i in f.sites.size():
+  var site=f.sites[i]
+  var plot=g.holy_sites.plots[i]
+  for h in plot.homes:
+   var forward=(site.global_basis*Basis(Vector3.UP,h.turn)).z
+   var start=Vector3(h.end.x,g.surface_height(h.end.x,h.end.y)+.07,h.end.y)
+   assert(g.road_distance(start.x,start.z)<3.66)
+   g.leave_vehicle(start)
+   g.pos=start
+   if g.stream_terrain:await g.survey.stream(g)
+   await physics_frame
+   await physics_frame
+   g.yaw=atan2(forward.x,forward.z)
+   for frame in 2100:
+    if frame%90==0:
+     g.pos=g.actor.position
+     if g.stream_terrain:await g.survey.stream(g)
+     await physics_frame
+    g.on_foot(1./60.,Vector2(0,1),false)
+    if (g.actor.position-start).dot(-forward)>h.start.distance_to(h.end)+.18:break
+   var p0=site.to_local(g.actor.position)
+   print("VERANDA ",i," ",h.at," ",p0)
+   assert(p0.y>.30 and p0.y<.45 and Vector2(p0.x,p0.z).distance_to(h.at)<3.3)
+   walked+=1
+ assert(walked==12)
+ print("PASS road to veranda walks ",walked)
  g.yaw=0.
  g.leave_vehicle(Vector3(-4.8,.18,23.))
  g.pos=g.actor.position
