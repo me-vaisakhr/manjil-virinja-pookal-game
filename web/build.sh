@@ -48,6 +48,11 @@ code=code.replace(raw, """if (packedWasm) return Promise.resolve(new Response(
                 tr.body.pipeThrough(new DecompressionStream('gzip')),
                 { headers: {'Content-Type': 'application/wasm'} }));
             return Promise.resolve(tr);""")
+# Our loader gives up its immutable pack buffer at preload. Allow MEMFS
+# to retain that buffer instead of allocating another full-size copy.
+write='FS.writeFile(path,new Uint8Array(buffer))'
+assert code.count(write)==1 and 'if(canOwn){node.contents=buffer.subarray(' in code, 'Review Godot MEMFS ownership'
+code=code.replace(write,'FS.writeFile(path,new Uint8Array(buffer),{canOwn:path==="index.pck"&&buffer instanceof ArrayBuffer})')
 js.write_text(code)
 html=root/'index.html'
 version=next(row.split('"')[1] for row in pathlib.Path('project.godot').read_text().splitlines() if row.startswith('config/version='))
