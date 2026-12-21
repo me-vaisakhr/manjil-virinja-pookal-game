@@ -156,7 +156,14 @@ signal village_loaded
 var startup_progress: Callable
 var stream_terrain=false
 
+var road_life=preload("res://road_life.gd").new()
+
+func traffic_tick(dt,player,rider,wet):
+ super.traffic_tick(dt,player,rider,wet)
+ road_life.tick(self,dt,wet)
+
 func _ready():
+ traffic_brain=preload("res://road_brain.gd").new()
  Engine.max_fps=60
  village_clock.sync(mins)
  test=OS.get_cmdline_user_args().has("--test")
@@ -316,6 +323,7 @@ func _ready():
  await _prime_weather()
  playback.setup(self)
  feast.setup(self)
+ if not test:road_life.setup(self)
  ready_to_play=true
  village_loaded.emit()
  if test:run_checks()
