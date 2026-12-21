@@ -427,6 +427,11 @@ func update_sky():
 
 func _physics_process(dt):
  if not ready_to_play:return
+ if feast.scene_time>=0.:
+  feast.tick(dt)
+  feast.cinematic(dt)
+  hud.queue_redraw()
+  return
  if stream_terrain:survey.stream(self)
  playback.tick(self,dt)
  loan.voice.tick(self,loan,dt)
@@ -1129,6 +1134,8 @@ func finished(msg):
  save_game()
 
 func interact():
+ if feast.scene_time>=0.:feast.end_prayer();return
+ if active=="Court":feast.begin_prayer();return
  if active=="Village visit":feast.menu();return
  if oars_and_pedals.pushing:
   oars_and_pedals.pushing=0.
@@ -1490,6 +1497,10 @@ func open_studio():
 
 func _unhandled_input(e):
  if not ready_to_play:return
+ if feast.scene_time>=0.:
+  if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_E,KEY_SPACE]:
+   feast.end_prayer()
+  return
  if inspection.active:
   inspection.handle(self,e)
   return

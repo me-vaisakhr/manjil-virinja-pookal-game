@@ -17,6 +17,13 @@ var yard=Yard.new()
 var sounds=[]
 var clock=0.
 var g
+const Courts=preload("res://courts.gd")
+var sites=[]
+var selected=-1
+var scene_time=-1.
+var saved={}
+var player_figure
+var focus_site
 
 func _node(parent,label,p,turn=0.):
  var n=Node3D.new()
@@ -59,23 +66,43 @@ func setup(game):
  g=game
  var original=g.rng.state
  g.rng.seed=25121985
- church=_site("ChristmasCourt",85.,19.,PI)
- temple=_site("LampCourt",84.,-39.,0.)
- # North is -Z. The local prayer axis points approximately 292°.
- mosque=_site("WestCourt",-67.,25.,deg_to_rad(68.))
- preload("res://christmas_church.gd").build(church)
- Shrines.temple(temple)
- Shrines.mosque(mosque)
- for side in [-1,1]:
-  _block(church,side*5.43,-1.,.5,12.9,7.)
-  _block(church,side*3.67,5.14,4.44,.38,5.)
-  _block(church,side*4.73,4.24,2.61,2.66,9.)
-  for row in 6:_block(church,side*2.7,-2.7+1.15*row,2.77,.55,.94)
- _block(church,0,-5.8,10.9,3.45,3.)
- _block(temple,0,-1.,13.24,11.73,4.)
- _block(temple,0,5.47,.81,.8,3.)
- _block(mosque,0,-.4,11.85,11.,5.)
- _block(mosque,0,5.46,5.,.91,.43)
+ for i in Courts.SITES.size():
+  var plot=g.holy_sites.plots[i]
+  var site
+  if i<3:
+   site=_site(["ChristmasCourt","LampCourt","WestCourt"][i],plot.p.x,plot.p.y,plot.angle)
+   if i==0:preload("res://christmas_church.gd").build(site)
+   elif i==1:Shrines.temple(site)
+   else:Shrines.mosque(site)
+  else:
+   site=sites[i%3].duplicate(0)
+   g.add_child(site)
+   site.position=Vector3(plot.p.x,plot.level,plot.p.y)
+   site.rotation.y=plot.angle
+  sites.append(site)
+ church=sites[0]
+ temple=sites[1]
+ mosque=sites[2]
+ for i in sites.size():
+  var site=sites[i]
+  Courts.decorate(g,site,i)
+  Courts.update(site,i%3,g.mins,0.)
+  if i%3==0:
+   for side in [-1,1]:
+    _block(site,side*5.43,-1.,.5,12.9,7.)
+    _block(site,side*3.67,5.14,4.44,.38,5.)
+    _block(site,side*4.73,4.24,2.61,2.66,9.)
+    for row in 6:_block(site,side*2.7,-2.7+1.15*row,2.77,.55,.94)
+   _block(site,0,-5.8,10.9,3.45,3.)
+  elif i%3==1:
+   _block(site,0,-1.,13.24,11.73,4.)
+   _block(site,0,5.47,.81,.8,3.)
+  else:
+   _block(site,0,-5.1,11.,.38,4.)
+   for side in [-1,1]:
+    _block(site,side*5.26,-.42,.35,9.2,4.)
+    _block(site,side*3.57,4.37,4.,.43,4.)
+   _block(site,0,-.4,10.45,11.,.32)
  crib=_node(church,"Pulkoodu",Vector3(-5.7,0,9.),.57)
  tree=_node(church,"Tree",Vector3(5.55,0,9.4),-.32)
  preload("res://christmas_crib.gd").build(crib)
@@ -87,12 +114,27 @@ func setup(game):
   for z in [8.,15.8,23.6]:_block(church,side*6.98,z,.14,.14,4.)
  marker=_node(g,"Carols",Vector3(-4.72,g.height_at(-4.72,2.65),2.65),1.28)
  yard.build(g,church,temple,mosque,marker)
+ # A residence on the side path for the duty rota.
+ for i in sites.size():
+  var court=sites[i]
+  if i>0:
+   yard._garden(court)
+   yard._home(court,-12.1,17.,PI*.5,["edba74","eabaad","fff5ca"][i%3])
+   _block(court,-12.1,17.,6.55,8.28,3.5)
+  var posts=preload("res://craft.gd").new()
+  for j in range(-4,5):
+   var x=j*1.38
+   var base=Vector3(x,0,25.)
+   posts.rod(base,base+Y*.66,.116,Color("715d47"),.099,8)
+   posts.rod(base+Y*.50,base+Y*.59,.105,Color("f3d799"),.105,8)
+   _block(court,x,25.,.21,.21,.66)
+  posts.flush(court)
  group=_node(church,"CarolParty",Vector3.ZERO)
  band.setup(g,group)
  _ground_party()
  yard.light(group,Vector3(2.,1.86,2.2),4.6,.68,"ffdbb4")
  yard.light(group,Vector3(-.38,2.95,3.5),7.6,2.46,"ffdfb5")
- prayers.setup(g,church,temple,mosque)
+ prayers.setup(g,sites)
  _audio(group,"carol",Vector3(0,1.55,.35),24.,-5.)
  _audio(church,"church",Vector3(3.,7.,4.),39.,-7.)
  _audio(temple,"temple",Vector3(-1.,2.,4.),24.,-6.)
@@ -104,16 +146,22 @@ func march(t):
  var a=fposmod(t,32.)
  var z=9.2+1.1*(minf(8.,a)-clampf(a-20.,0.,8.))
  group.position=Vector3(0,.015,z)
- group.rotation.y=PI*(smoothstep(18.,20.,a)+smoothstep(28.,30.,a))
+ # Turn on individual feet. Never spin the whole formation through bystanders.
+ for j in band.members.size():
+  var lag=.11*j
+  band.members[j].turn=PI*(smoothstep(18.+lag,19.32+lag,a)+smoothstep(28.+lag,29.32+lag,a))
  band.walking=a<8. or (a>=20. and a<28.)
  var x=fposmod(a+2.,32.)-2.
  band.walk_mix=maxf(1.-smoothstep(3.75,4.25,absf(x-4.)),1.-smoothstep(3.75,4.25,absf(x-24.)))
 
 func pose(t):
+ var elapsed=absf(t-clock)
  clock=t
  march(t)
  var eye=g.cam.global_position
- for site in [church,mosque,temple]:
+ for i in sites.size():
+  var site=sites[i]
+  Courts.update(site,i%3,g.mins,elapsed)
   var near=eye.distance_squared_to(site.global_position)<164.*164.
   if near!=site.visible:site.visible=near
  var nearby=eye.distance_squared_to(group.global_position)<58.*58.
@@ -122,12 +170,21 @@ func pose(t):
   band.tick(t)
   _shadow_pose()
  if church.visible:yard.animate(t)
- prayers.tick(t)
+ prayers.tick(t,sites,elapsed)
 
 func tick(dt):
  pose(clock+dt)
+ if g.flags.get("kuri_day",-1)==g.day:prayers.sandalwood(g.hero).show()
+ elif g.hero.has("kuri") and is_instance_valid(g.hero.kuri):g.hero.kuri.hide()
  for p in sounds:
   var audible=not g.muted and g.cam.global_position.distance_to(p.global_position)<p.max_distance
+  if p.get_parent()!=group:
+   var k=sites.find(p.get_parent())%3
+   var near=sites[k]
+   for j in [k+3,k+6]:
+    if g.cam.global_position.distance_squared_to(sites[j].position)<g.cam.global_position.distance_squared_to(near.position):near=sites[j]
+   if p.get_parent()!=near:p.reparent(near,false)
+   audible=not g.muted and g.cam.global_position.distance_to(p.global_position)<p.max_distance and Courts.service(k%3,g.mins,g.day)
   if audible and not p.playing:p.play(fposmod(clock,p.stream.get_length()))
   elif not audible and p.playing:p.stop()
 
@@ -135,7 +192,17 @@ func free_to_visit():
  return g.mode=="foot" and g.board.is_empty() and not g.swimming.wet and g.swimming.air<=0. and not g.tea and not g.chaya.active and not g.well.busy and not g.village_dog.petting and not g.catches.busy() and not g.groves.busy() and not g.groves.holding and not g.cafe.locked() and not g.fauna.handling and g.paddy.action.is_empty() and not g.oars_and_pedals.pushing and not g.traffic_brain.rescue.busy()
 
 func prompt():
- if not marker or g.mode!="foot" or g.active!="":return
+ selected=-1
+ if not marker or g.mode!="foot":return
+ for i in sites.size():
+  var local=sites[i].to_local(g.pos)
+  if absf(local.x)>6.3 or local.z< -5. or local.z>13.:continue
+  if not free_to_visit():return
+  selected=i
+  g.active="Court"
+  g.prompt=("Offer prayer" if Courts.opened(i%3,g.mins) else "Closed") + "  ·  "+Courts.SITES[i][2]
+  return
+ if g.active!="":return
  if (g.pos.distance_to(marker.position)<2.1 or g.pos.distance_to(church.position)<25. or g.pos.distance_to(temple.position)<15. or g.pos.distance_to(mosque.position)<15.) and free_to_visit():
   g.active="Village visit"
   g.prompt="Christmas carol & village visits"
@@ -206,3 +273,105 @@ func _shadow_pose():
   p.y=.018
   mm.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(.337,1,.54) if foot else Vector3(1.32,1,.91)),p))
   mm.set_instance_color(i,Color(1,1,1,.57*a if foot else .42))
+
+# A temporary dressed copy keeps the inventory, footwear and player pose intact.
+func draw_scene(h):
+ var width=h.size.x
+ var height=h.size.y
+ var border=clampf(height*.055,24.,52.)
+ h.draw_rect(Rect2(0,0,width,border),Color("091512"))
+ h.draw_rect(Rect2(0,height-border,width,border),Color("091512"))
+ h.line_text(26.,border*.5+6.,Courts.SITES[selected][2],17,h.gold,h.title)
+ h.line_text(width*.5,height-border*.5+5.,"Back   ·   End prayer" if h.get("touch") else "Esc   ·   End prayer",15,h.white,null,true)
+
+func begin_prayer():
+ if selected<0 or not free_to_visit() or scene_time>=0.:return
+ var kind=selected%3
+ if not Courts.opened(kind,g.mins):
+  g.message(Courts.SITES[selected][2]+"   ·   "+Courts.TIMES[kind],4.)
+  return
+ focus_site=sites[selected]
+ var p=g.hero.profile.duplicate(true)
+ p.footwear=2
+ if kind==1 and not p.female and p.age>=18:
+  p.top=0
+  p.court_shirt=true
+  p.tuck=false
+  p.bottom=1
+  p.towel=false
+ preload("res://identity.gd").derive(p)
+ var old=g.b
+ var state=g.rng.state
+ g.b=preload("res://craft.gd").new()
+ var m=g.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,p)
+ g.cast.erase(m)
+ g.b=old
+ g.rng.state=state
+ m.root.reparent(focus_site,false)
+ m.root.position=[Vector3(0,.052,-.4),Vector3(1.44,.04,6.32),Vector3(.82,.35,2.07)][kind]
+ m.personal=true
+ m.phase=0.
+ m.prayer=kind
+ m.face=.16 if kind==1 else 0.
+ if kind==0:m.beads=prayers._rosary(m.body)
+ if kind==2:
+  if p.female:prayers._veil(m.head)
+  else:prayers._cap(m.head)
+ if g.flags.get("kuri_day",-1)==g.day:prayers.sandalwood(m).show()
+ player_figure=m
+ saved={"camera":g.cam.global_transform,"fov":g.cam.fov,"shown":g.hero.root.visible,"freeze":g.jeep.freeze}
+ g.jeep.freeze=true
+ g.hero.root.hide()
+ g.active="Prayer"
+ g.prompt="End prayer" if g.hud.get("touch") else "End prayer   ·   Esc"
+ scene_time=0.
+ cinematic(0.)
+
+func cinematic(dt):
+ scene_time+=dt
+ var t=scene_time
+ var m=player_figure
+ prayers._pose(m,t)
+ var at=m.root.position
+ var point=at+Y*1.08*m.root.scale.y
+ var eye
+ if t<3.5:
+  var u=smoothstep(0.,3.5,t)
+  eye=at+Vector3(-.94+.32*u,2.07-.39*u,3.1-.72*u)
+  point+=Vector3(0,.13,-.58)
+  g.cam.fov=53.
+ elif t<7.:
+  var u=smoothstep(3.5,7.,t)
+  eye=at+Vector3(.98-.42*u,1.43,-1.32)
+  point.y+=.21
+  g.cam.fov=39.
+ elif m.prayer==1 and t>=9.:
+  var u=smoothstep(9.,11.,t)
+  prayers.sandalwood(m).show()
+  point=focus_site.to_local(m.head.to_global(Vector3(0,.118,-.085)))
+  eye=point+Vector3(.22-.13*u,.05,-.78)
+  g.cam.fov=31.
+ else:
+  var u=smoothstep(7.,11.,t)
+  eye=at+Vector3(-1.18,1.62+.78*u,.89+1.6*u)
+  g.cam.fov=51.
+ g.cam.global_position=focus_site.to_global(eye)
+ g.cam.look_at(focus_site.to_global(point),Y)
+ if t>=11.:
+  if m.prayer==1:
+   g.flags["kuri_day"]=g.day
+   prayers.sandalwood(g.hero).show()
+  end_prayer()
+
+func end_prayer():
+ if scene_time<0.:return
+ scene_time=-1.
+ player_figure.root.queue_free()
+ player_figure=null
+ g.hero.root.visible=saved.shown
+ g.cam.global_transform=saved.camera
+ g.cam.fov=saved.fov
+ g.jeep.freeze=saved.freeze
+ g.active=""
+ g.prompt=""
+ g.update_prompt()

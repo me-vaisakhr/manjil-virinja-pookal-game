@@ -290,7 +290,7 @@ func _dance(m,j,t:float,phase:float):
  var beat=cos(2.*phase)
  var force=[1.45,.4,.49,1.2,1.,.67,.85][j]
  var stride_mix=clampf(walk_mix,0.,1.) if walk_mix>=0. else (1. if walking else 0.)
- m.root.rotation.y=PI+FORM[j][3]*(1.-stride_mix)
+ m.root.rotation.y=PI+m.get("turn",0.)+FORM[j][3]*(1.-stride_mix)
  var hip=Vector3(.042*sway*force,.735-force*(.013+.014*beat),.0)
  m.body.rotation=Vector3(-.018-.022*force*beat,.105*force*sway,-.052*force*sway)
  var feet=[]

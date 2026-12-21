@@ -7,11 +7,12 @@ const U=Vector3.UP
 const TURNS=[Vector2i(2,0),Vector2i(0,0),Vector2i(0,1),Vector2i(2,1),
  Vector2i(2,4),Vector2i(3,4),Vector2i(3,3),Vector2i(2,3)]
 # Keep the original IDs of the six village platforms for passengers & saves.
+const Courts=preload("res://courts.gd")
 const CALLS=[[2,2],[2,2],[2,2],[2,1],[2,1],[2,2],[2,2],[2,2],[2,3],[2,3],
- [2,0],[1,0],[0,0],[0,1],[1,1],[2,4],[3,4],[3,3]]
+ [2,0],[1,0],[0,0],[0,1],[1,1],[2,4],[3,4],[3,3],[2,1],[0,0],[1,1],[0,1],[2,3],[3,4],[3,3],[2,0],[2,1]]
 const TOWN={0:"Kadavu South",1:"Kadavu Junction",2:"Kadavu School",5:"Kadavu School",6:"Kadavu Junction",7:"Kadavu South"}
-const LEGS=[7,7,7,7,3,3,3,3,3,7,7,0,0,1,2,3,4,5]
-const ORDER=[0,1,2,3,10,11,12,13,14,4,5,6,7,8,15,16,17,9]
+const LEGS=[7,7,7,7,3,3,3,3,3,7,7,0,0,1,2,3,4,5,7,0,2,1,7,4,5,0,2]
+const ORDER=[0,1,2,18,3,10,25,11,19,12,21,13,20,14,26,4,5,6,7,8,15,23,16,24,17,9,22]
 # Stop 0 was centred in the opening of the home compound at z=23.
 # Both legs now call on the unobstructed stretch between the palms.
 # The coach and the bench share an anchor. Place the new pole off the
@@ -39,6 +40,7 @@ var posts=[]
 var wait_for=-1
 
 func name_of(idx:int):
+ if idx>=Courts.START and idx<CALLS.size():return Courts.SITES[idx-Courts.START][2]
  if TOWN.has(idx):return TOWN[idx]
  if idx<0 or idx>=CALLS.size():return "Kadavu"
  return Places.name_at(CALLS[idx][0],CALLS[idx][1])
@@ -121,6 +123,7 @@ func build(g):
    var along=hub.x if across else hub.y
    # Keep stopped traffic and stepping riders outside the crossroads.
    var t=g.route[id].z if TOWN.has(id) else along+dir*(32. if id in [4,9] else -32.)
+   if id>=Courts.START:t=Courts.SITES[id-Courts.START][1]
    marks[id]=lane[clampi(roundi((t-a)/(b-a)*count),0,count)]
   legs.append(lane)
  for i in legs.size():
@@ -176,7 +179,7 @@ func signs(g):
   for side in [-1.,1.]:
    var a=ang+(PI if side<0. else 0.)
    c.box(center+rot.z*.029*side,Vector3(1.70,.38,.008),Color("ffefc0"),rot)
-   var text="12   "+towards(id).to_upper()
+   var text="12   "+(name_of(id) if id>=Courts.START else towards(id)).to_upper()
    var board0=g.text3(g,center+rot.z*.037*side,text,.00374,a,Color("442314"))
    board0.outline_size=0
    board0.visibility_range_end=68.

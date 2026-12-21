@@ -318,6 +318,7 @@ class Cut:
   var vest=p.top in [2,4,6,7]
   var round0= p.top in [3,5]
   var low=1.263 if p.top==2 else (1.296 if p.top==4 else (1.346 if round0 else 1.236))
+  if p.get("court_shirt",false):low=1.151
   if p.top==6:low=1.29
   if p.top==7:low=1.319
   var opening=[]
@@ -401,7 +402,7 @@ class Cut:
    var y=lerpf(1.106 if p.top==3 else .923,low,i/15.)
    placket.append([y,-.013,.013])
   panel(placket,tint(c,.925),.004)
-  for i in (3 if p.top==3 else 4):
+  for i in (3 if p.top==3 or p.get("court_shirt",false) else 4):
    var y=low-.021-i*(.091 if p.top!=3 else .08)
    var v=cloth(0,y,.011)
    b.egg(v,Vector3(.008,.008,.0036),Color("f9edcf"),10,5)

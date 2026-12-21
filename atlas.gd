@@ -1,7 +1,7 @@
 extends Control
 # North is -Z. The paper's local coordinates are independent of the stretch
 # mode, camera rotation and the size of the window containing the game.
-const EXTENT=Vector2(900.,960.)
+const EXTENT=Vector2(945.,990.)
 const SEA=Color("388b91")
 const LAND=Color("f2e7c6")
 const FOREST=Color("183c31")
@@ -300,9 +300,16 @@ func panel(h):
   if not route.route.is_empty():
    desc="By road   "+measure(route.metres)
    if route.offroad>=6.:desc+="   +   "+measure(route.offroad)+" off road"
+  for site in preload("res://courts.gd").SITES:
+   if site[2]==pin_name:
+    desc=preload("res://courts.gd").TIMES[preload("res://courts.gd").SITES.find(site)%3]+"   "+measure(planar(g.pos).distance_to(pin))
   h.line_text(x,bottom-153.,desc,15,h.mint)
   h.box(a,Color("416359") if a.has_point(mouse) else Color("28463d"),8)
   h.line_text(a.get_center().x,a.get_center().y+5.,"Clear",15,h.white,null,true)
+ for i in 3:
+  var pos0=Vector2(x+6.+i*110.,bottom-135.)
+  h.draw_circle(pos0,5.,preload("res://courts.gd").COLORS[i])
+  h.line_text(pos0.x+11.,pos0.y+5.,["Church","Temple","Mosque"][i],14,h.white)
  for i in 4:
   var u=Vector2(x+[7.,85.,165.,245.][i],bottom-112.)
   if i==0:arrow(h,u,Vector2.UP,9.,HIGHLIGHT)
@@ -315,8 +322,8 @@ func panel(h):
 # A shaded relief sampled from the same terrain that supports the tyres.
 # At village scale the survey is replaced by individual plots and landmarks.
 func build_relief():
- const NX=121
- const NY=129
+ const NX=127
+ const NY=133
  var image=Image.create(NX,NY,false,Image.FORMAT_RGB8)
  var high=PackedFloat32Array()
  high.resize(NX*NY)
@@ -542,6 +549,7 @@ func landmarks():
  if goal_on:labels.append(Rect2(job-Vector2.ONE*10.,Vector2.ONE*20.))
  if pin!=Vector2.INF:labels.append(Rect2(pin_pt-Vector2(10,25),Vector2(20,28)))
  special_places()
+ preload("res://courts.gd").pins(self)
  for c in g.traffic:
   if c.body.visible and not transit:activity(c.body.position,Color("c9eee3"),2.1 if zoom<2. else 3.6)
  if zoom>=3.:

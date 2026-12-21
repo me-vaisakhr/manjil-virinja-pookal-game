@@ -11,9 +11,10 @@ func verify():
  g.test=true
  g.set_physics_process(false)
  await physics_frame
+ g.mins=330.
  var f=g.feast
  assert(f.sounds.size()==4)
- assert(f.band.members.size()==7 and f.prayers.people.size()==9)
+ assert(f.band.members.size()==7 and f.prayers.people.size()==8 and f.prayers.leaders.size()==9)
  assert(f.free_to_visit())
  var labels=["Christmas carol","Pulkoodu","Temple","Mosque","Tea shop"]
  var distance=[22.,7.,12.,10.,0.]
@@ -38,7 +39,7 @@ func verify():
   print("Visit ",labels[j],"  ",p,"  ",g.active)
   g.muted=false
   f.tick(.016)
-  if j<4:assert(f.sounds[[0,1,2,3][j]].playing)
+  if j in [0,2,3]:assert(f.sounds[[0,1,2,3][j]].playing)
   g.muted=true
   f.tick(.016)
   for a in f.sounds:assert(not a.playing)

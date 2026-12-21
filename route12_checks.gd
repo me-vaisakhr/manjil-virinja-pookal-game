@@ -30,9 +30,9 @@ class Trial extends "res://game.gd":
    if active=="Platform":matched+=1
    else:print("No post ",i," ",active," ",prompt)
    ok=ok and line.name_of(line.next_stop(self))!=""
-  check(landings==18,"Player can step down safely on all Route 12 platforms")
-  check(matched==18,"Each signed platform has a reachable timetable")
-  check(ok and names.size()==13,"Both terminals and thirteen named places")
+  check(landings==order.size(),"Player can step down safely on all Route 12 platforms")
+  check(matched==order.size(),"Each signed platform has a reachable timetable")
+  check(ok and names.size()==22,"Both terminals and twenty-two named places")
   var staff=0
   for rider in passengers.calls:
    if not rider.get("regional",false):continue

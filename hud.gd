@@ -71,6 +71,7 @@ func diamond(p,r,col):
 
 func _draw():
  if not g or not g.ready_to_play or g.wardrobe!=null:return
+ if g.feast.scene_time>=0.:g.feast.draw_scene(self);return
  if g.inspection.active:g.inspection.draw(self);return
  if g.paper.draw(self):return
  if map_clip.visible and (not g.show_map or g.viewer!=null or g.playback.opened):

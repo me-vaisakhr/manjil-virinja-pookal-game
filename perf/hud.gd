@@ -29,6 +29,17 @@ func desktop_label(x,y,value,sz,color,anchor):
  labels.append([snappedf(x,.1),snappedf(y,.1),str(value),snappedf(sz,.1),color.to_html(),anchor])
 
 func _draw():
+ if g and g.ready_to_play and g.feast.scene_time>=0.:
+  if not touch and previous!="prayer":
+   if typography:typography.clear()
+   previous="prayer"
+  labels.clear()
+  g.feast.draw_scene(self)
+  if touch:
+   var prayer_frame=JSON.stringify([size.x,size.y,labels,"E  End prayer","","foot",null])
+   if prayer_frame!=previous:phone_ui.paint(prayer_frame)
+   previous=prayer_frame
+  return
  if g and g.ready_to_play and g.distance_lod.panel and previous_frozen!=g.frozen:
   previous_frozen=g.frozen
   g.distance_lod.panel.pause(g.frozen)

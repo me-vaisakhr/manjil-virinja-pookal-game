@@ -51,9 +51,9 @@ else:
   add(name,path.read_bytes())
  # Reuse the mobile terrain, graphics and lobby. Overlays are appended
  # after the original data so that --extract-base still round-trips it.
- for stem in ('game','cafe','dining'):
+ for stem in ('game','cafe','dining','atlas'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
- for stem in ('road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
+ for stem in ('courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'christmas','christmas_yard','christmas_tree','christmas_church','christmas_crib',
               'christmas_carol','kadavu_shrines','kadavu_prayer'):

@@ -17,8 +17,8 @@ var verandas=preload("res://veranda.gd").new()
 var fields_wet=.04
 
 # The map, traffic paths, road paint and tyre grip sample these same roads.
-const REGION_X=900.
-const REGION_Z=960.
+const REGION_X=945.
+const REGION_Z=990.
 const CHANNEL_LIMIT=950.
 const DECK=2.55
 const CHANNEL_X=28.75
@@ -219,7 +219,7 @@ func height_at(x:float,z:float)->float:
 
 func land_sample(x:float,z:float,gap:float,left:bool)->float:
  var outside=regional_level(x,z,gap)
- if x< -140. or x>152. or absf(z)>124.:return outside
+ if x< -140. or x>152. or absf(z)>124.:return holy_sites.grade(x,z,outside)
  var mix_x=smoothstep(82.,137.,-x)+smoothstep(103.,149.,x)
  var mix_z=smoothstep(78.,122.,absf(z))
  var bay=0. if x<21.5 else 1.64
@@ -532,7 +532,9 @@ func install_textures():
  ground_shader.set_shader_parameter("channel_x",CHANNEL_X)
  ground_shader.set_shader_parameter("deck_half",DECK_HALF)
 
+var holy_sites=preload("res://courts.gd").new()
 func add_rolling_ground(progress=Callable()):
+ holy_sites.prepare(self)
  floor_forms=StaticBody3D.new()
  add_child(floor_forms)
  survey=preload("res://survey.gd").new()

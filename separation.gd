@@ -63,6 +63,17 @@ static func body_blocks(p:Vector2,u:Vector2,h:Vector2,other,key,old:Vector2,last
 # Use live scene transforms instead of a frame-old physics server snapshot
 # when the route controller or player has just changed a vehicle's transform.
 static func obstacle(g,body,p:Vector2,u:Vector2,h:Vector2,old:Vector2,last:Vector2,margin:float=.035)->String:
+ # Borrowed cars and manually ridden two-wheelers use this same sweep.
+ if g.get("road_life") and g.road_life.active:
+  for c in g.traffic_brain.commuters:
+   if c.body==body:continue
+   var q=flat(c.body.global_position)
+   if p.distance_squared_to(q)<100. and blocks(p,u,h,q,flat(c.body.global_basis.x).normalized(),c.half,old,last,margin):return "Local traffic"
+ if g.get("feast"):
+  for site in g.feast.sites:
+   if p.distance_squared_to(flat(site.position))>42.*42.:continue
+   var q=flat(site.to_global(Vector3(0,0,8.)))
+   if blocks(p,u,h,q,flat(site.basis.x),Vector2(8.,17.),old,last,margin):return "Pedestrian courtyard"
  for car in g.traffic:
   if car.body!=body and body_blocks(p,u,h,car.body,car.model,old,last,margin,car.art):return car.label
  if g.bus!=body and body_blocks(p,u,h,g.bus,g.service_model,old,last,margin,g.bus_art):return "Bus"

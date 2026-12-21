@@ -269,15 +269,10 @@ void fragment(){
   finial(p+U*6.938,1.45)
   var entry=p+Z*2.68
   b.box(entry+U*1.726,Vector3(1.78,2.1,.49),EBONY)
-  b.box(entry+U*1.713+Z*.263,Vector3(1.219,1.96,.06),TEAK)
+
   for s in [-1,1]:
    gold.box(entry+Vector3(.649*s,1.739,.32),Vector3(.067,2.,.07),BRASS)
-   gold.box(entry+Vector3(.042*s,1.688,.311),Vector3(.054,2.,.057),BRASS)
    nilavilakku(entry+X*s*1.18+Z*.681+U*.3,.92,1)
-   for row in 6:
-    for col in 3:
-     var nail=entry+Vector3(s*(.172+col*.176),.973+row*.287,.308)
-     gold.rod(nail,nail+Z*.051,.04,BRASS,.023,6)
   gold.box(entry+U*2.66+Z*.359,Vector3(1.74,.083,.09),RIM)
   b.box(Vector3(0,.152,1.893),Vector3(5.44,.304,5.61),RUBBLE)
   b.box(Vector3(0,.32,1.893),Vector3(5.52,.068,5.64),Color("a88268"))
