@@ -37,6 +37,13 @@
     lost: false,
     needsBrowser: false,
     args,
+    useCompatibility() {
+      if (safe) return;
+      safe = true;
+      desktopSafe = !phone;
+      args.splice(0, args.length, '--', '--safe-gpu');
+      if (desktopSafe) args.push('--desktop-safe');
+    },
     // Keep the first usable WebGL 2 context for Godot. A throwaway probe
     // can fail with different attributes or consume the last free context.
     async prepare() {

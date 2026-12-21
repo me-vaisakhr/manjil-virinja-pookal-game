@@ -116,6 +116,22 @@ func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="f
    b.box(Vector3(0,1.08,-.214),Vector3(.011,.09,.012),KASAVU)
    b.box(Vector3(0,1.094,-.214),Vector3(.052,.012,.012),KASAVU)
    b.flush(m.body)
+   var desk=Vector3(-.86,.055,-2.52)
+   b.box(desk+Y*.03,Vector3(.38,.06,.34),Color("60341e"))
+   b.rod(desk,desk+Y*1.04,.074,Color("814829"))
+   b.box(desk+Y*1.04,Vector3(.48,.05,.318),Color("60341e"))
+   for side in [-1.,1.]:
+    var page=desk+Y*1.101+X*side*.097
+    var slope=Basis(Z,side*.14)
+    b.box(page-Y*.021,Vector3(.202,.018,.274),Color("882a26"),slope)
+    b.box(page,Vector3(.19,.031,.264),COTTON,slope)
+    for line in 7:b.box(page+Y*.017+Z*(line-3)*.027,Vector3(.144,.002,.005),Color("795244"),slope)
+   b.flush(site).name="Lectern"
+   var read_at=Vector3(desk.x,.05,-2.96)
+   var aisle=Vector3(0,.05,-1.12)
+   m.route=[[0.,m.at,0.],[3.,m.at,0.],[4.,m.at,PI/2],[5.,read_at,PI/2],
+    [6.,read_at,PI],[11.,read_at,PI],[12.,read_at,1.14*PI],[14.,aisle,1.14*PI],
+    [15.,aisle,PI],[20.,aisle,PI],[21.,aisle,TAU],[23.,m.at,TAU],[24.,m.at,TAU]]
   if prayer==Prayer.ANJALI:
    b.rod(Vector3(0,1.19,-.37),Vector3(0,1.222,-.37),.09,KASAVU,.14,14)
    for j in [-1,0,1]:b.egg(Vector3(.065*j,1.265,-.375),Vector3(.017,.047,.017),Color("ffbc32"))
@@ -177,6 +193,7 @@ func _pose(m,t:float):
  m.head.rotation.x=-pitch+.013*breath
  for i in 2:
   m.legs[i].basis=torso.transposed()
+  m.knees[i].basis=Basis.IDENTITY
   var side=2.*i-1.
   if m.prayer==Prayer.QIYAM:
    # The right palm rests on the left wrist below the chest.
@@ -335,16 +352,7 @@ func _pooja(m,now,t,dt):
   elif h>now:end=minf(end,h)
  var duration=(end-start)/maxf(1.,roundf((end-start)/10.))
  var u=fposmod(now-start,duration)*40./duration
- var route=m.route
- var j=1
- while j<route.size()-1 and u>route[j][0]:j+=1
- var a=route[j-1]
- var b=route[j]
- var phase=(u-a[0])/(b[0]-a[0])
- var speed=a[1].distance_to(b[1])*40.*host.atmosphere.STEP/(duration*(b[0]-a[0]))
- m.root.position=a[1].lerp(b[1],phase)
- m.root.rotation.y=lerp_angle(a[2],b[2],smoothstep(0.,1.,phase))
- host.pose(m,dt,speed,0)
+ _follow_route(m,u,40.*host.atmosphere.STEP/duration,dt)
  var pick=clampf((u-3.)/2.,0.,5.)
  var give=clampf((u-17.)/1.5,0.,5.)
  var blessing=smoothstep(30.,31.,u)*(1.-smoothstep(33.5,34.5,u))
@@ -380,6 +388,48 @@ func _pooja(m,now,t,dt):
  host.finish_clothes(m)
  Portrait.animate(m,smoothstep(.99,1.,sin(t*1.8)),Vector2(0,m.head.rotation.x),.012,0.,0.)
 
+func _follow_route(m,u,rate,dt):
+ var route=m.route
+ var j=1
+ while j<route.size()-1 and u>route[j][0]:j+=1
+ var a=route[j-1]
+ var b=route[j]
+ var phase=(u-a[0])/(b[0]-a[0])
+ var speed=a[1].distance_to(b[1])*rate/(b[0]-a[0])
+ m.root.position=a[1].lerp(b[1],phase)
+ m.root.rotation.y=lerp_angle(a[2],b[2],smoothstep(0.,1.,phase))
+ host.pose(m,dt,speed,0)
+ return speed
+
+func _parish(m,now,t,dt):
+ # Complete whole rounds between arrival and departure, including on clock skips.
+ var duration=896./149.
+ var u=fposmod(now-302.,duration)*24./duration
+ var speed=_follow_route(m,u,24.*host.atmosphere.STEP/duration,dt)
+ if speed==0.:
+  # Plant both soles even if the previous sample was mid-stride.
+  m.stride=0.
+  m.body.transform=Transform3D.IDENTITY
+  for i in 2:
+   m.legs[i].basis=Basis.IDENTITY
+   m.knees[i].basis=Basis.IDENTITY
+  if u<3. or u>=23. or (u>=15. and u<20.):
+   var heading=m.root.rotation.y
+   _pose(m,t)
+   m.root.rotation.y=heading
+   if u<3.:m.head.rotation.x-=.36*sin(PI*u/3.)
+   elif m.leading and u>=15. and u<20.:
+    m.beads.hide()
+    var lift=sin(PI*(u-15.)/5.)
+    _reach(m,1,Vector3(.16+.11*lift,1.12+.31*lift,-.31),Basis(X,2.7))
+   return
+  if u>=6. and u<11.:
+   m.head.rotation=Vector3(-.49,.12*sin((u-6.)*2.),0.)
+   for i in 2:
+    var sweep=.09*sin((u-6.)*2.) if i==1 else 0.
+    _reach(m,i,Vector3((2*i-1)*.153+sweep,1.16,-.351),Basis(X,PI/2))
+ host.finish_clothes(m)
+
 func duty(m,t,dt):
  var k=m.prayer
  var now=host.mins
@@ -404,6 +454,13 @@ func duty(m,t,dt):
  var door=Vector3(-.42 if k!=1 else -1.,0.,6.45)
  shoes(m,away>=0.,Vector3(-2.86,0,6.68))
  if not m.root.visible:return
+ if k==Prayer.ROSARY:
+  m.hips.basis=Basis.IDENTITY
+  m.head.rotation=Vector3.ZERO
+  m.beads.hide()
+  if away>=2.:
+   _parish(m,now,t,dt)
+   return
  if away<0.:
   var path=[door]+Courts.staff_lane(host.holy_sites.plots[m.site_id])
   if now<shift[0]:path.reverse()

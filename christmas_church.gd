@@ -70,6 +70,51 @@ static func _cross(b,p,h,w,col):
  for tip in [Y*h*.5,X*h*.318+Y*h*.19,-X*h*.318+Y*h*.19]:
   b.box(p+tip,Vector3(w*1.28,w*1.28,w*1.28),col,Basis(Z,.7854))
 
+# Polychrome carving on the nave cross, in the same batch as the reredos.
+static func _corpus(b,p):
+ var skin=Color("c48456")
+ var shadow=Color("ac6944")
+ var hair=Color("40241c")
+ var head=p+Vector3(-.045,.503,.216)
+ b.ring(p+Y*.52+Z*.024,X,Y,.24,.016,GOLD)
+ b.rod(p+Y*.21+Z*.14,head,.079,shadow)
+ b.rod(p-Y*.4+Z*.14,p+Y*.225+Z*.126,.133,skin,.224,14)
+ b.egg(p+Y*.21+Z*.122,Vector3(.276,.13,.123),skin,14)
+ for side in [-1.,1.]:
+  var shoulder=p+Vector3(side*.22,.237,.121)
+  var elbow=p+Vector3(side*.523,.402,.084)
+  var palm=p+Vector3(side*.875,.625,.029)
+  b.egg(shoulder,Vector3(.097,.099,.087),skin)
+  b.rod(shoulder,elbow,.093,skin,.054)
+  b.egg(elbow,Vector3.ONE*.056,skin)
+  b.rod(elbow,palm,.063,skin,.034)
+  b.egg(palm,Vector3(.078,.058,.031),skin)
+  for j in 4:
+   var q=palm+Vector3(side*.04,.016*j-.026,.008)
+   b.rod(q,q+Vector3(side*.067,.039,.002),.011,skin,.008,5)
+  b.egg(palm+Z*.033,Vector3.ONE*.013,DARK)
+  var knee=p+Vector3(.052+side*.086,-.81+side*.027,.293)
+  var ankle=p+Vector3(side*.024,-1.246,.082+side*.04)
+  b.rod(p+Vector3(side*.093,-.42,.146),knee,.106,skin,.072)
+  b.egg(knee,Vector3(.073,.086,.069),skin)
+  b.rod(knee,ankle,.075,skin,.039)
+  b.rod(ankle,ankle+Vector3(-.034,-.148,.077),.046,skin,.052)
+ b.rod(p-Y*.586+Z*.193,p-Y*.325+Z*.137,.231,LIME,.162,14)
+ b.rod(p+Vector3(-.16,-.34,.216),p+Vector3(.17,-.48,.28),.053,CREAM,.074)
+ b.rod(p+Vector3(.153,-.435,.266),p+Vector3(.256,-.726,.23),.068,CREAM,.027)
+ b.egg(head-Z*.061,Vector3(.157,.194,.137),hair,14,8)
+ b.egg(head-Y*.091+Z*.047,Vector3(.106,.122,.103),hair,12,7)
+ b.egg(head,Vector3(.121,.149,.139),skin,14,8)
+ for side in [-1.,1.]:
+  b.egg(head+X*side*.123-Y*.065,Vector3(.041,.169,.074),hair)
+  var eye=head+Vector3(.043*side,-.036,.128)
+  b.rod(eye-X*.023,eye+X*.023+Y*.006*side,.007,hair)
+ b.egg(head+Vector3(0,-.061,.132),Vector3(.019,.035,.025),shadow)
+ b.ring(head+Y*.059,X,Z,.149,.015,OAK)
+ for j in 14:
+  var d=X.rotated(Y,j*TAU/14.)
+  b.rod(head+d*.15+Y*.06,head+d*.177+Y*(.092 if j%2 else .034),.011,DARK,0.,5)
+
 # A pointed pane, amber border, carved central mullion and crossed lead.
 static func _window(b,t,g,p,right,w,h):
  var facing=right.cross(Y)
@@ -311,7 +356,7 @@ static func _sanctuary(t,g):
   _beam(t,p+Z*.152+r*.546+Y*.431,p+Z*.152+r*(1.106+(i%2)*.23)+Y*.431,.034,.04,GOLD)
  _rim(t,p+Y*.431+Z*.187,.57,.087,GOLD)
  _cross(t,p+Z*.21,3.33,.244,OAK)
- _cross(g,p+Z*.359,3.269,.054,LIGHT)
+ _corpus(t,p+Z*.35)
  for side in [-1.,1.]:
   for k in 2:
    var pos=Vector3(side*(1.75+.57*k),.232,-6.77)

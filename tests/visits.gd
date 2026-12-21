@@ -91,6 +91,20 @@ func check():
  for i in f.sites.size():
   var s=f.sites[i]
   assert(s.has_node("Laterite entrance"))
+  if i%3==0:
+   assert(s.has_node("Lectern"))
+   var father=f.prayers.leaders[i]
+   var parish_time=g.mins
+   for u in [1.,4.5,8.,13.,17.,22.,23.8]:
+    g.mins=302.+u*896./149./24.
+    f.prayers.duty(father,u,.016)
+    if u==8.:assert(father.root.position.x<-.8 and not father.beads.visible)
+    if u==17.:assert(father.root.position.z>-1.2 and father.beads.visible)
+    if u in [1.,8.,17.,23.8]:
+     assert(absf(father.feet[0].global_position.y-father.feet[1].global_position.y)<.005)
+   assert(father.root.position.distance_to(father.at)<.01)
+   g.mins=parish_time
+   print("PASS parish round and planted feet ",i)
   if i%3==1:
    var was_raining=g.raining
    g.mins=318

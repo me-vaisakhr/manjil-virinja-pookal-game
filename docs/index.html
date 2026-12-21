@@ -177,7 +177,7 @@ footer{bottom:max(4.7vh,20px)}
 <script src="touch.js?v=9"></script>
 <script src="mobile-hud.js?v=5"></script>
 <script src="desktop-hud.js?v=2"></script>
-<script src="graphics.js?v=2261"></script>
+<script src="graphics.js?v=2262"></script>
 <script src="settings.js?v=2"></script>
 <script id="features" type="application/json">[
   {"image":"taxi","tag":"On the road","title":"Take the wheel","detail":"Borrow an Ambassador taxi and follow the winding roads through Kadavu.","key":"V","action":"Switch to the driver’s view"},
@@ -200,8 +200,18 @@ window.KadavuLoading = (() => {
   let interrupted = '', starting = false, checkpoint = '';
   try {
     interrupted = sessionStorage.getItem(key) || '';
-    sessionStorage.removeItem(key);
   } catch {} // Storage may be disabled.
+  function record(stage) {
+    try {
+      if (stage) sessionStorage.setItem(key,stage);
+      else sessionStorage.removeItem(key);
+    } catch {}
+  }
+  if (interrupted) {
+    byId('play-now').textContent='Retry with lighter graphics';
+    byId('open-lobby').textContent='Open lobby with usual settings';
+    byId('entry-progress').textContent='Startup stopped at “'+interrupted+'”.';
+  }
   let paused = reduce.matches, current = -1, timer;
   const pages = cards.map((card, i) => {
     const page = document.createElement('article');
@@ -266,9 +276,14 @@ window.KadavuLoading = (() => {
     launch=mode;
     entry.hidden=true;
     if (ready) finishBoot();
+    else if (interrupted) {
+      if (mode==='play') window.KadavuGraphics.useCompatibility();
+      startEngine();
+    }
   }
   function finishBoot() {
     ready=true;
+    if (!starting) record(launch==='play' ? 'Opening the map' : '');
     if (launch==='play') {
       byId('canvas').focus();
       // The lobby listens on the next engine frame, after _ready completes.
@@ -292,7 +307,7 @@ window.KadavuLoading = (() => {
     }
     if (starting && checkpoint !== label) {
       checkpoint = label;
-      try { sessionStorage.setItem(key, label); } catch {}
+      record(label);
     }
     const percent = Math.min(100, Math.max(0,value*100));
     if (byId('status').textContent !== label) byId('status').textContent = label;
@@ -305,6 +320,7 @@ window.KadavuLoading = (() => {
   return {
     progress,
     interrupted,
+    record,
     finishBoot,
     waiting() {return !ready || !entry.hidden || launch==="play";},
     quickPlay() {return ready && launch==='play' && !starting;},
@@ -327,7 +343,7 @@ window.KadavuLoading = (() => {
         }
         starting = false;
         checkpoint = '';
-        try { sessionStorage.removeItem(key); } catch {}
+        record('');
       }
       launch='done';
       overlay.hidden = true;
@@ -364,11 +380,11 @@ window.KadavuLoading = (() => {
 </script>
 <script src="index.js?v=f114fc8e3cc289d8"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":124581556,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":124585716,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-d4d16ee9ed39dfc8.bin';
+const packURL = 'assets-6c584d6372cacc6f.bin';
 config.fileSizes['index.wasm'] = Number('10114302');
-const compressedSize = Number('47722735');
+const compressedSize = Number('47724061');
 let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;
@@ -437,15 +453,20 @@ async function boot() {
   if (window.KadavuGraphics.lost || !Engine.isWebGLAvailable(2, config.canvas)) {
     throw Error('The graphics connection dropped while downloading the game. Please try again.');
   }
+  window.KadavuLoading.record('Starting the engine');
   await engine.start({args:['--main-pack','index.pck',...window.KadavuGraphics.args]});
   if (window.KadavuGraphics.lost) return;
   window.KadavuLoading.finishBoot();
 }
-boot().catch(err=>{
+function startEngine() {
+ return boot().catch(err=>{
   console.error(err);
   failed = true;
   window.KadavuLoading.error(err.message || 'Could not load the game.', window.KadavuGraphics?.needsBrowser);
-});
+ });
+}
+// When a browser has killed the tab, wait for a choice before allocating again.
+if (!window.KadavuLoading.interrupted) startEngine();
 </script>
 </body>
 </html>
