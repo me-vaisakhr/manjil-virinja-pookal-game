@@ -4,7 +4,21 @@ const SITES=[
  [7,-185.,"St Mary's Church"],[0,-548.,"Kallumala Krishna Temple"],[2,-535.,"Chembakam Juma Masjid"],
  [1,-570.,"St George Church"],[7,185.,"Kadavu Krishna Temple"],[4,165.,"Kanjiraveli Juma Masjid"],
  [5,575.,"St Thomas Church"],[0,-151.,"Kurinjimedu Krishna Temple"],[2,-177.,"Kottappadi Juma Masjid"]]
+const LOCAL=["സെന്റ് മേരീസ് പള്ളി","കല്ലുമല ശ്രീകൃഷ്ണ ക്ഷേത്രം","ചെമ്പകം ജുമാ മസ്ജിദ്",
+ "സെന്റ് ജോർജ് പള്ളി","കടവ് ശ്രീകൃഷ്ണ ക്ഷേത്രം","കാഞ്ഞിരവേലി ജുമാ മസ്ജിദ്",
+ "സെന്റ് തോമസ് പള്ളി","കുറിഞ്ഞിമേട് ശ്രീകൃഷ്ണ ക്ഷേത്രം","കോട്ടപ്പടി ജുമാ മസ്ജിദ്"]
 const START=18
+
+static func lettering(label,text,width,height):
+ label.font=preload("res://fonts/board.tres")
+ label.language="ml"
+ label.text=text
+ label.font_size=64
+ label.outline_size=0
+ var bounds=label.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,64)
+ label.pixel_size=minf(width/maxf(bounds.x,1.),height/maxf(bounds.y,1.))
+ label.set_meta("paint_width",width)
+
 const TIMES=["05:00–20:00","05:00–11:30 / 17:00–20:00","04:45–21:15"]
 const COLORS=[Color("82423d"),Color("a14e08"),Color("076462")]
 var plots=[]
@@ -20,7 +34,7 @@ func prepare(g):
   if leg in [0,5,7]:f=-f
   var side=f.normalized().orthogonal()
   var center=p+side*44.
-  var plot={"p":center,"angle":deg_to_rad(68.) if i%3==2 else atan2(-side.x,-side.y),"level":g.height_at(center.x,center.y)}
+  var plot={"kind":i%3,"road":p,"p":center,"angle":deg_to_rad(68.) if i%3==2 else atan2(-side.x,-side.y),"level":g.height_at(center.x,center.y)}
   plots.append(plot)
   for x in range(-1,2):
    for z in range(-1,2):grid[Vector2i((center/48.).floor())+Vector2i(x,z)]=plot
@@ -62,12 +76,16 @@ static func pins(chart):
 static func decorate(g,site,i):
  var k=i%3
  var b=preload("res://craft.gd").new()
+ for child in site.get_children():
+  if child is Label3D and child.text in ["കടവ് ക്ഷേത്രം","കടവ് ജുമാ മസ്ജിദ്"]:
+   lettering(child,LOCAL[i],2.71,.36)
  var board=Vector3(-5.25,1.7,7.3)
  for x in [-1.3,1.3]:b.rod(board+Vector3(x,-1.76,0),board+Vector3(x,.4,0),.054,Color("663c24"))
  b.box(board,Vector3(3.12,.91,.085),Color("f4c16c"))
  b.box(board+Vector3.BACK*.04,Vector3(3.,.8,.041),COLORS[k])
  for j in 2:
   var label=g.text3(site,board+Vector3(0,.15-.31*j,.076),[SITES[i][2],TIMES[k]][j],.0043 if j==0 else .0035,0.,Color("fff6de"))
+  lettering(label,LOCAL[i] if j==0 else TIMES[k],2.77,.34 if j==0 else .23)
   label.visibility_range_end=32.
  # Raised pad and a separate pedestrian path through the court.
  b.box(Vector3(0,-.094,6),Vector3(13.,.20,28.),Color("ad825c") if k!=1 else Color("bd9369"))

@@ -88,7 +88,7 @@ static func gait(g,m,dt:float,speed:float):
    # The calf cannot swing all the way to the seat in an untucked
    # ankle-length garment. The planted phase and foot speed stay intact.
    if m.profile.bottom in [1,2,3,5] and not m.profile.get("folded",false):
-    lift*=1.-.22*run
+    lift*=1.-.38*run
   angle*=weight
   var foot=Vector3(side*(.112-.022*weight*run),0.,z*weight)
   var contact=ground+frame*foot*stature

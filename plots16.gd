@@ -284,7 +284,11 @@ func compound(a,angle,style,w,d,back,central=false):
    c.box(corner+U*1.083,Vector3(wide+.056,.054,wide+.056),OLA if low else LIME)
  var model=c.flush(root)
  model.name="Compound"
- model.material_override=world.plaster
+ # Slender rails already have individual timber and lime vertex colours.
+ # Avoid projecting a wall texture across their tiny faces on WebGL.
+ if world.plaster is StandardMaterial3D:
+  c.material.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+ else:model.material_override=world.plaster
  model.visibility_range_end=121. if not central else 152.
  model.visibility_range_end_margin=12.
  world.courts.append({"front":front,"right":right,"gate":ground(gate),"d":d,"half":opening,"style":style,"central":central,"center":a})

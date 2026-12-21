@@ -15,6 +15,7 @@ func make_plaster(_code):
  var mat=StandardMaterial3D.new()
  mat.vertex_color_use_as_albedo=true
  mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
  mat.roughness=.84
  mat.albedo_texture=ImageTexture.create_from_image(tile)
  mat.uv1_triplanar=true

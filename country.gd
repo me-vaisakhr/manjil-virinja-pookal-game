@@ -289,6 +289,11 @@ func natural(x,z):
  
 func surface_height(x,z):
  var a=tyre_height(x,z)
+ var plot=holy_sites.grid.get(Vector2i(floori(x/48.),floori(z/48.)))
+ if plot and plot.kind==1:
+  var local=(Vector2(x,z)-plot.p).rotated(plot.angle)
+  if absf(local.x)<2.76 and local.y>=-.9 and local.y<=4.7:return plot.level+.354
+  if absf(local.x)<1.575 and local.y>4.7 and local.y<5.42:return plot.level+.354*(5.42-local.y)/.72
  if absf(z)>50. and absf(z)<77. and (x< -24. or x>9.) and x> -51. and x<20.:
   a=maxf(a,preload("res://paddy_beds.gd").bund(x,z))
  for port in PORTS:

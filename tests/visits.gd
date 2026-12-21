@@ -23,6 +23,14 @@ func check():
  print("PASS school material at 20:04 ",g.plaster.get_class())
  var line=g.traffic_brain.service12
  assert(f.sites.size()==9 and line.order.size()==27)
+ var painted=0
+ for label in g.find_children("*","Label3D",true,false):
+  if not label.has_meta("paint_width"):continue
+  var width=label.font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.font_size).x*label.pixel_size
+  assert(width>0. and width<=label.get_meta("paint_width")+.001)
+  painted+=1
+ assert(painted>=27*4+18)
+ print("PASS ",painted," painted labels fit")
  var total=0.
  g.show_map=true
  g.hud.queue_redraw()
@@ -30,12 +38,31 @@ func check():
  print("MAP ",g.hud.atlas.places.size()," labels")
  g.show_map=false
  g.hud.queue_redraw()
+ var atlas=g.hud.atlas
+ atlas.choose(Vector2(f.temple.position.x,f.temple.position.z),"Kallumala Krishna Temple")
+ atlas.navigator.refresh(atlas,false)
+ g.hud.queue_redraw()
+ await process_frame
+ await process_frame
+ assert(atlas.navigator.remaining>0. and atlas.navigator.visible_hint)
+ atlas.clear_pin()
  for i in line.order.size():
   total+=fposmod(line.stops[line.order[i]]-line.stops[line.order[i-1]],line.path.get_baked_length())
  assert(absf(total-line.path.get_baked_length())<.1)
  for i in f.sites.size():
   var s=f.sites[i]
   assert(s.has_node("Laterite entrance"))
+  if i%3==1:
+   var gate=s.to_global(Vector3(1.05,1.18,25.))
+   var prayer=s.to_global(Vector3(1.05,1.18,1.75))
+   var ray=PhysicsRayQueryParameters3D.create(gate,prayer)
+   var obstruction0=g.get_world_3d().direct_space_state.intersect_ray(ray)
+   assert(obstruction0.is_empty(),str(obstruction0))
+   var stop=g.holy_sites.plots[i].road
+   for front in g.frontages:
+    var lot=Vector2(front.center.x,front.center.z)
+    assert(lot.distance_to(Geometry2D.get_closest_point_to_segment(lot,stop,Vector2(gate.x,gate.z)))>7.)
+   print("PASS clear temple approach ",i)
   var boundary=0
   for box in s.get_node("Walls").get_children():
    if absf(box.position.z-25.)<.01:

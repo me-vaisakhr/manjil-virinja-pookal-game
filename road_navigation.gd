@@ -2,7 +2,9 @@ extends RefCounted
 # Navigation follows the same centreline graph that the paper map draws.
 # Arrows are fixed to the road, not to the car. They do not cast shadows or
 # introduce collisions. A single small instance batch covers the visible run.
-const LIMIT=14
+const LIMIT=4
+var remaining=0.
+var instruction=""
 var signs:MultiMeshInstance3D
 var visible_hint=false
 var destination=Vector2.INF
@@ -116,6 +118,10 @@ func refresh(a,chart):
     if gap<-.2:continue
     cue=turn[1]+(" now" if gap<4. else " in "+a.measure(gap))+"  ·  "+a.measure(left)
     break
+ remaining=d if near or arrived else maxf(0.,r.metres-progress)+r.route[-1].distance_to(destination)+(0. if on_road else approach)
+ instruction=cue.get_slice("  ·  ",0)
+ if near and not arrived:instruction="To destination"
+ if instruction=="Ahead":instruction="Continue straight"
  if chart:
   hide()
   return
@@ -194,11 +200,12 @@ func paint(g,r):
  var batch=signs.multimesh
  var n=0
  for i in range(segment+1,mini(segment+30,r.route.size()-1)):
+  if r.station[i]-progress>26.:break
   # Anchor spacing to the destination so reroutes do not shift the paint.
   if (r.route.size()-i)%2:continue
   batch.set_instance_transform(n,chevron(g,r,i))
   var phase=fposmod(r.metres-r.station[i],18.)/18.
-  batch.set_instance_custom_data(n,Color(phase,1.-smoothstep(7.,14.,n),0.,1.))
+  batch.set_instance_custom_data(n,Color(phase,1.-smoothstep(1.,4.,n),0.,1.))
   n+=1
   if n==LIMIT:break
  batch.visible_instance_count=n

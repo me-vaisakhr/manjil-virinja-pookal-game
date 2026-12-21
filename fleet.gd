@@ -25,9 +25,11 @@ static func finish(kind):
    m.uv1_triplanar_sharpness=3.4
    m.uv1_scale={"wood":Vector3(1.33,3.47,.74),"paint":Vector3.ONE*.92,"coach":Vector3.ONE*.78,"alloy":Vector3.ONE*1.633,"matte":Vector3.ONE*4.6,"fabric":Vector3.ONE*3.9,"vinyl":Vector3.ONE*5.4,"tyre":Vector3.ONE*2.5}[kind]
    m.albedo_texture=tile(pixels.slice(0,196608),Image.FORMAT_RGB8)
-   m.normal_enabled=true
+   # Thin panels and mirrored parts lack a consistent tangent basis.
+   # Keep the grain and roughness maps, omit tangent normals on WebGL.
+   m.normal_enabled=not OS.has_feature("web")
    m.normal_scale={"fabric":.451,"wood":.42,"alloy":.28,"tyre":.533,"paint":.389,"coach":.43}.get(kind,.478)
-   m.normal_texture=tile(pixels.slice(196608,393216),Image.FORMAT_RGB8)
+   if m.normal_enabled:m.normal_texture=tile(pixels.slice(196608,393216),Image.FORMAT_RGB8)
    m.roughness_texture=tile(pixels.slice(393216),Image.FORMAT_L8)
    m.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
    m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

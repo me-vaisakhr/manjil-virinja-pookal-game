@@ -117,7 +117,20 @@ func setup(game):
     for row in 6:_block(site,side*2.7,-2.7+1.15*row,2.77,.55,.94)
    _block(site,0,-5.8,10.9,3.45,3.)
   elif i%3==1:
-   _block(site,0,-1.,13.24,11.73,4.)
+   # Keep only the inner sanctum private. Both sides of the lamp lead
+   # onto the mandapam, with a smooth collision slope over the two steps.
+   _block(site,0,-3.32,5.76,6.65,4.)
+   _block(site,0,2.35,5.52,4.70,.354)
+   for side in [-1,1]:
+    for z in [.304,4.145]:_block(site,side*2.24,z,.34,.34,3.)
+    _block(site,side*4.739,2.846,4.,.84,2.6)
+    _block(site,side*6.345,-1.76,.43,8.91,1.4)
+   var ramp=CollisionShape3D.new()
+   ramp.shape=BoxShape3D.new()
+   ramp.shape.size=Vector3(3.15,.05,.80)
+   ramp.rotation.x=atan2(.354,.72)
+   ramp.position=Vector3(0,.155,5.055)
+   site.get_node("Walls").add_child(ramp)
    _block(site,0,5.47,.81,.8,3.)
   else:
    _block(site,0,-5.1,11.,.38,4.)

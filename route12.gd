@@ -169,20 +169,25 @@ func signs(g):
    # Keep the existing bench and pole. Add a directional plate underneath.
    p=pole(g,id)
   else:
-   c.rod(p-U*.12,p+U*2.34,.042,Color("495453"),.037,12)
-   for h in 3:c.rod(p+U*(.18+h*.33),p+U*(.34+h*.33),.046,Color("eddfb4"))
+   c.box(p+U*1.04,Vector3(.102,2.32,.102),Color("67432c"))
   posts.append(p)
   var ang=atan2(-forward(id).x,-forward(id).z)
   var rot=Basis(U,ang)
-  var center=p+U*(1.92 if id in [0,1,2] else 2.42)
-  c.box(center,Vector3(1.77,.44,.055),Color("9b392e"),rot)
+  var center=p+U*(1.91 if id<3 else 2.41)
+  var place=Places.MALAYALAM[CALLS[id][1]][CALLS[id][0]]
+  if id>=Courts.START:place=Courts.LOCAL[id-Courts.START]
+  elif TOWN.has(id):place=["കടവ് തെക്ക്","കടവ് കവല","കടവ് സ്കൂൾ"][id if id<3 else 7-id]
+  # Painted timber, thin oxide border and a separate route-number panel.
+  c.box(center,Vector3(2.36,.54,.12),Color("723427"),rot)
   for side in [-1.,1.]:
    var a=ang+(PI if side<0. else 0.)
-   c.box(center+rot.z*.029*side,Vector3(1.70,.38,.008),Color("ffefc0"),rot)
-   var text="12   "+(name_of(id) if id>=Courts.START else towards(id)).to_upper()
-   var board0=g.text3(g,center+rot.z*.037*side,text,.00374,a,Color("442314"))
-   board0.outline_size=0
-   board0.visibility_range_end=68.
+   var face=Basis(U,a)
+   c.box(center+face.z*.064,Vector3(2.29,.47,.012),Color("ebd29b"),face)
+   c.box(center+face*Vector3(-.927,0,.074),Vector3(.38,.407,.012),Color("843721"),face)
+   for j in 2:
+    var label=g.text3(g,center+face*Vector3(-.927 if j==0 else .186,0,.086),"12" if j==0 else place,.003,a,Color("ffe6ad") if j==0 else Color("371d13"))
+    Courts.lettering(label,label.text,.30 if j==0 else 1.77,.32 if j==0 else .36)
+    label.visibility_range_end=68.
   c.flush(g).visibility_range_end=92.
 
 func prompt(g):

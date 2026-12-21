@@ -198,22 +198,85 @@ func handle(h,e):
      if not Rect2(Vector2.ZERO,size).has_point(paper(pin)):centre_on(0)
  return true
 
+var preview_roads=[]
+var preview_origin=Vector2.INF
+
+func _preview_line(h,origin,a,b,colour,width):
+ var delta=b-a
+ var span=delta.length()
+ if span<.01:return
+ var dir=delta/span
+ var along=-a.dot(dir)
+ var perpendicular=a.cross(dir)
+ if absf(perpendicular)>36.:return
+ var reach=sqrt(maxf(0.,1296.-perpendicular*perpendicular))
+ var lo=maxf(0.,along-reach)
+ var hi=minf(span,along+reach)
+ if hi>lo:h.draw_line(origin+a+dir*lo,origin+a+dir*hi,colour,width,true)
+
 # Arrow is relative to the current view even when panning inside the cab.
 # It remains separate from jobs, so a sightseeing pin never cancels an errand.
 func guidance(h):
  if not navigator.visible_hint:return
  var mid=h.size.x*.5
- var ahead=navigator.heading.rotated(g.yaw)
- var centre_arrow=Vector2(mid-112,60)
- h.box(Rect2(mid-146,27,292,66),h.panel,16)
- h.draw_circle(centre_arrow,20,Color("264a43"))
- if navigator.arrived:
-  h.draw_polyline(PackedVector2Array([centre_arrow+Vector2(-9,0),centre_arrow+Vector2(-2,7),centre_arrow+Vector2(10,-7)]),HIGHLIGHT,3.,true)
- else:arrow(h,centre_arrow,ahead,13.,HIGHLIGHT)
- var pt=18
- while pt>12 and h.title.get_string_size(navigator.label,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>207.:pt-=1
- h.line_text(mid-80,54,navigator.label,pt,h.white,h.title)
- h.line_text(mid-80,77,navigator.cue,14,HIGHLIGHT)
+ var compact=h.size.x<1270.
+ var width=268. if compact else 336.
+ var left=mid-width*.5
+ var x=left+98.
+ var space=width-109.
+ h.box(Rect2(left,22,width,90),h.panel,16)
+ var here=planar(g.pos)
+ var origin=Vector2(left+47,67)
+ var driving=g.mode in ["jeep","drive","moto"]
+ var scale0=.57 if driving else 1.08
+ h.draw_circle(origin,39,Color("294c42"))
+ # The background roads are cached in world coordinates. Panning only
+ # rotates a few short polylines, without rebuilding the routing graph.
+ if preview_origin.distance_squared_to(here)>144.:
+  preview_origin=here
+  preview_roads.clear()
+  for axis in 2:
+   for road_id in 5:
+    var t=here[axis]
+    if route._sample(g,axis,road_id,t).distance_to(here)>108.:continue
+    var road=PackedVector2Array()
+    for j in range(-10,11):road.append(route._sample(g,axis,road_id,t+j*9.))
+    preview_roads.append(road)
+ for road in preview_roads:
+  for i in range(1,road.size()):
+   _preview_line(h,origin,(road[i-1]-here).rotated(g.yaw)*scale0,(road[i]-here).rotated(g.yaw)*scale0,Color("587067"),5.)
+ var goal=(navigator.destination-here).rotated(g.yaw)*scale0
+ var last=route.route.size()-1
+ if last<1 or navigator.arrived:
+  _preview_line(h,origin,Vector2.ZERO,goal,SPICE,3.)
+ else:
+  var first=maxi(0,navigator.segment-8)
+  var stop=mini(last,navigator.segment+32)
+  var prev=(route.route[first]-here).rotated(g.yaw)*scale0
+  for i in range(first+1,stop+1):
+   var next=(route.route[i]-here).rotated(g.yaw)*scale0
+   _preview_line(h,origin,prev,next,HIGHLIGHT if i>navigator.segment else Color("79948a"),4.)
+   prev=next
+  if stop==last:_preview_line(h,origin,prev,goal,SPICE,3.)
+  if not navigator.on_road:
+   _preview_line(h,origin,Vector2.ZERO,(route.route[navigator.segment]-here).rotated(g.yaw)*scale0,SPICE,3.)
+ if goal.length()<34.:h.draw_circle(origin+goal,5.,SPICE)
+ h.draw_circle(origin,10.,FOREST)
+ arrow(h,origin,Vector2.UP,8.,CREAM)
+ var direction=navigator.heading.rotated(g.yaw)
+ if not navigator.arrived:arrow(h,origin+direction*31.,direction,6.,SPICE)
+ var pace=9. if driving else (4. if g.mode=="bike" else 1.55)
+ var seconds=ceili(navigator.remaining/pace)
+ var eta=("%d min"%ceili(seconds/60.)) if seconds>=60 else ("%d s"%seconds)
+ var detail=measure(navigator.remaining)+"  ·  ~"+eta
+ if navigator.arrived:detail="At destination"
+ var instruction=navigator.instruction
+ if instruction=="To destination":instruction="Follow the pointer"
+ for j in 3:
+  var words=[instruction,navigator.label,detail][j]
+  var pt=[20,16,14][j]
+  while pt>10 and h.title.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>space:pt-=1
+  h.line_text(x,52+j*23,words,pt,[h.white,HIGHLIGHT,h.mint][j],h.title)
 
 func arrow(canvas,pt,forward,n,colour):
  var side=forward.orthogonal()

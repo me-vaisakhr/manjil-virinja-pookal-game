@@ -366,12 +366,20 @@ void vertex() {
   float back_span=smoothstep(.11,.58,-v)*smoothstep(.09,.45,-p.y);
   float seat=mix(.139,.114,smoothstep(.17,.47,-p.y));
   float heel_z=max(al.z,ar.z);
-  float back_edge=seat+max(-.044,heel_z)*smoothstep(.045,.49,-p.y);
+  // Release the trailing heel as it lifts. Fabric hangs from the calf
+  // instead of stretching to the tip of the swinging foot.
+  float ankle_delta=abs(al.y-ar.y);
+  float gather=smoothstep(.04,.23,ankle_delta);
+  float rear=mix(heel_z,max(kl.z,kr.z),.46*gather);
+  float back_edge=seat+max(-.044,rear)*smoothstep(.045,.49,-p.y);
   p.z=mix(p.z,max(p.z,back_edge+.63*ripple),back_span);
-  // Follow each ankle across the hem without lifting the opposite side.
-  float ankle_y=mix(al.y,ar.y,smoothstep(-.132,.132,p.x));
-  float drape_end=ankle_y+.039+.012*abs(u);
-  p.y=mix(p.y,drape_end,smoothstep(1.59,1.95,t)*back_span);
+  // A continuous ankle-height hem with a small local lift for the instep.
+  float planted=min(al.y,ar.y);
+  float local_lift=mix(al.y,ar.y,smoothstep(-.132,.132,p.x))-planted;
+  float edge=smoothstep(1.53,1.95,t);
+  float drape_end=planted+.061+.009*abs(u)+min(.085,local_lift*.52);
+  p.y=mix(p.y,drape_end,edge);
+  p.z=mix(p.z,min(p.z,back_edge+.018+ripple),edge*gather*back_span);
  }
  VERTEX=p;
  vec3 out_dir=normalize(right*x+axis*z);
