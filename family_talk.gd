@@ -86,6 +86,7 @@ static func _school_news(g,h,a):
  return "I heard you helped "+child.who+" with those mango sums!"
 
 static func _line(g,h,a,known):
+ if a.has("errand"):return g.households.travel.reply(g,a.errand)
  if a.has("sand_role"):
   var answer=g.sand.line(a)
   if answer!="":return answer

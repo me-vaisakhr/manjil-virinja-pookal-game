@@ -54,6 +54,7 @@ func start(g,page):
    rows.append(["Mark "+h.who+"’s house",_visit.bind(g,h)])
    if not g.flags.get("rice",false):
     rows.append(["Mark the grocer   ·   Rice Rs %d"%g.households.budget.RICE,grocer.bind(g,h)])
+  rows.append(["Market bus trips",g.households.travel.notebook.bind(g)])
   rows.append(["Keep exploring",g.stay])
   g.menu("Village life\n"+note,rows)
   return

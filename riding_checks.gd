@@ -17,10 +17,21 @@ static func run(g):
  g.board={}
  g.passengers.reset()
  g.bicycle.position=Vector3(-4.43,.04,8.6)
- # Movement tests run without simulation ticks. Return animals to their
+ # Movement tests run without AI ticks. Return animals to their
  # home spots so they cannot be frozen across the scooter's exit.
  for a in g.fauna.herd:a.root.position=a.home
+ # Hens and the dog have separate physics bodies outside the herd. Move
+ # those bodies for this synchronous test and leave their collision masks on.
+ var positions={g.canine:g.canine.position}
+ g.canine.position=g.dog_home
+ for i in g.paws.size():
+  positions[g.paws[i]]=g.paws[i].position
+  g.paws[i].position=g.fowl[i].nest
+ await g.get_tree().physics_frame
  r.reset(g)
+ # Reset can relocate either bike from a fallback bay. Give the physics
+ # server a frame to publish the new body positions before probing them.
+ await g.get_tree().physics_frame
  var store=r.snapshot()
  for m in r.machines:
   var id=m.label+" "
@@ -28,9 +39,6 @@ static func run(g):
   var head=m.art.position
   var fuel=m.fuel
   g.leave_vehicle(start+.025*U)
-  # Reset can move the bike to a fallback bay. This synchronous test runs
-  # before the next physics tick would normally publish the new transform.
-  m.blocker.force_update_transform()
   var hit=KinematicCollision3D.new()
   var blocked=g.actor.test_move(g.actor.global_transform,m.art.position+U*.021-start,hit)
   if not blocked or hit.get_collider()!=m.blocker:
@@ -116,6 +124,9 @@ static func run(g):
  r.restore(g,data)
  g.check(is_equal_approx(r.machines[0].fuel,1.27),"two-wheeler fuel survives save and reload")
  r.restore(g,store)
+ for body in positions:
+  body.position=positions[body]
+  body.force_update_transform()
  g.leave_vehicle(g.START)
  g.hero.root.visible=true
  g.pose(g.hero,DT,0.)

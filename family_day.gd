@@ -69,7 +69,7 @@ static func _trip(a,start,end):
  a.pace=speed
  a.depart=start-duration
  # A longer trip may begin before the usual post-breakfast rest.
- if a.has("sand_role") and a.times.back()>=a.depart-1.56 and a.tasks.back()=="Resting":
+ if a.times.back()>=a.depart-1.56 and (a.tasks.back()=="Resting" or a.tasks.back() in CHORES):
   a.times.pop_back()
   a.tasks.pop_back()
  a.return_at=end+duration

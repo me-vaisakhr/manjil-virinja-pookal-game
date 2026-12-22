@@ -20,12 +20,12 @@ func setup(families):
 
 static func _open(h):
  var tier=h.serial%5
- return {"stamp":1439,"next":1440,"cash":tier,"rice":1+mini(3,tier),"earned":0,
+ return {"stamp":1439,"next":1440,"cash":tier,"reserved":0,"rice":1+mini(3,tier),"earned":0,
   "spent":0,"groceries":0,"meals":0,"lean":0,"owned":{},"gift":0,"shared":0,
   "received":0,"sand_cash":0,"sand_spent":0,"sand_batch":0}
 
 static func _update(h,b):
- b.short=b.rice==0 and b.cash<RICE
+ b.short=b.rice==0 and b.cash-b.reserved<RICE
  b.item=""
  b.goal=""
  b.price=0
@@ -38,7 +38,7 @@ static func _update(h,b):
    break
  # Savings are earmarked cash, not a second wallet. Keep enough aside
  # for four pots, including breakfast before the grocer opens.
- b.saved=clampi(b.cash-RICE*maxi(0,4-b.rice),0,b.price)
+ b.saved=clampi(b.cash-b.reserved-RICE*maxi(0,4-b.rice),0,b.price)
 
 static func _spend(b,amount,groceries):
  # The sand notebook shows the unspent portion of wages in this very
@@ -56,6 +56,7 @@ static func _buy(b,target,supper=false):
  # One pan wage per day is the share of new sand receipts earmarked
  # for supper. Surplus is available for the following morning's shop.
  var available=b.cash-maxi(0,b.sand_cash-RICE) if supper else b.cash
+ available=maxi(0,available-b.reserved)
  var measures=mini(maxi(0,target-b.rice),int(available/RICE))
  if supper and b.sand_cash>0 and available==GOODS.okra[1]:
   # A single rupee buys a side of vendakka, not a measure of rice.
@@ -133,6 +134,22 @@ func review(h,day,mins):
  b.stamp=now
  _update(h,b)
  return b
+
+# Set aside the fare home before leaving. The money stays in the household
+# account until a ticket is used or the grocer actually hands over rice.
+func reserve(h,amount):
+ var b=accounts[h.account_key]
+ b.reserved=clampi(amount,0,b.cash)
+ _update(h,b)
+ return b.reserved==amount
+
+func pay_market(h,amount,groceries):
+ var b=accounts[h.account_key]
+ if b.reserved<amount or b.cash<amount:return false
+ b.reserved-=amount
+ _spend(b,amount,groceries)
+ _update(h,b)
+ return true
 
 func pay_sand(h,day,mins,amount,order):
  var b=review(h,day,mins)

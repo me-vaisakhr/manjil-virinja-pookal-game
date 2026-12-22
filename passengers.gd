@@ -7,7 +7,13 @@ var riders=[]
 var selected=-1
 var bell=false
 var chosen=null
-var porter=null
+# A second bench is available for market trips. Both seats and the player
+# share one stairway, including while the private coach is in service.
+var regular=null
+var porter:
+ get:
+  var crossing=g.households.travel.crossing
+  return crossing if crossing else regular
 var last_stop=-1
 var calls=[]
 const UP=Vector3.UP
@@ -61,11 +67,11 @@ func _local_queue(start,art):
  # coach has its gate at the other end of the vehicle.
  var door=.815+g.bus_entry(art)
  if start==0:return g.traffic_brain.service12.kerb(g,start,door,2.32)
- var z=g.route[start].z+door
- var x=g.road(g.route[start].z)+3.94
- return Vector3(x,g.surface_height(x,z)+.01,z)
+ # Stand one pace forward of the doorway. The other queue is aft.
+ return g.traffic_brain.service12.kerb(g,start,door+1.,2.54)
 
 func change_coach(art):
+ g.households.travel.change_coach(g,art)
  for r in calls:
   r.art=art
   if r.get("regional",false):
@@ -101,7 +107,7 @@ func reset_one(r):
 func reset():
  for r in riders+calls:reset_one(r)
  chosen=null
- porter=null
+ regular=null
  selected=-1
  last_stop=-1
  bell=false
@@ -445,7 +451,8 @@ func move_rider(r,dt):
   if r.kind=="bus":
    r.state="errand" if r.get("regional",false) else "walk"
    r.time=0.
-   porter=null
+   if r==regular:regular=null
+   g.bus_wait=maxf(g.bus_wait,3.35)
    return
   r.state="done"
   if r.kind=="jeep":r.walk_to_school={"path":[],"retry":0.}
@@ -484,22 +491,37 @@ func wait_pose(r,dt):
  g.pose(r.m,dt,0.)
  if r.greet>0.:Greetings.hand_wave(r.m,1.-r.greet/1.02)
 
+func can_transfer():
+ return g.bus_wait>.8 and g.bus_door>.95 and g.bus_speed<.05 and g.board.is_empty() and not boarding(porter)
+
+func try_exit(r):
+ if not can_transfer():return false
+ var point=g.safe_landing(g.bus_art,g.bus_entry(g.bus_art),2.414,true)
+ if point==null:return false
+ g.bus_wait=maxf(g.bus_wait,10.2)
+ begin(r,true,point)
+ return true
+
+func can_enter(r):
+ if not can_transfer() or g.bus_wait<1.85 or g.stop_idx!=r.start:return false
+ if g.pos.distance_to(g.bus_art.to_global(Vector3(1.85,.12,g.bus_entry(g.bus_art))))<.81 and g.mode=="foot":return false
+ return absf(g.bus_art.to_local(r.m.root.position).z-g.bus_entry(g.bus_art))<=1.65
+
 func transport_bus(dt):
- # Reserve the stairwell for one person at a time. No alighting at a bend.
- if porter:
-  if boarding(porter):
+ # Departing riders get the steps first. Leave a fresh boarding window
+ # once their feet reach the pavement, even at short local stops.
+ if regular:
+  if boarding(regular):
    g.bus_wait=maxf(g.bus_wait,1.4)
-   move_rider(porter,dt)
-  elif porter.state=="ride":
-   seat_pose(porter,dt)
-   if g.stop_idx!=porter.start and g.stop_idx==porter.get("alight",g.stop_idx) and g.bus_wait>.8 and g.bus_door>.95 and g.bus_speed<.05 and g.board.is_empty():
-    var point=g.safe_landing(g.bus_art,g.bus_entry(g.bus_art),2.414)
-    if point!=null and (g.mode=="bus" or point.distance_to(g.pos)>.65):
-     g.bus_wait=maxf(g.bus_wait,8.37)
-     begin(porter,true,point)
+   move_rider(regular,dt)
+  elif regular.state=="ride":
+   seat_pose(regular,dt)
+   if g.stop_idx!=regular.start and g.stop_idx==regular.get("alight",g.stop_idx):
+    try_exit(regular)
+ g.households.travel.tick(g,dt)
  if g.bus_wait<=0.:last_stop=-1
  for r in calls:
-  if r==porter:continue
+  if r==regular:continue
   # The through riders work one shift per day. Restore the next commute
   # overnight while schedules keep them off the street.
   if not r.m.root.visible:
@@ -548,11 +570,9 @@ func transport_bus(dt):
    g.pose(r.m,dt,1.16)
    continue
   wait_pose(r,dt)
-  if porter or g.bus_wait<1.85 or g.bus_door<.95 or g.bus_speed>.05 or g.stop_idx!=r.start or last_stop==g.stop_idx or not g.board.is_empty():continue
-  if g.pos.distance_to(g.bus_art.to_global(Vector3(1.85,.12,g.bus_entry(g.bus_art))))<.81 and g.mode=="foot":continue
-  if absf(g.bus_art.to_local(r.m.root.position).z-g.bus_entry(g.bus_art))>1.65:continue
+  if regular or last_stop==g.stop_idx or not can_enter(r):continue
   last_stop=g.stop_idx
-  porter=r
+  regular=r
   g.bus_wait=maxf(g.bus_wait,9.68)
   begin(r,false,r.m.root.position)
 

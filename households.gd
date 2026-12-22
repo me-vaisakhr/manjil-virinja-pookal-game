@@ -18,6 +18,7 @@ const PEOPLE=[
 # Abbreviate the family house name as on a local name board.
 const INITIALS=["A","B","C","D","E","G","I","J","K","M","N","P","R","S","T","V"]
 var encounters=preload("res://neighbour_life.gd").new()
+var travel=preload("res://market_travel.gd").new()
 var budget=preload("res://household_budget.gd").new()
 var families=[]
 var pupils={}
@@ -115,6 +116,7 @@ func setup(g):
 
 func start(g):
  paths.setup(g)
+ travel.setup(g)
 
 # Bucket the roads as well as the houses. A walker remains visible when
 # followed around a bend after their home has streamed out of view.
@@ -159,7 +161,8 @@ func _watch(g):
     h.active=true
  for h in watching:
   if not h.active:
-   for a in h.family:_release(a)
+   for a in h.family:
+    if not a.has("errand"):_release(a)
  watching=next
 
 static func _cell(pos):
@@ -392,7 +395,9 @@ func _pose(g,h,a,dt):
  a.last=clock
 
 func _update(g,h,a,jump):
+ if a.has("errand"):return
  var task=Needs.choose(g,h,a,Day.update(h,a,g.day,g.mins))
+ if a.get("leave_for_market",false):task="Getting ready"
  var on_shift=task=="Working" and a.has("sand_role")
  if on_shift:g.sand.locate(g,a)
  var outside=task in Day.OUT or task in Day.AWAY
@@ -461,6 +466,7 @@ func tick(g,dt):
   prepared+=1
  if scan_streets:_watch(g)
  visible.clear()
+ travel.draw(g,dt)
  var cooking
  var closest=7.*7.
  for h in watching:
@@ -490,7 +496,7 @@ func tick(g,dt):
 
 func personal_space(g,velocity,dt):
  for a in visible:
-  if a.m and a.task!="Sleeping" and not a.walking and g.actor.position.distance_squared_to(a.m.root.position)<2.25:
+  if a.m and not a.get("on_bus",false) and a.task!="Sleeping" and not a.walking and g.actor.position.distance_squared_to(a.m.root.position)<2.25:
    velocity=g.presence.slide(g.actor.position,velocity,a.m.root.position,.48 if a.child else .54,dt)
  return velocity
 
@@ -530,7 +536,7 @@ func greeting(g,inside=false,best=1.94):
  if g.mode!="foot" or not g.board.is_empty() or g.groves.holding or g.groves.busy():return false
  if not inside:focus=null
  for a in visible:
-  if not a.m or a.task=="Sleeping" or (inside and a.outdoors):continue
+  if not a.m or a.get("on_bus",false) or a.task=="Sleeping" or (inside and a.outdoors):continue
   var p=a.m.root.position
   var dist=p.distance_to(g.pos)
   if dist>=best:continue

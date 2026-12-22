@@ -266,14 +266,15 @@ func _join(g,trail,end):
   _line(g,trail,cross,a,b,1.)
   _line(g,trail,s,b,end,target)
 
-func route(g,h,kind:String,slot:int)->Dictionary:
+func route(g,h,kind:String,slot:int,platform=null)->Dictionary:
  slot=posmod(slot,2)
  var center=_flat(h.frame.origin)
  var f=homes[center]
  var gate=gates[center]
  var start=f.walk[-1]
  var dest
- if kind=="school":
+ if platform!=null:dest=[[_flat(platform)],"Bus stop","Shopper",Vector2.LEFT]
+ elif kind=="school":
   dest=[[Vector2(-3.18,-42.3),_flat(g.school.ENTRANCE)],"Kadavu Primary School","Pupil",Vector2.LEFT]
  elif kind=="bus":dest=pickups[start][slot]
  elif kind=="work" and h.family[slot].has("sand_dest"):dest=h.family[slot].sand_dest

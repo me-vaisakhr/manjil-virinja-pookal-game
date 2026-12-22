@@ -276,7 +276,8 @@ func _wait(g,i):
   g.message("The approach is busy. Check the stop again shortly.")
   return
  var duration=maxf(.0,estimate(g,i)-gap/5.)
- var rider=g.passengers.porter
+ g.households.travel.skip(g,here.d,distance-gap)
+ var rider=g.passengers.regular
  if rider and rider.state=="ride":
   var end=rider.get("alight",ORDER[(ORDER.find(rider.start)+1)%ORDER.size()])
   if fposmod(stops[end]-here.d,path.get_baked_length())<distance-gap:
@@ -285,7 +286,7 @@ func _wait(g,i):
     rider.state="done"
     rider.time=0.
    else:g.passengers.reset_one(rider)
-   g.passengers.porter=null
+   g.passengers.regular=null
  g.mins+=duration*g.atmosphere.STEP
  g.day+=floori(g.mins/1440.)
  g.mins=fposmod(g.mins,1440.)

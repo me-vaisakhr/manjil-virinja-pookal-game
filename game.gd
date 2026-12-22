@@ -1868,6 +1868,7 @@ func save_game(path=SAVE):
  out["houses"]=households.snapshot()
  out["social"]=social.snapshot()
  out["budgets"]=households.budget.snapshot()
+ out["market_trips"]=households.travel.snapshot()
  out["sand"]=sand.snapshot()
  out["shutters"]=home_windows.snapshot()
  out["slates"]=slates.snapshot()
@@ -1954,6 +1955,7 @@ func load_game(path=SAVE):
  households.restore(self,d.get("houses",{}))
  social.restore(d.get("social",{}))
  households.budget.restore(d.get("budgets",{}))
+ households.travel.restore(self,d.get("market_trips",{}))
  sand.restore(self,d.get("sand",{}))
  home_windows.restore(d.get("shutters",[]))
  slates.restore(d.get("slates",{}))
@@ -2145,7 +2147,7 @@ func run_checks():
  preload("res://motion_checks.gd").run(self)
  preload("res://inertia_checks.gd").run(self)
  preload("res://door_checks.gd").run(self)
- preload("res://riding_checks.gd").run(self)
+ await preload("res://riding_checks.gd").run(self)
  preload("res://moto_controls_checks.gd").run(self)
  preload("res://road_dynamics_checks.gd").run(self)
  preload("res://livery_checks.gd").run(self)
@@ -3295,7 +3297,7 @@ func pay_bus():
  yaw=bus.rotation.y
  finished("Ticket punched. V   Seat view     Q   Conductor     E   Get off at a stop")
 
-func safe_landing(art,z,offset):
+func safe_landing(art,z,offset,passenger=false):
  if art!=bus_art and not ride:return null
  var world=get_world_3d().direct_space_state
  for signum in [0.,-.41,.41,-.83,.83]:
@@ -3306,7 +3308,14 @@ func safe_landing(art,z,offset):
    if absf(offset+dx)<size0.x*.5+.34 and absf(z+signum)<size0.z*.5+.34:continue
    var v=art.to_global(Vector3(offset+dx,0,z+signum))
    var hit=world.intersect_ray(PhysicsRayQueryParameters3D.create(v+UP*.884,v-UP*1.82,1))
+   # Distant web terrain has no collision mesh. Use the surveyed height
+   # and slope at a scheduled NPC stop, keeping the same clearance tests.
+   if not hit and passenger and stream_terrain and v.distance_squared_to(actor.position)>64.*64. and bus.position.distance_squared_to(route[stop_idx])<9.:
+    var slope_x=surface_height(v.x-.3,v.z)-surface_height(v.x+.3,v.z)
+    var slope_z=surface_height(v.x,v.z-.3)-surface_height(v.x,v.z+.3)
+    hit={"position":Vector3(v.x,surface_height(v.x,v.z),v.z),"normal":Vector3(slope_x,.6,slope_z).normalized()}
    if not hit or hit.normal.y<.79 or absf(hit.position.y-v.y)>.947:continue
+   if passenger and mode=="foot" and hit.position.distance_to(pos)<.66:continue
    var space=PhysicsShapeQueryParameters3D.new()
    space.shape=actor.get_child(0).shape
    space.transform=Transform3D(Basis.IDENTITY,hit.position+UP*.935)
@@ -3380,7 +3389,7 @@ func start_board(art,seat,factor,out,kind,ground,side,manual=false,closing=false
  board.h=h
  board.manual=manual
  board.closing=closing
- if kind=="bus":bus_wait=maxf(bus_wait,total+1.21)
+ if kind=="bus":bus_wait=maxf(bus_wait,total+2.55)
  elif kind not in ["boat","jeep"] and ride:ride.hold=total+.20
  hand_anim=0.
  travel_view=false

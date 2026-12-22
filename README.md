@@ -6,6 +6,14 @@
 
 An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Kallumala – Vettukad bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
 
+## Market bus trips
+
+On foot, press **3 → Village life → Market bus trips**. Choose Krishnan or Ouseph to mark their usual stop or track an active trip. Press **5** while looking at the shopper to follow their current task. Talk to them with **E** on foot. The timetable at a stop lets you wait for the next bus.
+
+Krishnan travels from the Kottappadi Juma Masjid stop and Ouseph from Vettukad. When their family needs rice and can spare ₹4, they leave home as the bus approaches, ride to Kadavu Junction and walk to the West Bazaar grocer. They carry the packet back from the opposite side of the junction. The household pays ₹1 per boarding and ₹2 at the counter. Rice reaches the household when the shopper gets home.
+
+The bus position resets when a save loads. A shopper who was aboard resumes at their boarding stop with the paid ticket. If the return service is too late, they walk home and keep the unused fare.
+
 ## River sand deliveries
 
 Press **3** on foot and choose **Sand deliveries**. Pin the river landing or building site, or track Sukumaran’s lorry. The crew works Monday to Saturday from 8 am to 5:30 pm with lunch from 12:30 to 1:10 pm.
@@ -64,6 +72,7 @@ Run the checks from the project root. The game checks bypass the menu and skip t
 
 ```sh
 godot --headless --script res://lobby_checks.gd
+godot --headless --script res://tests/market_travel.gd -- --test-sim --stream-terrain
 godot --headless -- --test
 godot --headless --script res://indicator_checks.gd -- --test
 godot --headless --script res://reverse_checks.gd -- --test
