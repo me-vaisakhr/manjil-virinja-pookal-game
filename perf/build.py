@@ -70,7 +70,7 @@ else:
    cache=Path(folder)/'lanes.bin'
    subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
    add('lanes.bin',cache.read_bytes())
- for stem in ('post_office','postal_art','post_ledger','post_round','post_carrier','post_visits','letter_editor','rain_reaction',
+ for stem in ('home_visit','presence','foot_traffic','walker_space','family_sleep','player_sleep','village_arrival','post_office','postal_art','post_ledger','post_round','post_carrier','post_visits','letter_editor','rain_reaction',
               'village_calendar','village_events','maidan','celebrants','festival_pandal','thanneer','event_guests','event_actions',
               'traffic_brain','market_beat','market_safety','market_haul','bullock_cart','beat_cast','foot_detour','auto_stand','river_shuttle','ferry_channel','ferry_seats','ferry_pass','swimming','bus_journey','commutes','market_travel','market_parcel','household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
               'places','hire_meter','hire_meter_checks','vehicle_view','district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','stepin','bus_steps','country','land','living','nilavilakku','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',

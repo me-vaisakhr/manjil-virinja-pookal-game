@@ -121,6 +121,7 @@ func tick(g,dt):
 
 func draw(h):
  var text=h.g.post.caption if h.g.get("post") else ""
+ if text=="":text=h.g.households.visit.caption
  if text=="":text=h.g.households.encounters.subtitle()
  if text=="":
   if pair.is_empty() or time<.47 or time>6.27:return

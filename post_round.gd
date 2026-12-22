@@ -144,3 +144,6 @@ func tick(g,dt):
   for stop in addresses:
    if jump or (previous<g.day*1440+start+stop.offset and t>=stop.offset):
     g.post.deliver(g,stop.id)
+
+func after_space():
+ if out and not walking and m and m.root.visible:carrier.after_space(m,position)

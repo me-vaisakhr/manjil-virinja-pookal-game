@@ -89,6 +89,18 @@ func _draw():
    previous=frame_match
   return
  if touch and g and (g.feast.scene_time>=0. or g.playback.opened or g.wardrobe!=null):next_play_draw=0
+ if g and g.ready_to_play and (g.bedtime.active or g.arrival.active):
+  next_play_draw=0
+  if not touch and previous!="transition":
+   if typography:typography.clear()
+   previous="transition"
+  labels.clear()
+  draw_transition()
+  if touch:
+   var cut=JSON.stringify([size.x,size.y,labels,"E  Skip","","foot",null])
+   if previous!=cut:phone_ui.paint(cut)
+   previous=cut
+  return
  if g and g.ready_to_play and g.feast.scene_time>=0.:
   if not touch and previous!="prayer":
    if typography:typography.clear()

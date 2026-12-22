@@ -21,11 +21,12 @@ func _template(g,a):
   p=School._profile(a.variant)
  else:
   p=Identity.preset(a.preset)
-  p.age=69 if a.elder else 35+a.preset%11
+  var older=a.elder or a.get("senior",false)
+  p.age=69 if older else 35+a.preset%11
   p.footwear=2
   p.towel=false
   p.expression=1
-  if not a.elder and a.preset in [4,16]:
+  if not older and a.preset in [4,16]:
    p.hair=0
    p.hair_color=Color(Identity.HAIR[1])
   p=Identity.derive(p)
@@ -43,7 +44,7 @@ func _template(g,a):
  return m
 
 func build(g,a):
- var key=a.variant+100 if a.child else (a.preset+30 if a.elder else a.preset)
+ var key=a.variant+100 if a.child else (a.preset+30 if a.elder or a.get("senior",false) else a.preset)
  if not templates.has(key):templates[key]=_template(g,a)
  var m=Rig.clone(g,templates[key])
  if a.pupil>=0:
@@ -209,6 +210,8 @@ func react(g,a,clock,dt):
  if exchange:
   mood=exchange.mood
   greet=exchange.seconds
+ var looking=a.get("visitor_look",0.)>clock and not exchange and greet<=0.
+ if looking:greet=a.visitor_look-clock
  if not m.has("family_reaction"):
   if mood=="neutral" and greet<=0.:return
   var base=Vector3(Nuance.SMILE[m.profile.expression],Nuance.BROW[m.profile.expression],0.)
@@ -224,7 +227,7 @@ func react(g,a,clock,dt):
  var style=a.get("trait","friendly")
  var gain=EMPHASIS.get(style,1.)
  var t=age*(.96+.021*(m.profile.seed%5))*(1.12 if style=="lively" else 1.)
- var response=smoothstep(0.,.27,t)-smoothstep(1.48,2.48,t)
+ var response=0. if looking else smoothstep(0.,.27,t)-smoothstep(1.48,2.48,t)
  var blend=1.-exp(-10.*dt)
  var attention=smoothstep(0.,.48,greet)
  var walking=a.get("walking",false)
@@ -277,7 +280,7 @@ func react(g,a,clock,dt):
  s.turn=s.turn.lerp(turn,blend)
  m.head.rotation+=s.turn*(1.-bite)
  # Never release a utensil, pencil, tool or the swinging arms of a walker.
- if busy or walking or m.get("work_count",0)>0 or (a.get("tool") and a.tool.visible):
+ if busy or walking or a.get("pastime","")!="" or m.get("work_count",0)>0 or (a.get("tool") and a.tool.visible):
   s.weight=0.
  elif response>0. or s.weight>.005:
   _reply_hand(g,m,s,t,mood,gain,blend)

@@ -15,6 +15,9 @@ var occupied=false
 var incoming={}
 var jose
 var paper
+var handoff
+var stamped:Vector3
+var sliding=0.
 var skipped=-1
 var day=-1
 
@@ -26,6 +29,7 @@ static func route(index):
  return [path,"Kadavu post office","Post clerk",Vector2.RIGHT if index==2 else Vector2.UP]
 
 func tick(g,_dt):
+ handoff=null
  if day!=g.day:
   day=g.day
   skipped=-1
@@ -83,12 +87,22 @@ func _present(g,m,t):
  var pick=smoothstep(.72,2.,t)-smoothstep(5.25,6.29,t)
  letter.visible=weight>.18
  letter.global_position=p.lerp(to,pick).lerp(Vector3(44.16,surface,-28.07),slide)
+ if slide>0.:
+  handoff=letter
+  stamped=letter.global_position
+  sliding=slide
  letter.rotation.x=lerpf(.25,0.,pick)
  for i in 2:
   var edge=letter.to_global(Vector3((2*i-1)*.084,.015,.042))
   g.grasp(m,i,edge,weight*(1.-release))
  m.head.rotation.x=weight*(-.089+.065*sin(t*8.) if t<2.4 or t>5.35 else -.05)
  m.head.rotation.y=-.21*weight
+
+# The stamp stays on the counter when the clerk has to stand further
+# along it. Only the released letter slides away from the adjusted rig.
+func after_space():
+ if is_instance_valid(handoff) and handoff.visible:
+  handoff.global_position=handoff.global_position.lerp(stamped,sliding)
 
 # The register and incoming bundles each have a turn. The counter is
 # reserved from departure until return, including a slot for a walk-in.

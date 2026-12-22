@@ -124,6 +124,9 @@ func _blocked(g,advance):
  if Hull.blocks(p,u,HALF,Hull.flat(g.actor.position),Vector2.RIGHT,Vector2(.315,.315),old,last,.12):return true
  for other in g.traffic_brain.neighbours_point(p,8.5):
   if other.body==cart or other.body==g.actor:continue
+  # Our porter works at the side rail. The market shift coordinates his
+  # clearance on departure, while other vehicles must still yield to him.
+  if other.body==g.market_beat.people.porter.root:continue
   if Hull.blocks(p,u,HALF,other.p,other.x,other.h,old,last,.09):return true
  return false
 

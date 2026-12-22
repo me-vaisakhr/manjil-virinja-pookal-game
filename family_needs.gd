@@ -12,7 +12,7 @@ static func _advance(v:Vector4,a,task:String,start:float,end:float,together=fals
  var dt=end-start
  if dt<=0.:return v
  if task=="Sleeping":
-  if end<400.:return Vector4(.44+end*.0008,.57+end*.0012,.23,.37 if a.child else 0.)
+  if end<400.:return Vector4(.44+end*.0008,minf(1.,.57+end*.0012),.23,.37 if a.child else 0.)
   return Vector4(minf(1.,v.x+.0008*dt),minf(1.,v.y+.0012*dt),v.z,v.w)
  var school=task=="At school"
  var lunch=maxf(0.,minf(end,795.)-maxf(start,750.)) if school else 0.
@@ -44,6 +44,7 @@ static func _join(h,a,n,at):
  var slot=2 if a.child else 0
  if slot>=a.slot:return ""
  var other=h.family[slot]
+ if a.child and not other.child:return ""
  if other.plan_day!=a.plan_day:return ""
  var i=maxi(0,other.times.bsearch(at,false)-1)
  if i+1>=other.times.size():return ""
@@ -116,6 +117,25 @@ static func _plan(h,a,n,start,v):
  n.end=start+minf(span-5.,delay+16.+seed%17)
  if n.motive=="Company":n.end=minf(n.end,n.shared_until)
 
+# Choose once per rest, using the same entry needs even on a mid-break
+# reload. Don't swap objects as energy or hunger changes while sitting.
+static func _pastime(a,n,wet):
+ var start=a.times[a.period]
+ var style=a.get("trait","practical")
+ var pick=posmod(a.seed*17+a.plan_day*13+a.period*31,43)
+ var hot=not wet and start>=660. and start<1080.
+ if hot and (n.base.y<.36 or (a.elder and pick%3!=0) or pick%4==1):return "Fanning"
+ if a.child:
+  if n.base.y<.22 and pick%2==0:return ""
+  return "Reading a book"
+ var tea=start<510. or (start>=900. and start<1100.)
+ if tea and (n.base.x>.55 or n.companion!="" or (style=="friendly" and pick%3!=0) or pick%4==0):
+  return "Drinking tea"
+ if style=="reserved" or (start<540. and pick%2==0):return "Reading the paper"
+ if hot and (style=="lively" or pick%3==2):return "Fanning"
+ if n.base.y<.29 or pick%3==0:return ""
+ return "Reading the paper" if pick%2 else "Reading a book"
+
 static func choose(g,h,a,scheduled:String)->String:
  var t=g.mins
  var n=a.needs
@@ -166,6 +186,7 @@ static func choose(g,h,a,scheduled:String)->String:
   n.reason="Rain"
  n.time=t
  n.wet=wet
+ a.pastime=_pastime(a,n,wet) if n.current=="Resting" else ""
  # Reassess roughly once per game minute, staggered by resident. Schedule
  # boundaries, new showers and optional breaks do not wait for a poll.
  n.review=t+.78+.05*(a.seed%9)

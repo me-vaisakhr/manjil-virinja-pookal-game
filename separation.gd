@@ -63,7 +63,16 @@ static func body_blocks(p:Vector2,u:Vector2,h:Vector2,other,key,old:Vector2,last
 # Use live scene transforms instead of a frame-old physics server snapshot
 # when the route controller or player has just changed a vehicle's transform.
 static func obstacle(g,body,p:Vector2,u:Vector2,h:Vector2,old:Vector2,last:Vector2,margin:float=.035)->String:
- # Borrowed cars and manually ridden two-wheelers use this same sweep.
+ # Borrowed cars, the jeep and two-wheelers share this swept footprint.
+ # Check additional streamed walkers at each substep, retaining an escape
+ # direction when someone stepped against a parked vehicle.
+ var presence=g.get("presence") if body else null
+ if presence:
+  var reach=h.length()+margin+.44
+  for person:Vector3 in presence.pedestrians(g):
+   var at=flat(person)
+   if p.distance_squared_to(at)>reach*reach:continue
+   if blocks(p,u,h,at,u,Vector2(.31,.31),old,last,margin):return "Pedestrian"
  var market=g.get("market_beat")
  if market and market.working:
   var cart=market.haul.cart

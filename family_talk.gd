@@ -5,17 +5,24 @@ static func reply(world,h,a):
  var family=h.family
  if a.child:
   if a.task=="Eating":
-   var cook=family[0] if world.mins<1000. else family[(a.family+world.day)%2]
+   var cook=family[Day.cook_slot(h,world.day,world.mins)]
    return cook.role+" made the curry. Have some!"
   if a.task=="Walking home" and a.pupil>=0 and Day.Hours.plays(world.day,a.pupil):
    return "We stayed for games today. Time to get home!"
  elif not a.elder:
-  var kid=family[2]
-  if a.task=="Cooking" and kid.task=="At school":
-   return kid.who+" is at school. I’m getting lunch ready."
   if a.task=="Walking home":return "I’m on my way back from "+a.trip.place+"."
-  if a.task=="Resting" and kid.task=="Studying":
-   return kid.who+" is finishing homework. Come in quietly."
+  for kid in family:
+   if not kid.child:continue
+   if a.task=="Cooking" and kid.task=="At school":
+    return kid.who+" is at school. I’m getting lunch ready."
+   if a.task=="Resting" and kid.task=="Studying":
+    return kid.who+" is finishing homework. Come in quietly."
+ if a.task=="Resting":
+  match a.get("pastime",""):
+   "Reading the paper":return "Have you seen what’s in the paper today?"
+   "Drinking tea":return "Sit down. There’s tea in the kitchen."
+   "Reading a book":return "Let me finish this page."
+   "Fanning":return "There’s hardly a breeze today."
  match a.task:
   "Cooking":return "The curry’s nearly ready. Have you eaten?"
   "Eating":return "Come, sit with us. There’s rice in the pot."

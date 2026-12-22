@@ -18,8 +18,46 @@ func at(g,p,t,count=3):
   g.gates.tick(g,.07)
   g.households.tick(g,.07)
 
+func check_roster(k):
+ var ids={}
+ var local=[0,0,0]
+ var regional=[0,0,0]
+ var kinds={}
+ for h in k.families:
+  var size=h.family.size()
+  check(size in [2,3,4],"household count "+str(h.index))
+  var children=0
+  var copy={"who":h.who,"frame":h.frame,"preset":h.preset}
+  Day.assign(copy,h.serial)
+  check(copy.family.size()==size,"unstable household "+str(h.index))
+  for a in h.family:
+   var other=copy.family[a.slot]
+   check([a.who,a.preset,a.role,a.pupil]==[other.who,other.preset,other.role,other.pupil],"roster changed "+a.who)
+   check(not ids.has(a.id),"duplicate resident "+a.id)
+   ids[a.id]=true
+   if a.slot<2:
+    check(not a.child and not a.elder,"missing working adult "+a.who)
+   if a.child:children+=1
+   if a.pupil>=0:
+    check(h.serial<27 and a.id=="school/%d"%a.pupil,"primary pupil identity or catchment")
+   else:
+    check(a.id=="home/%s/%d"%[str(h.get("key",h.index)),a.slot],"lost home history "+a.who)
+  var distribution=local if h.serial<13 else regional
+  distribution[children]+=1
+  if size==2:kinds[h.family[1].role]=true
+  if size==4 and h.family[3].elder:kinds["extended"]=true
+  # A returning player must not find an older child's memories on a grandparent.
+  if h.serial>=13:
+   var old_elder=h.serial%3==0 and (h.serial<27 or h.serial%5!=2)
+   check(h.family.back().elder==old_elder,"elder reassigned "+str(h.serial))
+ check(local.min()>0 and regional.min()>0,"missing family sizes")
+ check(kinds.has("extended") and (kinds.has("Wife") or kinds.has("Husband")) and (kinds.has("Adult son") or kinds.has("Adult daughter")),"missing household relationships")
+ for i in [4,15]:check(k.families[i].family[2].pupil==i,"lost bus rider "+str(i))
+ print("Households with 0/1/2 children, local ",local,", regional ",regional)
+
 func survey(g):
  var k=g.households
+ check_roster(k)
  var n=0
  var elders=0
  var children=0
@@ -27,7 +65,6 @@ func survey(g):
  var prep=Time.get_ticks_usec()
  for h in k.families:
   k._prepare(g,h)
-  check(h.family.size() in [3,4],"household count")
   for a in h.family:
    n+=1
    if a.elder:elders+=1

@@ -13,6 +13,7 @@ var jobs=preload("res://driver_jobs.gd").new()
 var kerb=preload("res://kerbside.gd").new()
 var hull_cache={}
 var player_hull=Hull.new()
+var foot_hulls=[]
 var saved_scan=-1.
 var reuse_in_test=false
 var actor_at_scan=Vector3.INF
@@ -183,6 +184,36 @@ func roster(g,player,dt):
    service(c,false)
  started=true
 
+# Streamed walkers have short-lived roots. Pool their footprints by count
+# rather than retaining every resident in hull_cache after they leave.
+func _observe_walkers(g):
+ var presence=g.get("presence")
+ if not presence:return
+ var positions=presence.pedestrians(g)
+ var used=0
+ for i in positions.size():
+  var body=presence.people[i]
+  if not is_instance_valid(body) or by_body.has(body):continue
+  if used==foot_hulls.size():
+   var fresh=Hull.new()
+   fresh.person=true
+   fresh.role="Pedestrian"
+   fresh.x=Vector2.RIGHT
+   fresh.h=Vector2.ONE*WALKER_RADIUS
+   fresh.r=fresh.h.length()
+   foot_hulls.append(fresh)
+  var obj:Hull=foot_hulls[used]
+  used+=1
+  obj.body=body
+  obj.p=flat(positions[i])
+  by_body[body]=obj
+  index_hull(obj)
+ # A commuter may retain its near array between planning scans. Invalidate
+ # retired positions there immediately, including after boarding a bus.
+ for i in range(used,foot_hulls.size()):
+  foot_hulls[i].body=null
+  foot_hulls[i].p=Vector2.INF
+
 func observe(g,player,rider,solo=false):
  space.clear()
  by_body.clear()
@@ -201,11 +232,27 @@ func observe(g,player,rider,solo=false):
  add(g.bicycle,Vector2(.37,.99),0.,0.,false,true,"bicycle")
  for m in g.riding.machines:add(m.art,Vector2(.40,m.spec.reach+.03),0.,0.,false,true,m.kind)
  for w in g.walker:add(w.m.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,w.who)
- # A passenger crossing to the pavement is on foot but not in g.walker.
+ # The old cast includes people outside the regular walker list. The
+ # vehicle holds its own boarding animation, so do not see a seated or
+ # boarding passenger as an obstruction inside the vehicle.
  var passengers=g.get("passengers")
  if passengers:
   var balan=passengers.riders[0]
-  if balan.has("walk_to_school"):add(balan.m.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,balan.who)
+  if balan.has("walk_to_school") or balan.state=="wait":
+   add(balan.m.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,balan.who)
+  for r in passengers.calls:
+   if r.state in ["wait","walk","errand","done"]:
+    add(r.m.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,r.who)
+ var stand=g.get("auto_stand")
+ if stand:
+  for r in stand.arrivals:
+   if r.state in ["wait","approach","quote","pay","away"]:
+    add(r.m.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,r.who)
+ var market=g.get("market_beat")
+ if market and market.working:
+  add(market.people.officer.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,"Constable")
+  add(market.people.porter.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,"Porter")
+ _observe_walkers(g)
  add(g.yard_dog,Vector2(.24,.51),0.,0.,true,false,"dog")
  for h in g.fowl:
   if h.body.visible:add(h.body,Vector2(.21,.21),0.,0.,true,false,"hen")
@@ -750,7 +797,7 @@ func cross_safe(p:Vector3,q:Vector3)->bool:
     var x=car.x
     var lat=absf((next-car.p).dot(x))
     if lat>car.h.x+.96:continue
-    var front=(next-car.p).cross(x)*(-1. if car.role!="bus" else 1.)
+    var front=(next-car.p).cross(x)*(1. if car.role in ["bus","cart"] else -1.)
     # Use the driver's projected walker hull on both axes. At a rear corner
     # a slight sideways step may still move the walker into the vehicle.
     var gap=maxf(absf(front)-car.h.y,lat-car.h.x)

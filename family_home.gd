@@ -13,6 +13,7 @@ const STEEL=Color("bac3bc")
 const LEAF=Color("65943d")
 const RICE=Color("fff5db")
 const INDIGO=Color("285977")
+const PASTIMES=["","Reading the paper","Reading a book","Drinking tea","Fanning"]
 var meshes={}
 
 static func station(h,slot:int,task:String)->Vector3:
@@ -21,10 +22,11 @@ static func station(h,slot:int,task:String)->Vector3:
   "Sleeping":
    if slot<2:return Vector3(-h.k*2.14,.35,-1.93 if slot==0 else -.98)
    return Vector3(side*.67,.35,-.91)
-  "Resting":
+  "Resting","Studying":
    if slot<2:return Vector3(side*.54,.35,-2.09)
-  "Studying":
-   return Vector3(side*.486,.35,-.7)
+   # Sit at the back corners of the reed mat looking towards the
+   # veranda. Keep the cross-hall corridor and both door handles clear.
+   return Vector3(side*.96,.35,-1.32)
  return Vector3(side*.475,.35,-1.73 if slot<2 else -.21)
 
 # One batched mesh for each kind of prop, shared across homes. The food
@@ -79,6 +81,49 @@ static func _book(b):
    b.box(p+Vector3(side*.104,.035,j*.03),Vector3(.159,.002,.003),Color("a8bfbd"))
   b.box(p+Vector3(.093,.036,j*.03-.005),Vector3(.118,.002,.004),Color("3b555d"))
 
+static func _reading(b,paper):
+ # A folded broadsheet and a small cloth-bound storybook both open
+ # towards the reader. Use a printed masthead and columns on the back.
+ var w=.272 if paper else .164
+ var height=.365 if paper else .216
+ var thick=.005 if paper else .018
+ var ink=Color("4c5251")
+ var cover=Color("9b3d2d")
+ for side in [-1.,1.]:
+  var axis=Basis(U,-side*(.25 if paper else .45))
+  var p=axis.x*(side*w*.5)
+  b.box(p,Vector3(w,height,thick),Color("e0d7bc") if paper else RICE,axis)
+  var front=p-axis.z*(thick*.5+.002)
+  if not paper:
+   b.box(front,Vector3(w+.005,height+.012,.005),cover,axis)
+   for y in [-.086,.086]:
+    b.box(front+U*y-axis.z*.003,Vector3(.143,.006,.002),Rooms.BRASS,axis)
+   b.box(front-axis.z*.004,Vector3(.079,.079,.002),Rooms.BRASS,axis*Basis(Z,PI*.25))
+  for face in ([-1.,1.] if paper else [1.]):
+   var sheet=p+axis.z*face*(thick*.5+.001)
+   b.box(sheet+U*height*.39,Vector3(w*.82,height*.072,.002),cover if paper else INDIGO,axis)
+   for j in 9:
+    var row=sheet+U*height*(.285-.083*j)
+    if paper:
+     if j==0:b.box(row-U*.031-axis.x*.06,Vector3(.105,.071,.002),INDIGO,axis)
+     if j>=3:b.box(row-axis.x*.06,Vector3(.1,.004,.002),ink,axis)
+     b.box(row+axis.x*.06,Vector3(.104,.004,.002),ink,axis)
+    else:b.box(row,Vector3(.126,.003,.002),ink,axis)
+
+static func _palm_fan(b):
+ # A woven palm-leaf visari, edged with a narrow red binding.
+ b.rod(-U*.091,U*.22,.012,Rooms.COIR,.008,7)
+ var base=U*.084
+ var prev=base
+ for i in 11:
+  var angle=(i-5)*.141
+  var tip=base+Vector3(sin(angle),cos(angle),0.)*(.253-.0021*(i-5)*(i-5))
+  if i>0:
+   b.face(base,prev,tip,base,Color("d2ae6e") if i%2 else Color("efd38b"))
+   b.rod(prev,tip,.006,Color("a04d2e"),.006,5)
+  b.rod(base,tip,.003,Rooms.COIR,.003,5)
+  prev=tip
+
 func _piece(g,h,kind,slot):
  var key=kind+str(slot)
  if not h.has("home_props"):h.home_props={}
@@ -95,6 +140,12 @@ func _piece(g,h,kind,slot):
    "Leaf":_leaf(b)
    "Mat":_mat(b)
    "Book":_book(b)
+   "Reading the paper","Reading a book":_reading(b,kind=="Reading the paper")
+   "Fanning":_palm_fan(b)
+   "Drinking tea":
+    b.rod(-U*.069,U*.057,.038,STEEL,.051,12)
+    b.rod(U*.054,U*.062,.054,Rooms.MILK,.053,12)
+    b.rod(U*.062,U*.063,.048,Color("995632"),.048,12)
    "Pencil":
     b.rod(U*.011,U*.175,.008,Color("ec9e32"),.008,6)
     b.rod(Vector3.ZERO,U*.011,.002,Rooms.DARK,.008,6)
@@ -113,7 +164,7 @@ static func clear(h):
 static func _frame(h,a):
  var root=station(h,a.slot,a.task)
  root.y=MAT
- var yaw=PI if a.slot<2 and a.task!="Studying" else 0.
+ var yaw=PI if a.slot<2 or a.task!="Eating" else 0.
  return h.frame*Transform3D(Basis(U,yaw).scaled(Vector3.ONE*a.m.root.scale.y),root)
 
 func props(g,h,meal:bool,sleeping:bool):
@@ -123,6 +174,7 @@ func props(g,h,meal:bool,sleeping:bool):
   if meal and a.task=="Eating":layout|=1<<a.slot
   elif sleeping and a.task=="Sleeping" and a.slot>=2:layout|=16<<a.slot
   elif a.task=="Studying":layout|=256<<a.slot
+  elif a.task=="Resting":layout|=PASTIMES.find(a.get("pastime",""))<<(12+a.slot*3)
  if layout==h.get("home_layout",0):return
  h.home_layout=layout
  if h.has("home_props"):
@@ -148,6 +200,8 @@ func props(g,h,meal:bool,sleeping:bool):
    var pencil=_piece(g,h,"Pencil",slot)
    pencil.transform=book.transform.translated_local(Vector3(-.103,.286,-.36))
    pencil.show()
+  elif layout&(7<<(12+slot*3)):
+   _piece(g,h,a.pastime,slot).show()
 
 # Place the crossed shins in two slightly staggered rows. Work in the
 # root basis so that leaning forward to pick up rice cannot move the knees.
@@ -192,27 +246,49 @@ static func _piece_key(h,slot):
  if not h.has("home_props"):return null
  return h.home_props.get("Pencil"+str(slot))
 
-static func _sleep(g,h,a,dt,t):
+func _pastime(g,h,a,dt,t):
  var m=a.m
- var size=m.root.scale.y
- var cot=a.slot<2
- var side=1. if a.slot%2 else -1.
- var x=-3.2*h.k+.291*side if cot else a.p.x
- var pillow=-2.37 if cot else -1.848
- var pivot=Vector3(x,(.879 if cot else MAT+.023)+.139*size,pillow+1.504*size)
- m.root.transform=h.frame*Transform3D((Basis(U,PI)*Basis(X,PI*.5)).scaled(Vector3.ONE*size),pivot)
- m.pedestrian=false
- g.pose(m,dt,0.)
- m.body.rotation=Vector3(-.009*sin(1.54*t),0.,0.)
- m.body.position=U*.79-m.body.basis*U*.79
- m.head.rotation=Vector3(-.099,.31*side,0.)
- for i in 2:
-  m.legs[i].rotation=Vector3(.037,0.,(i*2.-1.)*.027)
-  m.knees[i].rotation=Vector3(-.063,0.,0.)
-  m.feet[i].rotation=Vector3(-.24,(i*2.-1.)*.154,0.)
-  m.arms[i].rotation=Vector3(.075,0.,(i*2.-1.)*.09)
-  m.fore[i].rotation=Vector3(.21,0.,(1.-i*2.)*.27)
- Portrait.animate(m,1.,Vector2.ZERO,0.,0.,0.)
+ var kind=a.get("pastime","")
+ if kind=="":return
+ var occupied=a.greet>0. or a.has("exchange")
+ m.pause_rest=move_toward(m.get("pause_rest",0.),float(occupied),dt*2.65)
+ var free=1.-smoothstep(0.,1.,m.pause_rest)
+ var prop=_piece(g,h,kind,a.slot)
+ var pose=Transform3D.IDENTITY
+ if kind=="Drinking tea":
+  var phase=fposmod(t*.105,1.)
+  var sip=(smoothstep(.22,.37,phase)-smoothstep(.49,.65,phase))*free
+  var tip=(smoothstep(.37,.43,phase)-smoothstep(.44,.49,phase))*free
+  m.head.rotation=Vector3(-.091+.214*tip,.147*sin(t*.71)*(1.-sip),0.)
+  var lips=m.root.to_local(m.head.to_global(Vector3(-.016,.069,-.164)))
+  pose.basis=Basis(X,.76*tip)
+  pose.origin=Vector3(-.192,.351+.009*cos(t*2.),-.321).lerp(lips-pose.basis*Vector3(0.,.062,.045),sip)
+  g.reach_hand(m,0,m.root.to_global(pose.origin-X*.041))
+ elif kind=="Fanning":
+  var beat=sin(t*7.7)*free
+  pose.basis=Basis(U,-.58)*Basis(X,-.34+.63*beat)*Basis(Z,-.25)
+  pose.origin=Vector3(-.306,.329+.154*free+.018*beat,-.325-.054*beat)
+  g.reach_hand(m,0,m.root.to_global(pose.origin))
+ else:
+  var paper=kind=="Reading the paper"
+  var glance=smoothstep(.73,.92,sin(t*.68))
+  var read=free*(1.-glance)
+  var scan=sin(t*1.93)
+  m.head.rotation=Vector3(-.088-.421*read,lerpf(.25*sin(t*.51),.134*scan,read),0.)
+  pose.basis=Basis(X,-.96+.441*read)*Basis(Z,.034*scan)
+  pose.origin=Vector3(0.,.367+.155*read+.006*sin(t*2.),-.455 if paper else -.397)
+  for i in 2:
+   var grip=Vector3((i*2.-1.)*(.218 if paper else .124),-.046,.058)
+   g.reach_hand(m,i,m.root.to_global(pose*grip))
+ prop.transform=m.root.transform*pose
+
+const Sleep=preload("res://family_sleep.gd")
+
+static func sleep_task(a,task,snap,clock):
+ return Sleep.task(a,task,snap,clock)
+
+static func _sleep(g,h,a,dt,t):
+ Sleep.resident(g,h,a,dt,t)
 
 func pose(g,h,a,dt,clock):
  var m=a.m
@@ -233,6 +309,7 @@ func pose(g,h,a,dt,clock):
    _fold(m,-.108)
    m.head.rotation=Vector3(-.1,.28*sin(t*.61),0.)
    for i in 2:g.reach_hand(m,i,m.root.to_global(Vector3((2*i-1)*.287,.245,-.193)))
+  if a.task=="Resting":_pastime(g,h,a,dt,t)
   var talking=a.get("greet",0.)>0.
   Nuance.tick(g,m,dt,talking,talking and (a.task!="Eating" or m.food_lift<.65),false)
  g.finish_clothes(m)

@@ -15,6 +15,7 @@ const RED=Color("9f3525")
 const SLOT=Vector3(0.,1.172,-.507)
 var envelopes
 var satchel
+var release=0.
 
 # The slot sits on the road side of a *fixed gatepost*. Neither leaf of
 # the gate can swing it out from under the postman's hands.
@@ -141,6 +142,7 @@ func pose(g,m,dt,speed,t):
  var raise_letter=smoothstep(-2.95,-2.22,t)
  var reach=smoothstep(-1.33,-.32,t)
  var insert=smoothstep(-.42,0.,t)
+ release=smoothstep(-.69,-.32,t)
  var weight=take*(1.-smoothstep(.16,.92,t)) if at_gate else 0.
  var lifting=at_gate and t>=-2.96 and t<0.
  envelopes.visible=lifting
@@ -158,3 +160,14 @@ func pose(g,m,dt,speed,t):
   g.grasp(m,1,m.root.to_global(grip),weight)
  g.small_motion(m,dt,at_gate,at_gate and t>.12 and t<1.4,false)
  g.finish_clothes(m)
+
+func after_space(m,point):
+ if release<=0. or not envelopes.visible:return
+ var offset=point-m.root.global_position
+ if offset.length_squared()<.000001:return
+ # A sidestep can put the slot beyond arm's reach. Give the envelope
+ # a short flick from the hand instead of stretching the wrist or
+ # moving the feet back onto the visitor when the letter is released.
+ var flick=smoothstep(.09,.54,offset.length())
+ envelopes.global_position+=offset*release+U*(.068*flick*sin(PI*release))
+ if flick>.5 and release>.12:m.hands[1].mesh=m.open

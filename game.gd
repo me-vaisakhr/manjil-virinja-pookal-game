@@ -169,6 +169,9 @@ var lantern:OmniLight3D
 
 signal village_loaded
 var startup_progress: Callable
+var intro_pending=false
+var arrival=preload("res://village_arrival.gd").new()
+var bedtime=preload("res://player_sleep.gd").new()
 var stream_terrain=false
 
 var road_life=preload("res://road_life.gd").new()
@@ -353,6 +356,7 @@ func _ready():
  if staging_web:await school.resume_nearby(self)
  if staging_web:await startup_progress.call("Getting traffic ready",.988)
  if not test:road_life.setup(self)
+ intro_pending=not test and startup_progress.is_valid() and get_meta(&"route_motion",true)
  ready_to_play=true
  village_loaded.emit()
  if test:run_checks()
@@ -498,10 +502,19 @@ func _process(_dt):
 
 func _physics_process(dt):
  if not ready_to_play or slate_editor:return
+ if bedtime.active:
+  bedtime.tick(self,dt)
+  hud.queue_redraw()
+  return
+ if arrival.active:arrival.restore(self)
  if check_old_position:
   check_old_position=false
   actor.position=clear_old_position(actor.position)
   pos=actor.position
+ if intro_pending and not startup_progress.is_valid() and get_tree().current_scene==self:
+  intro_pending=false
+  arrival.begin(self)
+  arrival.restore(self)
  if feast.scene_time>=0.:
   # Clergy and visitors follow the village clock, while their feet and
   # the camera use seconds. Keep them in sync at normal speed even if
@@ -545,7 +558,7 @@ func _physics_process(dt):
  var visual_dt=dt+visual_elapsed
  visual_elapsed=0. if draw_step else visual_dt
  update_jeep_hold(dt)
- left=maxf(0,left-dt)
+ if not arrival.active:left=maxf(0,left-dt)
  game_time+=dt
  talk_clock=maxf(0.,talk_clock-dt)
  cycle+=dt
@@ -576,6 +589,7 @@ func _physics_process(dt):
  pitch=clampf(pitch+(float(Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_UP)))*dt,-1.22,1.2)
  var move=Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S)))
  if mode=="foot":move=Vector2.ZERO if school.playing or startup_progress.is_valid() or cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
+ if arrival.active and (not move.is_zero_approx() or turn!=0.):arrival.cancel(self)
  loan.idle(dt)
  bodywork.tick(self,dt)
  if crowd_step and not loan.coach:move_bus(crowd_dt)
@@ -757,6 +771,10 @@ func _physics_process(dt):
   households.tick(self,dt if test else visual_dt)
  update_camera(dt)
  feast.tick(dt)
+ if draw_step or test:
+  presence.resolve(self,dt if test else visual_dt)
+  post.rounds.after_space()
+  post.visitors.after_space()
  river_life.view(self,dt,Input.is_key_pressed(KEY_CTRL))
  if not board.is_empty():vehicle_camera(dt)
  chaya.camera(self,dt)
@@ -770,6 +788,7 @@ func _physics_process(dt):
  rain_pose_elapsed+=dt
  if draw_step:glass_rain.tick(self,visual_dt)
  if draw_step:mirrors.tick(self,visual_dt)
+ if arrival.active:arrival.tick(self,dt)
 
 func on_foot(dt,move,running):
  if swimming.air>0.:
@@ -796,7 +815,6 @@ func on_foot(dt,move,running):
  var v=flat.move_toward(input*pace+stream,dt*24)
  v.y=-.64 if actor.is_on_floor() else minf(0.,actor.velocity.y)-dt*18
  actor.velocity=presence.walk(self,v,dt)
- if not households.visible.is_empty():actor.velocity=households.personal_space(self,actor.velocity,dt)
  var old=actor.position
  swimming.before_move(self)
  actor.move_and_slide()
@@ -1283,6 +1301,8 @@ func finished(msg):
  save_game()
 
 func interact():
+ if bedtime.active:bedtime.finish(self);return
+ if arrival.active:arrival.cancel(self);return
  if switches.homes.motion:return
  if feast.scene_time>=0.:feast.end_prayer();return
  if mode=="ferry" or active=="Ferry":shuttle.use(self);return
@@ -1532,7 +1552,7 @@ func sell():
  cash+=4
  finished("One karimeen sold.  +₹4")
 
-func next_day():
+func next_day(at_bed=false):
  switches.homes.cancel(self)
  loan.release(true)
  riding.reset(self)
@@ -1562,7 +1582,11 @@ func next_day():
  oars_and_pedals.restore_bicycle(self)
  tie_to(0)
  canoe.rotation=Vector3.ZERO
- leave_vehicle(Vector3(-6.4,.05,23))
+ if at_bed:
+  leave_vehicle(bedtime.STAND)
+  in_house=true
+  pitch=.15
+ else:leave_vehicle(Vector3(-6.4,.05,23))
  yaw=-1.29
  shops.tick(self)
  bazaar.tick(self)
@@ -1654,6 +1678,15 @@ func open_studio():
 
 func _unhandled_input(e):
  if not ready_to_play or slate_editor:return
+ if arrival.active or bedtime.active:
+  var key=e is InputEventKey and e.pressed and not e.echo
+  var tap=(e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed
+  var skip=tap or (key and e.keycode in [KEY_ESCAPE,KEY_E,KEY_SPACE,KEY_ENTER])
+  if bedtime.active:
+   if skip:bedtime.finish(self)
+   return
+  if key or tap:arrival.cancel(self)
+  if skip:return
  if sand.busy():
   if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_E]:sand.cancel(self)
   return
@@ -2410,7 +2443,7 @@ func local_action():
    radio_time=0.
    message("A song comes through the static." if radio_playing else "Radio off.")
   "Bed":
-   menu("At home\nSleep until dawn? The unfinished errands and fresh catch will reset.",[["Sleep until morning",next_day],["Stay awake",stay]])
+   menu("At home\nSleep until dawn? The unfinished errands and fresh catch will reset.",[["Sleep until morning",bedtime.begin.bind(self)],["Stay awake",stay]])
   "Oil lamp":
    flags["lamp"]=not flags.get("lamp",false)
    sound(330,.32,2.)

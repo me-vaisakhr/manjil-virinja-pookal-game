@@ -81,6 +81,7 @@ func tick(g,dt):
   if working:_sleep()
   return
  if not working or shift!=g.day:_wake(g)
+ people.porter.on_round=false
  elapsed+=dt
  haul.roll(g,dt)
  if phase=="rounds":
@@ -96,6 +97,7 @@ func _face(m,point,dt):
   m.root.rotation.y=rotate_toward(m.root.rotation.y,atan2(-delta.x,-delta.z),dt*6.3)
 
 func _walk(g,m,point,pace,dt,action=""):
+ m.on_round=true
  var p=m.root.position
  point.y=p.y
  var goal=point

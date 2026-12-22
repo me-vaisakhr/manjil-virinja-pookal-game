@@ -73,8 +73,23 @@ func diamond(p,r,col):
  var pts=PackedVector2Array([p+Vector2.UP*r,p+Vector2.RIGHT*r*.77,p+Vector2.DOWN*r,p+Vector2.LEFT*r*.77])
  draw_colored_polygon(pts,col)
 
+func draw_transition():
+ var home=g.bedtime.active
+ var scene=g.bedtime if home else g.arrival
+ var a=scene.elapsed
+ var opacity=scene.fade() if home else 0.
+ var edge=smoothstep(0.,.38,a)*(1.-smoothstep(scene.duration-.58,scene.duration,a)) if not home else 1.
+ var border=clampf(size.y*.052,25.,48.)*edge
+ for top in [0.,size.y-border]:draw_rect(Rect2(0.,top,size.x,border),Color("091512"))
+ if border>22.:
+  var label=("Home   ·   "+g.msg_time()) if home else (atlas.district()+"   ·   "+g.msg_time())
+  line_text(26.,border*.5+6.,label,17,gold,title)
+  if not get("touch"):line_text(size.x*.5,size.y-border*.5+5.,"Space   ·   Skip",15,white,null,true)
+ if opacity>0.:draw_rect(Rect2(Vector2.ZERO,size),Color(.021,.043,.041,opacity))
+
 func _draw():
  if not g or not g.ready_to_play or g.wardrobe!=null:return
+ if g.arrival.active or g.bedtime.active:draw_transition();return
  if g.school.playing:g.school.draw(self);return
  if g.feast.scene_time>=0.:g.feast.draw_scene(self);return
  if g.inspection.active:g.inspection.draw(self);return

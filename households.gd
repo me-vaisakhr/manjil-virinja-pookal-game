@@ -17,6 +17,7 @@ const PEOPLE=[
  ["Amina",5],["Balakrishnan",11],["Vimala",17],["Mustafa",3],["Elsy",6]]
 # Abbreviate the family house name as on a local name board.
 const INITIALS=["A","B","C","D","E","G","I","J","K","M","N","P","R","S","T","V"]
+var visit=preload("res://home_visit.gd").new()
 var encounters=preload("res://neighbour_life.gd").new()
 var commutes=preload("res://commutes.gd").new()
 var travel=preload("res://market_travel.gd").new()
@@ -264,6 +265,9 @@ func _apply(g,h,row):
   Rooms.place(d)
 
 func restore(g,data):
+ visit.clear()
+ visit.last=Vector3.INF
+ visit.recent.clear()
  if not data is Dictionary:return
  changes=data.duplicate(true)
  for h in houses:_apply(g,h,data.get(str(h.index),{}))
@@ -389,7 +393,7 @@ func _pose(g,h,a,dt):
   if a.has("exchange") and a.task in ["Playing","Waiting for the bus"]:
    var facing=a.exchange.point-a.world
    yaw=atan2(-facing.x,-facing.z)
-  if a.greet>0. and not a.walking and not working and a.task not in ["Cooking","Sweeping"]:yaw=atan2(-to.x,-to.z)
+  if a.greet>0. and not a.walking and not working and a.task not in ["Cooking","Sweeping","Sorting vegetables","Winnowing","Playing"]:yaw=atan2(-to.x,-to.z)
   if a.last>=0. and absf(m.root.rotation.x)<.15:yaw=lerp_angle(m.root.rotation.y,yaw,1.-exp(-dt*11.))
   m.root.position=a.world
   m.root.rotation=Vector3(0.,yaw,0.)
@@ -434,6 +438,7 @@ func _update(g,h,a,jump):
   warmed=Engine.get_process_frames()
   cast.build(g,a)
  var snap=jump or a.last<0.
+ task=Home.sleep_task(a,task,snap or outside,clock)
  var changed=a.task!=task or snap
  if changed:
   if outside:a.queue.clear()
@@ -513,13 +518,8 @@ func tick(g,dt):
  g.switches.homes.tick(g,near,dt)
  kitchen.tick(g,dt,cooking)
  _hearth(g,kitchen.lit)
+ visit.tick(g,self,jump)
  encounters.tick(g,self,dt,jump)
-
-func personal_space(g,velocity,dt):
- for a in visible:
-  if a.m and not a.get("on_bus",false) and a.task!="Sleeping" and not a.walking and g.actor.position.distance_squared_to(a.m.root.position)<2.25:
-   velocity=g.presence.slide(g.actor.position,velocity,a.m.root.position,.48 if a.child else .54,dt)
- return velocity
 
 func prompt(g):
  focus=null
@@ -604,6 +604,7 @@ func use(g):
   h.lamp.visible=h.light==1
   g.contacts.emit(g,"latch",h.frame.origin+U,-13.)
  else:
+  visit.respond()
   encounters.interrupt(h)
   Talk.speak(g,families[h.family],h)
   return
