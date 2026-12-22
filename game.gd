@@ -437,6 +437,10 @@ var visual_elapsed=0.
 func _physics_process(dt):
  if not ready_to_play:return
  if feast.scene_time>=0.:
+  # Clergy and visitors follow the village clock, while their feet and
+  # the camera use seconds. Keep them in sync at normal speed even if
+  # the player was fast-forwarding before the shot.
+  mins+=dt*atmosphere.STEP
   feast.tick(dt)
   feast.cinematic(dt)
   hud.queue_redraw()

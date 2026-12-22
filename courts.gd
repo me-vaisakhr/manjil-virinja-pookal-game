@@ -156,12 +156,22 @@ static func service(k,m,day):
   if m>=h and m<h+[38,PUJA_MINUTES,14][k]:return true
  return false
 
-static func update(site,k,m,dt,raining):
+static func update(site,k,m,dt,raining,player=null):
  var on=opened(k,m)
  if site.get_meta("opened",-1)!=int(on):
   site.set_meta("opened",int(on))
-  site.get_node("Walls/Gate").set_deferred("disabled",on)
   if k==1:site.get_node("Krishna").visible=on
+ # A prayer can run past closing. Let anyone still inside leave before
+ # latching the exit. The temple gate only encloses the inner sanctum.
+ var door=on
+ if not on and k!=1 and player!=null and site.global_position.distance_squared_to(player)<100.:
+  var at=site.to_local(player)
+  var gate=site.get_node("Walls/Gate").position.z
+  var outside_margin=.65 if site.get_meta("door_open",false) else 0.
+  door=absf(at.x)<5.25 and at.z> -5. and at.z<gate+outside_margin
+ if site.get_meta("door_open",-1)!=int(door):
+  site.set_meta("door_open",int(door))
+  site.get_node("Walls/Gate").set_deferred("disabled",door)
  var lit=on and (m<435 or m>=1050)
  if k==1:
   var exposed=site.get_node("ExposedWicks")
@@ -173,5 +183,5 @@ static func update(site,k,m,dt,raining):
    if node is Light3D or node.name in ["LampBloom","Lamplight","StarLanterns"]:node.visible=lit
  for side in [-1,1]:
   var leaf=site.get_node("Leaf"+str(side))
-  var goal=side*1.56 if on else 0.
+  var goal=side*1.56 if door else 0.
   leaf.rotation.y=move_toward(leaf.rotation.y,goal,dt*1.6) if dt>0 else goal

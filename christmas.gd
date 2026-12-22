@@ -294,7 +294,7 @@ func pose(t):
  var eye=g.cam.global_position
  for i in sites.size():
   var site=sites[i]
-  Courts.update(site,i%3,g.mins,elapsed,g.raining)
+  Courts.update(site,i%3,g.mins,elapsed,g.raining,g.pos)
   var d2=eye.distance_squared_to(site.global_position)
   # The carol moves up to 18 m beyond the church origin.
   if d2<110.*110. and not staffed.has(i):_staff(i,d2<80.*80.)
@@ -445,11 +445,12 @@ func begin_prayer():
  g.b=old
  g.rng.state=state
  m.root.reparent(focus_site,false)
- m.root.position=[Vector3(0,.052,-.4),Vector3(1.44,.04,6.32),Vector3(.82,.35,2.07)][kind]
+ # Keep the centre aisle open for the priest's walk from the lectern.
+ m.root.position=[Vector3(.72,.054,-1.06),Vector3(1.44,.04,6.32),Vector3(.82,.35,2.07)][kind]
  m.personal=true
  m.phase=0.
  m.prayer=kind
- m.face=.16 if kind==1 else 0.
+ m.face=[.13,.16,0.][kind]
  if kind==0:m.beads=prayers._rosary(m.body)
  if kind==2:
   if p.female:prayers._veil(m.head)
@@ -472,7 +473,29 @@ func cinematic(dt):
  var at=m.root.position
  var point=at+Y*1.08*m.root.scale.y
  var eye
- if t<3.5:
+ if m.prayer==0:
+  # The rear worshippers stand at z >= 1.41. Stay in front of them,
+  # then frame the rosary from the unoccupied side of the aisle.
+  if t<3.5:
+   var u=smoothstep(0.,3.5,t)
+   eye=Vector3(.42+.14*u,1.88-.19*u,1.22-.42*u)
+   point=Vector3(.36,1.66-.12*u,-1.8)
+   g.cam.fov=55.
+  elif t<7.:
+   var u=smoothstep(3.5,7.,t)
+   # Preserve space for the full rosary and the cinematic bars.
+   eye=at+Vector3(.89-.47*u,1.46,-1.79)*m.root.scale.y
+   point.y+=.17*m.root.scale.y
+   g.cam.fov=41.
+  else:
+   # Finish above the priest's path, in front of the altar candles.
+   var u=smoothstep(7.,11.,t)
+   eye=Vector3(.48-.43*u,2.24+.41*u,-2.26-.72*u)
+   point=Vector3(0.,2.96,-6.55)
+   var size=g.cam.get_viewport().get_visible_rect().size
+   var aspect=size.x/maxf(1.,size.y)
+   g.cam.fov=maxf(48.,rad_to_deg(2.*atan(.36/maxf(.42,aspect))))
+ elif t<3.5:
   var u=smoothstep(0.,3.5,t)
   eye=at+Vector3(-.94+.32*u,2.07-.39*u,3.1-.72*u)
   point+=Vector3(0,.13,-.58)

@@ -141,8 +141,13 @@ func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="f
    b.flush(site).name="Lectern"
    var read_at=Vector3(desk.x,.05,-2.96)
    var aisle=Vector3(0,.05,-1.12)
+   # Step around the book stand before turning down the aisle. The direct
+   # diagonal cuts through its near corner when the priest finishes reading.
+   var beside=read_at+X*.43
+   var clear=read_at+X*.68+Z*.214
    m.route=[[0.,m.at,0.],[3.,m.at,0.],[4.,m.at,PI/2],[5.,read_at,PI/2],
-    [6.,read_at,PI],[11.,read_at,PI],[12.,read_at,1.14*PI],[14.,aisle,1.14*PI],
+    [6.,read_at,PI],[11.,read_at,PI],[11.7,read_at,1.5*PI],[12.15,beside,1.48*PI],
+    [12.53,clear,1.075*PI],[14.2,aisle,1.03*PI],
     [15.,aisle,PI],[20.,aisle,PI],[21.,aisle,TAU],[23.,m.at,TAU],[24.,m.at,TAU]]
   if prayer==Prayer.ANJALI:
    b.rod(Vector3(0,1.19,-.37),Vector3(0,1.222,-.37),.09,KASAVU,.14,14)
