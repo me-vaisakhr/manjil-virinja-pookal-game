@@ -16,6 +16,7 @@ body[data-scene="playing"] :is(#expand,#graphics-open) {top:var(--graphics-top)}
 body[data-scene="playing"] #graphics-open {width:44px;padding:0}
 body[data-scene="playing"] #graphics-open span {display:none}
 body:has(#pad:not([hidden])) #graphics-open {top:clamp(70px,24vh,140px)}
+body[data-studio="open"] :is(#expand,#graphics-open,#graphics-fps,#graphics-feedback,#pad) {display:none!important}
 body:has(#tea-slate:not([hidden])) :is(#graphics-open,#expand,#graphics-fps),
 body.settings-open :is(#expand,#graphics-open,#graphics-fps,#pad,#canvas+svg) {visibility:hidden}
 #graphics-fps,#graphics-feedback {pointer-events:none;font-size:13px;padding:7px 13px;white-space:nowrap}

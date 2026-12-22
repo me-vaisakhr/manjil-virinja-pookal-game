@@ -37,7 +37,7 @@ function load(args = [], storage = store, device = {}) {
   const open = () => elements['graphics-open'].onclick()
   const connect = () => JSON.parse(ui.connectEngine((action, json) => messages.push([action,JSON.parse(json)])))
   const key = key => events.keydown({key,stopImmediatePropagation(){},preventDefault(){}})
-  return {ui,open,connect,key,control,buttons,dialog,elements,messages,timers,graphics}
+  return {body:document.body,ui,open,connect,key,control,buttons,dialog,elements,messages,timers,graphics}
 }
 const lobby = load()
 lobby.open()
@@ -54,6 +54,26 @@ assert.deepEqual(initial,{mode:'smooth',scale:65,distance:80,adaptive:true,shado
 game.ui.scene('playing')
 game.ui.frameRate(57)
 assert.equal(game.elements['graphics-fps'].textContent,'57 FPS')
+// The studio occupies the whole canvas, including Shuffle look at the top right.
+for (const phone of [false,true]) {
+  const editor = load([],store,{phone})
+  editor.connect()
+  editor.ui.scene('playing')
+  for (let pass=0;pass<2;pass++) {
+    editor.ui.studio(true)
+    editor.ui.frameRate(55)
+    assert.equal(editor.body.dataset.studio,'open')
+    assert(editor.elements['graphics-open'].hidden && editor.elements['graphics-fps'].hidden)
+    editor.key('F2')
+    assert(!editor.dialog.open)
+    editor.ui.studio(false)
+    assert.equal(editor.body.dataset.studio,'closed')
+    assert(!editor.elements['graphics-open'].hidden)
+  }
+  editor.ui.studio(true)
+  editor.ui.disconnectEngine()
+  assert.equal(editor.body.dataset.studio,'closed')
+}
 game.key('F2')
 assert(game.dialog.open)
 game.buttons.high.onclick()

@@ -143,7 +143,11 @@ func describe(g,t):
    point=(a.trip.points.front() if going_home else a.trip.points.back()) if a.outdoors else a.world
    var activity=a.trip.job if a.task=="Working" else a.task
    if not a.outdoors:activity=a.role+" · "+activity
-   d={"current":activity if a.queue.is_empty() else "Walking inside","next":a.next}
+   var next_task=a.next
+   if a.needs.get("resume","")!="":
+    activity+=" · "+a.needs.reason
+    next_task="Resume "+a.needs.resume.to_lower()
+   d={"current":activity if a.queue.is_empty() else "Walking inside","next":next_task}
   "school":
    d=g.school.describe(a)
    point=d.point

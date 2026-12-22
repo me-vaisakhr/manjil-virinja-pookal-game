@@ -99,15 +99,15 @@ var tea_cups=[]
 var fish_silhouettes=[]
 
 func home_furnishings():
- # Veranda, shutters, lamps and an old radio.
+ # The potted cuttings sit below the swing of the timber shutters.
  var c=Craft.new()
- for z in [20.15,25.85]:
+ for z in [20.52,25.48]:
+  c.box(Vector3(-9.143,.581,z),Vector3(.363,.049,.91),wood)
   for side in [-1,1]:
-   var q=Vector3(-9.19,1.72,z+.99*side)
-   c.box(q,Vector3(.074,1.37,.5),Color("1b5950"))
-   for i in 8:c.box(q+Vector3(.054,-.53+i*.155,0),Vector3(.065,.066,.46),teal*.71)
+   c.box(Vector3(-9.263,.458,z+.321*side),Vector3(.054,.227,.057),wood)
+   c.rod(Vector3(-9.383,.364,z+.321*side),Vector3(-9.046,.562,z+.321*side),.026,wood)
   for dx in [-.25,0,.25]:
-   var p=Vector3(-9.04,.89,z+dx)
+   var p=Vector3(-9.143,.606,z+dx)
    c.rod(p,p+UP*.18,.088,red,.115)
    for j in 6:c.rod(p+UP*.15,p+Vector3(rr(-.13,.13),rr(.25,.48),rr(-.11,.11)),.025,leaf,.004)
  for z in [19.25,26.8]:

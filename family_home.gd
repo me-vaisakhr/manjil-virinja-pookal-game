@@ -165,6 +165,7 @@ static func _fold(m,lean):
 static func _eat(g,m,t):
  var cycle=fposmod(t*.274,1.)
  var lift=smoothstep(.21,.42,cycle)-smoothstep(.54,.82,cycle)
+ m.food_lift=lift
  var glance=smoothstep(.55,.73,cycle)-smoothstep(.78,.99,cycle)
  _fold(m,lerpf(-.686,-.207,maxf(lift,glance)))
  m.head.rotation=Vector3(-.23+.255*glance,.29*glance*sin(t*.63),0.)
@@ -232,5 +233,6 @@ func pose(g,h,a,dt,clock):
    _fold(m,-.108)
    m.head.rotation=Vector3(-.1,.28*sin(t*.61),0.)
    for i in 2:g.reach_hand(m,i,m.root.to_global(Vector3((2*i-1)*.287,.245,-.193)))
-  Nuance.tick(g,m,dt,a.get("greet",0.)>0.,false,false)
+  var talking=a.get("greet",0.)>0.
+  Nuance.tick(g,m,dt,talking,talking and (a.task!="Eating" or m.food_lift<.65),false)
  g.finish_clothes(m)

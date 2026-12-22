@@ -1,5 +1,7 @@
 extends RefCounted
 const Rooms=preload("res://house_rooms.gd")
+const Talk=preload("res://family_talk.gd")
+const Needs=preload("res://family_needs.gd")
 const Day=preload("res://family_day.gd")
 const Home=preload("res://family_home.gd")
 const Cast=preload("res://family_cast.gd")
@@ -102,6 +104,9 @@ func setup(g):
   h.prepared=false
   h.active=false
   for a in h.family:
+   a.id=g.social.id_for_member(h,a)
+   a.trait=g.social.personality(a.id)
+   a.mood="neutral"
    if a.pupil>=0:pupils[a.pupil]=a
 
 func start(g):
@@ -235,7 +240,7 @@ func _apply(g,h,row):
  h.light=clampi(int(row.get("light",-1)),-1,1)
  for i in h.doors.size():
   var d=h.doors[i]
-  if doors is Array and i<doors.size():d.open=bool(doors[i])
+  d.open=bool(doors[i]) if doors is Array and i<doors.size() else d.name!="front"
   if _in_door(d,g.actor.position):d.open=true
   d.fraction=float(d.open)
   Rooms.place(d)
@@ -258,16 +263,26 @@ static func _occupied(g,h,d):
   if a.m and _in_door(d,a.world):return true
  return false
 
+# A nearby chore on the veranda or in the hall is not a door crossing.
+# Only the next leg of the indoor route can request a leaf to open.
+static func _crosses(a,d,reach):
+ if a.queue.is_empty():return false
+ var axis=Z if d.name=="front" else X
+ var from_wall=axis.dot(a.p-d.local)
+ var to_wall=axis.dot(a.queue[0]-d.local)
+ if absf(from_wall)>reach or from_wall*to_wall>0. or is_equal_approx(from_wall,to_wall):return false
+ var crossing=a.p.lerp(a.queue[0],from_wall/(from_wall-to_wall))-d.local
+ return absf(crossing.dot(X if d.name=="front" else Z))<Rooms.WIDTH*.5
+
+static func _approaching(h,d):
+ for a in h.get("family",[]):
+  if a.m and not a.outdoors and _crosses(a,d,1.18):return true
+ return false
+
 func _doors(g,h,dt):
  for d in h.doors:
   var front=d.name=="front"
-  var needed=false
-  for a in h.get("family",[]):
-   if not a.m or a.outdoors:continue
-   if front and (a.task=="Getting ready" or (not a.queue.is_empty() and a.p.z>1.4)):needed=true
-   if not a.queue.is_empty():
-    var rel=d.frame.affine_inverse()*a.world
-    if absf(rel.x)<.69 and absf(rel.z)<1.1:needed=true
+  var needed=_approaching(h,d)
   if needed and not d.open:_toggle(g,h,d,true,true)
   if front and h.auto_close and not needed and not _occupied(g,h,d):_toggle(g,h,d,false)
   if d.fraction==float(d.open):continue
@@ -300,7 +315,7 @@ static func _station(h,a,task):
    if a.elder:return Vector3(-h.k*2.12,.35,.85)
    return Vector3(h.k*2.39,.35,-2.12 if a.slot==1 else .78)
   "Sweeping","Playing":
-   return PORCH+X*[-2.68,2.68,-1.22,1.22][a.slot]
+   return PORCH+X*[-2.68,2.68,-1.22,1.22][a.slot]-Z*(.475 if task=="Sweeping" else 0.)
   _:return Home.station(h,a.slot,task)
 
 static func _route(h,a,task,snap):
@@ -324,8 +339,7 @@ static func _route(h,a,task,snap):
 
 static func _walk(h,a,dt):
  for d in h.doors:
-  var q=d.frame.affine_inverse()*(h.frame*a.p)
-  if absf(q.z)<.55 and absf(q.x)<.53 and d.fraction<.94:return 0.
+  if d.fraction<.94 and _crosses(a,d,.55):return 0.
  var remain=dt*1.18
  while remain>0. and not a.queue.is_empty():
   var delta=a.queue[0]-a.p
@@ -339,6 +353,7 @@ static func _walk(h,a,dt):
 func _pose(g,h,a,dt):
  var m=a.m
  a.greet=maxf(0.,a.greet-dt)
+ if a.greet<=0.:a.mood="neutral"
  var working=a.task in ["Working","Lunch break"]
  if not working:work.hide_tools(a)
  if a.child:m.bag.visible=a.outdoors or a.task=="Getting ready"
@@ -353,7 +368,7 @@ func _pose(g,h,a,dt):
     "Cooking","Winnowing","Sorting vegetables":yaw+=h.k*PI*(.5 if a.elder else -.5)
     _:yaw+=PI
   var to=g.actor.position-a.world
-  if a.greet>0. and not a.walking and not working and a.task!="Cooking":yaw=atan2(-to.x,-to.z)
+  if a.greet>0. and not a.walking and not working and a.task not in ["Cooking","Sweeping"]:yaw=atan2(-to.x,-to.z)
   if a.last>=0. and absf(m.root.rotation.x)<.15:yaw=lerp_angle(m.root.rotation.y,yaw,1.-exp(-dt*11.))
   m.root.position=a.world
   m.root.rotation=Vector3(0.,yaw,0.)
@@ -365,10 +380,11 @@ func _pose(g,h,a,dt):
    work.pose(g,a,dt,clock)
   else:cast.animate(g,h,a,clock,dt)
   g.finish_clothes(m)
+ cast.react(g,a,clock,dt)
  a.last=clock
 
 func _update(g,h,a,jump):
- var task=Day.update(h,a,g.day,g.mins)
+ var task=Needs.choose(g,h,a,Day.update(h,a,g.day,g.mins))
  var outside=task in Day.OUT or task in Day.AWAY
  if task=="At school" or (a.pupil>=0 and g.school.on_campus(a.pupil)):
   _release(a)
@@ -459,15 +475,20 @@ func prompt(g):
  focus=null
  if g.mode!="foot" or not g.board.is_empty() or g.groves.holding or g.groves.busy():return false
  _scan(g.pos)
- var best=1.25
+ var best=1.58
  for h in near:
   var q=h.frame.affine_inverse()*g.pos
   if absf(q.x)>4.1 or q.z< -3.1 or q.z>3.28 or absf(q.y-.35)>.68:continue
   for d in h.doors:
    var diff=q-d.local
    var dist=Vector2(diff.x,diff.z).length()
-   if dist>=best or (d.name!="front" and q.z>1.32):continue
-   if h.player and d.open and absf(q.x)>1.65 and dist>.82:continue
+   if d.name!="front" and q.z>1.32:continue
+   if d.name=="front" and (absf(q.x)>1.31 or q.z<0.):continue
+   if d.open:
+    var handle=d.leaf.transform*(X*(Rooms.WIDTH-.15))-g.pos
+    dist=minf(dist,Vector2(handle.x,handle.z).length())
+   if dist>=best:continue
+   if h.player and (absf(q.x)>1.65 or absf(q.x)<.45) and dist>.82:continue
    best=dist
    focus=[h,d]
    g.prompt=("Close " if d.open else "Open ")+d.name+" door"+("  ·  "+h.who if d.name=="front" else "")
@@ -482,7 +503,7 @@ func prompt(g):
   return true
  return greeting(g,true,best if focus else 1.83)
 
-func greeting(g,inside=false,best=1.83):
+func greeting(g,inside=false,best=1.94):
  if g.mode!="foot" or not g.board.is_empty() or g.groves.holding or g.groves.busy():return false
  if not inside:focus=null
  for a in visible:
@@ -494,47 +515,18 @@ func greeting(g,inside=false,best=1.83):
   if not g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():continue
   focus=[a,"greet"]
   best=dist
-  g.prompt="Talk to "+a.who
+  g.prompt="Help "+a.who+" with homework" if Talk.can_help(g,a) else "Talk to "+a.who
  if focus==null:return false
  g.active="Household"
  return true
-
-func _reply(a):
- var family=families[a.family].family
- if a.child:
-  if a.task=="Eating":
-   var cook=family[0] if world.mins<1000. else family[(a.family+world.day)%2]
-   return cook.role+" made the curry. Have some!"
-  if a.task=="Walking home" and a.pupil>=0 and Day.Hours.plays(world.day,a.pupil):
-   return "We stayed for games today. Time to get home!"
- elif not a.elder:
-  var kid=family[2]
-  if a.task=="Cooking" and kid.task=="At school":
-   return kid.who+" is at school. I’m getting lunch ready."
-  if a.task=="Walking home":return "I’m on my way back from "+a.trip.place+"."
-  if a.task=="Resting" and kid.task=="Studying":
-   return kid.who+" is finishing homework. Come in quietly."
- match a.task:
-  "Cooking":return "The curry’s nearly ready. Have you eaten?"
-  "Eating":return "Come, sit with us. There’s rice in the pot."
-  "Studying":return "One more page and I’m done with my homework."
-  "Working":return "I’m working at "+a.trip.place+". I’ll be home before supper."
-  "Walking home":return "School’s over. I’m heading home." if a.child else "Finished for the day. I’m on my way home."
-  "Walking to work":return "I’m expected at "+a.trip.place+". Walk with me?"
-  "Walking to school","Walking to the bus","Waiting for the bus":return "I’m off to "+a.trip.place+"."
-  "Playing":return "How many times can you bounce it without missing?"
-  "Sweeping":return "These leaves come back as soon as I sweep."
-  "Winnowing":return "I’m cleaning the rice for our next meal."
-  "Sorting vegetables":return "These are from the morning market."
-  _:return "Sit awhile. It’s cooler here by the window."
 
 func use(g):
  if not prompt(g) and not greeting(g):return
  var h=focus[0]
  var what=focus[1]
  if what is Dictionary:
-  if what.open and _occupied(g,h,what):
-   g.message("Step clear of the door.",1.7)
+  if what.open and (_occupied(g,h,what) or _approaching(h,what)):
+   g.message("Step clear of the doorway to close it." if _in_door(what,g.actor.position) else "Let them pass first.",1.7)
    return
   _toggle(g,h,what,not what.open)
   g.hand_anim=1.
@@ -543,6 +535,7 @@ func use(g):
   h.lamp.visible=h.light==1
   g.contacts.emit(g,"latch",h.frame.origin+U,-13.)
  else:
-  h.greet=3.
-  g.message(h.who+"   “"+_reply(h)+"”",3.5)
+  Talk.speak(g,families[h.family],h)
+  return
+ g.save_game()
  prompt(g)

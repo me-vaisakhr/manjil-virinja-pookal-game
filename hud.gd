@@ -21,6 +21,10 @@ func _ready():
  title=SystemFont.new()
  title.font_names=PackedStringArray(["Georgia","Palatino","Noto Serif"])
  title.font_weight=600
+ # Wrapped dialogue and options are shaped directly as TextParagraphs.
+ # Include the bundled rupee glyph even on systems missing local fonts.
+ body.fallbacks=[preload("res://fonts/board.tres")]
+ title.fallbacks=body.fallbacks
  map_clip.mouse_filter=MOUSE_FILTER_IGNORE
  map_clip.clip_contents=true
  map_clip.hide()
@@ -162,7 +166,7 @@ func _draw():
  var t=wrapf(atan2(-diff.x,-diff.z)-g.yaw,-PI,PI)
  var at=g.goal_pos+Vector3.UP*(1.96+.13*sin(g.game_time*3))
  var target=g.cam.unproject_position(at)
- var visible_target=not g.cam.is_position_behind(at) and Rect2(58,175,w-116,h-347).has_point(target)
+ var visible_target=w>116. and h>347. and not g.cam.is_position_behind(at) and Rect2(58,175,w-116,h-347).has_point(target)
  if not visible_target:target=Vector2(mid-clampf(t/PI,-1,1)*(mid-90),119)
  if absf(target.x-mid)<196. and target.y<121. and atlas.navigator.visible_hint:target.y=121.
  if diff.length()>1.8 and g.dialogue=="" and not g.groves.holding and g.groves.contest.end_time<=0.:

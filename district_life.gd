@@ -216,7 +216,7 @@ func _route(g,across,lane,a,b,side,town,style,k):
  var travel=length/speed
  var period=(travel+delay)*2.
  var mid=path.sample_baked(length*.5)
- var a0={"path":path,"length":length,"mid":mid,"town":town,"style":style,"who":name0,"story":story,
+ var a0={"social_id":"district/%d"%id,"path":path,"length":length,"mid":mid,"town":town,"style":style,"who":name0,"story":story,
   "start":seed.randf_range(319.,416.),"end":seed.randf_range(1070.,1245.),"child":child,"watch":duty,
   "speed":speed,"travel":travel,"period":period,"phase":seed.randf_range(0.,period),
   "stamp":0.,"delay":0.,"regional":true,"active":false,"met":-1}

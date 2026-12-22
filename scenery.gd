@@ -246,11 +246,11 @@ func _homestead(i):
   var a=Vector3(k,.54,2.91)
   c.box(a+U*1.27,Vector3(.14,2.58,.14),wood)
   for h in [.13,2.42]:c.box(a+U*h,Vector3(.26,.27,.26),CREAM)
- for side in [-1.,1.]:
-  for u in [-1.5,.62]:
-   _window(Vector3(4.05*side,1.94,u),side*PI*.5,wood)
-  if shop:_window(Vector3(2.66*side,1.92,-3.03),PI,wood)
  if shop:
+  for side in [-1.,1.]:
+   for u in [-1.5,.62]:
+    _window(Vector3(4.05*side,1.94,u),side*PI*.5,wood)
+   _window(Vector3(2.66*side,1.92,-3.03),PI,wood)
   c.box(Vector3(0,1.66,1.95),Vector3(7.33,2.2,.12),INK*.43)
   for side in [-1.,1.]:
    for i0 in 6:
@@ -268,10 +268,7 @@ func _homestead(i):
    c.box(Vector3(2.71*s,.77,2.99),Vector3(2.45,.38,.31),walls)
  if tall:
   c.box(U*3.15,Vector3(8.85,.27,6.75),wood)
-  c.box(U*4.51,Vector3(7.9,2.63,5.48),walls)
-  for s in [-1.,1.]:
-   for x in [-2.44,0.,2.44]:_window(Vector3(x,4.53,2.75*s),0. if s>0 else PI,wood)
-   for z in [-1.39,1.39]:_window(Vector3(3.96*s,4.53,z),PI*.5*s,wood)
+  preload("res://house_windows.gd").loft(c,walls,wood)
  _roof(6. if tall else 3.34,4.77,3.65,roof)
  _save(i,world.plaster)
 func _window(at,angle,wood):

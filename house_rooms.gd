@@ -45,70 +45,131 @@ static func walls(g,frame):
  block(g,frame,Vector3(0.,1.68,-3.05),Vector3(8.39,2.7,.2))
 
 static func exterior(b,wall):
- var trim=wall.darkened(.37)
- for side in [-1,1]:
-  # Keep real openings through the plaster and grille. A waist-high
-  # wall and bars occupy the same collision span as their wooden frames.
-  var x=side*2.51
-  for band in [[.716,.756],[2.681,.69]]:
-   b.box(Vector3(x,band[0],1.51),Vector3(3.40,band[1],.19),wall)
-  b.box(Vector3(x,.554,1.51),Vector3(3.40,.43,.20),trim)
-  for s in [-1.,1.]:
-   b.box(Vector3(x+s*1.21,1.72,1.51),Vector3(.99,1.26,.19),wall)
-  window(b,Vector3(x,1.719,1.51),0.)
-  b.box(Vector3(4.1*side,1.67,-.8),Vector3(.20,2.70,4.57),wall)
-  b.box(Vector3(4.1*side,.553,-.8),Vector3(.22,.43,4.58),trim)
-  var back=Vector3(2.72*side,1.722,-3.05)
-  window(b,back,PI)
-  for y in [.716,2.68]:b.box(Vector3(back.x,y,back.z),Vector3(1.48,.756 if y<1. else .69,.19),wall)
-  b.box(Vector3(3.823*side,1.68,-3.05),Vector3(.75,2.7,.19),wall)
- b.box(Vector3(0.,1.68,-3.05),Vector3(3.98,2.7,.19),wall)
+ preload("res://house_windows.gd").shell(b,wall)
  b.box(Vector3(0.,2.69,1.51),Vector3(1.63,.68,.2),wall)
  b.box(U*.342-Z*.75,Vector3(8.,.014,4.39),Color("814334"))
  for j in 7:b.box(Vector3(0,2.788,.97-j*.58),Vector3(8.14,.135,.106),TEAK)
  jamb(b,Vector3(0,SILL,FRONT_Z),0.)
 
-static func window(b,p,angle):
+static func jamb(b,p,angle,stop=1.):
  var r=Basis(U,angle)
+ var half=WIDTH*.5
  for side in [-1.,1.]:
-  b.box(p+r.x*.74*side,Vector3(.089,1.27,.215),TEAK,r)
-  b.box(p+U*.627*side,Vector3(1.69,.092,.32),TEAK,r)
-  for j in 3:b.box(p+r.x*(.112+.224*j)*side,Vector3(.029,1.24,.038),IRON,r)
-  # Open timber shutters folded flat against the exterior.
-  var q=p+r.x*side*1.142+r.z*.14
-  b.box(q,Vector3(.651,1.24,.058),TEAK,r)
-  for y in [-.449,.449]:b.box(q+U*y+r.z*.046,Vector3(.628,.088,.032),DARK,r)
-  for j in [-1,0,1]:b.box(q+r.x*j*.168+r.z*.032,Vector3(.012,1.23,.009),DARK,r)
+  var gap=.046 if side<0. else .004
+  var width=.124-gap
+  var post=p+r.x*side*(half+gap+width*.5)
+  b.box(post+U*1.,Vector3(width,2.,.24),TEAK,r)
+  b.box(post+U*.092,Vector3(width+.008,.18,.278),DARK,r)
+  for face in [-1.,1.]:
+   var lip=post+r.z*.129*face
+   b.box(lip+U*1.081,Vector3(width,1.81,.024),TEAK.darkened(.28),r)
+   b.box(lip+U*1.08-r.x*side*(width*.5-.014),Vector3(.017,1.805,.042),Color("945633"),r)
+  b.box(p+r.x*side*(half+.023)+r.z*.079*stop+U,Vector3(.085,1.96,.057),DARK,r)
+ b.box(p+U*2.047,Vector3(1.74,.128,.29),TEAK,r)
+ b.box(p+U*2.115,Vector3(1.795,.031,.316),Color("965932"),r)
+ b.box(p+U*2.152,Vector3(1.844,.051,.345),DARK,r)
+ b.box(p+U*1.979+r.z*.082*stop,Vector3(1.38,.039,.054),DARK,r)
+ # Worn timber threshold and a pale strip on the tread.
+ b.box(p+U*.01,Vector3(1.464,.022,.233),TEAK,r)
+ b.box(p+U*.022,Vector3(1.307,.005,.104),Color("a97145"),r)
+ for y in HINGES:
+  b.box(p-r.x*(half+.033)+U*y+r.z*.02*stop,Vector3(.087,.071,.02),IRON,r)
 
-static func jamb(b,p,angle):
- var r=Basis(U,angle)
+const HINGES=[.265,1.028,1.727]
+const PATINA=Color("735332")
+const POLISHED=Color("e6b566")
+
+# A single illuminated face is sufficient for flush details, including the
+# grain and the lock. Winding is reversed on the inner face of the leaf.
+static func _inlay(b,x,y,z,w,h,side,tint):
+ var c=Vector3(x,y,z*side)
+ var u=X*(w*.5*side)
+ var v=U*(h*.5)
+ b.face(c-u-v,c+u-v,c+u+v,c-u+v,tint)
+
+static func _panel(b,x,y,width,height,side,tone):
+ var c=Vector3(x,y,0.)
+ var corners=[]
+ # Routed rim, shadow line and bevel up to the raised central panel.
+ for row in [[.0,.041,DARK],[.015,.046,tone.lightened(.108)],[.032,.022,tone.darkened(.31)],[.061,.035,tone]]:
+  var a=c+Z*(side*row[1])
+  var u=X*((width*.5-row[0])*side)
+  var v=U*(height*.5-row[0])
+  var q=[a-u-v,a+u-v,a+u+v,a-u+v]
+  if not corners.is_empty():
+   for i in 4:
+    var j=(i+1)%4
+    b.face(corners[i],corners[j],q[j],q[i],row[2])
+  corners=q
+ var boards=2 if width<.6 else 5
+ var w=(width-.122)/boards
+ var h=height-.122
+ for i in boards:
+  var at=x+(i-(boards-1)*.5)*w
+  _inlay(b,at,y,.035,w-.002,h,side,tone*[1.04,.95,1.,1.08,.93][i])
+  # Tapered streaks in the vertical grain. Vary their length and position.
+  var foot=Vector3(at+.052*sin(i*7.+x*20.),y-.38*h,.0358*side)
+  var tip=foot+U*h*(.49+.23*cos(i*3.3+y*7.))
+  b.face(foot,foot+X*.009*side+U*.035,tip,foot-X*.002*side+U*.06,tone.darkened(.125))
+
+static func _handle(b,side,outer):
+ var axis=Z*side
+ var p=Vector3(1.283,1.036,0.)
+ var bronze=BRASS if outer else Color("967042")
+ # Cast pull on two projecting bosses. The grip wears brighter than the
+ # tarnished escutcheon. Leave knuckle space between handle and timber.
+ b.box(p+axis*.044,Vector3(.082,.326,.012),PATINA)
+ _inlay(b,p.x,p.y,.051,.063,.296,side,bronze)
+ for h in [-.102,.102]:
+  var mount=p+U*h
+  b.rod(mount+axis*.05,mount+axis*.114,.032,PATINA,.017,6)
+  _inlay(b,p.x,p.y+h*1.33,.052,.011,.011,side,DARK)
+ b.rod(p+axis*.114-U*.111,p+axis*.114+U*.111,.017,POLISHED if outer else BRASS,-1.,7)
+ b.box(p-U*.216+axis*.046,Vector3(.062,.074,.012),bronze)
+ _inlay(b,p.x,.828,.053,.021,.021,side,DARK)
+ _inlay(b,p.x,.807,.053,.012,.023,side,DARK)
+ if outer and side<0.:
+  # The inside sliding bolt is parked clear of the strike.
+  var bolt=Vector3(1.224,1.344,-.063)
+  b.box(bolt+Z*.017,Vector3(.282,.086,.011),IRON)
+  b.rod(bolt-X*.127,bolt+X*.127,.014,BRASS,-1.,6)
+  for x in [-.093,.094]:b.box(bolt+X*x,Vector3(.024,.047,.052),PATINA)
+  b.box(bolt+X*.016-Z*.025-U*.021,Vector3(.019,.058,.052),BRASS)
+
+# All of the joinery and hardware share the one moving surface. The
+# village reuses one exterior mesh and one simpler partition mesh.
+static func carve_door(b,outer,shades=[1.,.93,1.04,.91,1.09,.96]):
+ var tone=Color("774128") if outer else Color("956142")
+ var center=WIDTH*.5
+ b.box(X*center+U,Vector3(WIDTH-.018,1.942,.041),DARK)
+ b.box(Vector3(.081,1.,0),Vector3(.146,1.944,.083),tone*shades[0])
+ b.box(Vector3(1.288,1.,0),Vector3(.168,1.944,.083),tone*shades[1])
+ for rail in [[.124,.192,2],[.912,.19,3],[1.901,.142,4]]:
+  b.box(Vector3(.679,rail[0],0),Vector3(1.046,rail[1],.082),tone*shades[rail[2]])
+ for opening in [[.518,.593],[1.418,.818]]:
+  if outer:b.box(Vector3(.679,opening[0],0),Vector3(.102,opening[1],.081),tone*shades[5])
+  for side in [-1.,1.]:
+   for x in ([.391,.967] if outer else [.679]):
+    _panel(b,x,opening[0],.47 if outer else 1.046,opening[1],side,tone*shades[2 if x<.65 else 5])
+ for y in HINGES:
+  b.rod(U*(y-.071),U*(y+.071),.022,IRON,-1.,7)
+  b.rod(U*(y+.071),U*(y+.085),.023,PATINA,.016,6)
+  for side in [-1.,1.]:
+   b.box(Vector3(.072,y,.043*side),Vector3(.119,.062,.009),IRON)
+   for x in [.039,.102]:_inlay(b,x,y,.048,.013,.013,side,BRASS)
  for side in [-1.,1.]:
-  b.box(p+r.x*.754*side+U,Vector3(.123,2.04,.244),TEAK,r)
-  for face in [-1,1]:
-   b.box(p+r.x*.765*side+r.z*.121*face+U,Vector3(.088,2.05,.036),DARK,r)
- b.box(p+U*2.051,Vector3(1.793,.132,.29),TEAK,r)
- b.box(p+U*2.149,Vector3(1.863,.064,.32),DARK,r)
- b.box(p+U*.016,Vector3(1.51,.026,.206),COIR,r)
+  _handle(b,side,outer)
+  # Repeated contact wears the finish along the bottom rail and stile.
+  for i in 6:
+   var x=.256+i*.161
+   _inlay(b,x,.045+(i%3)*.015,.0418,.04+.017*i,.007,side,tone.lightened(.146))
+  for x in [.026,.139,1.214,1.356]:
+   _inlay(b,x,.38+x*.61,.042,.005,.366+x*.235,side,tone.darkened(.2))
 
 func _leaf(g,outer):
  if not leaves.has(outer):
   var b=Craft.new()
-  var tone=TEAK if outer else Color("895334")
-  b.box(X*.69+U*.99,Vector3(1.37,1.98,.058),tone.darkened(.24))
-  for x in [.082,.69,1.298]:
-   b.box(Vector3(x,.986,0),Vector3(.121,1.968,.098),tone)
-  for y in [.099,.835,1.89]:b.box(Vector3(.69,y,0),Vector3(1.36,.156,.101),tone)
-  for x in [.385,.995]:
-   for y in [.469,1.364]:
-    var h=.503 if y<1. else .82
-    b.box(Vector3(x,y,0),Vector3(.412,h,.075),tone)
-    b.box(Vector3(x,y,0),Vector3(.35,h-.08,.089),tone.lightened(.066))
-  for y in [.28,1.65]:b.rod(U*y,U*(y+.188),.031,BRASS)
-  for k in [-1.,1.]:
-   var latch=Vector3(1.234,.96,k*.066)
-   b.box(latch,Vector3(.075,.25,.038),BRASS)
-   b.rod(latch,latch+Z*k*.055,.023,BRASS)
-   b.rod(latch+Z*k*.055,latch+Z*k*.055-X*.131,.021,BRASS)
+  carve_door(b,outer)
   var sample=b.flush(g)
   leaves[outer]=sample.mesh
   sample.free()
@@ -149,7 +210,7 @@ func furnish(g,h):
    block(g,h.frame,p,size)
   b.box(Vector3(PART*side,2.63,SIDE_Z),Vector3(.142,.57,1.66),LIME)
   var doorway=Vector3(PART*side,SILL,SIDE_Z)
-  jamb(b,doorway,PI*.5)
+  jamb(b,doorway,PI*.5,-side)
   _door(g,h,doorway,PI*.5,-side*PI*.5,"kitchen" if h.k==side else "bedroom",true)
  if not h.player:
   _door(g,h,Vector3(0,SILL,FRONT_Z),0.,PI*.5,"front",false)

@@ -8,7 +8,7 @@
   const preview = control('preview');
   const ranges = ['scale', 'distance'], switches = ['shadows', 'adaptive', 'fps'];
   let safe, phone, desktopSafe, key, saved, draft, send, changeTimer, messageTimer;
-  let scene = 'loading', paused = false;
+  let scene = 'loading', paused = false, editing = false;
   const descriptions = {
     auto: 'Adjusts to your screen and frame rate.',
     smooth: 'Favors smoother driving and camera movement.',
@@ -188,14 +188,20 @@
 
   function layout() {
     document.body.dataset.scene = scene === 'playing' && paused ? 'paused' : scene;
-    open.hidden = scene === 'loading' || window.KadavuGraphics.lost;
-    if (scene !== 'playing' || paused) fps.hidden = true;
+    document.body.dataset.studio = editing ? 'open' : 'closed';
+    open.hidden = editing || scene === 'loading' || window.KadavuGraphics.lost;
+    if (editing || scene !== 'playing' || paused) fps.hidden = true;
   }
   window.KadavuSettings = {
     prepare,
     scene(name) {
       if (name !== 'loading') prepare();
       scene = name;
+      layout();
+    },
+    studio(value) {
+      editing = value;
+      if (editing) window.dispatchEvent(new Event('kadavu-reset'));
       layout();
     },
     pause(value) {paused = value; layout();},
@@ -206,12 +212,13 @@
     },
     disconnectEngine() {
       send = null;
-      paused = false;
+      paused = editing = false;
+      layout();
       close();
       fps.hidden = true;
     },
     frameRate(value) {
-      if (!saved.fps || scene !== 'playing' || paused) return;
+      if (editing || !saved.fps || scene !== 'playing' || paused) return;
       fps.textContent = value + ' FPS';
       fps.hidden = false;
     },

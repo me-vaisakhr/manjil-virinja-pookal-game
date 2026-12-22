@@ -2,6 +2,7 @@ extends "res://country.gd"
 
 const Craft=preload("res://craft.gd")
 const Platforms=preload("res://route12.gd")
+var home_windows=preload("res://house_windows.gd").new()
 var village_clock=preload("res://village_clock.gd").new()
 const UP=Vector3.UP
 const R=Vector3.RIGHT
@@ -413,27 +414,27 @@ func house(x,z,ang,paint,kind=""):
  if kind in ["SCHOOL","POST OFFICE","STORES","CHAYA"]:
   public_room(center,turn,Color("d6c797") if kind=="CHAYA" else paint,kind)
  elif home:
+  home_windows.build(self,Transform3D(turn,center),paint)
   for dz in [-2.48,2.48]:
-   b.box(Vector3(dz,1.67,1.50),Vector3(3.46,2.72,.22),paint)
    solid(x+1.5,z-dz,.22,3.46,3.05)
   for dx in [-4.1,4.1]:
-   b.box(Vector3(dx,1.67,-.8),Vector3(.2,2.72,4.7),paint)
    solid(x-.8,z-dx,4.7,.21,3.05)
-  b.box(Vector3(0,1.67,-3.05),Vector3(8.3,2.72,.22),paint)
   solid(x-3.05,z,.23,8.3,3.05)
   b.box(Vector3(0,2.67,1.5),Vector3(1.6,.71,.23),paint)
   solid(x+1.5,z,.23,1.54,.71,2.31)
-  for k in [-1,1]:b.box(Vector3(k*.79,1.4,1.6),Vector3(.115,2.2,.22),wood)
-  b.box(Vector3(0,2.37,1.6),Vector3(1.73,.14,.26),wood)
+  const Rooms=preload("res://house_rooms.gd")
+  var sill=Vector3(0.,Rooms.SILL,1.51)
+  Rooms.jamb(b,sill,0.)
   door_pivot=Node3D.new()
   add_child(door_pivot)
-  door_pivot.position=center+turn*Vector3(-.73,.34,1.59)
+  door_pivot.position=center+turn*(sill-R*Rooms.WIDTH*.5)
   var plank=Craft.new()
-  for i in 6:plank.box(Vector3(.065,1,-.119-.24*i),Vector3(.122,1.99,.236),wood*rr(.78,1.12))
-  for h in [.22,1.75]:plank.box(Vector3(.14,h,-.72),Vector3(.065,.13,1.42),dark)
-  plank.egg(Vector3(.19,1.04,-1.28),Vector3(.071,.071,.071),brass)
-  plank.flush(door_pivot).material_override=plaster
-  solid(x+1.62,z,.19,1.46,2.12,.3)
+  var shades=[]
+  # Keep the six original timber shades in the village random sequence.
+  for i in 6:shades.append(rr(.88,1.12))
+  Rooms.carve_door(plank,true,shades)
+  plank.flush(door_pivot).basis=turn
+  solid(x+sill.z,z,.12,Rooms.WIDTH,1.98,sill.y)
   door_block=walls.get_child(-1)
  else:
   preload("res://house_rooms.gd").shell(self,Transform3D(turn,center),paint)
@@ -450,11 +451,11 @@ func house(x,z,ang,paint,kind=""):
   b.box(Vector3(dx,2.73,3),Vector3(.36,.21,.32),wood)
   var foot=center+turn*Vector3(dx,0,3)
   solid(foot.x,foot.z,.33,.33,3,foot.y)
- for dx in ([] if kind in ["","CHAYA","STORES"] else [-2.85,2.85]):
+ for dx in ([-2.85,2.85] if kind in ["SCHOOL","POST OFFICE"] else []):
   b.box(Vector3(dx,1.74,1.61),Vector3(1.5,1.27,.12),dark)
   for k in 7:b.box(Vector3(dx-.6+k*.2,1.74,1.7),Vector3(.09,1.2,.12),wood)
   b.box(Vector3(dx,1.06,1.74),Vector3(1.72,.09,.32),wood)
- for side in [-1,1]:
+ for side in ([] if kind in ["","HOME"] else [-1,1]):
   if kind=="CHAYA" and side==-1:continue
   for zz in [-1.95,.21]:
    b.box(Vector3(4.22*side,1.78,zz),Vector3(.13,1.25,1.5),dark)
@@ -603,7 +604,8 @@ func gardens():
  # Banana leaves with folded midribs and natural splits.
  # Both front plants belong behind the two-wheeler bay. Clearing the tea
  # shop alone used to shift their trunks into the Chetak and its reset slot.
- for pt in [[-10.15,14.3],[-10.25,12.55],[-12,13],[-7.1,15],[-6.4,-1.2],[-8,-.2],[5.2,-1.1],[16.2,-6],[17.4,-5.3],[20.1,26.2],[11,26.1],[16,28.2],[43,4],[43.7,6],[51,-23],[6,-24],[4.8,-31],[-7,-30],[-7,29],[-8.6,29.4],[-19,-2],[-17,-4],[-19,12],[-17,20],[41,24],[42.8,24]]:
+ # Leave walking room alongside the red lanes and the ferry path.
+ for pt in [[-10.15,14.3],[-10.25,12.55],[-12,13],[-7.1,14.1],[-6.4,-1.2],[-8,-.2],[5.2,-1.1],[16.2,-6],[17.4,-5.3],[20.1,26.2],[11,26.1],[16,28.2],[41.55,4],[41.55,6.3],[51,-23],[6,-24],[4.8,-30.1],[-7,-30],[-7,29],[-8.6,29.4],[-18.3,-2],[-17,-4],[-19,12],[-17,20],[41,24],[41.35,25.6]]:
   # A 2.27 m frond can sweep another half metre with the midrib
   # offset, split tips and wind. Keep the full canopy out of every room.
   var base=Vector3(pt[0],0.,pt[1])
@@ -643,15 +645,15 @@ func gardens():
   # Keep the full reach of the swaying shrub off the seat and paper.
   # Still consume grass random draws to preserve the village seed.
   var seat_gap=(Vector2(p.x,p.z)-Vector2(-4.91,-.2)).abs()-Vector2(.26,1.355)
-  var bench=maxf(seat_gap.x,seat_gap.y)<.75
-  if not bench and i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
+  var keep_clear=maxf(seat_gap.x,seat_gap.y)<.75 or preload("res://plots16.gd").on_lane(p.x,p.z,1.4)
+  if not keep_clear and i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
    preload("res://verge.gd").patch(b,p,i)
   for j in 8:
    var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
    var blade=Vector3(cos(j*2.4),0,sin(j*2.4))*.018
    var bend=p.lerp(tip,.62)+UP*.036
    var tint=leaf*rr(.56,1.28)
-   if bench:continue
+   if keep_clear:continue
    b.face(p-blade,p+blade,bend+blade*.6,bend-blade*.6,tint.darkened(.26))
    b.face(bend-blade*.6,bend+blade*.6,tip,tip,tint)
  for i in 64:

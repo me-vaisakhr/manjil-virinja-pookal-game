@@ -636,13 +636,23 @@ func prompt(g):
   if p.distance_to(Pitch.KIT)<1.85 and not g.raining:pick="Football" if pick=="Cricket" else "Cricket"
   _action(g,pick,"Join "+pick.to_lower())
  elif nearby and ready:
-  for i in range(FIRST,Cast.N):
-   var m=people.people[i]
-   if not m.root.visible or p.distance_squared_to(m.root.position)>3.7:continue
-   var q=PhysicsRayQueryParameters3D.create(p+U*1.13,m.root.position+U*1.13,1)
-   if g.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-    _action(g,i,"Talk to "+Cast.NAMES[i])
+  for r in STAFF:
+   if p.distance_squared_to(Rooms.door(r))<.62:
+    _action(g,r,"Read Std "+Rooms.ROOMS[r]+" timetable")
     return
+  var best=3.7
+  var closest=-1
+  for i in Cast.N:
+   var m=people.people[i]
+   if not m.root.visible:continue
+   var d=p.distance_squared_to(m.root.position)
+   if d>=best or not preload("res://street_talk.gd").clear(g,m.root.position):continue
+   best=d
+   closest=i
+  if closest>=0:
+   # Timetables already use integer room ids 0..4.
+   _action(g,{"pupil":closest} if closest<FIRST else closest,"Talk to "+Cast.NAMES[closest])
+   return
   for r in STAFF:
    if p.distance_to(Rooms.door(r))<1.5:
     _action(g,r,"Read Std "+Rooms.ROOMS[r]+" timetable")
@@ -650,10 +660,24 @@ func prompt(g):
 
 func use(g):
  prompt(g)
+ if focus is Dictionary:
+  var i=focus.pupil
+  var id=g.social.id_for_school(i)
+  var known=g.social.recalled(id,"met",g.day)
+  g.social.remember(id,"met",g.day,g.mins)
+  var quote="Hello again! Walk back with us after school?" if known else "I’m in Std "+Rooms.ROOMS[_room(i)]+"."
+  if g.social.trust(id)<0 and g.social.recalled(id,"disrupted",g.day):quote="Please let us listen to Teacher this time."
+  elif g.social.recalled(id,"tutored",g.day,1):quote="I did the mango sums again without help today!"
+  elif stage=="Lessons":quote="We’re in the middle of "+subjects[_room(i)]+". Let’s talk at break."
+  elif stage=="Lunch":quote="Have you brought your lunch? Come sit with us."
+  elif stage=="Break":quote="Want to see our playground before the bell rings?"
+  g.message(Cast.NAMES[i]+"   “"+quote+"”",3.6)
+  return
  if focus is int:
   var r=_room(focus) if focus>=FIRST else focus
   var lesson=subjects[r] if not subjects.is_empty() else stage
   if focus>=FIRST:
+   g.social.remember(g.social.id_for_school(focus),"met",g.day,g.mins)
    var quote="Come back for games at half past three."
    if stage=="Lessons":quote="We’re studying "+lesson+" in Std "+Rooms.ROOMS[r]+" today."
    elif stage=="Lunch":quote="Have you eaten? Class starts again at quarter past one."

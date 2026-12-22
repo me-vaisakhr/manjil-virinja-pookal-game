@@ -21,6 +21,7 @@ static func _member(h,who,role,preset,pupil=-1):
   "frame":h.frame,"home":h.who+"’s home","seed":h.serial*97+slot*31,
   "m":null,"p":Vector3.ZERO,"queue":[],"last":-1.,"greet":0.,"task":"","next":"",
   "trip":{},"outdoors":false,"plan_day":-1,"times":[],"tasks":[],"family":h.serial,
+  "period":0,"needs":{},
   "world":Vector3.ZERO,"yaw":0.,"pace":0.,"walking":false,"tool":null,"tool_kind":""}
  h.family.append(a)
  return a
@@ -141,6 +142,7 @@ static func plan(h,a,day):
 static func update(h,a,day,minute):
  if a.plan_day!=day:plan(h,a,day)
  var i=maxi(0,a.times.bsearch(minute,false)-1)
+ a.period=i
  a.next=a.tasks[i+1] if i+1<a.tasks.size() else a.tasks[1]
  var task=a.tasks[i]
  if task in OUT:

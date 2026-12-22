@@ -15,6 +15,17 @@ const INK=Color("30241e")
 # lanes past the shops, the river landing and the paddy, not through them.
 # The same bends reserve the ground before palms and flowering shrubs grow.
 const LANES={
+ # Straight lanes still need a reserved strip all the way to the road.
+ # These are the same ends used by the painted trail and the families.
+ Vector2(-11,23):[Vector2(-3.32,23)],
+ Vector2(-26,32):[Vector2(-3.19,32)],
+ Vector2(-23,16):[Vector2(-3.06,16)],
+ Vector2(-59,-26.5):[Vector2(-59,-14.46)],
+ Vector2(59,-39):[Vector2(59,-14.39)],
+ Vector2(-11,-21.6):[Vector2(-11,-14.08)],
+ Vector2(-21,-20.9):[Vector2(-21,-14.03)],
+ Vector2(-38.5,-24.7):[Vector2(-38.5,-14.53)],
+ Vector2(65,-29.5):[Vector2(65,-14.13)],
  Vector2(-28,1):[Vector2(-21.8,.65),Vector2(-19,-5),Vector2(-19,-8)],
  Vector2(12,-42):[Vector2(12,-34),Vector2(9,-32),Vector2(3,-32)],
  Vector2(44,-43):[Vector2(44,-35),Vector2(50,-35),Vector2(52,-32),Vector2(55,-31.4),Vector2(55,-14)],
@@ -26,10 +37,12 @@ const LANES={
 }
 static func on_lane(x,z,margin):
  var point=Vector2(x,z)
- for bends in LANES.values():
-  for i in range(1,bends.size()):
-   var near=Geometry2D.get_closest_point_to_segment(point,bends[i-1],bends[i])
+ for origin in LANES:
+  var start=origin
+  for end in LANES[origin]:
+   var near=Geometry2D.get_closest_point_to_segment(point,start,end)
    if point.distance_squared_to(near)<margin*margin:return true
+   start=end
  return false
 var rng=RandomNumberGenerator.new()
 var c=Craft.new()

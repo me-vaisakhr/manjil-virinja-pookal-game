@@ -266,12 +266,27 @@ func land_sample(x:float,z:float,gap:float,left:bool)->float:
     level+=pad.y*w
    if weight>0.:core=lerpf(core,level/weight,edge*strongest)
  var level=lerpf(core,outside,maxf(mix_x,mix_z))
+ # Kadavu South. Cut the intervening knoll down to a single gentle
+ # descent from the bamboo gate to the bus road. Blend the banks out
+ # before the neighbouring compound wall and the bus stop platform.
+ if x> -22.5 and x< -3. and z>28.65 and z<37. and not foundations.is_empty():
+  var top=foundations[Vector2(-26,32)].y
+  var lane=lerpf(top,natural(-3.2,z),smoothstep(-20.7,-3.2,x))
+  var south=lerpf(37.,34.,smoothstep(-12.,-5.,x))
+  var width=smoothstep(28.65,31.,z)*(1.-smoothstep(33.,south,z))
+  var ends=smoothstep(-22.5,-21.,x)*(1.-smoothstep(-4.35,-3.,x))
+  level=lerpf(level,lane,width*ends)
  # A narrow raised lane along the east bank climbs to the bridge. Keep
  # the landing and the existing house foundations on their own levels.
  if x>41.5 and x<45.35 and z> -7. and z<27.:
   var verge=smoothstep(41.5,43.,x)*(1.-smoothstep(43.9,45.35,x))
   var ramp=smoothstep(-7.,-5.,z)*(1.-smoothstep(24.,27.,z))
   var lane=1.46+.66*(1.-smoothstep(-6.,-.5,z))-.59*(1.-smoothstep(0.,5.,absf(z-12.)))
+  # Meet the east-bank steps at their foot instead of leaving their
+  # raised collision ramp suspended above the sunken lane.
+  if not foundations.is_empty() and z>8. and z<19.:
+   var entry=smoothstep(8.,13.,z)*(1.-smoothstep(15.,19.,z))
+   lane=lerpf(lane,foundations[Vector2(49,14)].y,entry)
   level=lerpf(level,lane,verge*ramp)
  # A single level terrace for the wing and playing field. Ease back to
  # the existing road, neighbouring plots and the paddy to the west.

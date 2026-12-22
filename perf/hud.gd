@@ -12,6 +12,7 @@ var previous=""
 var touch=false
 var safe_x=0
 var previous_frozen=false
+var studio_open=false
 var next_play_draw=0
 var play_focus=[]
 const PLAY_INTERVAL_US=66666 # 15 Hz
@@ -37,6 +38,10 @@ func play_redraw_due(now=Time.get_ticks_usec()):
 
 func _ready():
  super._ready()
+ # Wrapped dialogue and options are shaped directly as TextParagraphs.
+ # Include the bundled rupee glyph even on systems missing local fonts.
+ body.fallbacks=[preload("res://fonts/board.tres")]
+ title.fallbacks=body.fallbacks
  if OS.has_feature("web"):
   # Desktop loads the same page without installing the touch HUD.
   var browser=JavaScriptBridge.get_interface("window")
@@ -62,6 +67,12 @@ func desktop_label(x,y,value,sz,color,anchor):
  labels.append([snappedf(x,.1),snappedf(y,.1),str(value),snappedf(sz,.1),color.to_html(),anchor])
 
 func _draw():
+ # The studio owns the full canvas, including the browser controls' usual
+ # hit targets. Opening and closing it both request a redraw, even on pause.
+ if g and g.ready_to_play and studio_open!=(g.wardrobe!=null):
+  studio_open=g.wardrobe!=null
+  var panel=g.distance_lod.panel
+  if panel and panel.hasOwnProperty("studio"):panel.studio(studio_open)
  if g and g.ready_to_play and g.school.playing:
   labels.clear()
   sharp=not touch and typography!=null

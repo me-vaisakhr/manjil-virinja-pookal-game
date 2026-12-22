@@ -463,11 +463,12 @@ func move_rider(r,dt):
 func wait_pose(r,dt):
  var p=r.m.root
  var bus_stop=r.kind=="bus"
- var delta=(g.bus.position if bus_stop else g.pos)-p.position
+ var chatting=r.speech>0. and g.mode=="foot"
+ var delta=(g.bus.position if bus_stop and not chatting else g.pos)-p.position
  var distance=delta.length()
  var can_ask=not bus_stop and r.state=="wait" and available(r) and (g.mode=="foot" or g.mode==r.kind) and not g.in_house
  # A bus passenger hails the approaching bus, never the pedestrian.
- var interested=(bus_stop and r.state=="wait" and g.bus_speed>.6) or can_ask
+ var interested=(bus_stop and not chatting and r.state=="wait" and g.bus_speed>.6) or can_ask
  if distance>(13. if bus_stop else 8.):r.called=false
  if interested and not r.called and distance<(8. if bus_stop else 4.8):
   r.called=true
@@ -477,7 +478,7 @@ func wait_pose(r,dt):
    if can_ask and g.left<.3 and g.mode=="foot" and g.board.is_empty() and not g.hailed:
     g.message(("Balan   ·   Heading to the school?" if r.kind=="jeep" else "Devaki   ·   Going up the river?")+"    Q   Offer a lift",3.6)
  var responding=r.speech>0. or r.greet>0.
- r.m.attention=float(responding and not bus_stop)
+ r.m.attention=float(responding and (not bus_stop or chatting))
  if distance>.1 and (responding or (bus_stop and distance<7.)):
   p.rotation.y=rotate_toward(p.rotation.y,atan2(-delta.x,-delta.z),dt*4.)
  g.pose(r.m,dt,0.)

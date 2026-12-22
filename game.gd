@@ -4,6 +4,8 @@ var households=preload("res://households.gd").new()
 var yard_water=preload("res://domestic_water.gd").new()
 var slate_editor
 var slates=preload("res://school_slates.gd").new()
+var street=preload("res://street_talk.gd").new()
+var social=preload("res://village_memory.gd").new()
 var school=preload("res://school_day.gd").new()
 var feast=preload("res://christmas.gd").new()
 const Hud=preload("res://hud.gd")
@@ -1013,7 +1015,6 @@ func update_goal():
   objective="Explore or sleep at home"
   goal_pos=markers.Home
 
-var neighbour={}
 func update_prompt():
  if oars_and_pedals.pushing:
   active="Push bicycle"
@@ -1150,7 +1151,15 @@ func village_prompt():
   active="Bus"
   prompt="Talk to the conductor  ·  ₹1"
   return
- if not active and traffic_brain.service12.prompt(self):return
+ # Leave the post itself usable. Next to the queue, speak to the
+ # passenger first and keep the timetable available in their dialogue.
+ if not active:
+  var line=traffic_brain.service12
+  var at_post=line.prompt(self)
+  if at_post and pos.distance_squared_to(line.posts[line.wait_for])<.26:return
+  if households.greeting(self):return
+  if street.prompt(self):return
+  if at_post:return
  if not active:
   for car in traffic:
    if near_door(car,pos):
@@ -1161,19 +1170,12 @@ func village_prompt():
  if active in ["","Sit"] and commons.prompt(self):return
  if active=="Sit":active=""
  if active=="" and fauna.prompt(self):return
- if active=="":
-  for w in walker:
-   if w.m.root.position.distance_to(pos)<1.45:
-    neighbour=w
-    active="Neighbour"
-    break
  if local_prompt(nearest):return
  if active=="" and paddy.prompt(self):return
  if active=="" and groves.prompt(self):return
  if catches.prompt(self):return
- if active=="" and households.greeting(self):return
  if active=="Bicycle" and traffic_brain.rescue.busy():prompt=traffic_brain.rescue.notice();return
- if active!="":prompt={"Rajan":"Talk to Rajan","Fishing":"Cast a line","Bicycle":"Ride bicycle   ·   X Walk beside it","Bus":"Board bus · ₹1","Plant":"Plant a row","Canoe":"Paddle canoe","Sit":"Rest under the banyan","Market":"Visit the grocer","Home":"Go inside","Neighbour":"Greet "+neighbour.get("who","neighbour")}.get(active,"Visit "+active)
+ if active!="":prompt={"Rajan":"Talk to Rajan","Fishing":"Cast a line","Bicycle":"Ride bicycle   ·   X Walk beside it","Bus":"Board bus · ₹1","Plant":"Plant a row","Canoe":"Paddle canoe","Sit":"Rest under the banyan","Market":"Visit the grocer","Home":"Go inside"}.get(active,"Visit "+active)
  if active=="Canoe":
   if passengers.locked("boat"):active="";prompt="Wait   ·   Passenger on the planks";return
   if passengers.candidate():prompt="Paddle   ·   Q   Offer a crossing"
@@ -1226,6 +1228,7 @@ func interact():
  if active=="Tiffin":trails.handoff(self);return
  if active=="Court":feast.begin_prayer();return
  if active=="Household":households.use(self);return
+ if active=="Neighbour":street.use(self);return
  if active=="YardWater":yard_water.use(self);return
  if active=="Chalk":slates.open(self,slates.index);return
  if active=="Campus":school.use(self);return
@@ -1364,6 +1367,7 @@ func interact():
   "School":
    if flags.get("post",false) and not flags.get("letter",false):
     flags["letter"]=true
+    social.remember(social.id_for_school(school.FIRST),"helped",day,mins)
     cash+=4
     finished("Letter delivered to the headmaster.  +₹4")
    else:school.timetable(self)
@@ -1405,18 +1409,6 @@ func interact():
    pos=actor.position
    message("G   Choose a landing     Space   Slow down     E   Moor at any landing")
   "Fishing":start_fishing()
-  "Neighbour":
-   chatter.interrupt(neighbour)
-   greetings.reply(self,neighbour)
-   neighbour.delay=4.
-   var reply=neighbour.story
-   if neighbour.has("plan") or neighbour.get("regional",false):
-    var detail=journal.describe(self,{"kind":"walker","subject":neighbour})
-    reply=detail.current+"   ·   "+detail.place+"   ·   Next, "+detail.next
-   elif neighbour.get("met",-1)==day:
-    reply="Best wait under the shop eaves until it clears." if raining else ("I must get home before dark." if mins>1050 else "See you at Rajan’s later for tea.")
-   neighbour.met=day
-   chatter.talk(self,neighbour,reply)
   _:message("Move closer to a person, shop or vehicle. Press M for the map.",2)
 
 func leave_vehicle(p):
@@ -1854,6 +1846,8 @@ func save_game(path=SAVE):
  out["fruit"]=fruit
  out["gates"]=gates.snapshot()
  out["houses"]=households.snapshot()
+ out["social"]=social.snapshot()
+ out["shutters"]=home_windows.snapshot()
  out["slates"]=slates.snapshot()
  out["stock"]=stock
  out["parked_jeep"]=roadside.snapshot(self)
@@ -1896,7 +1890,9 @@ func load_game(path=SAVE):
  motor.restore(d.get("motor",[]))
  tie_to(clampi(int(d.get("port",0)),0,PORTS.size()-1))
  swing=d.get("swing",false)
- if d.x< -9.15 and d.x> -14.28 and abs(d.z-23.)<4.3:swing=true
+ if _in_threshold(actor.position):swing=true
+ door_pivot.rotation.y=PI*.5 if swing else 0.
+ door_block.set_deferred("disabled",swing)
  farm_level=d.get("level",.03)
  oars_and_pedals.restore_bicycle(self,d.bike_x,d.bike_z,d.get("heading",0))
  cash=maxi(0,int(d.cash))
@@ -1934,6 +1930,8 @@ func load_game(path=SAVE):
  actor.position=bazaar.relocate(actor.position)
  gates.restore(self,d.get("gates",{}))
  households.restore(self,d.get("houses",{}))
+ social.restore(d.get("social",{}))
+ home_windows.restore(d.get("shutters",[]))
  slates.restore(d.get("slates",{}))
  check_old_position=not d.has("houses")
  roadside.read_save(self,d,path)
@@ -2161,6 +2159,9 @@ func run_checks():
 func inside(p):
  return p.x< -9.49 and p.x> -14.14 and absf(p.z-23.)<4.1
 
+func _in_threshold(p):
+ return absf(p.x+9.49)<.46 and absf(p.z-23.)<.94
+
 func local_prompt(nearest):
  var current=room_for(pos)
  if current!="":
@@ -2191,10 +2192,13 @@ func local_prompt(nearest):
    if k=="Radio" and absf(pos.z-23.)>=1.54:continue
   if here and k not in ["Kitchen","Bed","Radio","Door"]:continue
   var limit=1.85 if k in ["Kitchen","Bed","Radio","Well","Door"] else 1.4
-  if k=="Door" and swing:limit=1.34
+  if k=="Door" and absf(pos.z-23.)>1.32:continue
   var v=new_markers[k]-pos
   v.y=0
   var d=v.length()
+  if k=="Door" and swing and here:
+   var handle=door_pivot.to_global(Vector3.FORWARD*1.23)-pos
+   d=minf(d,Vector2(handle.x,handle.z).length())
   if d<limit and d<best:
    best=d
    key=k
@@ -2214,13 +2218,18 @@ func local_prompt(nearest):
    if pos.distance_to(p)<minf(best,1.58) and active=="":
     key="Bench"
     bench_location=p
-  if key=="" and active=="Home":
+  if key=="" and active=="Home" and absf(pos.z-23.)<=1.32:
    if swing:
     active=""
     prompt=""
     return true
    key="Door"
   if key=="" and flags.get("water",false) and pos.distance_to(Vector3(-8.1,.34,19.25))<1.52:key="Flowers"
+ var shutter=home_windows.nearest(pos)
+ if shutter>=0 and (key=="" or (key=="Oil lamp" and best>.60)):
+  active="Shutters"
+  prompt=("Close" if home_windows.is_open(shutter) else "Open")+" window shutters"
+  return true
  if key=="":
   if here:active="";prompt="";return true
   return false
@@ -2243,6 +2252,7 @@ func local_action():
   "Desk":
    if flags.has("post") and not flags.has("letter"):
     flags["letter"]=true
+    social.remember(social.id_for_school(school.FIRST),"helped",day,mins)
     cash+=4
     finished("The headmaster received your letter. +₹4")
    else:
@@ -2267,12 +2277,18 @@ func local_action():
    feeding_time=14.
    finished("You scatter banana pieces. Step back and let them feed.")
 
+  "Shutters":
+   home_windows.toggle(self,home_windows.nearest(pos))
+   hand_anim=1.
+   update_prompt()
   "Door":
-   if swing and actor.position.x> -9.98 and actor.position.x< -9.09 and abs(actor.position.z-23.)<.94:
+   if swing and _in_threshold(actor.position):
     message("Step clear of the doorway to close it.")
     return true
    swing=not swing
-   if swing:door_block.set_deferred("disabled",true)
+   door_block.set_deferred("disabled",swing)
+   hand_anim=1.
+   update_prompt()
    sound(154,.33,.62)
    message("Walk through the doorway. Look around with the mouse or arrow keys." if swing else "The door is shut.")
   "Kitchen":
@@ -2405,6 +2421,7 @@ func update_life(dt):
    elif room_for(p)=="CHAYA":message("Sit on either side of a free table   ·   Snacks by the window")
    else:message("Inside "+room_for(p).capitalize()+"  ·  Walk up to the furniture and press E.")
 
+ home_windows.tick(dt)
  door_pivot.rotation.y=move_toward(door_pivot.rotation.y,PI*.5 if swing else 0.,dt*3.65)
  if door_block.disabled!=swing:door_block.set_deferred("disabled",swing)
  stir_time=maxf(0,stir_time-dt)
