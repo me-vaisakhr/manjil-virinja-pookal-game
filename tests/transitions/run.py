@@ -32,9 +32,10 @@ with TemporaryDirectory() as folder:
     if '--notch' in sys.argv[2:]:
         css = dist / 'touch.css'
         css.write_text(css.read_text().replace('env(safe-area-inset-left)', '59px'))
+    soak = '--soak' in sys.argv[2:]
     with (tmp / 'perf/game.gd').open('a') as game:
-        game.write((tests / 'route.gd.inc').read_text())
-    copyfile(tests / 'meter.js', dist / 'meter.js')
+        game.write((tests / ('soak.gd.inc' if soak else 'route.gd.inc')).read_text())
+    copyfile(tests / ('soak.js' if soak else 'meter.js'), dist / 'meter.js')
     graphics = dist / 'graphics.js'
     graphics.write_text('\n'.join('  const phone = true;' if 'const phone = navigator.' in line else line
                                   for line in graphics.read_text().splitlines()))

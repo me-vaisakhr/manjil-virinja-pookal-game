@@ -5,7 +5,8 @@ extends RefCounted
 const Fleet=preload("res://fleet.gd")
 const Paint=preload("res://enamel.gd")
 const Freight=preload("res://freight.gd")
-const TEMP="/tmp/kadavu-vehicle.res"
+const FRAME_LIMIT_MS=55.
+var staging_path="/tmp/kadavu-vehicle.res"
 var bridge
 var pending=""
 var retry_after={}
@@ -78,13 +79,6 @@ func tick(g,phone,safe,smooth=false):
   # Give the first live frames priority over background work.
   next_tick=now+3000
   return
- if pending!="":
-  var result=bridge.poll()
-  if result=="":return
-  var key=pending
-  pending=""
-  if result!=key or not install(key,TEMP):retry_after[key]=now+60000
-  return
  var limit=1 if smooth else (2 if phone else 4)
  var radius=9. if smooth else (13. if phone else 19.)
  var eye=g.cam.global_position
@@ -111,15 +105,29 @@ func tick(g,phone,safe,smooth=false):
   if not wanted.has(art):interested.erase(art)
  # Budget painted instances, not just shared resources. One change per
  # interval also prevents a whole traffic queue repainting on a camera cut.
+ var keys=wanted.values()
  for art in active.keys():
   if not is_instance_valid(art):
    active.erase(art)
   elif not wanted.has(art):
-   switch_mesh(g,art,active[art],false)
+   var key=active[art]
+   switch_mesh(g,art,key,false)
+   if not keys.has(key) and not active.values().has(key):detail.erase(key)
    return
- var keys=wanted.values()
  for key in detail.keys():
   if not keys.has(key):detail.erase(key)
+ # A download can take several streets to arrive. Keep evicting while
+ # it runs and never decode a staged model that has already left view.
+ if pending!="":
+  var result=bridge.poll()
+  if result=="":return
+  var key=pending
+  pending=""
+  if result!=key:retry_after[key]=now+60000
+  elif not keys.has(key):DirAccess.remove_absolute(staging_path)
+  elif not install(key,staging_path):retry_after[key]=now+60000
+  return
+ if frame_ms>FRAME_LIMIT_MS:return
  for art in wanted:
   if active.has(art):continue
   var key=wanted[art]
@@ -129,7 +137,7 @@ func tick(g,phone,safe,smooth=false):
    return
   # Skip passing traffic and brief camera cuts. Request one model only
   # after it has stayed nearby for several samples.
-  if now-interested[art]<650 or frame_ms>55.:continue
+  if now-interested[art]<650:continue
   if now>=retry_after.get(key,0) and bridge.request(key):
    pending=key
    return

@@ -5,6 +5,13 @@ extends "res://original_rear_mirror.gd"
 var chase_time=0.
 var previous_cabin=false
 var last_stage=-1
+func _build(g):
+ super._build(g)
+ # Use the main camera's scaled rendering path. Native rear views cause
+ # a second set of material shaders to compile for two tiny textures.
+ if g.distance_lod.get("phone") or g.distance_lod.get("safe"):
+  for view in views:view.scaling_3d_scale=.99
+
 func tick(g,dt):
  var lod=g.distance_lod
  if not (lod.get("phone") or lod.get("safe")):

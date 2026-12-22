@@ -453,7 +453,7 @@ func _physics_process(dt):
  if wardrobe!=null:
   jeep.freeze=true
   return
- hud.queue_redraw()
+ if not hud.has_method("play_redraw_due") or hud.play_redraw_due():hud.queue_redraw()
  if dialogue!="" and not frozen and viewer==null and not show_map and not help:
   # The rest of the village pauses for a choice. Keep the speaker alive.
   for m in cast:

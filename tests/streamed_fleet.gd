@@ -10,18 +10,28 @@ const SCHEME={"body":Color("ae115e"),"roof":Color("24a87c"),"rims":Color("dc8320
 class Host extends Node3D:
  var cam=Camera3D.new()
  var playable=true
- func request(_key):return false
+ var requests=[]
+ var result=""
+ func request(key):
+  requests.append(key)
+  return true
+ func poll():
+  var value=result
+  result=""
+  return value
 
 var stream=Stream.new()
 var host=Host.new()
 
 func _init():run.call_deferred()
 
-func tick():
+func tick(smooth=false,frame_ms=0.):
  stream.last_frame=-1
  stream.next_tick=0
+ stream.last_ms=0
+ stream.frame_ms=frame_ms
  var t=Time.get_ticks_usec()
- stream.tick(host,true,false)
+ stream.tick(host,true,false,smooth)
  return (Time.get_ticks_usec()-t)/1000.
 
 func stage(path,file,size):
@@ -90,6 +100,46 @@ func exercise(key,file,size,path):
  art.free()
  return true
 
+func exercise_pending(folder,manifest,path):
+ var jeep=Fleet.mount(host,"jeep")
+ var bus=Fleet.mount(host,"bus")
+ var taxi=Fleet.mount(host,"taxi")
+ taxi.position.z=100.
+ host.cam.position=Vector3.ZERO
+ if not stage(path,folder.path_join(manifest.jeep[0]),int(manifest.jeep[1])):return false
+ if not stream.install("jeep",path):return false
+ tick()
+ if not stream.active.has(jeep):return false
+ stream.interested[bus]=Time.get_ticks_msec()-700
+ tick()
+ if stream.pending!="bus" or host.requests!=["bus"]:return false
+ # Move to another street before the first download completes.
+ host.cam.position=taxi.position
+ tick()
+ if stream.active or stream.detail:return false
+ stream.interested[taxi]=Time.get_ticks_msec()-700
+ for i in 4:tick(true)
+ if stream.pending!="bus" or host.requests!=["bus"]:return false
+ stream.staging_path=path
+ if not stage(path,folder.path_join(manifest.bus[0]),int(manifest.bus[1])):return false
+ host.result="bus"
+ tick(true)
+ if stream.pending or stream.detail or stream.retry_after or FileAccess.file_exists(path):return false
+ # A fresh request should still work. Do not repaint during a slow frame.
+ tick(true)
+ if stream.pending!="taxi" or host.requests!=["bus","taxi"]:return false
+ if not stage(path,folder.path_join(manifest.taxi[0]),int(manifest.taxi[1])):return false
+ host.result="taxi"
+ tick(true)
+ if stream.pending or not stream.detail.has("taxi") or FileAccess.file_exists(path):return false
+ tick(true,65.)
+ if stream.active:return false
+ tick(true)
+ if not stream.active.has(taxi) or host.requests!=["bus","taxi"]:return false
+ for art in [jeep,bus,taxi]:art.free()
+ tick()
+ return not stream.active and not stream.detail
+
 func run():
  root.add_child(host)
  host.add_child(host.cam)
@@ -112,4 +162,10 @@ func run():
    quit(1)
    return
  print("Stream round trips passed: ",manifest.size())
+ if not exercise_pending(args[0],manifest,path):
+  if FileAccess.file_exists(path):DirAccess.remove_absolute(path)
+  push_error("Pending vehicle eviction, stale result or delayed promotion failed")
+  quit(1)
+  return
+ print("PASS pending vehicle eviction, stale download disposal and deferred repaint")
  quit()

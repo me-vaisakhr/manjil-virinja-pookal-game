@@ -12,6 +12,29 @@ var previous=""
 var touch=false
 var safe_x=0
 var previous_frozen=false
+var next_play_draw=0
+var play_focus=[]
+const PLAY_INTERVAL_US=66666 # 15 Hz
+
+# Keep the canvas commands (including compass and waypoint) between updates.
+# Skipping inside _draw would erase them. Never gate input or simulation.
+func play_redraw_due(now=Time.get_ticks_usec()):
+ if not touch:return true
+ if (g.viewer!=null or g.frozen or g.show_map or g.help or g.dialogue!="" or
+  g.cafe.menu.active or g.cafe.locked() or g.chaya.active or g.inspection.active or
+  not g.board.is_empty() or g.glance.weight>0. or g.catches.busy() or g.groves.busy() or
+  g.well.busy or not g.paddy.action.is_empty() or not g.fauna.handling.is_empty()):
+  next_play_draw=0
+  return true
+ var focus=[g.mode,g.active,g.prompt,g.travel_view,g.swimming.wet and g.swimming.blend>.47,g.left>0.,g.notice]
+ if focus!=play_focus:
+  play_focus=focus
+  next_play_draw=0
+ if now<next_play_draw:return false
+ # Carry sub-frame lateness across ticks, but never catch up after a stall.
+ next_play_draw=(now if now-next_play_draw>=PLAY_INTERVAL_US else next_play_draw)+PLAY_INTERVAL_US
+ return true
+
 func _ready():
  super._ready()
  if OS.has_feature("web"):
@@ -39,6 +62,7 @@ func desktop_label(x,y,value,sz,color,anchor):
  labels.append([snappedf(x,.1),snappedf(y,.1),str(value),snappedf(sz,.1),color.to_html(),anchor])
 
 func _draw():
+ if touch and g and (g.feast.scene_time>=0. or g.playback.opened or g.wardrobe!=null):next_play_draw=0
  if g and g.ready_to_play and g.feast.scene_time>=0.:
   if not touch and previous!="prayer":
    if typography:typography.clear()

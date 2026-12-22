@@ -46,6 +46,7 @@ function boot(href, phone = false, sessionStorage = session, attempts = ['ok'], 
   const retry = {focus() {}}
   const elements = {canvas, 'graphics-lost': panel, 'graphics-retry': retry}
   const state = {
+    clock: 0,
     quits: 0, stops: 0, panel, retry, requests, delays,
     get args() {return Array.from(api.args)},
     get recovering() {return api.recovering},
@@ -59,6 +60,7 @@ function boot(href, phone = false, sessionStorage = session, attempts = ['ok'], 
   const tasks = []
   const window = {devicePixelRatio, KadavuTouch: {stop() {state.stops++}}}
   vm.runInNewContext(graphics, {
+    performance: {now: () => state.clock},
     queueMicrotask: fn => tasks.push(fn), console: {error() {}, warn() {}},
     setTimeout(fn, ms) {delays.push(ms); fn()},
     URL, window, document: {getElementById: id => elements[id]},
@@ -217,6 +219,21 @@ async function test() {
   broken.flush()
   assert.equal(broken.panel.hidden, false)
   assert.equal(broken.quits, 1)
+  const longSession = boot(start, true)
+  await longSession.prepared
+  longSession.ready()
+  longSession.clock = 1000
+  longSession.report('ERROR: SceneShaderGLES3: Vertex shader compilation failed:')
+  longSession.clock = 600000
+  longSession.report('ERROR: SkeletonShaderGLES3: Vertex shader compilation failed:')
+  longSession.flush()
+  assert.equal(longSession.quits, 0, 'Unrelated errors minutes apart should not stop a playable game')
+  assert.equal(longSession.panel.hidden, true)
+  longSession.clock += 50
+  longSession.report('ERROR: SceneShaderGLES3: Vertex shader compilation failed:')
+  longSession.flush()
+  assert.equal(longSession.quits, 1, 'Paired core failures should still stop the engine')
+  assert.match(longSession.panel.querySelector('small').textContent, /Shader compilation failed/)
   for (const failure of ['lost', 'no-attrs', 'null', 'throw']) {
     const fallback = boot(start, false, session, [failure, 'ok'])
     const active = await fallback.prepared

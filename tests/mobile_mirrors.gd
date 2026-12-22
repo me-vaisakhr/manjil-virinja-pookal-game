@@ -43,6 +43,7 @@ func run():
   assert(cold[0]==[0,0,0,0])
   assert(cold[1]==[2,0,0,0])
   assert(cold[2]==[2,2,0,0])
+  for view in m.views:assert(view.scaling_3d_scale<1. and view.scaling_3d_scale>.98)
  assert(m.ready==3 and m.enabled)
  var pair=m.views.duplicate()
  g.travel_view=false

@@ -7,7 +7,9 @@
   const retry = document.getElementById('graphics-retry');
   // Only the interrupted tab's explicit retry may restore an unpaid order.
   const restoreKey = 'kadavu.graphicsRetry';
-  const failedShaders = new Set();
+  // Two broken core pipelines in one burst indicate a failed renderer.
+  // A recovered shader error must not count against the rest of the drive.
+  let lastShader = null;
   let playableAt = null, preset = 'auto';
   const args = safe ? ['--','--safe-gpu'] : phone ? ['--','--phone'] : [];
   try {
@@ -107,7 +109,7 @@
     ready() {
       if (state.lost) return;
       playableAt = Date.now();
-      failedShaders.clear();
+      lastShader = null;
       try { sessionStorage.removeItem(restoreKey); } catch {}
     },
     onPrintError(...messages) {
@@ -119,10 +121,13 @@
         // A single material failure is recoverable. On some drivers both
         // core vertex pipelines fail while isContextLost() still says false.
         const stage = /\b(Scene|Skeleton)ShaderGLES3: Vertex shader compilation failed/.exec(line);
-        if (stage) failedShaders.add(stage[1]);
-        if (failedShaders.size === 2) {
-          interrupt('Shader compilation failed');
-          return;
+        if (stage) {
+          const now = performance.now();
+          if (lastShader && lastShader.name !== stage[1] && now - lastShader.at <= 1000) {
+            interrupt('Shader compilation failed');
+            return;
+          }
+          lastShader = {name: stage[1], at: now};
         }
         if (/Could not create 3D internal buffers, status: 0\b/.test(line)) {
           interrupt('3D buffer creation failed');

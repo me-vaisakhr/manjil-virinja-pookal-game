@@ -41,8 +41,11 @@ HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/kitc
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/cafe_walls.gd" -- --stream-terrain --phone
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/table_recovery.gd" -- --stream-terrain --safe-gpu --restore-table
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/mobile_mirrors.gd" -- --phone
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/mesh_budget.gd"
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/hud_cadence.gd" -- --stream-terrain --phone
 python3 tests/transitions/run.py /tmp/mobile-base.pck
 python3 tests/transitions/run.py /tmp/mobile-base.pck --safe --notch
+python3 tests/transitions/run.py /tmp/mobile-base.pck --soak
 ```
 
 The browser test runs in a temporary copy with a separate local origin. Press Play now and leave the tab in the foreground. It stages a tea pour, turns the camera, boards the jeep, alternates views and accelerates for 3.7 seconds. The test is intentionally hands-free and may end in the river. Stop the server with Ctrl+C.
@@ -50,6 +53,14 @@ The browser test runs in a temporary copy with a separate local origin. Press Pl
 `--safe` adds a camera pan at the tea shop before the pour and forces a slow frame sample during the turn. Check that the initial turn reaches tier 2 without allocating new framebuffers (FBO column). `--notch` simulates a 59 px left inset for the loader and touch HUD. The phone and recovery Smooth profiles adapt range and vehicle detail while keeping render scale fixed. A user-requested recovery starts on Smooth even after saving a higher compatibility preset. Normal launches still read saved settings.
 
 The table reports the 95th percentile and longest interval in milliseconds between simulation updates on distinct rendered frames, plus peak physics time, draw calls, thousands of primitives, shader compile calls per phase, peak buffer and texture uploads, slowest monitored GL call in milliseconds, and highest graphics tier number. Compare like-sized windows and repeat runs because GPU caches and background activity can affect timings. The test uses the phone profile and a 740 × 338 viewport. Actual Safari performance depends on the device.
+
+## Long sessions
+
+Use `--soak` to drive the same 360 m stretch out and back every minute, alternating chase and cabin views. Let the test run for at least 12 minutes to cover the first lighting change. Add `--safe` for compatibility mode. The route moves the jeep directly to keep each lap comparable. Test steering and collision response separately.
+
+Compare samples at the same point on successive laps. `GPU_MiB` is Godot's estimate of video memory. The engine's static memory counter can read zero on release exports. The WebGL object counts track creations minus deletions. `buffersCreated` is cumulative, so compare its change per rendered frame to measure allocation frequency. The test keeps no references to the GL objects.
+
+Routine touch HUD redraws target 15 Hz. Prompt and view changes redraw immediately. Input, physics and menus keep their usual cadence.
 
 ## Progressive startup
 
