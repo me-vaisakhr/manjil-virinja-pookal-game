@@ -21,7 +21,16 @@ func consider(g,kind,subject,person,owner,eye,radius):
  if score>=best or absf(offset.x)>.32:return
  # Facing a house must never let the player pick a person on the
  # far side of a solid wall. Ignore the pedestrian and traffic layers.
- var ray=PhysicsRayQueryParameters3D.create(g.cam.global_position,point,1)
+ var end=point
+ if kind=="keeper":
+  # The whole bazaar shell has one solid collider. Test up to the open hatch
+  # and reject sight lines through the rear and side walls.
+  var front=g.bazaar.sites[subject].base.z-g.bazaar.FRONT-.02
+  var eye_pos=g.cam.global_position
+  if eye_pos.z>=front:return
+  end=eye_pos.lerp(point,inverse_lerp(eye_pos.z,point.z,front))
+  if absf(end.x-point.x)>1.91 or end.y-owner.global_position.y<.8 or end.y-owner.global_position.y>2.23:return
+ var ray=PhysicsRayQueryParameters3D.create(g.cam.global_position,end,1)
  if not g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():return
  best=score
  candidate={"kind":kind,"subject":subject,"who":person,"node":owner,"height":eye}
@@ -30,6 +39,16 @@ func search(g):
  best=INF
  candidate={}
  for i in range(1,7):consider(g,"staff",i,NAMES[i],g.cast[i].root,1.36,22.)
+ for a in g.households.visible:
+  if a.m:consider(g,"resident",a,a.who,a.m.root,1.26*a.m.root.scale.y-a.m.lap_mix*.53,18.)
+ if g.school.nearby and not g.school.playing:
+  for i in g.school.people.people.size():
+   var model=g.school.people.people[i]
+   var eyes=1.38*model.root.scale.y-model.lap_mix*.19
+   consider(g,"school",i,g.school.Cast.NAMES[i],model.root,eyes,18.)
+ for id in g.bazaar.sites:
+  var s=g.bazaar.sites[id]
+  if s.open:consider(g,"keeper",id,g.bazaar.JOB[id][1],s.keeper.root,1.37,17.)
  for w in g.walker:consider(g,"walker",w,w.who,w.m.root,1.25*w.m.root.scale.y,22.)
  for r in g.passengers.riders+g.passengers.calls:
   if r.state!="ride":consider(g,"guest",r,r.who,r.m.root,1.24,22.)
@@ -118,6 +137,21 @@ func describe(g,t):
      point=a.home
      d={"current":"Walking to the bus stop","next":"Wait for Route 12"}
     _:d={"current":"Waiting for a "+method,"next":"Travel to "+loc}
+  "resident":
+   var going_home=a.task=="Walking home"
+   loc=a.home if going_home or not a.outdoors else a.trip.place
+   point=(a.trip.points.front() if going_home else a.trip.points.back()) if a.outdoors else a.world
+   var activity=a.trip.job if a.task=="Working" else a.task
+   if not a.outdoors:activity=a.role+" · "+activity
+   d={"current":activity if a.queue.is_empty() else "Walking inside","next":a.next}
+  "school":
+   d=g.school.describe(a)
+   point=d.point
+   loc=d.place
+  "keeper":
+   loc="West Bazaar"
+   point=g.bazaar.sites[a].point
+   d=g.bazaar.describe(a,g.mins)
   "staff":
    loc=WORK[a]
    point=g.cast[a].root.global_position
@@ -134,11 +168,28 @@ func describe(g,t):
    d.remaining=point.distance_to(t.node.global_position)
  return d
 
+# Keep a child's follow marker when the school and road trade rigs.
+func _handoff(g):
+ var kind=target.kind
+ if kind not in ["school","resident"]:return
+ var id=target.subject if kind=="school" else target.subject.pupil
+ if id<0 or not g.households.pupils.has(id):return
+ var child=g.households.pupils[id]
+ if kind=="resident" and g.school.on_campus(id):
+  target.kind="school"
+  target.subject=id
+  target.node=g.school.people.people[id].root
+ elif kind=="school" and child.m and not g.school.on_campus(id):
+  target.kind="resident"
+  target.subject=child
+  target.node=child.m.root
+
 func tick(g,dt):
  refresh-=dt
  if refresh>0.:return
  refresh=.14
  if not target.is_empty():
+  _handoff(g)
   if not available(target) or (target.kind=="bus" and g.loan.coach):
    g.message(target.who+"   ·   Out of sight or off duty",2.8)
    target={}

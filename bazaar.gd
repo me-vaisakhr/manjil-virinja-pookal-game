@@ -30,6 +30,21 @@ const ROW={
  "barber":["Barber Shop","ബാർബർ ഷോപ്പ്",-69.4,8,20,Color("315170"),15,"Haircut  ·  Shave"],
  "repair":["Repair Garage","വർക്ക്‌ഷോപ്പ്",-77.,7,19,Color("8a3522"),19,"Motor works"]
 }
+# Lunch starts in local minutes. Staff take turns eating behind their counters
+# so an arriving customer can interrupt a break without locking out an errand.
+const JOB={
+ "grocery":[765,"Grocer","Tie up rice packets","Stack the parcels"],
+ "produce":[740,"Vegetable seller","Check mangoes for bruises","Grade the fruit"],
+ "market":[725,"Fishmonger","Check the fresh catch","Lay fish on ice"],
+ "textile":[795,"Cloth merchant","Check the kasavu border","Fold the cotton"],
+ "sandals":[785,"Cobbler","Test the straps","Polish the straps"],
+ "watches":[810,"Watchmaker","Inspect the dial","Wind the watch"],
+ "barber":[750,"Barber","Fold the towels","Stack fresh linen"],
+ "repair":[775,"Mechanic","Check a spare tube","Inspect the valve"]
+}
+enum Duty {CLOSED, CUSTOMER, LUNCH, TILL, CHECK, PREPARE}
+var _meal:Mesh
+var _notes:Mesh
 var sites={}
 var signs=[]
 var clock_hands=[]
@@ -91,6 +106,7 @@ func setup(g):
   _frame(g,id,s)
   _display(g,id,s)
   _keeper(g,row,s)
+  _workpiece(id,s)
   s.shutter.visible=not s.open
   s.goods.visible=s.open
   s.lamp.visible=s.open
@@ -115,14 +131,119 @@ func tick(g):
   var d=pos.distance_squared_to(s.point)
   var m=s.keeper
   m.root.visible=opened and d<54.*54.
-  if not opened or d>17.*17.:continue
+  if not opened or d>17.*17.:
+   if s.prop.visible:s.prop.hide()
+   continue
   g.pose(m,dt,0.)
-  var guest=d<11. and pos.z<s.base.z-FRONT
+  var guest=d<7. and absf(s.point.x-pos.x)<1.93 and pos.z<s.base.z-FRONT
   var glance=atan2(s.point.x-pos.x,maxf(.1,s.base.z-pos.z)) if guest else .15*sin(g.game_time*.8+s.base.x)
   m.head.rotation.y=lerp_angle(m.head.rotation.y,clampf(glance,-.63,.63),minf(1.,dt*5.))
-  g.small_motion(m,dt,guest,false,not guest)
+  g.small_motion(m,dt,guest,false,false)
+  s.duty=Duty.CUSTOMER if guest else _duty(id,g.mins)
+  _work(g,id,s,dt)
   g.finish_clothes(m)
 
+static func _duty(id,mins):
+ var t=fposmod(mins,1440.)
+ if not is_open(id,t):return Duty.CLOSED
+ if t>=JOB[id][0] and t<JOB[id][0]+20.:return Duty.LUNCH
+ if t>=ROW[id][4]*60.-18.:return Duty.TILL
+ # Inspect stock at opening, then alternate preparation with checks. This
+ # depends on the village clock even when the player sleeps or fast-forwards.
+ var since=t-ROW[id][3]*60.
+ return Duty.CHECK if fmod(since,16.+ROW[id][6]%5)<5. else Duty.PREPARE
+
+func describe(id,mins):
+ var task=JOB[id]
+ var duty=_duty(id,mins)
+ var names=["At home","Serve a customer","Lunch break","Count the day's takings",task[2],task[3]]
+ if duty==Duty.CLOSED:return {"current":names[duty],"next":"Open at "+hours(id).get_slice(" – ",0)}
+ if sites[id].duty==Duty.CUSTOMER:return {"current":names[Duty.CUSTOMER],"next":names[duty]}
+ var next=duty
+ for minute in range(1,21):
+  next=_duty(id,mins+minute)
+  if next!=duty:break
+ return {"current":names[duty],"next":"Close the shutters" if next==Duty.CLOSED else names[next]}
+
+# One movable mesh per keeper, sharing the lunch box and cash across all stalls.
+func _workpiece(id,s):
+ var root=s.keeper.root
+ if _meal==null:
+  c.rod(-Y*.05,Y*.031,.105,TIN,.117,12)
+  c.egg(Y*.032,Vector3(.101,.03,.101),MILK)
+  c.egg(Y*.054,Vector3(.048,.014,.048),Color("c27927"))
+  var sample=c.flush(root)
+  _meal=sample.mesh
+  sample.free()
+  c.box(Vector3.ZERO,Vector3(.154,.017,.084),Color("99ad82"))
+  c.box(Y*.01,Vector3(.125,.005,.062),MILK)
+  c.rod(Y*.012,Y*.015,.023,Color("546b51"))
+  sample=c.flush(root)
+  _notes=sample.mesh
+  sample.free()
+ match id:
+  "grocery":
+   c.box(Vector3.ZERO,Vector3(.17,.112,.13),COIR)
+   c.box(Vector3.ZERO,Vector3(.012,.115,.135),MILK)
+   c.box(Vector3.ZERO,Vector3(.176,.114,.009),MILK)
+  "produce":
+   c.egg(Vector3.ZERO,Vector3(.084,.071,.07),Color("eba636"))
+   c.rod(Y*.056,Y*.09+X*.023,.01,TEAK)
+  "market":
+   c.egg(Vector3.ZERO,Vector3(.127,.049,.04),Color("829fab"))
+   c.face(X*.097,X*.166+Y*.05,X*.149,X*.166-Y*.05,TIN)
+   c.egg(-X*.077+Y*.014-Z*.029,Vector3.ONE*.009,DARK,5,3)
+  "textile","barber":
+   c.box(Vector3.ZERO,Vector3(.262,.067,.115),MILK)
+   for x in [.08,.1]:c.box(X*x,Vector3(.012,.072,.12),BRASS if id=="textile" else TEAL)
+  "sandals":
+   c.egg(Vector3.ZERO,Vector3(.128,.012,.065),TEAK)
+   for side in [-1,1]:c.rod(X*.077+Y*.058,-X*.02+Z*.051*side,.014,COIR)
+  "watches":
+   c.box(Vector3.ZERO,Vector3(.177,.009,.038),TEAK)
+   c.rod(Vector3.ZERO,Y*.019,.031,BRASS)
+   c.rod(Y*.019,Y*.022,.026,MILK)
+   c.box(Y*.024+X*.009,Vector3(.019,.003,.004),DARK)
+  "repair":
+   c.ring(Vector3.ZERO,X,Y,.127,.022,DARK,18)
+   c.rod(-Y*.124,-Y*.076,.009,BRASS)
+ s.prop=c.flush(root)
+ s.prop.visibility_range_end=17.
+ s.prop.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ s.prop.hide()
+ s.stock_piece=s.prop.mesh
+ s.duty=Duty.CLOSED
+ s.effort=0.
+
+func _work(g,id,s,dt):
+ var m=s.keeper
+ var prop=s.prop
+ s.effort=move_toward(s.effort,0. if s.duty==Duty.CUSTOMER else 1.,dt*4.)
+ prop.visible=s.effort>.8
+ if s.effort<=0.:return
+ var cycle=fposmod(g.game_time*(.157+.007*(ROW[id][6]%6))+s.base.x,1.)
+ var lift=smoothstep(.09,.37,cycle)-smoothstep(.68,.92,cycle)
+ var twist=sin(TAU*cycle*2.)*lift
+ var meal=s.duty==Duty.LUNCH
+ var till=s.duty==Duty.TILL
+ var inspect=s.duty==Duty.CHECK
+ var item=_meal if meal else (_notes if till else s.stock_piece)
+ if prop.mesh!=item:prop.mesh=item
+ var width=.133 if id in ["textile","barber","repair"] else .09
+ if meal or till:width=.096
+ var height=1.018+(.24 if inspect else .092)*lift
+ var shift=.045*twist if not inspect and not meal else 0.
+ var tilt=0. if meal or (id=="repair" and not till) else -.51*lift
+ prop.transform=Transform3D(Basis(X,tilt)*Basis(Y,.36*twist),Vector3(shift,height,-.326))
+ m.head.rotation.x=lerpf(m.head.rotation.x,-.38+.21*lift,s.effort)
+ for j in 2:
+  var grip=prop.transform*(X*(j*2-1)*width)
+  if j==1:
+   if meal:
+    var mouth=m.head.get_node("Portrait").to_global(preload("res://portrait.gd")._front(m.profile,0.,.064,.008))
+    grip=Vector3(.033,height+.082,-.314).lerp(m.root.to_local(mouth),lift)
+   elif not inspect:grip+=Vector3(-.034,.046,.019)*twist
+  g.grasp(m,j,m.root.to_global(grip),s.effort)
 
 func _keeper(g,row,s):
  # These are counter staff. Keep them out of the roaming pedestrian list,

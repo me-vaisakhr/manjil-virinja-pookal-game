@@ -1,4 +1,5 @@
 extends RefCounted
+const Bells=preload("res://school_hours.gd")
 const Platforms=preload("res://route12.gd")
 
 # Keep the work stop separate from the small detours taken to reach it.
@@ -32,10 +33,15 @@ static func _child(g,w,t):
  var school=Vector3(-6.51,0,-35.25 if first else -36.61)
  var yard=Vector3(-6.13,0,-32.74 if first else -38.6)
  var stop=_west(g,-8.1 if first else -6.7)
- if t<550.:
+ if not Bells.weekday(g.day):
+  _stop(w,home,"Home","Helping at home",9.,"sort",1.57)
+  _stop(w,stop,"Junction stop","Meeting a friend",8.,"look",-.7)
+  _stop(w,yard,"School yard","Playing tag",12.,"play",PI if first else 0.)
+  _stop(w,home,"Home","Reading on the veranda",7.,"look",1.57)
+ elif t<Bells.ASSEMBLY:
   _stop(w,home,"Home","Packing a school bag",2.,"sort",1.57)
   _stop(w,stop,"Junction stop","Waiting for a friend",12.,"look",-.7)
-  _stop(w,school,"School","Waiting for the bell",5.,"look",1.57,550.)
+  _stop(w,school,"School","Waiting for the bell",5.,"look",1.57,Bells.ASSEMBLY)
  else:
   _stop(w,school,"School","Packing up after class",2.,"sort",1.57)
   _stop(w,yard,"School yard","Playing tag",6.,"play",PI if first else 0.)
@@ -49,7 +55,7 @@ static func setup(g,w,t):
  w.service=""
  w.abode=false
  w.slot_day=g.day
- w.after_school=t>=870.
+ w.after_school=t>=Bells.DISMISSAL
  w.west=w.who in ["Mary","Suma","Unni","Latha"]
  match w.who:
   "Unni","Latha":_child(g,w,t)
@@ -215,7 +221,7 @@ static func describe(g,w):
  if w.working and s.act=="tea":now={"BREW":"Waiting for Rajan to finish","DRINK":"Drinking tea","DONE":"Returning the empty glass"}.get(w.service,now)
  if s.place=="Post office" and not g.shops.is_open("POST OFFICE",g.mins):now="Waiting for opening" if g.mins<540. and w.working else ("At the closed office" if w.working else now)
  var nxt=s.work if not w.working else ("Walk to "+w.plan[n+1].place if n+1<w.plan.size() else "Rest at home")
- if w.working and s.until==550.:nxt="Attend class"
+ if w.working and s.until==Bells.ASSEMBLY:nxt="Attend class"
  if w.get("hunger",0.)>=60. and s.place in ["Tea shop","Tea shop lane"] and w.service not in ["BREW","DRINK","DONE"]:
   nxt="Order food at the chayakada"
  if w.get("blocked_by_player",0.)>0. or w.next==0:now="Making way"

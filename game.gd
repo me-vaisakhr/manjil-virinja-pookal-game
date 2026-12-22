@@ -1,4 +1,10 @@
 extends "res://transport.gd"
+var check_old_position=false
+var households=preload("res://households.gd").new()
+var yard_water=preload("res://domestic_water.gd").new()
+var slate_editor
+var slates=preload("res://school_slates.gd").new()
+var school=preload("res://school_day.gd").new()
 var feast=preload("res://christmas.gd").new()
 const Hud=preload("res://hud.gd")
 var local_bus=preload("res://passengers.gd")
@@ -172,6 +178,8 @@ func _ready():
  if startup_progress.is_valid():await startup_progress.call("Laying out the village",.11)
  await build_world(startup_progress)
  gates.setup(self)
+ households.setup(self)
+ yard_water.setup(self)
  shops.setup(self)
  if startup_progress.is_valid():await startup_progress.call("Planting the gardens",.41)
  gardens()
@@ -325,6 +333,10 @@ func _ready():
  playback.setup(self)
  if staging_web:await startup_progress.call("Opening the village",.985)
  feast.setup(self)
+ school.setup(self)
+ slates.setup(self)
+ households.start(self)
+ if staging_web:await school.resume_nearby(self)
  if staging_web:await startup_progress.call("Getting traffic ready",.988)
  if not test:road_life.setup(self)
  ready_to_play=true
@@ -434,8 +446,39 @@ func update_sky():
 var crowd_elapsed=0.
 var last_visual_frame=-1
 var visual_elapsed=0.
+# Old saves predate the campus walls, house partitions and water supplies.
+# Wait until the static shapes are in the physics world. A valid position
+# stays untouched, even if it lies inside the outline of a building.
+func clear_old_position(p):
+ var campus=p.x>=-51. and p.x<=-5. and p.z>=-80. and p.z<=-29.
+ if not campus and households.near.is_empty():return p
+ var probe=PhysicsShapeQueryParameters3D.new()
+ probe.shape=actor.get_child(0).shape
+ probe.collision_mask=1
+ probe.exclude=[actor.get_rid()]
+ var space=get_world_3d().direct_space_state
+ probe.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*.9)
+ if space.intersect_shape(probe,1).is_empty():return p
+ var options=[]
+ for h in households.near:
+  var q=h.frame.affine_inverse()*p
+  if absf(q.x)<4.8 and absf(q.z)<3.8:
+   options.append(h.frame*Vector3(0.,.41,-.34))
+   options.append(h.frame*Vector3(0.,.41,2.76))
+ if campus:options.append(school.COURT)
+ var landing=clear_new_plot(p)
+ if landing!=p:options.append(landing)
+ for point in options:
+  probe.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*.9)
+  if space.intersect_shape(probe,1).is_empty():return point
+ return p
+
 func _physics_process(dt):
- if not ready_to_play:return
+ if not ready_to_play or slate_editor:return
+ if check_old_position:
+  check_old_position=false
+  actor.position=clear_old_position(actor.position)
+  pos=actor.position
  if feast.scene_time>=0.:
   # Clergy and visitors follow the village clock, while their feet and
   # the camera use seconds. Keep them in sync at normal speed even if
@@ -482,7 +525,8 @@ func _physics_process(dt):
  game_time+=dt
  talk_clock=maxf(0.,talk_clock-dt)
  cycle+=dt
- atmosphere.advance(self,dt)
+ # Give a 90-second match time to finish before the afternoon shower.
+ atmosphere.advance(self,dt*.25 if school.playing else dt)
  atmosphere.storm_tick(self,dt)
  paddy.tick(self,dt)
  if draw_step:plantains.tick(self,visual_dt)
@@ -507,7 +551,7 @@ func _physics_process(dt):
  yaw+=turn*dt*2.05
  pitch=clampf(pitch+(float(Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_UP)))*dt,-1.22,1.2)
  var move=Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S)))
- if mode=="foot":move=Vector2.ZERO if startup_progress.is_valid() or cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
+ if mode=="foot":move=Vector2.ZERO if school.playing or startup_progress.is_valid() or cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
  loan.idle(dt)
  bodywork.tick(self,dt)
  if crowd_step and not loan.coach:move_bus(crowd_dt)
@@ -520,6 +564,7 @@ func _physics_process(dt):
  if jeep.position.y< -3. or jeep.global_basis.y.dot(UP)<.36:
   if not roadside.recover(self):reset_car()
  gates.tick(self,dt)
+ yard_water.tick(self,dt)
  if crowd_step:
   district_life.tick(self,crowd_dt)
   walk_people(crowd_dt)
@@ -665,6 +710,12 @@ func _physics_process(dt):
  lantern.position=actor.position+UP*2.1
  update_goal()
  update_prompt()
+ # Move the school cast once per displayed frame. Both ball simulations
+ # subdivide long frames internally and actions are queued until consumed.
+ if draw_step or test:
+  school.tick(self,dt if test else visual_dt)
+  slates.tick(self)
+  households.tick(self,dt if test else visual_dt)
  update_camera(dt)
  feast.tick(dt)
  river_life.view(self,dt,Input.is_key_pressed(KEY_CTRL))
@@ -672,6 +723,9 @@ func _physics_process(dt):
  chaya.camera(self,dt)
  cafe.camera(self,dt)
  if well.busy:well.camera(self,dt)
+ if school.playing:
+  hero.root.hide()
+  school.camera(self)
  paper.tick(self,dt)
  journal.tick(self,dt)
  if draw_step:glass_rain.tick(self,visual_dt)
@@ -701,6 +755,7 @@ func on_foot(dt,move,running):
  var v=flat.move_toward(input*pace+stream,dt*24)
  v.y=-.64 if actor.is_on_floor() else minf(0.,actor.velocity.y)-dt*18
  actor.velocity=presence.walk(self,v,dt)
+ if not households.visible.is_empty():actor.velocity=households.personal_space(self,actor.velocity,dt)
  var old=actor.position
  swimming.before_move(self)
  actor.move_and_slide()
@@ -943,7 +998,7 @@ func update_goal():
   goal_pos=markers["Post office"]
  elif not flags.get("letter",false):
   task="BY HAND"
-  objective="Bring the letter to school" if shops.is_open("SCHOOL",mins) else "School opens at "+shops.opens("SCHOOL")
+  objective="Bring the letter to the school office" if shops.is_open("SCHOOL",mins) else "School office opens at "+shops.opens("SCHOOL")
   goal_pos=markers.School
  elif fish==0 and not flags.get("supper",false):
   task="BEFORE SUPPER"
@@ -976,6 +1031,8 @@ func update_prompt():
  village_prompt()
  routines.block(self)
  feast.prompt()
+ school.prompt(self)
+ slates.prompt(self)
  if trails.nearby(self) and active not in ["Court","Fauna","Courtyard","Switchboard"]:
   active="Tiffin"
   prompt="Pick up both tins" if trails.book.tiffin.stop==0 else "Hand over a tiffin"
@@ -1000,8 +1057,8 @@ func village_prompt():
  if passengers.locked(mode):
   prompt="Wait   ·   "+passengers.chosen.who+(" is getting in" if passengers.chosen.state=="enter" else " is getting out")
   return
+ if yard_water.prompt(self) or gates.prompt(self) or switches.prompt(self) or households.prompt(self):return
  if mode=="foot" and not cafe.locked() and not groves.holding and not groves.busy() and paddy.action.is_empty() and fauna.prompt(self,true):return
- if switches.prompt(self) or gates.prompt(self):return
  if cafe.prompt(self):return
  if stalls.prompt(self):return
  if mode=="drive":return
@@ -1114,6 +1171,7 @@ func village_prompt():
  if active=="" and paddy.prompt(self):return
  if active=="" and groves.prompt(self):return
  if catches.prompt(self):return
+ if active=="" and households.greeting(self):return
  if active=="Bicycle" and traffic_brain.rescue.busy():prompt=traffic_brain.rescue.notice();return
  if active!="":prompt={"Rajan":"Talk to Rajan","Fishing":"Cast a line","Bicycle":"Ride bicycle   ·   X Walk beside it","Bus":"Board bus · ₹1","Plant":"Plant a row","Canoe":"Paddle canoe","Sit":"Rest under the banyan","Market":"Visit the grocer","Home":"Go inside","Neighbour":"Greet "+neighbour.get("who","neighbour")}.get(active,"Visit "+active)
  if active=="Canoe":
@@ -1167,6 +1225,10 @@ func interact():
  if feast.scene_time>=0.:feast.end_prayer();return
  if active=="Tiffin":trails.handoff(self);return
  if active=="Court":feast.begin_prayer();return
+ if active=="Household":households.use(self);return
+ if active=="YardWater":yard_water.use(self);return
+ if active=="Chalk":slates.open(self,slates.index);return
+ if active=="Campus":school.use(self);return
  if active=="Village visit":feast.menu();return
  if oars_and_pedals.pushing:
   oars_and_pedals.pushing=0.
@@ -1304,7 +1366,7 @@ func interact():
     flags["letter"]=true
     cash+=4
     finished("Letter delivered to the headmaster.  +₹4")
-   else:message("School’s out. The post office is across the river.")
+   else:school.timetable(self)
   "Home":message("Walk up the steps to the front door.")
   "Plant":
    if farm_level>.078:
@@ -1527,7 +1589,10 @@ func open_studio():
  hud.queue_redraw()
 
 func _unhandled_input(e):
- if not ready_to_play:return
+ if not ready_to_play or slate_editor:return
+ if school.playing:
+  school.key(self,e)
+  return
  if feast.scene_time>=0.:
   if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_E,KEY_SPACE]:
    feast.end_prayer()
@@ -1616,6 +1681,7 @@ func _unhandled_input(e):
    var w=get_window()
    w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
   if frozen or help or show_map:return
+  if key==KEY_F7:school.visit(self,school.Hours.at(day,mins)=="Games");return
   if key==KEY_F6:feast.menu();return
   if not board.is_empty() and key!=KEY_R:return
   if oars_and_pedals.pushing:
@@ -1787,6 +1853,8 @@ func save_game(path=SAVE):
  out["paddy"]=paddy.snapshot()
  out["fruit"]=fruit
  out["gates"]=gates.snapshot()
+ out["houses"]=households.snapshot()
+ out["slates"]=slates.snapshot()
  out["stock"]=stock
  out["parked_jeep"]=roadside.snapshot(self)
  out["school_trip"]=passengers.snapshot_school()
@@ -1865,6 +1933,9 @@ func load_game(path=SAVE):
  if actor.position.distance_to(bus.position)<4:actor.position.x=road(actor.position.z)+3.35
  actor.position=bazaar.relocate(actor.position)
  gates.restore(self,d.get("gates",{}))
+ households.restore(self,d.get("houses",{}))
+ slates.restore(d.get("slates",{}))
+ check_old_position=not d.has("houses")
  roadside.read_save(self,d,path)
 
 func _notification(what):
@@ -2102,7 +2173,7 @@ func local_prompt(nearest):
    if diff.length()<closest:
     closest=diff.length()
     active=name_now
-  if active!="":prompt={"Fruit":"Examine a banana · ₹1","Groceries":"Examine rice · ₹2","Blackboard":"Solve the chalkboard problem","Desk":"Read the headmaster’s note","Mail":"Collect the school letter","Postbox":"Post a reply"}.get(active,"Use")
+  if active!="":prompt={"Fruit":"Examine a banana · ₹1","Groceries":"Examine rice · ₹2","Blackboard":"Use the blackboard","Desk":"Read the headmaster’s note","Mail":"Collect the school letter","Postbox":"Post a reply"}.get(active,"Use")
   return true
  var here=inside(pos)
  var best=99.0
@@ -2113,7 +2184,11 @@ func local_prompt(nearest):
   if pos.distance_to(markers[active])<=pos.distance_to(new_markers.Sluice):return false
  elif active in ["Boat","Bus","Plant","Rajan","Gopi","Canoe","Fishing","Bicycle"] and not here:return false
  for k in new_markers:
-  if (k in ["Kitchen","Bed","Radio"]) and not here:continue
+  if k in ["Kitchen","Bed","Radio"]:
+   if not here:continue
+   if k=="Kitchen" and pos.z>=21.46:continue
+   if k=="Bed" and pos.z<=24.54:continue
+   if k=="Radio" and absf(pos.z-23.)>=1.54:continue
   if here and k not in ["Kitchen","Bed","Radio","Door"]:continue
   var limit=1.85 if k in ["Kitchen","Bed","Radio","Well","Door"] else 1.4
   if k=="Door" and swing:limit=1.34
@@ -2163,8 +2238,8 @@ func local_prompt(nearest):
 func local_action():
  match active:
   "Blackboard":
-   if flags.has("math"):message("Your answer is still on the board.")
-   else:menu("Classroom\nThe teacher left a problem. How much is 7 × 8?",[["54",wrong_sum],["56",right_sum]])
+   if flags.has("math"):slates.open(self,slates.OFFICE)
+   else:menu("School office\nThe teacher left a problem. How much is 7 × 8?",[["54",wrong_sum],["56",right_sum],["Write or rub the blackboard",slates.open.bind(self,slates.OFFICE)]])
   "Desk":
    if flags.has("post") and not flags.has("letter"):
     flags["letter"]=true
@@ -2183,7 +2258,7 @@ func local_action():
     flags["mailed"]=true
     cash+=3
     finished("School reply posted. +₹3")
-   else:message("Pick up a reply at a classroom desk.")
+   else:message("Pick up a reply at the school office.")
   "Fruit":stalls.local_goods(self,"banana")
   "Groceries":stalls.local_goods(self,"rice")
   "Hens":
@@ -2535,7 +2610,7 @@ func check_village():
  print("Turnouts yaw totals ",turns," peak yaw (rad/s) ",fastest," lateral rear slip (m/frame) ",slide)
  check(turns.min()>2.45 and slide<.006 and fastest<.81,"both regional approaches keep the rear axle rolling without a pivot")
  check(max_swivel>.52 and absf(bus_art.get_node("Wheel0L").basis.x.z)<.001,"bus steers its front wheels through the village bends")
- check(stops.size()==18 and gap<2.58 and traffic_brain.coach.path.get_baked_length()>5000.,"full regional Route 12 and all 18 directional platforms")
+ check(stops.size()==Platforms.ORDER.size() and stops.has_all(Platforms.ORDER) and gap<2.58 and traffic_brain.coach.path.get_baked_length()>5000.,"Full regional service visits all %d directional platforms"%Platforms.ORDER.size())
  var old_yaw=yaw
  yaw=PI/2
  leave_vehicle(Vector3(-6.4,.17,23))
@@ -2676,6 +2751,12 @@ func test_places():
   yaw=atan2(room.rot.z.x,room.rot.z.z)
   for i in 176:on_foot(1./60.,Vector2(0,1),false)
   print("entry ",room.kind," ",room.rot.inverse()*(actor.position-room.center))
+  if room_for(actor.position)!=room.kind:
+   for person0 in cast:
+    if person0.root.position.distance_to(actor.position)<1.:print("Near entry: ",person0.root.name," ",person0.root.position)
+   for n in actor.get_slide_collision_count():
+    var hit=actor.get_slide_collision(n)
+    print("Entry contact ",hit.get_collider().name," ",hit.get_position())
   check(room_for(actor.position)==room.kind,"walk through "+room.kind+" doorway")
  try_here(interiors.Blackboard)
  if dialogue!="":choose(1)

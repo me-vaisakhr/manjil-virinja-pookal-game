@@ -4,7 +4,7 @@ const Birds=preload("res://village_birds.gd")
 const ROUTE=[
  ["Tea shop",Vector3(-5.18,0,5),"Look for the serving window."],
  ["West bazaar",Vector3(-51.8,0,7),"Find the fishmonger's painted sign."],
- ["School",Vector3(-7.1,0,-36),"Look for the classroom blackboard."],
+ ["School",Vector3(-7.1,0,-36),"Find the chalkboard in the school office."],
  ["East post office",Vector3(46,0,-22.64),"Cross the river to the letter boxes."],
  ["Kadavu jetty",Vector3(20.45,0,10.15),"Find Mani’s fishing spot."]]
 var book={}

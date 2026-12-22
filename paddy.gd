@@ -161,7 +161,7 @@ func _refresh():
 
 func contains(p):
  var point=Vector2(p.x,p.z)
- if absf(p.z)<50. or absf(p.z)>77. or p.x>20. or p.x< -50.:return false
+ if absf(p.z)<50. or absf(p.z)>77. or p.x>20. or p.x< -78.:return false
  for rect in Beds.BEDS:
   if rect.grow(-Beds.WIDTH).has_point(point):return true
  return false

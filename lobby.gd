@@ -26,7 +26,7 @@ var buttons: Array[Rect2] = []
 var web_loader
 var gallery
 var loading_started: int
-var story := Button.new()
+var story:Button
 
 func _ready():
  if OS.get_cmdline_user_args().has("--test"):
@@ -40,6 +40,7 @@ func _ready():
   art=ImageTexture.create_from_image(Image.load_from_file("/lobby.webp"))
  else:
   art=load("res://branding/chayakada.webp")
+ story = Button.new()
  story.name = "StoryMode"
  story.text = "Story Mode"
  story.disabled = true

@@ -365,7 +365,7 @@ func visit(site,z):
  g.hero.root.rotation.y=g.yaw
  g.update_camera(1.)
  pose(clock)
- g.message("F6   Village visits    ·    E   Nearby activities",4.)
+ g.message("F6   Village visits    ·    F7   School & games    ·    E   Nearby activities",4.)
 
 # Project feathered contact patches under the dancers. One dynamic batch
 # keeps the feet grounded in the glow from the shadowless paper lanterns.
@@ -430,6 +430,9 @@ func begin_prayer():
  focus_site=sites[selected]
  var p=g.hero.profile.duplicate(true)
  p.footwear=2
+ # Tuck the hair under the prayer cap on the temporary figure only.
+ if kind==2 and not p.female and p.hair!=prayers.Hair.BALD:
+  p.hair=prayers.Hair.CREW
  if kind==1 and not p.female and p.age>=18:
   p.top=0
   p.court_shirt=true
@@ -497,23 +500,34 @@ func cinematic(dt):
    g.cam.fov=maxf(48.,rad_to_deg(2.*atan(.36/maxf(.42,aspect))))
  elif t<3.5:
   var u=smoothstep(0.,3.5,t)
-  eye=at+Vector3(-.94+.32*u,2.07-.39*u,3.1-.72*u)
-  point+=Vector3(0,.13,-.58)
-  g.cam.fov=53.
+  # Approach from the empty side of each row, clear of arriving visitors.
+  if m.prayer==1:
+   eye=Vector3(2.75-.57*u,2.19-.28*u,9.1-.75*u)
+   point=Vector3(.88,1.46,5.32)
+  else:
+   eye=Vector3(1.39-.22*u,2.53-.33*u,3.82-.34*u)
+   point=Vector3(.51,1.64,1.62)
+  g.cam.fov=55.
  elif t<7.:
   var u=smoothstep(3.5,7.,t)
-  eye=at+Vector3(.98-.42*u,1.43,-1.32)
-  point.y+=.21
-  g.cam.fov=39.
+  eye=at+Vector3(.98-.42*u,1.45,-1.57)*m.root.scale.y
+  point.y+=.20*m.root.scale.y
+  g.cam.fov=41.
  elif m.prayer==1 and t>=9.:
   var u=smoothstep(9.,11.,t)
   prayers.sandalwood(m).show()
   point=focus_site.to_local(m.head.to_global(Vector3(0,.118,-.085)))
   eye=point+Vector3(.22-.13*u,.05,-.78)
   g.cam.fov=31.
+ elif m.prayer==1:
+  var u=smoothstep(7.,9.,t)
+  eye=at+Vector3(1.62+.35*u,1.38+.38*u,-.19+.27*u)
+  point.y+=.12
+  g.cam.fov=50.
  else:
   var u=smoothstep(7.,11.,t)
-  eye=at+Vector3(-1.18,1.62+.78*u,.89+1.6*u)
+  eye=Vector3(3.21+.64*u,1.70+.82*u,.83+1.34*u)
+  point=Vector3(.45,1.48,1.95)
   g.cam.fov=51.
  g.cam.global_position=focus_site.to_global(eye)
  g.cam.look_at(focus_site.to_global(point),Y)

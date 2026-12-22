@@ -23,7 +23,8 @@ doc.body={append(){}}
 doc.getElementById=()=>canvas
 doc.createElement=()=>pad
 panel.querySelector=()=>ignition;
-pad.querySelector=s=>({'.jump span':jumpLabel,'#stick':stick,'#more':more,aside:panel})[s]
+use.lastChild=new Element();
+pad.querySelector=s=>({'.use':use,'.jump span':jumpLabel,'#stick':stick,'#more':more,aside:panel})[s]
 stick.querySelector=()=>knob
 win.KadavuGraphics={lost:false}
 class Input {constructor(type,p){Object.assign(this,{type},p)}}
@@ -218,3 +219,10 @@ assert(slate.hidden);
 assert.deepEqual(options.children.map(el=>el.dataset.key),['Space','Escape']);
 assert.equal(info.textContent,'Pouring the batter');
 console.log('Passed touch chayakada menu, prices, stock and cooking actions');
+
+for(const [mode,main,secondary] of [['cricket','Swing','Run'],['football','Kick','Pass'],['foot','Use','Jump']]){
+  win.KadavuTouch.mode(mode)
+  assert.equal(use.lastChild.textContent,main)
+  assert.equal(jumpLabel.textContent,secondary)
+}
+console.log('Passed playground keys and touch label restoration')

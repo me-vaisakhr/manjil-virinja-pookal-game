@@ -148,9 +148,9 @@ const VILLAGE_PLAN=[
  [-9,5,1,2,"CHAYA"],[-11,23,1,3,"HOME"],[-11,-36,1,0,"SCHOOL"],
  [8,STORE_Z,0,4,"STORES"],[50,1,-1,2],[-11,-21.6,0,0],[-21,-20.9,0,5],
  [46,-27,0,0,"POST OFFICE"],[49,14,-1,2],
- [-26,32,1,1],[-23,16,1,1],[-28,1,1,1],[-25,-33,1,1],
+ [-26,32,1,1],[-23,16,1,1],[-28,1,1,1],[-59,-26.5,0,1],
  [13,39,2,2],[43,33,2,2],[12,-42,0,0],[44,-43,0,0],[59,-39,0,0]]
-const MOVED_HOUSES=[Vector2(50,1),Vector2(44,-43),Vector2(59,-39),Vector2(-11,-21.6),Vector2(-21,-20.9)]
+const MOVED_HOUSES=[Vector2(-59,-26.5),Vector2(50,1),Vector2(44,-43),Vector2(59,-39),Vector2(-11,-21.6),Vector2(-21,-20.9)]
 # Only a legacy position under one of the new footprints needs to move.
 # Each landing is centred outside the front steps on the graded plot.
 func relocate_legacy(p:Vector3)->Vector3:
@@ -159,6 +159,10 @@ func relocate_legacy(p:Vector3)->Vector3:
   if Vector2(q.x,q.z) not in MOVED_HOUSES:continue
   if absf(p.x-q.x)>house_radii[i].x+.35 or absf(p.z-q.z)>house_radii[i].y+.35:continue
   var landing=q+Basis(VECUP,VILLAGE_PLAN[i][2]*PI*.5).z*5.25
+  for lot in frontages:
+   if lot.center==q:
+    landing=lot.entry
+    break
   landing.y=surface_height(landing.x,landing.z)+.07
   return landing
  return p
@@ -261,7 +265,23 @@ func land_sample(x:float,z:float,gap:float,left:bool)->float:
     weight+=w
     level+=pad.y*w
    if weight>0.:core=lerpf(core,level/weight,edge*strongest)
- return lerpf(core,outside,maxf(mix_x,mix_z))
+ var level=lerpf(core,outside,maxf(mix_x,mix_z))
+ # A narrow raised lane along the east bank climbs to the bridge. Keep
+ # the landing and the existing house foundations on their own levels.
+ if x>41.5 and x<45.35 and z> -7. and z<27.:
+  var verge=smoothstep(41.5,43.,x)*(1.-smoothstep(43.9,45.35,x))
+  var ramp=smoothstep(-7.,-5.,z)*(1.-smoothstep(24.,27.,z))
+  var lane=1.46+.66*(1.-smoothstep(-6.,-.5,z))-.59*(1.-smoothstep(0.,5.,absf(z-12.)))
+  level=lerpf(level,lane,verge*ramp)
+ # A single level terrace for the wing and playing field. Ease back to
+ # the existing road, neighbouring plots and the paddy to the west.
+ if x< -4. and z< -27. and z> -85.:
+  var terrace=smoothstep(-51.,-50.,x)*(1.-smoothstep(-8.,-4.,x))*smoothstep(-85.,-80.,z)*(1.-smoothstep(-30.,-27.,z))
+  level=lerpf(level,.44,terrace)
+  if x< -51.:
+   var flat=smoothstep(-82.,-79.,x)*(1.-smoothstep(-52.,-51.,x))*smoothstep(-81.,-77.,z)*(1.-smoothstep(-50.,-47.,z))
+   level=lerpf(level,0.,flat)
+ return level
 func field_height(x,z):
  var h=natural(x,z)
  if x>=4.5 and x<=21.5 and z>=-13.7 and z<=24.:return 0.
@@ -288,14 +308,39 @@ func natural(x,z):
  if absf(z+11)<4. and x>18 and x<37:return 0.
  return h*(smoothstep(0.,4.,x-37.) if x>37 else (1.-smoothstep(16.,21.,x)))
  
+# Keep the height used by footsteps and saved positions on the same slope
+# as each rural entrance. Only inspect the plots touching this eight-metre cell.
+var porch_cells={}
+func register_porch(f,top,run,rise):
+ var a=f.center
+ var record=[a,f.forward,top,run,rise]
+ for x in range(floori((a.x-5.)*.125),floori((a.x+5.)*.125)+1):
+  for z in range(floori((a.z-5.)*.125),floori((a.z+5.)*.125)+1):
+   var cell=Vector2i(x,z)
+   if not porch_cells.has(cell):porch_cells[cell]=[]
+   porch_cells[cell].append(record)
+
 func surface_height(x,z):
+ if x>=-49. and x<=-32. and z>=-38.35 and z<=-30.85:return .44+.06*smoothstep(-38.35,-37.95,z)
+ if x>=-50. and x<=-10. and z>=-53. and z<=-44.:return .44+.06*(1.-smoothstep(-44.4,-44.,z))
  var a=tyre_height(x,z)
+ if absf(x)>69. or absf(z)>60.:
+  var houses=porch_cells.get(Vector2i(floori(x*.125),floori(z*.125)))
+  if houses:
+   for h in houses:
+    var dx=x-h[0].x
+    var dz=z-h[0].z
+    var u=absf(dx*h[1].z-dz*h[1].x)
+    var v=dx*h[1].x+dz*h[1].z
+    if u<=4.225 and absf(v)<=3.195:return h[2]
+    if u<=1.02 and v>3.195 and v<3.195+h[3]:
+     return maxf(a,h[2]-h[4]*(v-3.195)/h[3])
  var plot=holy_sites.grid.get(Vector2i(floori(x/48.),floori(z/48.)))
  if plot and plot.kind==1:
   var local=(Vector2(x,z)-plot.p).rotated(plot.angle)
   if absf(local.x)<2.76 and local.y>=-.9 and local.y<=4.7:return plot.level+.354
   if absf(local.x)<1.575 and local.y>4.7 and local.y<5.42:return plot.level+.354*(5.42-local.y)/.72
- if (z>1.6 and z<22.4 and x>4.8 and x<20.5) or (absf(z)>50. and absf(z)<77. and (x< -24. or x>9.) and x> -51. and x<20.):
+ if (z>1.6 and z<22.4 and x>4.8 and x<20.5) or (absf(z)>50. and absf(z)<77. and (x< -24. or x>9.) and x> -80. and x<20.):
   a=maxf(a,preload("res://paddy_beds.gd").bund(x,z))
  for port in PORTS:
   if absf(z-port[0])>1.27:continue

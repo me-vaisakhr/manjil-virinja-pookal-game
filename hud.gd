@@ -71,6 +71,7 @@ func diamond(p,r,col):
 
 func _draw():
  if not g or not g.ready_to_play or g.wardrobe!=null:return
+ if g.school.playing:g.school.draw(self);return
  if g.feast.scene_time>=0.:g.feast.draw_scene(self);return
  if g.inspection.active:g.inspection.draw(self);return
  if g.paper.draw(self):return
@@ -371,7 +372,7 @@ func draw_help():
  line_text(x,y-255,"K A D A V U     /     K E R A L A     /     1 9 8 4",16,gold,null,true)
  line_text(x,y-195,"Paused" if g.frozen else "Village life",42,white,title,true)
  var rows=[
- ["W A S D   /   Shift","Walk or run. 3 opens trails, K opens the studio."],
+ ["W A S D   /   Shift","Walk or run. 3 Trails, K Studio, F7 School."],
  ["Drag   /   Arrows","Look around. Right click locks the pointer."],
  ["E  /  Tab  /  Esc","Throw, switch, cancel. T starts Mango Toss."],
  ["I / L / Shift + L","Ignition, manual lights, automatic lights."],

@@ -5,6 +5,10 @@ extends RefCounted
 # All pitch, load, shift and stop events use simulation state, never input.
 const Source=preload("res://soundscape.gd")
 const Data=preload("res://road_dynamics.gd")
+const Air=preload("res://breeze.gd")
+var campus=preload("res://school_audio.gd").new()
+var canopy=Vector3.INF
+var foliage_scan=0.
 const NEAR=5
 const SWAP_FLOOR=.001
 const CROWD_BUDGET=.405
@@ -69,7 +73,7 @@ func setup(g,force=false):
  idle=player(g)
  power=player(g)
  for key in Source.LOOPED:
-  var p=player(g)
+  var p=player(g,key in ["water","leaves","insects"])
   p.stream=bank.effect(key)
   beds[key]=p
  for i in NEAR:
@@ -79,6 +83,7 @@ func setup(g,force=false):
  for i in 2:tails.append(player(g,true))
  for i in 7:shots.append(player(g))
  for i in 4:spatial.append(player(g,true))
+ campus.setup(g,self)
  if g.audio:g.audio.bus=BUS
  for p in g.contacts.emitters:p.bus=BUS
  online=true
@@ -95,7 +100,10 @@ func stop():
  last_gear=0
 
 func silenced(g):
- return g.muted or g.frozen or g.show_map or g.help or g.viewer!=null or g.wardrobe!=null
+ return g.muted or g.frozen or g.show_map or g.help or g.viewer!=null or g.wardrobe!=null or ("playback" in g and g.playback.opened)
+
+func school_bell(g,point:Vector3):
+ if online and not silenced(g):campus.ring(g,point)
 
 func honk(g,key):
  if not online or silenced(g):return
@@ -343,30 +351,67 @@ static func trim_crowd(slots):
  var scale0=CROWD_BUDGET/sqrt(power_sum)
  for slot in slots:slot.gain*=scale0
 
+# Keep the river at the waterline, including beyond the channel ends.
+static func water_source(g,p:Vector3)->Vector3:
+ var z=clampf(p.z,-g.CHANNEL_LIMIT,g.CHANNEL_LIMIT)
+ return Vector3(clampf(p.x,g.bank_at(z,true),g.bank_at(z,false)),-.225,z)
+
+# Use the roof volumes that already exclude the rain particles. This also
+# catches a veranda or a schoolroom where the indoor camera isn't active.
+static func under_cover(cover,p:Vector3)->bool:
+ var head=Vector4(p.x,p.y+1.22,p.z,1.)
+ for j in cover.count:
+  var i=3*j
+  if absf(cover.planes[i].dot(head))<=1. and absf(cover.planes[i+1].dot(head))<=1. and absf(cover.planes[i+2].dot(head))<=1.:return true
+ return false
+
 func environment(g,dt):
- var p=g.actor.global_position
- var river=maxf(0.,maxf(g.bank_at(p.z,true)-p.x,p.x-g.bank_at(p.z,false)))
- var water=1.-smoothstep(1.,21.,river)
+ var p:Vector3=g.actor.global_position
+ var shore=water_source(g,p)
+ var water=1.-smoothstep(1.,8.,p.distance_to(shore))
  var wet=clampf(g.weather_amount,0.,1.)
  var night=maxf(1.-smoothstep(322.,396.,g.mins),smoothstep(1080.,1168.,g.mins))
- var sheltered=g.in_house or (g.travel_view and g.mode in ["drive","ride","bus","jeep"])
- var outdoor=.42 if sheltered else 1.
- var breeze=.85+.105*sin(elapsed*.53)+.06*sin(elapsed*1.42)
- mix_loop(beds.leaves,(.154+.045*wet)*breeze*outdoor,1.+.16*wet,dt,1.8)
- mix_loop(beds.water,water*outdoor*.176,.98+.025*sin(.53*elapsed),dt,2.)
- mix_loop(beds.rain,wet*(.23 if sheltered else .32),.93+.064*wet,dt,2.)
- mix_loop(beds.insects,night*(1.-.85*wet)*outdoor*.134,.94+.028*sin(elapsed*.68),dt,1.7)
+ var enclosed=g.in_house or (g.travel_view and g.mode in ["drive","ride","bus","jeep"])
+ var sheltered=enclosed or (wet>.01 and under_cover(g.rain_cover,p))
+ var outdoor=.27 if sheltered else 1.
+ if water>0.:beds.water.global_position=shore
+ mix_loop(beds.water,water*outdoor*.078*(1.-wet*.48),.88+.022*sin(.53*elapsed),dt,5. if water>0. else 24.)
+ mix_loop(beds.rain,wet*(.061 if sheltered else .155),.86+.064*wet,dt,3.)
+
+ # A continuous leaf-noise bed sounds like flowing water everywhere.
+ # Reuse the leaf scatterer's local tree list and the actual wind gusts.
+ foliage_scan-=dt
+ if foliage_scan<=0.:
+  foliage_scan=.36
+  var best=16.*16.
+  canopy=Vector3.INF
+  for at in g.groves.nearby:
+   var d=p.distance_squared_to(at)
+   if d<best:
+    best=d
+    canopy=at
+  if canopy.is_finite():
+   beds.leaves.global_position=canopy
+   beds.insects.global_position=Vector3(canopy.x,p.y,canopy.z)
+ var foliage=1.-smoothstep(4.,16.,p.distance_to(canopy)) if canopy.is_finite() else 0.
+ var gust=smoothstep(.36,.59,Air.sample(g.water_clock,p,wet).length())
+ var chorus=smoothstep(-.48,.57,sin(elapsed*.65)+.4*sin(elapsed*1.25))
+ mix_loop(beds.leaves,foliage*gust*outdoor*(1.-.72*wet)*.047,.91+.09*gust,dt,4.)
+ mix_loop(beds.insects,foliage*chorus*night*(1.-wet)*outdoor*.039,.92+.024*sin(elapsed*.68),dt,4.)
  bird-=dt
  if bird<=0.:
-  if wet<.55 and night<.75:
-   var offset=Vector3(seed0.randf_range(-9.,9.),5.,seed0.randf_range(-10.,10.))
-   one("koel" if seed0.randf()>.48 else "myna",.147*outdoor*(1.-night),seed0.randf_range(.87,1.11),p+offset)
+  if foliage>0. and wet<.55 and night<.75:
+   one("koel" if seed0.randf()>.48 else "myna",.098*foliage*outdoor*(1.-night),seed0.randf_range(.87,1.07),canopy)
   bird=seed0.randf_range(6.,16.)
+ # Inside the classroom its roof softens the rain, but the children and
+ # the teacher are under that same roof as the listener.
+ campus.tick(g,dt,.27 if enclosed else 1.)
 
 func tick(g,owner,dt):
  if not online:return
- if silenced(g) or ("playback" in g and g.playback.opened):
+ if silenced(g):
   if not stopped:
+   campus.stop()
    for p in all:p.stream_paused=true
    if g.audio:g.audio.stop()
    for p in g.contacts.emitters:p.stop()

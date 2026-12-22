@@ -62,6 +62,21 @@ func desktop_label(x,y,value,sz,color,anchor):
  labels.append([snappedf(x,.1),snappedf(y,.1),str(value),snappedf(sz,.1),color.to_html(),anchor])
 
 func _draw():
+ if g and g.ready_to_play and g.school.playing:
+  labels.clear()
+  sharp=not touch and typography!=null
+  g.school.draw(self)
+  if sharp:
+   var scores=JSON.stringify([size.x,size.y,labels])
+   if previous!=scores:typography.paint(scores)
+   previous=scores
+   sharp=false
+  if touch:
+   var sport="football" if g.school.pitch.field=="Football" else "cricket"
+   var frame_match=JSON.stringify([size.x,size.y,labels,"","",sport,null,safe_x])
+   if previous!=frame_match:phone_ui.paint(frame_match)
+   previous=frame_match
+  return
  if touch and g and (g.feast.scene_time>=0. or g.playback.opened or g.wardrobe!=null):next_play_draw=0
  if g and g.ready_to_play and g.feast.scene_time>=0.:
   if not touch and previous!="prayer":

@@ -12,7 +12,7 @@ var boards=[]
 
 func setup(g,home_light):
  var home=Vector3(-11.,g.building_y(-11.,23.),23.)
- _install(g,"HOME",home,Basis(U,PI*.5),Vector3(1.24,1.64,1.361),home_light)
+ _install(g,"HOME",home,Basis(U,PI*.5),Vector3(1.04,1.64,1.361),home_light)
  for room in g.rooms:
   var u=1.574 if room.has("produce") else 1.17
   var h=1.769 if room.kind=="CHAYA" else 1.64

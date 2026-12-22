@@ -28,7 +28,7 @@
     ['X','Door'],['T','Gear'],['L','Lights'],['U','Repair'],['B','Horn'],
     ['8','Mirrors'],['C','Zoom'],['J','Down'],['K','Up'],['Y','Garage'],
     ['H','Help'],['N','Sound'],['G','Route'],['R','Rescue'],['Enter','OK'],
-    ['F6','Christmas & village visits']
+    ['F6','Christmas & village visits'],['F7','School & games']
   ];
   panel.innerHTML = keys.map(([code,label]) =>
     '<button data-key="'+code+'">'+(label||code)+'</button>').join('');
@@ -43,7 +43,10 @@
     movement=motor?'Drive':value==='boat'?'Paddle':value==='bike'?'Pedal':'Move';
     pad.classList.toggle('driving', movement!=='Move');
     knob.textContent=movement;
-    jumpLabel.textContent=value==='swim'?'Look':movement==='Move'?'Jump':'Brake';
+    const football=value==='football', cricket=value==='cricket';
+    pad.querySelector('.use').lastChild.textContent=football?'Kick':cricket?'Swing':'Use';
+    knob.textContent=cricket?'Aim':movement;
+    jumpLabel.textContent=football?'Pass':cricket?'Run':value==='swim'?'Look':movement==='Move'?'Jump':'Brake';
     ignition.textContent=motor?'Ignition':'Bag';
   }
   function key(k, down) {

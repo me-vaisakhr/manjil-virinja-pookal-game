@@ -1,4 +1,4 @@
-extends "res://original_workday.gd"
+extends "res://shared_workday.gd"
 
 func fit(h,x,y,s,pt,color,limit):
  if not h.get("touch"):

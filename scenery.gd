@@ -23,8 +23,11 @@ var world
 var root: Node3D
 var rng=RandomNumberGenerator.new()
 var meshes={}
+# Household jobs use these surveyed positions even in a headless world.
+var orchards={"palm":PackedVector2Array(),"tree":PackedVector2Array(),"banana":PackedVector2Array()}
 var batches={}
 var occupied={}
+var power_lines=[]
 var compact_yards={}
 var c=Craft.new()
 var malayalam
@@ -35,6 +38,8 @@ var yard=preload("res://plots16.gd").new()
 func build(g):
  world=g
  rng.seed=19840618
+ _reserve(-29.,-55.,22.,25.)
+ _reserve(-65.,-64.,14.,14.)
  yard.setup(g)
  yard.local_buildings()
  _walkways()
@@ -70,6 +75,10 @@ func build(g):
  malayalam=preload("res://fonts/board.tres")
  # Prepare meshes once, then use local transforms in each culling cell.
  for i in 4:_homestead(i)
+ # The same fired-clay tread is instanced at each site's measured rise.
+ c.box(-U*.51,Vector3(2.,.98,.996),Color("914528"))
+ c.box(-U*.026,Vector3(2.04,.052,1.),Color("bc6841"))
+ _save("veranda step")
  _palm()
  _jackfruit()
  _banana()
@@ -80,6 +89,7 @@ func build(g):
  for across in [false,true]:
   for r in 5:_corridor(across,r)
  _resettle_houses()
+ world.service_lines.wire_houses(world,self,power_lines)
  world.ground_shader.set_shader_parameter("paths",ImageTexture.create_from_image(path_mask))
  path_mask=null
  _groves()
@@ -107,6 +117,7 @@ func _place(key,p,angle=0.,scale=1.):
  var base=Basis(U,angle).scaled(Vector3.ONE*scale)
  zone[key].append(Transform3D(base,p-Vector3(id.x+.5,0,id.y+.5)*lot_size))
 func _flush():
+ root.set_meta("orchards",orchards)
  for id in batches:
   for key in batches[id]:
    var transforms=batches[id][key]
@@ -224,8 +235,13 @@ func _homestead(i):
  c.box(-U*.35,Vector3(8.4,1.62,6.3),Color("814331"))
  c.box(U*.45,Vector3(8.53,.14,6.42),STONE)
  c.box(U*.55,Vector3(8.56,.07,6.46),Color("a5492c"))
- c.box(Vector3(0,1.94,-.54),Vector3(8.08,2.74,4.94),walls)
- c.box(Vector3(0,.84,-.54),Vector3(8.1,.57,4.96),wood*.83)
+ if shop:
+  c.box(Vector3(0,1.94,-.54),Vector3(8.08,2.74,4.94),walls)
+  c.box(Vector3(0,.84,-.54),Vector3(8.1,.57,4.96),wood*.83)
+ else:
+  var start=c.vertices.size()
+  preload("res://house_rooms.gd").exterior(c,walls)
+  for j in range(start,c.vertices.size()):c.vertices[j].y+=.245
  for k in [-3.94,-1.53,1.53,3.94]:
   var a=Vector3(k,.54,2.91)
   c.box(a+U*1.27,Vector3(.14,2.58,.14),wood)
@@ -233,7 +249,7 @@ func _homestead(i):
  for side in [-1.,1.]:
   for u in [-1.5,.62]:
    _window(Vector3(4.05*side,1.94,u),side*PI*.5,wood)
-  _window(Vector3(2.66*side,1.92,-3.03),PI,wood)
+  if shop:_window(Vector3(2.66*side,1.92,-3.03),PI,wood)
  if shop:
   c.box(Vector3(0,1.66,1.95),Vector3(7.33,2.2,.12),INK*.43)
   for side in [-1.,1.]:
@@ -249,12 +265,7 @@ func _homestead(i):
   for y in [2.53,3.17]:c.box(Vector3(0,y,3.619),Vector3(4.99,.029,.03),YELLOW)
  else:
   for s in [-1.,1.]:
-   _window(Vector3(2.55*s,1.92,1.96),0.,wood)
    c.box(Vector3(2.71*s,.77,2.99),Vector3(2.45,.38,.31),walls)
-   c.box(Vector3(2.71*s,1.,2.99),Vector3(2.5,.115,.36),wood)
-  c.box(Vector3(0,1.6,1.98),Vector3(1.4,2.18,.16),TIMBER)
-  for k in 6:c.box(Vector3(-.499+k*.20,1.59,2.076),Vector3(.19,1.99,.12),wood*1.36)
-  c.egg(Vector3(-.31,1.42,2.15),Vector3(.048,.06,.04),YELLOW,6,4)
  if tall:
   c.box(U*3.15,Vector3(8.85,.27,6.75),wood)
   c.box(U*4.51,Vector3(7.9,2.63,5.48),walls)
@@ -505,16 +516,49 @@ func _site(pt,across,side,kind,label=""):
   _place(kind,a,angle)
  yard.add_frontage(a,angle,"hut" if is_hut else ("shop" if kind==2 else "house"),entry)
  var direction=Vector2(face0.x,face0.z)
- _footpath(pt+direction*3.3,Vector2(entry.x,entry.z),direction)
+ world.frontages.back().walk=_footpath(pt+direction*3.3,Vector2(entry.x,entry.z),direction)
  if kind==2:
   world.frontages.back().caption=label
   var face=Basis(U,angle).z
   _label(a+face*3.65+U*2.84,label,angle,.00825,MILK,true,5.52)
  _reserve(original.x,original.y,reserve_x,reserve_z)
  if is_hut:return
- world.solid(a.x,a.z,8.45 if across else 6.39,6.39 if across else 8.45,5.34 if kind!=3 else 7.89,a.y-1.14)
+ # Keep the shop shell solid. Homes have a plinth and a real entrance.
+ world.solid(a.x,a.z,8.45 if across else 6.39,6.39 if across else 8.45,5.34 if kind==2 else 1.725,a.y-1.14)
  # Legacy players may have saved where the shifted plinth now stands.
  if pt!=original:world.plot_blockers.append(world.walls.get_child(-1))
+ if kind!=2:_entrance(world.frontages.back(),angle,lot_d)
+
+func _entrance(f,angle,depth):
+ f.regional=true
+ var front=f.forward
+ var right=U.cross(front)
+ var top=f.center+U*.585
+ var edge=top+front*3.195
+ var run=minf(depth-.1,4.85)-3.195
+ var foot=edge+front*run
+ foot.y=world.tyre_height(foot.x,foot.z)
+ var rise=top.y-foot.y
+ var count=clampi(roundi(rise/.158),3,7)
+ for i in count:
+  var t=(i+.5)/count
+  var point=foot.lerp(edge,t)
+  var scale=right.abs()+front.abs()*(run/count)+U*(rise*t+.41)
+  _place("veranda step",point,angle,scale)
+ world.register_porch(f,top.y,run,rise)
+ # One static collision mesh for the ramp and four posts keeps them out
+ # of the vehicle obstacle grid, which already includes the entire plinth.
+ var lip=right*1.02
+ var faces=PackedVector3Array([foot-lip,edge+lip,foot+lip,foot-lip,edge-lip,edge+lip])
+ for x in [-3.94,-1.53,1.53,3.94]:
+  var base=top+right*x+front*2.91
+  var up=U*2.52
+  var corners=[base-X*.094-Z*.094,base+X*.094-Z*.094,base+X*.094+Z*.094,base-X*.094+Z*.094]
+  for i in 4:
+   var a=corners[i]
+   var b=corners[(i+1)%4]
+   faces.append_array(PackedVector3Array([a,b,b+up,a,b+up,a+up]))
+ world.col_mesh(faces)
 
 func _landmark(i,a,angle):
  var hue=[MILK,Color("ccb595"),YELLOW,TEAL,RED,CREAM,MILK,Color("dfc6a1")][i]
@@ -631,6 +675,7 @@ func _plant(pt,kind,scale=1.):
  if kind=="tree":world.wind_trees.append(a+U*4.7*scale)
  _reserve(a.x,a.z,wide,wide)
  _place(kind,a,angle,scale)
+ orchards[kind].append(pt)
  if kind=="banana":world.plantains.add(a+U*2.22*scale,angle,scale)
  world.solid(a.x,a.z,size,size,4.*scale,a.y-.48)
 
@@ -646,7 +691,11 @@ func _corridor(across,r):
   _place("pole",pole,PI*.5 if across else 0.)
   _reserve(pt.x,pt.y,.36,.36)
   world.solid(pole.x,pole.z,.22,.22,7.87,pole.y-.27)
-  if last!=null:_wires(last,pole,Z if across else X)
+  if last!=null:
+   var arm=Z if across else X
+   _wires(last,pole,arm)
+   if power_lines.is_empty() or power_lines.back()[0]!=last+U*7.33:power_lines.append([last+U*7.33,arm])
+   power_lines.append([pole+U*7.33,arm])
   last=pole
   if c.vertices.size()>1390:c.flush(root).visibility_range_end=258.
  if not c.vertices.is_empty():c.flush(root).visibility_range_end=258.
@@ -740,7 +789,7 @@ func _understory():
    if absf(x-hut.center.x)<hut.half.x+1.6 and absf(z-hut.center.z)<hut.half.z+1.6:
     clear=false
     break
-  if clear:_place("fern",_base(x,z),i*1.85,randf_in(.52,1.17))
+  if clear and not yard.on_lane(x,z,1.35):_place("fern",_base(x,z),i*1.85,randf_in(.52,1.17))
 
 # A single mask follows the same terrain triangles as the grass, without
 # floating path meshes or an extra draw call per gate.
@@ -751,7 +800,15 @@ func _walkways():
   var front=Vector2(lot.forward.x,lot.forward.z)
   var origin=Vector2(lot.center.x,lot.center.z)
   var gate=Vector2(lot.entry.x,lot.entry.z)
-  _footpath(origin+front*3.3,gate,front)
+  var start=origin+front*3.3
+  if yard.LANES.has(origin):
+   var walk=PackedVector2Array([gate])
+   for bend in yard.LANES[origin]:walk.append(bend)
+   _trail(start,gate)
+   for i in range(1,walk.size()):_trail(walk[i-1],walk[i])
+   lot.walk=walk
+  else:
+   lot.walk=_footpath(start,gate,front)
  for site in world.VILLAGE_PLAN:
   if site.size()<5 or site[4]=="HOME":continue
   var frame=Basis(U,site[2]*PI*.5)
@@ -784,6 +841,7 @@ func _footpath(start,gate,front):
  var a=(start+Vector2.ONE*1024.).floor()
  var b=(end+Vector2.ONE*1024.).floor()
  path_mask.fill_rect(Rect2i(a.min(b)-Vector2.ONE,(a-b).abs()+Vector2.ONE*2.),Color.WHITE)
+ return PackedVector2Array([gate,end])
 
 func _shade_lanes():
  # Staggered clusters leave gaps for views across the paddy.

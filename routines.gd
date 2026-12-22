@@ -1,4 +1,5 @@
 extends RefCounted
+const Bells=preload("res://school_hours.gd")
 
 # Stagger local rounds, as well as the off-screen journeys in district_life.
 # The shared cast keeps its identity while asleep, with no physical footprint.
@@ -20,8 +21,8 @@ func setup(g):
 static func awake(t,span):
  return t>=span[0] and t<span[1]
 
-static func at_work(w,t):
- if w.m.profile.child and t>=550. and t<870.:return false
+static func at_work(w,t,day=1):
+ if w.m.profile.child and Bells.weekday(day) and t>=Bells.ASSEMBLY and t<Bells.DISMISSAL:return false
  return awake(t,LOCAL[w.who])
 
 static func visitors(g,t):
@@ -56,8 +57,8 @@ func tick(g):
   if not on_duty and i in [2,3,4]:g.tea_cups[i-2].hide()
  var changed=false
  for w in regulars:
-  var duty=at_work(w,t)
-  var reset=time_jump or not w.has("plan") or w.slot_day!=g.day or (w.m.profile.child and w.after_school!=(t>=870.))
+  var duty=at_work(w,t,g.day)
+  var reset=time_jump or not w.has("plan") or w.slot_day!=g.day or (w.m.profile.child and w.after_school!=(t>=Bells.DISMISSAL))
   # A customer already on a bench finishes, gets up and walks through
   # the door before going off duty. A clock jump still resets the visit.
   if not reset and w.get("meal_stage","")!="" and g.shops.is_open("CHAYA",t):duty=true

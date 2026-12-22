@@ -28,6 +28,68 @@ func check_church_shot(g):
    var uv=g.cam.unproject_position(f.church.to_global(p))/size
    assert(uv.x>.02 and uv.x<.98 and uv.y>.06 and uv.y<.94,"Altar cropped by prayer bars")
 
+func check_court(g,i,seed0,key):
+ var f=g.feast
+ var v=f.prayers
+ var site=f.sites[i]
+ var temple=i%3==1
+ g.mins=330. if temple else 750.
+ v.seed0=seed0
+ var hair=g.hero.profile.hair
+ start(g,site,8.)
+ if not temple and not g.hero.profile.female:
+  assert(f.player_figure.head.has_node("PrayerCap") and g.hero.profile.hair==hair)
+ var leader=v.leaders[i]
+ var first=2 if temple else 5
+ var visitor=v.people[first+1]
+ var row=visitor.at.z
+ assert(visitor.root.visible and visitor.root.position.z>row+1.)
+ var motion=0.
+ var planted=0.
+ var dt=.05
+ for frame in 222:
+  if f.scene_time<0.:break
+  var eye=site.to_local(g.cam.global_position)
+  var target=f.player_figure.root.position+Vector3.UP*1.35
+  for m in [leader,v.people[first],visitor,v.people[first+2]]:
+   if not m.root.visible:continue
+   var p=m.root.position
+   var ends=Geometry3D.get_closest_points_between_segments(eye,target,p,p+Vector3.UP*1.72*m.root.scale.y)
+   assert(ends[0].distance_to(ends[1])>.3,"Prayer camera crossed a worshipper")
+  var z=visitor.root.position.z
+  var pose=leader.lamp.position.x if temple else leader.body.rotation.x
+  g._physics_process(dt)
+  assert(leader.root.visible and leader.leading)
+  motion+=absf(pose-(leader.lamp.position.x if temple else leader.body.rotation.x))
+  var at=visitor.root.position
+  if z>row+.001:assert(at.z<z,"Visitor stopped on approach")
+  if not temple and at.z<4.99:assert(at.y>=.323,"Visitor sank into the mosque floor")
+  if absf(at.z-row)<.001:
+   planted+=dt
+   assert(visitor.stride==0.,"Striding during prayer")
+   if planted>1.1:assert(absf(visitor.head.rotation.x)>.05,"Idle after reaching the prayer row")
+ assert(motion>.35,"Service animation stalled")
+ assert(f.scene_time<0. and g.hero.root.visible and visitor.praying)
+ # Let this same visitor finish praying. Start another shot mid-departure.
+ for step in 120:
+  g.mins+=dt
+  f.pose(f.clock+dt/g.atmosphere.STEP)
+  if visitor.root.position.z>row+.02:break
+ var before=visitor.root.position.z
+ assert(before>row+.02 and not visitor.praying)
+ start(g,site,8.)
+ for frame in 10:
+  g._physics_process(dt)
+  assert(visitor.root.position.z>before,"Visitor stopped on departure")
+  before=visitor.root.position.z
+  assert(absf(visitor.head.rotation.x)<.001 and absf(visitor.hips.rotation.x)<.001)
+  assert(visitor.face_anim.shell.visible,"Visitor left with eyes closed")
+ g._unhandled_input(key)
+ assert(f.scene_time<0. and g.hero.root.visible and not g.frozen)
+ f.pose(f.clock)
+ assert(is_equal_approx(visitor.root.position.z,before),"Departure rewound on skip")
+ print("PASS arrival, service, camera, departure and skip ",i)
+
 func verify():
  var g=load("res://village.tscn").instantiate()
  root.add_child(g)
@@ -46,10 +108,11 @@ func verify():
  key.keycode=KEY_ESCAPE
  var dt=1./60.
  # Start mid-walk, including one round on an accelerated village clock.
- for i in [0,1]:
+ for i in [0,1,2]:
   var site=f.sites[i]
-  g.mins=302.+(12.25*896./149./24. if i==0 else 14.25*(28./3.)/40.)
-  g.atmosphere.rate=i*2
+  g.mins=[302.+12.25*896./149./24.,302.+14.25*(28./3.)/40.,285.8][i]
+  var rate=0 if i==0 else 2
+  g.atmosphere.rate=rate
   var before=g.mins
   start(g,site,8.)
   var priest=f.prayers.leaders[i]
@@ -63,14 +126,15 @@ func verify():
     var offset=(priest.root.position-Vector3(-.86,.05,-2.52)).abs()
     var gap=Vector2(maxf(0.,offset.x-.24),maxf(0.,offset.z-.159))
     assert(gap.length()>.28,"Priest crossed through the lectern")
-  assert(origin.distance_to(priest.root.position)>.38)
+   if i==2:assert(priest.root.position.y>=.323,"Maulavi sank into the floor")
+  assert(origin.distance_to(priest.root.position)>(.29 if i==2 else .38))
   assert(absf(g.mins-before-.5*g.atmosphere.STEP)<.00001)
   var last=priest.root.position
   g._unhandled_input(key)
   assert(f.scene_time<0. and g.hero.root.visible and not g.frozen)
   f.pose(f.clock)
   assert(priest.root.position.is_equal_approx(last),"Route rewound on skip")
-  assert(g.atmosphere.rate==i*2)
+  assert(g.atmosphere.rate==rate)
   var paused_at=g.mins
   g.frozen=true
   g._physics_process(dt)
@@ -95,15 +159,20 @@ func verify():
   if f.scene_time>=0.:check_church_shot(g)
  assert(f.scene_time<0. and g.hero.root.visible)
  print("PASS continuous visitor walk and automatic end")
- for i in [0,2]:
+ # Day-one schedules with a visitor just past the shoe rack at each service.
+ g.day=1
+ var arrivals={1:708,2:586,4:15,5:41,7:285,8:89}
+ for i in arrivals:check_court(g,i,arrivals[i],key)
+ for i in [0,1,2]:
   var site=f.sites[i]
-  g.mins=[1199.,0.,1274.][i]
-  start(g,site,0.)
+  g.mins=[1199.,689.,1274.][i]
+  start(g,site,8. if i==1 else 0.)
   g._physics_process(11.)
   await physics_frame
   var gate=site.get_node("Walls/Gate")
   assert(f.scene_time<0. and site.get_meta("opened")==0)
-  assert(gate.disabled,"Player trapped at closing")
+  if i==1:assert(not gate.disabled and not site.get_node("Krishna").visible)
+  else:assert(gate.disabled,"Player trapped at closing")
   g.interact()
   assert(f.scene_time<0.)
   f.visit(site,8.)

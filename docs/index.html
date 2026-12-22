@@ -121,6 +121,7 @@ footer{bottom:max(4.7vh,20px)}
 <button id="graphics-retry">Restart in compatibility mode</button></section></div>
 <link rel="stylesheet" href="touch.css?v=7">
 <link rel="stylesheet" href="settings.css?v=3">
+<link rel="stylesheet" href="slate.css?v=1">
 <div id="rotate">
  <img src="title.webp" alt="Manjil Virinja Pookal">
  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="6" y="18" width="52" height="28" rx="6"/><path d="M51 30v4M15 12Q28-1 44 10m-1-7 2 8-9 1M49 52Q36 65 20 54m1 7-2-8 9-1"/></svg>
@@ -174,13 +175,23 @@ footer{bottom:max(4.7vh,20px)}
   <button id="settings-apply">Apply</button>
  </div>
 </dialog>
+<dialog id="slate-editor" aria-labelledby="slate-title">
+ <form autocomplete="off">
+  <label for="slate-line" id="slate-title">Write on the blackboard</label>
+  <span id="slate-counter" aria-hidden="true"></span>
+  <input id="slate-line" type="text" dir="auto" maxlength="80" enterkeyhint="done" placeholder="Tap to type…" autofocus>
+  <button type="button">Cancel</button>
+  <button type="submit">Write</button>
+ </form>
+</dialog>
+<script src="slate.js?v=1"></script>
 <script src="screen.js"></script>
-<script src="touch.js?v=9"></script>
+<script src="touch.js?v=10"></script>
 <script src="mobile-hud.js?v=6"></script>
 <script src="desktop-hud.js?v=2"></script>
 <script>window.KadavuVehicleFiles={"auto":["vehicle-auto-6346130726508a40.bin",4048896],"bike":["vehicle-bike-d991f5c46e79a821.bin",2368546],"bus":["vehicle-bus-fc9c4fd9561ad04f.bin",9134366],"canoe":["vehicle-canoe-709544c711dcba09.bin",6972985],"classic":["vehicle-classic-8d75a0921792585d.bin",5958963],"goods":["vehicle-goods-280f5fd37d592556.bin",10378695],"jeep":["vehicle-jeep-ea1dcaa3e3b0f1e7.bin",5437715],"lorry":["vehicle-lorry-b36889f31ec8dee3.bin",8090031],"matador":["vehicle-matador-090b631c05bc13cb.bin",5930317],"pinkauto":["vehicle-pinkauto-1b5d8804e7a86af1.bin",5327100],"privatebus":["vehicle-privatebus-103e167a44266765.bin",10440914],"saloon":["vehicle-saloon-1a448d1e5fe93f48.bin",7820131],"taxi":["vehicle-taxi-c475e63454e4e89e.bin",7575988]};</script>
 <script src="vehicle-stream.js?v=7979592818ef7916"></script>
-<script src="graphics.js?v=2264"></script>
+<script src="graphics.js?v=2265"></script>
 <script src="settings.js?v=4"></script>
 <script id="features" type="application/json">[
   {"image":"taxi","tag":"On the road","title":"Take the wheel","detail":"Borrow an Ambassador taxi and follow the winding roads through Kadavu.","key":"V","action":"Switch to the driver’s view"},
@@ -400,11 +411,11 @@ window.KadavuLoading = (() => {
 </script>
 <script src="index.js?v=4f65169124e61414"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":55468160,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":55825088,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-6e5acbeb79bdc426.bin';
+const packURL = 'assets-2375108107bab05e.bin';
 config.fileSizes['index.wasm'] = Number('10114302');
-const compressedSize = Number('29791462');
+const compressedSize = Number('29918997');
 let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;

@@ -11,6 +11,26 @@ const TEAK=Color("533321")
 const LIME=Color("ebd8a7")
 const CLAY=Color("95462b")
 const INK=Color("30241e")
+# The old village has a second row of homes. Their gates open onto shared
+# lanes past the shops, the river landing and the paddy, not through them.
+# The same bends reserve the ground before palms and flowering shrubs grow.
+const LANES={
+ Vector2(-28,1):[Vector2(-21.8,.65),Vector2(-19,-5),Vector2(-19,-8)],
+ Vector2(12,-42):[Vector2(12,-34),Vector2(9,-32),Vector2(3,-32)],
+ Vector2(44,-43):[Vector2(44,-35),Vector2(50,-35),Vector2(52,-32),Vector2(55,-31.4),Vector2(55,-14)],
+ Vector2(13,39):[Vector2(13,31),Vector2(10,30),Vector2(3,30)],
+ Vector2(50,1):[Vector2(43.35,1),Vector2(43.35,-8)],
+ Vector2(49,14):[Vector2(43.35,14),Vector2(43.35,1),Vector2(43.35,-8)],
+ Vector2(43,33):[Vector2(43,25),Vector2(43.35,23),Vector2(43.35,-8)],
+ Vector2(61,23.5):[Vector2(55,23.5),Vector2(43.35,23),Vector2(43.35,-8)]
+}
+static func on_lane(x,z,margin):
+ var point=Vector2(x,z)
+ for bends in LANES.values():
+  for i in range(1,bends.size()):
+   var near=Geometry2D.get_closest_point_to_segment(point,bends[i-1],bends[i])
+   if point.distance_squared_to(near)<margin*margin:return true
+ return false
 var rng=RandomNumberGenerator.new()
 var c=Craft.new()
 var world
@@ -308,7 +328,7 @@ func local_buildings():
   var entry=compound(a,angle,v[0],v[1],v[2],v[3],true)
   add_frontage(a,angle,"house",entry)
  # Coconut thatch by the school and along the western and eastern lanes.
- for row in [[-11.53,-46.2,1],[-38.5,-24.7,0],[65.,-29.5,0],[-40.,31.9,1],[61.,23.5,-1],[-12.4,39.3,1]]:
+ for row in [[-38.5,-24.7,0],[65.,-29.5,0],[-40.,31.9,1],[61.,23.5,-1],[-12.4,39.3,1]]:
   var a=Vector3(row[0],0,row[1])
   var angle=row[2]*PI*.5
   var frame=Basis(U,angle)

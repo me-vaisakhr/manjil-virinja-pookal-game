@@ -107,6 +107,13 @@ func collect(g):
  vehicle(g.bus_art,observer)
  vehicle(g.jeep_art,observer)
  courtyard_roofs(g,observer)
+ # The connected classrooms and their open veranda share a single tiled roof.
+ var school=Vector3(-30.,2.,-48.65)
+ if observer.distance_squared_to(school)<1600.:
+  add_box(Transform3D.IDENTITY,school,Vector3(20.4,1.95,4.95))
+  add_box(Transform3D.IDENTITY,Vector3(-40.5,2.,-34.4),Vector3(8.8,1.95,4.))
+ for house in g.households.near:
+  add_box(house.frame,Vector3(0,1.48,0),Vector3(4.86,1.76,4.))
  var home=Vector3(-11.65,1.45,23.)
  if observer.distance_squared_to(home)<900.:add_box(Transform3D.IDENTITY,home,Vector3(4.58,1.73,4.83))
  for room in g.rooms:

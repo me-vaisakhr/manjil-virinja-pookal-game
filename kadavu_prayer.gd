@@ -87,7 +87,7 @@ func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="f
  p.flower=p.bindi
  p.expression=0
  if prayer==Prayer.QIYAM:
-  p.hair=3
+  p.hair=Hair.CREW
   p.beard=6 if index==11 else 5
   p.top=3
   p.border=1
@@ -166,17 +166,24 @@ func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="f
 
 # Resolve both bones in the torso frame, then orient each palm separately.
 # This keeps the wrists together across the different shoulder widths.
-func _reach(m,i:int,wrist:Vector3,palm:Basis):
+func _reach(m,i:int,wrist:Vector3,palm:Basis,amount=1.):
  var shoulder:Vector3=m.arms[i].position
  var pole=Vector3((2*i-1)*.38,-1.,-.32)
  var joint:Vector3=host.limb_joint(shoulder,wrist,pole,.284,.23)
  var upper=Basis(Quaternion(-Y,(joint-shoulder).normalized()))
  var lower=Basis(Quaternion(-Y,(wrist-joint).normalized()))
+ if amount<1.:
+  m.arms[i].basis=m.arms[i].basis.slerp(upper,amount)
+  m.fore[i].basis=m.fore[i].basis.slerp(upper.transposed()*lower,amount)
+  m.hands[i].basis=m.hands[i].basis.slerp(lower.transposed()*palm,amount)
+  return
  m.arms[i].basis=upper
  m.fore[i].basis=upper.transposed()*lower
  m.hands[i].basis=lower.transposed()*palm
 
-func _pose(m,t:float):
+func _pose(m,t:float,amount=1.):
+ m.praying=true
+ m.stride=0.
  host.pose(m,.016,0.,0)
  m.root.rotation.y=m.face
  if m.has("beads"):m.beads.visible=true
@@ -202,11 +209,11 @@ func _pose(m,t:float):
   lean+=.26*smoothstep(.54,.91,sin(t*.72))
  if m.get("leading",false) and m.prayer==Prayer.ROSARY:
   m.root.rotation.y=PI
- var torso=Basis(X,-lean+.005*breath)
+ var torso=Basis(X,(-lean+.005*breath)*amount)
  m.body.basis=torso
  m.body.position=Y*.771-torso*(Y*.79)
  m.hips.basis=torso.transposed()
- m.head.rotation.x=-pitch+.013*breath
+ m.head.rotation=Vector3((-pitch+.013*breath)*amount,0.,0.)
  for i in 2:
   m.legs[i].basis=torso.transposed()
   m.knees[i].basis=Basis.IDENTITY
@@ -215,7 +222,7 @@ func _pose(m,t:float):
    # The right palm rests on the left wrist below the chest.
    var front=[.195,.175,.207,.231,.194][m.profile.build]
    var wrist=Vector3(-.065 if i==0 else .01,1.086+.01*i+.002*breath,-front-.063*i)
-   _reach(m,i,wrist,Basis(-side*Z,side*X,-Y))
+   _reach(m,i,wrist,Basis(-side*Z,side*X,-Y),amount)
   else:
    var height=(1.138 if m.prayer==Prayer.ROSARY else 1.20)+lift*.187+.004*breath
    var depth=-.282-.036*lift
@@ -224,12 +231,13 @@ func _pose(m,t:float):
     depth=-.36
     m.lamp.position=Vector3(.097*cos(t*2.),height-1.18,0.)
    var palm=Basis(X,PI-(.78 if m.prayer==Prayer.ROSARY else .28-.26*lift))
-   _reach(m,i,Vector3(side*.028+(m.lamp.position.x if m.has("lamp") and m.lamp.visible else 0.),height,depth),palm)
+   _reach(m,i,Vector3(side*.028+(m.lamp.position.x if m.has("lamp") and m.lamp.visible else 0.),height,depth),palm,amount)
    if i==0 and m.has("beads"):
     m.beads.transform=Transform3D(torso.transposed(),Vector3(0,height+.039,depth-.052))
+ host.finish_clothes(m)
  Tailor.animate(m,t*.72,0.)
  Hair.animate(m,t,0.)
- Portrait.animate(m,blink,Vector2(0,-.63),.035,0.,0.)
+ Portrait.animate(m,blink*amount,Vector2(0,-.63*amount),.035,0.,0.)
 
 # Off-white prayer cap with a narrow woven band on the short-cropped head.
 func _cap(head:Node3D):
@@ -307,12 +315,32 @@ func shoes(m,off,spot):
   shoe.position=spot+Vector3(.154*j,.084,0.) if off else Vector3.ZERO
   shoe.visible=m.root.visible
 
+# The prayer pose counter-rotates the pelvis and animates the eyelids
+# independently of the normal walk cycle. Release them before leaving.
+func _ordinary_pose(m,dt,speed=0.):
+ m.hips.basis=Basis.IDENTITY
+ m.head.basis=Basis.IDENTITY
+ if m.get("praying",false):
+  m.praying=false
+  Portrait.animate(m,0.,Vector2.ZERO,.035,0.,0.)
+ if speed==0.:m.stride=0.
+ host.pose(m,dt,speed,0)
+
 func walk(m,from,to,u,dt,minutes=0.):
  m.root.position=from.lerp(to,u)
  var delta=to-from
+ # Rise at the entrance steps, then keep both soles at floor height.
+ # Only the approach between the shoe rack and the prayer area changes level.
+ if from.y!=to.y:
+  var z=m.root.position.z
+  if m.prayer==Prayer.QIYAM:
+   m.root.position.y=.324-.108*(smoothstep(4.99,5.25,z)+smoothstep(5.4,5.68,z)+smoothstep(5.8,6.06,z))
+   m.root.position.y+=(maxf(from.y,to.y)-.324)*(1.-smoothstep(3.4,3.55,z))
+  elif m.prayer==Prayer.ANJALI:
+   m.root.position.y=.354*(1.-smoothstep(4.56,5.16,z))
  m.root.rotation.y=atan2(-delta.x,-delta.z)
  var speed=delta.length()*host.atmosphere.STEP/minutes if minutes>0. else 1.36
- host.pose(m,dt,speed,0)
+ _ordinary_pose(m,dt,speed)
  host.finish_clothes(m)
  if m.has("beads"):m.beads.visible=false
 
@@ -414,7 +442,7 @@ func _follow_route(m,u,rate,dt):
  var speed=a[1].distance_to(b[1])*rate/(b[0]-a[0])
  m.root.position=a[1].lerp(b[1],phase)
  m.root.rotation.y=lerp_angle(a[2],b[2],smoothstep(0.,1.,phase))
- host.pose(m,dt,speed,0)
+ _ordinary_pose(m,dt,speed)
  return speed
 
 func _parish(m,now,t,dt):
@@ -456,8 +484,6 @@ func duty(m,t,dt):
  # The parish house and the priest's quarters are off the side path.
  m.root.visible=away>=-4.
  if k==Prayer.ANJALI:
-  m.hips.basis=Basis.IDENTITY
-  m.head.rotation=Vector3.ZERO
   m.lamp.visible=lead
   if not lead and away>=2.:
    shoes(m,true,Vector3(-2.86,0,6.68))
@@ -471,8 +497,6 @@ func duty(m,t,dt):
  shoes(m,away>=0.,Vector3(-2.86,0,6.68))
  if not m.root.visible:return
  if k==Prayer.ROSARY:
-  m.hips.basis=Basis.IDENTITY
-  m.head.rotation=Vector3.ZERO
   m.beads.hide()
   if away>=2.:
    _parish(m,now,t,dt)
@@ -490,19 +514,20 @@ func duty(m,t,dt):
     break
    remaining-=length0
  elif away<2.:
-  if now<shift[0]+2.:walk(m,door,m.at,away/2.,dt)
-  else:walk(m,m.at,door,1.-away/2.,dt)
+  if now<shift[0]+2.:walk(m,door,m.at,away/2.,dt,2.)
+  else:walk(m,m.at,door,1.-away/2.,dt,2.)
  else:
   m.root.position=m.at
   if lead:_pose(m,t)
   else:
    m.root.rotation.y=0.
-   host.pose(m,dt,0.,0)
+   _ordinary_pose(m,dt)
    if m.has("beads"):m.beads.visible=false
    # Read at the lectern or tend the lamps between services.
    var hand=Vector3(.17,1.04+.12*sin(t*.7),-.32)
    _reach(m,1,hand,Basis(X,-.9))
    m.head.rotation.x=-.28
+   host.finish_clothes(m)
 
 func visit(m,site,i,j,t,dt):
  var k=m.prayer
@@ -572,12 +597,13 @@ func visit(m,site,i,j,t,dt):
   else:walk(m,gate,path,1.-amount,dt,3.22-begin)
  elif left<3.58:
   m.root.position=gate
-  if k==Prayer.ANJALI:
+  if k!=Prayer.ROSARY:
    var heading=atan2(path.x-gate.x,path.z-gate.z)
    m.root.rotation.y=lerp_angle(heading+(0. if inbound else PI),0. if inbound else PI,smoothstep(3.22,3.58,left))
-  host.pose(m,dt,0.,0)
+  _ordinary_pose(m,dt)
   m.body.rotation.x=-.56*sin(PI*(left-3.22)/.36)
- elif k==Prayer.ANJALI and left<4.78:
+  host.finish_clothes(m)
+ elif k!=Prayer.ROSARY and left<4.78:
   var duration=gate.distance_to(m.at)*host.atmosphere.STEP/1.22
   var progress=clampf((left-3.58)/duration,0.,1.)
   if progress<1.:
@@ -585,8 +611,11 @@ func visit(m,site,i,j,t,dt):
    else:walk(m,m.at,gate,1.-progress,dt,duration)
   else:
    m.root.position=m.at
-   host.pose(m,dt,0.,0)
-   m.root.rotation.y=lerp_angle(0. if inbound else PI,m.face,smoothstep(3.58+duration,4.78,left))
+   # Begin the gesture as soon as the feet settle. The same transition
+   # runs backwards to lower the hands before the walk out.
+   var settled=smoothstep(0.,.24,left-3.58-duration)
+   _pose(m,t,settled)
+   m.root.rotation.y=lerp_angle(0. if inbound else PI,m.face,settled)
  elif left<4.78:
   var amount=(left-3.58)/1.2
   if inbound:walk(m,gate,m.at,amount,dt)

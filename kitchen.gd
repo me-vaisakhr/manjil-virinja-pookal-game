@@ -88,14 +88,17 @@ func _make_steam():
   steam.append(source)
 
 func _vapour(index,point,amount):
- var source=steam[index]
+ vapour_at(steam[index],point,amount,clock)
+
+# Domestic stoves share the tea shop's steam texture and motion.
+static func vapour_at(source,point,amount,seconds):
  source.visible=amount>.01
  if not source.visible:return
  source.position=point
  for i in source.get_child_count():
   var w=source.get_child(i)
-  var t=fposmod(clock*(.83+i*.041)+.2*i,1.)
-  var a=i*2.4+.46*sin(3.*clock)
+  var t=fposmod(seconds*(.83+i*.041)+.2*i,1.)
+  var a=i*2.4+.46*sin(3.*seconds)
   w.position=Vector3(.037*cos(a)+t*.036*sin(5.*t+a),.034+t*.196,.042*sin(a)+t*.031)
   w.scale=Vector3.ONE*(.5+1.16*t)
   w.modulate.a=amount*.37*sin(PI*t)

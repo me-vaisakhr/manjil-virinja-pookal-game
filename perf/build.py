@@ -61,7 +61,7 @@ else:
   add('vehicle_stream.json',json.dumps(manifest,separators=(',',':')).encode())
  # Reuse the mobile terrain, graphics and lobby. Overlays are appended
  # after the original data so that --extract-base still round-trips it.
- for stem in ('game','cafe','dining','atlas'):
+ for stem in ('game','cafe','dining','atlas','workday'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
  # Paths are stable for this build. Keep gameplay and live traffic dynamic.
  import shutil,subprocess,tempfile
@@ -73,6 +73,8 @@ else:
  for stem in ('district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'christmas','christmas_yard','christmas_tree','christmas_church','church_carving','christmas_crib',
+              'road_voice','school_audio','campus_yard','village_rig','domestic_water','local_power','households','family_cast','family_work','family_home','family_day','family_paths','courtyard_gates','house_rooms','switchboard','trading_checks',
+              'bazaar','sightline','school_hours','campus_rooms','chalk_hand','chalk_board','chalk_editor','school_slates','classroom_props','teacher_actions','classroom_visit','school_conversations','school_day','school_pitch','school_football','school_cricket','school_cast','routines','pedestrian_jobs',
               'rain_cover','christmas_carol','krishna','kadavu_shrines','kadavu_prayer'):
   name=stem+'.gd'
   remap=name+'.remap'

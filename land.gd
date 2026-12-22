@@ -48,7 +48,7 @@ func solid(x,z,w,d,h=3.2,y=0.0):
 
 func text3(parent,pos,words,size=.012,ang=0.0,col=ivory):
  var sign=Label3D.new()
- const labels={"CHAYA":"ചായക്കട","STORES":"പലചരക്കുകട","POST OFFICE":"തപാൽ ഓഫീസ്","SCHOOL":"വിദ്യാലയം","Kadavu":"കടവ്",
+ const labels={"CHAYA":"ചായക്കട","STORES":"പലചരക്കുകട","POST OFFICE":"തപാൽ ഓഫീസ്","SCHOOL":"സ്കൂൾ ഓഫീസ്","Kadavu":"കടവ്",
   "East bank":"കിഴക്കേക്കര","Post road":"പോസ്റ്റോഫീസ് വഴി","Paddy bend":"വയൽ വളവ്","North grove":"വടക്കേ തോപ്പ്",
   "Ferry camp":"കടവുകേന്ദ്രം","North crossing":"വടക്കേ കടവ്","Hill ferry":"മലക്കടവ്","Paddy ferry":"വയൽക്കടവ്","South crossing":"തെക്കേ കടവ്"}
  if labels.has(words):
@@ -250,25 +250,9 @@ func terrain(progress=Callable()):
   plant.visible=false
   plant.material_override=grass_shader
   sprout.append(plant)
- var poles=[-44,-30,-17,-3,11,25]
- for n in poles.size():
-  var z=poles[n]
-  var dx=4.75 if n==0 else 3.95
-  var v=Vector3(road(z)-dx,height_at(road(z)-dx,z),z)
-  solid(v.x,z,.24,.24,6,v.y)
-  b.rod(v,v+UP*6.0,.13,Color("726453"),.085)
-  b.box(v+UP*5.77,Vector3(1.42,.11,.13),dark)
-  for j in [-.55,0,.55]:
-   var q=v+UP*5.84+R*j
-   b.rod(q,q+UP*.19,.07,pale)
-   if n==poles.size()-1:continue
-   var next=poles[n+1]
-   for t in 8:
-    var a=t/8.0
-    var e=(t+1)/8.0
-    var goal=Vector3(road(next)-3.95+j,height_at(road(next)-3.95,next)+5.84,next)
-    b.rod(q.lerp(goal,a)+UP*(.2-sin(PI*a)*.58),q.lerp(goal,e)+UP*(.2-sin(PI*e)*.58),.014,dark,-1,4)
- b.flush(self)
+ service_lines.network(self)
+
+var service_lines=preload("res://local_power.gd").new()
 
 func palm_model():
  var d=Vector3(rr(-1,1),0,rr(-1,1))
@@ -315,9 +299,20 @@ func banyan():
 func in_field(x,z):
  if x>4.7 and x<20.6 and z>1.5 and z<22.5:return true
  if absf(z)<49. or absf(z)>78.:return false
- return (x> -50 and x< -24) or (x>9. and x<19.6 and z<64.)
+ return (x> -78.5 and x< -51.6 and z<0.) or (x> -50 and x< -24 and z>0.) or (x>9. and x<19.6 and z<64.)
+
+func _reserved_ground(x,z,margin):
+ # Keep the classrooms and maidan clear, plus the west market's approach,
+ # customer apron and parking bay. Include the grass beyond each touchline.
+ if x>=-51.-margin and x<=-7.+margin and z>=-80.-margin and z<=-30.+margin:return true
+ if x>=-80.-margin and x<=-37.+margin and z>=4.8-margin and z<=11.5+margin:return true
+ if x>=-40.-margin and x<=-38.+margin and z>=-7.-margin and z<=6.3+margin:return true
+ return x>=-79.-margin and x<=-75.+margin and z>=-2.-margin and z<=6.+margin
 
 func near_building(x,z,margin):
+ return _reserved_ground(x,z,margin) or _near_house(x,z,margin)
+
+func _near_house(x,z,margin):
  for i in house_sites.size():
   var at=house_sites[i]
   var half=house_radii[i]
@@ -352,9 +347,13 @@ func trees():
   if abs(p.x-road(p.z))<4.7:continue
   if p.x<0 and min(abs(p.z-5),abs(p.z-23),abs(p.z+36))<3:continue
   if p.x>39 and p.z<-10 and p.z>-30:continue
-  if absf(p.x-28.75-reach_offset(p.z))<8.8 or near_building(p.x,p.z,1.3):continue
+  if absf(p.x-28.75-reach_offset(p.z))<8.8 or _near_house(p.x,p.z,1.3):continue
   if in_field(p.x,p.z) or bank_clearance(p.x,p.z,.25,.25)<.2:
    for k in (54 if i%7==0 else 32):rr()
+   continue
+  if _reserved_ground(p.x,p.z,1.3) or preload("res://plots16.gd").on_lane(p.x,p.z,1.4):
+   # Consume the eight grass blades and optional seven flowers as before.
+   for k in (53 if i%7==0 else 32):rr()
    continue
   p.y=height_at(p.x,p.z)
   for j in 8:
@@ -367,9 +366,11 @@ func trees():
  banyan()
 
 func add_palm(templates,x,z):
- if road_distance(x,z)<4.45 or in_turnout(x,z) or near_building(x,z,1.9):return
+ if road_distance(x,z)<4.45 or in_turnout(x,z) or _near_house(x,z,1.9):return
  var mesh=templates[rng.randi_range(0,templates.size()-1)]
  var turn=rr(-PI,PI)
+ # Reject the newer sites after both draws so trees elsewhere keep their seed.
+ if _reserved_ground(x,z,1.9) or preload("res://plots16.gd").on_lane(x,z,1.5):return
  if in_field(x,z) or bank_clearance(x,z,.3,.3)<.48:return
  for site in VILLAGE_PLAN:
   var local=(Vector2(x,z)-Vector2(site[0],site[1])).rotated(site[2]*PI*.5)
@@ -435,12 +436,7 @@ func house(x,z,ang,paint,kind=""):
   solid(x+1.62,z,.19,1.46,2.12,.3)
   door_block=walls.get_child(-1)
  else:
-  var q=center-turn.z*.8
-  solid(q.x,q.z,4.7 if sideways else 8.4,8.4 if sideways else 4.7,3.3,center.y-.15)
-  b.box(Vector3(0,1.67,-.8),Vector3(8.4,2.72,4.7),paint)
-  b.box(Vector3(0,.62,-.8),Vector3(8.45,.52,4.75),paint*.65)
-  b.box(Vector3(0,1.37,1.59),Vector3(1.45,2.14,.15),dark)
-  b.box(Vector3(.05,1.34,1.69),Vector3(1.21,1.98,.1),wood)
+  preload("res://house_rooms.gd").shell(self,Transform3D(turn,center),paint)
  b.box(Vector3(0,-.26,0),Vector3(8.9,1.2,6.8),Color("803d2e") if kind=="CHAYA" else Color("984e35"))
  for i in 3:
   b.box(Vector3(0,.052*(3-i),3.53+verandas.RUN*i),Vector3(2.13,.106*(3-i),.38),Color("997259"))
@@ -454,7 +450,7 @@ func house(x,z,ang,paint,kind=""):
   b.box(Vector3(dx,2.73,3),Vector3(.36,.21,.32),wood)
   var foot=center+turn*Vector3(dx,0,3)
   solid(foot.x,foot.z,.33,.33,3,foot.y)
- for dx in ([] if kind in ["CHAYA","STORES"] else [-2.85,2.85]):
+ for dx in ([] if kind in ["","CHAYA","STORES"] else [-2.85,2.85]):
   b.box(Vector3(dx,1.74,1.61),Vector3(1.5,1.27,.12),dark)
   for k in 7:b.box(Vector3(dx-.6+k*.2,1.74,1.7),Vector3(.09,1.2,.12),wood)
   b.box(Vector3(dx,1.06,1.74),Vector3(1.72,.09,.32),wood)
@@ -488,7 +484,10 @@ func house(x,z,ang,paint,kind=""):
   if kind!="CHAYA":
    b.box(Vector3(0,2.61,3.18),Vector3(3.38,.61,.18),teal*.57)
    b.box(Vector3(0,2.91,3.29),Vector3(3.43,.043,.03),brass)
-   text3(self,center+turn*Vector3(0,2.59,3.29),kind,.0078,ang)
+   if kind=="SCHOOL":
+    text3(self,center+turn*Vector3(0,2.692,3.29),kind,.0066,ang)
+    text3(self,center+turn*Vector3(0,2.435,3.29),"SCHOOL   OFFICE",.00296,ang,Color("e9bc6c"))
+   else:text3(self,center+turn*Vector3(0,2.59,3.29),kind,.0078,ang)
   var lamp=OmniLight3D.new()
   lamp.light_color=Color("ffab4f")
   lamp.light_energy=.25
@@ -669,6 +668,7 @@ func gardens():
 var cafe_layout={}
 var rooms=[]
 var interiors={}
+var office_slate=preload("res://chalk_board.gd").new()
 func public_room(origin,turn,paint,kind):
  var shop=kind in ["STORES","CHAYA"]
  var door=2.81 if shop else 0.
@@ -717,20 +717,7 @@ func public_room(origin,turn,paint,kind):
   b.rod(Vector3(u,2.97,-.81),Vector3(u,2.52,-.81),.018,dark)
   b.rod(Vector3(u,2.53,-.81),Vector3(u,2.36,-.81),.055,ivory,.17)
  if kind=="SCHOOL":
-  b.box(Vector3(0,1.71,-2.842),Vector3(4.45,1.49,.14),wood)
-  b.box(Vector3(0,1.71,-2.75),Vector3(4.23,1.33,.07),Color("163d39"))
-  text3(self,loc.call(0,-2.68)+UP*1.36,"7 × 8 = ?     9 × 6 = ?",.0078,PI/2)
-  interiors["Blackboard"]=loc.call(0,-2.56)
-  for s in [-1,1]:
-   for v in [-1.41,.22]:
-    b.box(Vector3(2.34*s,.993,v),Vector3(2.22,.09,.68),earth)
-    b.box(Vector3(2.34*s,.706,v+.58),Vector3(2.25,.1,.34),wood)
-    b.box(Vector3(2.34*s,1.055,v),Vector3(.49,.042,.29),ivory)
-    for u in [-.88,.88]:
-     b.box(Vector3(2.34*s+u,.66,v),Vector3(.12,.66,.48),wood)
-     b.box(Vector3(2.34*s+u,.5,v+.58),Vector3(.12,.39,.31),wood)
-    barrier.call(2.34*s,v+.22,2.23,1.14,1.05)
-  interiors["Desk"]=loc.call(-2.32,.6)
+  _school_office(loc,barrier)
  elif kind=="POST OFFICE":
   for i in 5:
    for j in 9:
@@ -821,3 +808,78 @@ func river_country():
    b.ring(p+UP*.4,R,Z,.23,.029,wood)
  b.flush(self)
 
+
+# The public counter serves parents, visitors and the postman. Its
+# central aisle still leads to the chalk challenge on the back wall.
+func _school_office(loc,barrier):
+ var enamel=Color("25544e")
+ var paper=Color("f8e9c0")
+ var covers=[Color("9a4834"),enamel,Color("c79c5d"),Color("536678")]
+ b.box(Vector3(0,1.794,-2.846),Vector3(2.845,1.258,.095),wood)
+ b.box(Vector3(0,1.794,-2.783),Vector3(2.732,1.151,.049),office_slate.BLACK)
+ b.box(Vector3(0,1.178,-2.71),Vector3(2.887,.055,.237),wood)
+ b.box(Vector3(.891,1.227,-2.72),Vector3(.211,.043,.082),earth)
+ office_slate.mount(self,loc.call(0,-2.743)+UP*1.424,PI/2,Vector2(2.71,1.13),"School office")
+ office_slate.lesson("Problem of the day\n7 × 8 = ?")
+ interiors["Blackboard"]=loc.call(0,-2.56)
+
+ # Wooden desk with pedestal drawers, a ruled attendance ledger,
+ # two tied files, an inkpot, a rubber stamp and the day's post.
+ var p=Vector3(-2.424,1.074,-.522)
+ b.box(p,Vector3(2.287,.094,1.01),wood)
+ b.box(p-UP*.356,Vector3(2.15,.461,.068),wood*.82)
+ for s in [-1.,1.]:
+  var box=p+R*.82*s-UP*.393
+  b.box(box,Vector3(.526,.686,.872),dark)
+  for y in [-.2,0.,.2]:
+   var panel=box+Z*.449+UP*y
+   b.box(panel,Vector3(.45,.176,.032),wood)
+   b.box(panel+Z*.033,Vector3(.146,.035,.043),brass)
+ barrier.call(p.x,p.z,2.27,1.,1.116)
+ interiors["Desk"]=loc.call(p.x,.373)
+ var book=p+UP*.069
+ b.box(book,Vector3(.59,.041,.416),covers[0])
+ b.box(book+UP*.023,Vector3(.565,.017,.393),paper)
+ b.box(book+UP*.033,Vector3(.011,.003,.393),earth)
+ for j in range(-3,4):
+  b.box(book+UP*.034+Z*.05*j,Vector3(.524,.003,.004),Color("8d9f90"))
+ for k in 3:
+  var file=p+Vector3(-.786,.084+k*.071,-.147)
+  b.box(file,Vector3(.458,.063,.331),paper)
+  b.box(file+UP*.032,Vector3(.475,.011,.344),covers[k])
+  b.box(file+UP*.007,Vector3(.014,.08,.358),ivory*.84)
+ b.box(p+Vector3(.43,.052,.284),Vector3(.287,.01,.147),paper,Basis(UP,.16))
+ b.box(p+Vector3(.534,.059,.309),Vector3(.044,.005,.036),enamel)
+ var stamp=p+Vector3(.754,.061,-.046)
+ b.box(stamp,Vector3(.129,.027,.082),dark)
+ b.rod(stamp,stamp+UP*.112,.024,wood,.036)
+ b.rod(stamp+R*.207,stamp+R*.207+UP*.108,.06,Color("243044"),.05)
+ b.rod(stamp+R*.207+UP*.07,stamp+R*.256+UP*.286,.008,brass)
+ var chair=Vector3(p.x,.804,-1.467)
+ b.box(chair,Vector3(.63,.091,.566),wood)
+ b.box(chair+UP*.393-Z*.258,Vector3(.63,.763,.073),wood)
+ for s in [-1.,1.]:
+  for end in [-1.,1.]:b.box(chair+Vector3(.239*s,-.239,.218*end),Vector3(.066,.452,.061),dark)
+ barrier.call(chair.x,chair.z,.623,.561,1.562)
+
+ # Records stay on the shaded wall, away from the entrance. Visitors
+ # sit across the aisle, leaving the light switch and doorway clear.
+ for s in [-1.,1.]:
+  var base=Vector3(s*2.752,.34,-2.585)
+  b.box(base+UP*.817-Z*.257,Vector3(2.024,1.631,.075),dark)
+  for end in [-1.,1.]:b.box(base+UP*.817+R*.985*end,Vector3(.065,1.631,.558),wood)
+  for row in 5:
+   var shelf=base+UP*(.051+row*.393)
+   b.box(shelf,Vector3(2.05,.059,.577),wood)
+   if row==4:continue
+   for j in 10:
+    var folder=shelf+Vector3(-.807+j*.177,.184,.069)
+    b.box(folder,Vector3(.154,.301,.358),covers[(row*3+j)%4])
+    b.box(folder+Z*.18,Vector3(.108,.057,.008),paper)
+  barrier.call(base.x,base.z,2.048,.57,2.)
+ for z in [.709,-1.443]:
+  var bench=Vector3(2.64,.783,z)
+  b.box(bench,Vector3(2.103,.096,.448),wood)
+  for s in [-1.,1.]:
+   b.box(bench+R*.886*s-UP*.226,Vector3(.118,.442,.391),dark)
+  barrier.call(bench.x,z,2.1,.445,.831)

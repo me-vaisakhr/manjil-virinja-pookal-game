@@ -153,6 +153,7 @@
   function interrupt(reason = 'WebGL context lost') {
     if (state.lost) return;
     state.lost = true;
+    window.KadavuSlate?.close();
     window.KadavuSettings?.stop();
     window.KadavuTouch?.stop();
     window.KadavuType?.clear();

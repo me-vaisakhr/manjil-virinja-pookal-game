@@ -115,8 +115,10 @@ static func run(g):
  bike.art.position=was
  t.bag(g)
  g.choose(0)
- g.choose(2)
- g.check(g.hud.atlas.pin.distance_to(g.hud.atlas.planar(g.bazaar.sites.market.point))<.001,"Bag provides a mapped fish market")
+ # The shop directory can include the tea stall ahead of the bazaar.
+ var market_row=g.actions.find_custom(func(row):return row[0].begins_with(g.bazaar.title("market")))
+ g.choose(market_row)
+ g.check(market_row>=0 and g.hud.atlas.pin.distance_to(g.hud.atlas.planar(g.bazaar.sites.market.point))<.001,"Bag provides a mapped fish market")
  t.bag(g)
  g.choose(1)
  g.choose(2)

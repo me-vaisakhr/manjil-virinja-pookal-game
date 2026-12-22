@@ -129,7 +129,7 @@ func _blocks(row,p,extra=.0):
  return absf(q.dot(row.plot.right))<row.plot.half+extra and depth<.34+extra and depth>-.878-extra
 
 func _occupied(g,row):
- if _blocks(row,g.actor.position):return true
+ if row.get("family_crossing",false) or _blocks(row,g.actor.position):return true
  for m in g.cast:
   if m.root!=g.hero.root and m.root.visible and _blocks(row,m.root.global_position,.055):return true
  for item in [g.bicycle,g.jeep,g.bus]:
@@ -145,6 +145,7 @@ func use(g):
  if row.open and _occupied(g,row):
   g.message("Leave the gate clear before closing it.",1.8)
   return
+ row.auto_close=false
  row.open=not row.open
  if not moving.has(row):moving.append(row)
  g.sound(279.,.13,.62,.10)
@@ -162,7 +163,8 @@ func tick(g,dt):
 func snapshot():
  var changes={}
  for row in all:
-  if row.initial!=row.open:changes[row.id]=row.open
+  var intended=row.open and not row.get("auto_close",false)
+  if row.initial!=intended:changes[row.id]=intended
  return changes
 
 func restore(g,changes):
@@ -170,5 +172,7 @@ func restore(g,changes):
  for row in all:
   var value=changes.get(row.id,row.initial) if changes is Dictionary else row.initial
   row.open=(value if value is bool else row.initial) or _blocks(row,g.actor.position,.12)
+  row.auto_close=false
+  row.family_crossing=false
   row.progress=float(row.open)
   _pose(row)

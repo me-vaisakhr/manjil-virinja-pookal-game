@@ -113,6 +113,18 @@ func follow(g,pivot:Vector3,f:Vector3,wanted:float,dt:float):
     factor=maxf(factor,zone*smoothstep(.45,1.43,q.z))
    if absf(here.z-23.)<2.74 and here.x> -9.5:
     factor=maxf(factor,(1.-smoothstep(1.47,4.48,here.x+11.))*(1.-smoothstep(1.15,2.74,absf(here.z-23.))))
+   # Through the school veranda and into the classroom aisle.
+   if here.x>=-50. and here.x<=-10. and here.z>=-53. and here.z< -41.8:
+    shelter=maxf(shelter,smoothstep(41.8,44.4,-here.z))
+    factor=maxf(factor,smoothstep(44.35,46.6,-here.z))
+   if here.x>=-49. and here.x<=-32. and here.z>=-40. and here.z< -30.7:
+    shelter=maxf(shelter,smoothstep(-40.,-38.,here.z))
+    factor=maxf(factor,smoothstep(-39.,-37.8,here.z))
+   for house in g.households.near:
+    var q=house.frame.affine_inverse()*here
+    if absf(q.x)>4.16 or q.z< -3.12 or q.z>5.:continue
+    shelter=maxf(shelter,1.-smoothstep(3.,5.,q.z))
+    factor=maxf(factor,1.-smoothstep(1.58,2.91,q.z))
    if room:factor=1.
    if here.x> -11.5 and here.x<1.5 and absf(here.z-23.)<6.35:
     shelter=maxf(shelter,(1.-smoothstep(3.6,6.3,absf(here.z-23.)))*(1.-smoothstep(4.1,10.15,here.x+11.)))
