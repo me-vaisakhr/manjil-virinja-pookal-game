@@ -32,3 +32,13 @@ body.slate-open #canvas {touch-action:none;user-select:none;-webkit-user-select:
  #slate-editor {padding:9px 12px}
  #slate-editor form {gap:7px}
 }
+#slate-editor.inland {
+ background:#e1edf0;color:#253d50;border:5px solid #43637a;border-radius:4px;
+ border-image:repeating-linear-gradient(125deg,#974136 0 12px,#f9eddb 12px 18px,#43637a 18px 30px,#f9eddb 30px 36px) 5;
+}
+#slate-editor.inland #slate-title {font-family:Georgia,serif;color:#733832}
+#slate-editor.inland #slate-counter {color:#384d5c}
+#slate-editor.inland input {background:#f9f8ed;color:#243a55;caret-color:#243a55}
+#slate-editor.inland input::placeholder {color:#596168}
+#slate-editor.inland button {background:#c7d9dd;color:#162f3f}
+#slate-editor.inland button[type=submit] {background:#843931;color:#fff6da}

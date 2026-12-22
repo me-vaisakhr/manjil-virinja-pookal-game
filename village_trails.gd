@@ -63,7 +63,9 @@ func start(g,page):
    if not g.flags.get("rice",false):
     rows.append(["Mark the grocer   ·   Rice Rs %d"%g.households.budget.RICE,grocer.bind(g,h)])
   rows.append(["Public transport",transport.bind(g)])
-  rows.append(["Keep exploring",g.stay])
+  if g.get("events"):rows.append(["Village calendar",g.events.open.bind(g)])
+  if g.get("post"):rows.append(["Letter register",g.post.register.bind(g,0)])
+  if rows.size()<5:rows.append(["Keep exploring",g.stay])
   g.menu("Village life\n"+note,rows)
   return
  if left.is_empty():

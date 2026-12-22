@@ -47,7 +47,10 @@
 #pad .use svg{width:28px;height:28px}
 #pad aside{position:absolute;right:calc(var(--right) + 165px);bottom:50%;transform:translateY(50%);width:min(345px,100% - var(--left) - var(--right) - 170px);border-radius:19px;padding:9px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#06241ef5}
 #pad aside button{height:clamp(36px,13vh,52px);width:auto;font-size:10px;min-width:0;border-radius:10px}
-#pad aside button[data-key="F6"]{grid-column:1/-1;color:#ffe1a3;height:34px}
+#pad aside button[data-key^="F"]{color:#ffe1a3;height:clamp(30px,9vh,36px);font-size:11px}
+#pad aside button[data-key="F6"]{grid-column:1/-1}
+#pad aside button[data-key="F7"]{grid-column:span 2}
+#pad aside button[data-key="F8"]{grid-column:span 3}
 @media (max-height:365px){#pad aside button{height:clamp(31px,12vh,42px)}}
 #pad aside strong{font-size:14px;color:#ffd68e}
 #pad aside button.held strong{color:inherit}

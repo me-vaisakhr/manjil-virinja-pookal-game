@@ -48,7 +48,11 @@ func survey(g,truck):
     depth=penetration
     nearest=[p,box[0],box[2]]
   print("LEG ",leg.id," length ",leg.d," road ",lane," water ",water," clearance ",-depth," closest ",nearest," max curvature ",curvature," max crossfall ",highest_fall)
-  check(depth<-.03 and water>.5 and lane>40.,"swept hull on "+leg.id)
+  # Measure the on-road share of the distance between yards. On the
+  # return the river-side turn and longer merge take more of that span.
+  var span=absf(truck.SITE.y-truck.RIVER.y)
+  var minimum=span*(.75 if leg.id=="site" else .46)
+  check(depth<-.03 and water>.5 and lane>minimum,"swept hull on "+leg.id)
 
 func run():
  var g=load("res://village.tscn").instantiate()

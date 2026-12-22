@@ -207,7 +207,8 @@ func _ik(g,frame:Transform3D,anchor:Vector3,w:float):
  # Raise the reaching hand over the table edge before curling the fingers.
  var blend=sin(w*PI)
  var home=m.hands[1].global_position
- var target=home.lerp(wrist,w)+axis*Vector3(.054,.146,-.012)*blend*scale0
+ var arc=Vector3(.035,.021,-.028) if pocket else Vector3(.054,.146,-.012)
+ var target=home.lerp(wrist,w)+axis*arc*blend*scale0
  var high=smoothstep(.19,.33,(target.y-_rest.origin.y)/scale0) if not pocket else .63
  var low=Vector3(1.5,-.37+clampf(1.05-_size,0.,.34)*1.8,.20)
  var pole=axis*low.lerp(Vector3(.95,-1.7,.15),high)
@@ -216,7 +217,7 @@ func _ik(g,frame:Transform3D,anchor:Vector3,w:float):
  if excess>.0001:
   arm.global_position+=delta.normalized()*minf(excess,.083*scale0)
  var elbow=g.limb_joint(arm.global_position,target,pole,.284*scale0,.23*scale0)
- var follow=smoothstep(0.,.31,w)
+ var follow=smoothstep(0.,.65 if pocket else .31,w)
  g.aim_down(arm,elbow-arm.global_position,scale0,follow)
  g.aim_down(m.fore[1],target-elbow,scale0,follow)
  var contact=w>.999
@@ -290,18 +291,31 @@ func _sip(g,j,t,w):
 # after each bite. The unbitten end stays in the same grasp throughout.
 func _snack(g,j,t,w):
  var lift=smoothstep(STEP,STEP+.59,elapsed)
- var close=_pulse(t,.18,.425,.516,.776)
+ var close=_pulse(t,.16+.024*j,.425,.516,.79) if pocket else _pulse(t,.18,.425,.516,.776)
  var chew=_pulse(t,.524,.614,.884,1.)*(.5+.5*sin(34.*t))
  var opening=_pulse(t,.30,.415,.46,.56)
- var mouth=_pose(g,1.-lift,.83-.66*close,opening,chew,0.,w)
+ var look=lerpf(1.18 if pocket else .83,.17,close)
+ var mouth=_pose(g,1.-lift,look,opening,chew,0.,w)
  var base=_axis*Basis(Y,PI)
  var source=_rest.origin
- if pocket:
-  source=m.hips.global_position+_axis*Vector3(.213,.127,-.19)*_size
  var rest=m.head.global_position+_axis*Vector3(.112,-.207,-.294)*_size
- var basis=base.slerp(_axis*Basis(Y,-2.34)*Basis(Z,.52),lift)
- basis=basis.slerp(_axis*Basis(Y,-2.03)*Basis(Z,.416),close)
- var tip=Vector3(.081-.054*j,(.04 if j==0 else .023) if id=="banana" else .018,0.)
+ var ready=_axis*Basis(Y,-2.34)*Basis(Z,.52)
+ var bite=_axis*Basis(Y,-2.03)*Basis(Z,.416)
+ if pocket:
+  # Bring the snack up from the waist, hold it upright clear of the
+  # shirt between bites and lower the peel before letting go.
+  lift*=smoothstep(.59,1.21,duration-elapsed)
+  source=m.hips.global_position+_axis*Vector3(.17,.127,-.153)*_size
+  rest=m.head.global_position+_axis*Vector3(.104,-.246-.018*clampf(j+t,0.,2.),-.326)*_size
+  base=_axis*Basis(Y,-2.63)*Basis(Z,.42)
+  ready=_axis*Basis(Y,-1.96)*Basis(Z,1.02)
+  bite=_axis*Basis(Y,-1.9)*Basis(Z,.54)
+  if m.get("attention",0.)<.05:
+   var support=w*(.88+.12*close)
+   m.arms[0].rotation.x=lerpf(m.arms[0].rotation.x,-.056,support)
+   m.fore[0].rotation=m.fore[0].rotation.lerp(Vector3(1.23,-.16,.5),support)
+ var basis=base.slerp(ready,lift).slerp(bite,close)
+ var tip=Food.banana_point(_count-j) if id=="banana" else Vector3(.081-.054*j,.018,0.)
  var center=source.lerp(rest,lift).lerp(mouth-basis*tip,close)
  var frame=Transform3D(basis,center)
  if close>.999 and t<.47:
@@ -312,7 +326,7 @@ func _snack(g,j,t,w):
  if lift>0. and not in_hand:
   in_hand=true
   _food.remaining(model,0.)
- _piece.visible=in_hand and fraction>0.
+ _piece.visible=in_hand and (fraction>0. or (pocket and id=="banana" and lift>0.))
  _piece.global_transform=frame
  _food.remaining(_piece,fraction)
  _ik(g,frame,FRUIT,w)

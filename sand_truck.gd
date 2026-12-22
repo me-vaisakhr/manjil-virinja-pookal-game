@@ -3,7 +3,11 @@ extends RefCounted
 # driver leaves. Traffic, including other cars' swept hulls, owns each metre.
 const Roads=preload("res://circuits.gd")
 const RIVER=Vector2(4.6,106.)
-const SITE=Vector2(-28.,193.)
+# The level stretch north of Kadavu Krishna Temple leaves the full width
+# of the residence approach and the temple's side gate open.
+const SITE=Vector2(-26.,165.)
+# Before the site moved, saves stored metres travelled but no leg length.
+const OLD_LENGTH={"site":118.504707,"river":136.776154}
 const DRIVER="Sukumaran"
 # Pivot locations of the lorry's outer wheels, relative to its chassis.
 const FRONT=2.464
@@ -48,9 +52,11 @@ static func _leg(g,outbound):
  var from=RIVER if outbound else SITE
  var to=SITE if outbound else RIVER
  var dir=1. if outbound else -1.
- var turn_z=195. if outbound else 96.
- var radius=8. if outbound else 7.
- var start_x=to.x+dir*radius*2.
+ var turn_z=to.y+(2. if outbound else -10.)
+ # At the building site the lorry must wait in its own lane. A fixed
+ # radius puts the cab in oncoming traffic before the give-way line.
+ var start_x=Roads._lane(g,false,2,turn_z,dir,Roads.OFFSET).x if outbound else to.x-14.
+ var radius=absf(start_x-to.x)*.5
  var run=absf(turn_z-from.y)
  for i in roundi(run*2.):
   var d=.5*i
@@ -150,7 +156,7 @@ static func ground(g,t):
  return t
 
 func save_data():
- return {"to":car.duty.bay.id,"parked":stop!="road","d":car.d,"speed":car.vel,"active":active,
+ return {"to":car.duty.bay.id,"parked":stop!="road","d":car.d,"length":car.duty.bay.d,"speed":car.vel,"active":active,
   "level":car.course,"done":car.duty.done,"angle":car.angle,"plan":car.plan.duplicate()}
 
 func restore(g,data):
@@ -160,13 +166,20 @@ func restore(g,data):
  job.done=maxi(0,int(data.get("done",0)))
  active=data.get("active",true)
  car.path=job.bay.path
- car.d=job.bay.d if stop!="road" else clampf(float(data.get("d",0.)),0.,job.bay.d)
+ var length=float(data.get("length",OLD_LENGTH[job.bay.id]))
+ var rerouted=not is_equal_approx(length,job.bay.d)
+ var distance=float(data.get("d",0.))
+ # Preserve progress on the shorter leg. Old overtaking offsets refer to
+ # absolute distances on the previous road and cannot be replayed here.
+ if rerouted and length>0.:distance*=job.bay.d/length
+ car.d=job.bay.d if stop!="road" else clampf(distance,0.,job.bay.d)
  car.vel=clampf(float(data.get("speed",0.)),0.,car.target) if active and stop=="road" else 0.
+ if rerouted:car.vel=minf(car.vel,sqrt(3.8*(job.bay.d-car.d)))
  car.angle=float(data.get("angle",0.))
  car.wheel_pose_valid=false
  g.traffic_brain.reset(car)
  var plan=data.get("plan",{})
- if stop=="road" and plan is Dictionary and plan.has_all(["from","taper","exit","end","shift"]):car.plan=plan.duplicate()
+ if not rerouted and stop=="road" and plan is Dictionary and plan.has_all(["from","taper","exit","end","shift"]):car.plan=plan.duplicate()
  car.recorded=car.d
  car.body.transform=ground(g,g.traffic_brain.pose(car,car.d))
  car.collider.global_transform=car.body.global_transform

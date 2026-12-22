@@ -64,6 +64,10 @@ static func body_blocks(p:Vector2,u:Vector2,h:Vector2,other,key,old:Vector2,last
 # when the route controller or player has just changed a vehicle's transform.
 static func obstacle(g,body,p:Vector2,u:Vector2,h:Vector2,old:Vector2,last:Vector2,margin:float=.035)->String:
  # Borrowed cars and manually ridden two-wheelers use this same sweep.
+ var market=g.get("market_beat")
+ if market and market.working:
+  var cart=market.haul.cart
+  if blocks(p,u,h,flat(cart.position),flat(cart.basis.x),market.haul.HALF,old,last,margin):return "Bullock cart"
  if g.get("road_life") and g.road_life.active:
   for c in g.traffic_brain.commuters:
    if c.body==body:continue

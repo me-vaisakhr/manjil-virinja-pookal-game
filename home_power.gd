@@ -17,12 +17,32 @@ const SPEED=[0.,5.8,10.7,16.4]
 var rigs={}
 var spare=[]
 var last_scan=Vector3.INF
+var motion={}
+const CONTACT=.33
+const RELEASE=.53
+const FINISH=.86
 
 func _id(h):
  return "home" if h.player else h.get("key",str(h.index))
 
 func powered(g,h):
  return not g.flags.get("mains_"+_id(h),false)
+
+func night_fill(g):
+ # The player carries an invisible navigation light at night. Fade it out
+ # over the approach so it cannot light an unpowered hall or veranda.
+ var amount=1.
+ for h in g.households.near:
+  if h.frame.origin.distance_squared_to(g.actor.position)>100. or powered(g,h):continue
+  var q=h.frame.basis.transposed()*(g.actor.position-h.frame.origin)
+  var edge=maxf(absf(q.x)-4.65,absf(q.z)-4.65)
+  amount=minf(amount,smoothstep(0.,2.,edge))
+ return amount
+
+func keep_settings(flags,saved):
+ for key in flags:
+  if key=="dark_HOME" or key.begins_with("mains_") or key.begins_with("regulator_") or key.begins_with("fan_off_"):
+   saved[key]=flags[key]
 
 func _level(g,id):
  return clampi(int(g.flags.get("regulator_"+id,2)),1,3)
@@ -146,6 +166,7 @@ func prompt(g):
  return true
 
 func use(g,adjust):
+ if motion:return true
  var pick=nearby(g)
  if pick.is_empty():return false
  var h=pick[0]
@@ -155,6 +176,24 @@ func use(g,adjust):
  if not main and not powered(g,h):
   g.message("Turn on the main switch beneath the porch meter.")
   return true
+ if not rigs.has(h.index):return true
+ var a=rigs[h.index]
+ var part=a.handle if main else (a.dial if adjust else a.lever)
+ var normal=h.frame.basis.z*(1. if main else -1.)
+ var first=part.rotation.z if adjust else part.rotation.x
+ var last=(_level(g,id)%3-1)*1.17 if adjust else -first
+ # Leave a carried tea flask in the right hand. Face the control with
+ # the working shoulder slightly forward, even at a rotated house.
+ var hand=0 if g.tea else 1
+ motion={"house":h,"part":part,"main":main,"adjust":adjust,"hand":hand,
+  "normal":normal,"pivot":part.global_position,"first":first,"last":last,
+  "time":0.,"approach":0.,"latched":false}
+ g.hand_anim=FINISH
+ g.call_gesture=0.
+ return true
+
+func _latch(g,h,main,adjust):
+ var id=_id(h)
  if adjust:
   g.flags["regulator_"+id]=_level(g,id)%3+1
   g.flags.erase("fan_off_"+id)
@@ -164,12 +203,101 @@ func use(g,adjust):
   if g.flags.get(key,false):g.flags.erase(key)
   else:g.flags[key]=true
   g.message(("Main supply" if main else "Ceiling fan")+(" off" if g.flags.has(key) else " on"),1.4)
- if h.player:g.switches.sync(g)
- elif main and h.lamp:
-  h.lamp.visible=powered(g,h) and (h.light==1 or (h.light<0 and (g.mins<391. or g.mins>1082.)))
+ if main:
+  g.switches.sync(g)
+  g.atmosphere.update_fill(g)
+  if not h.player and h.lamp:
+   h.lamp.visible=powered(g,h) and (h.light==1 or (h.light<0 and (g.mins<391. or g.mins>1082.)))
  if rigs.has(h.index):_sync(g,h,rigs[h.index])
- g.hand_anim=1.
  g.sound(470. if main else 1310.,.061,.29,.24)
- prompt(g)
  g.save_game()
- return true
+
+func cancel(g):
+ if not motion:return
+ var h=motion.house
+ # A released or interrupted handle rests at the last committed detent.
+ if rigs.has(h.index):
+  var a=rigs[h.index]
+  a.erase("setting")
+  _sync(g,h,a)
+ motion={}
+ g.hand_anim=0.
+
+# Approach through the usual collision and walking code. Only adjust the
+# stance if the player is too close, out of arm's reach or beside the post.
+func approach(g,dt,input):
+ var m=motion
+ if not input.is_zero_approx() or g.mode!="foot" or not g.board.is_empty() or not rigs.has(m.house.index) or g.swimming.air>0.:
+  cancel(g)
+  return input
+ var delta=g.actor.position-m.pivot
+ delta.y=0.
+ if m.approach>1.7 or delta.length()>1.55 or (m.time>0. and delta.distance_to(m.stance)>.08):
+  cancel(g)
+  return input
+ if m.time>0.:return Vector3.ZERO
+ m.approach+=dt
+ var size0=g.hero.profile.height/178.
+ var extra=.04 if m.main else 0.
+ var distance=clampf(delta.length(),.36*size0+extra,.54*size0+extra)
+ var side=U.cross(m.normal)
+ var offset=clampf(delta.dot(side),-.22,.22)
+ var step=side*offset+m.normal*sqrt(distance*distance-offset*offset)-delta
+ var target=delta+step
+ var yaw=atan2(target.x,target.z)+(2*m.hand-1)*.31
+ var root=g.hero.root
+ root.rotation.y=rotate_toward(root.rotation.y,yaw,dt*9.)
+ if step.length()>.028:return (step*7.).limit_length()
+ if absf(angle_difference(root.rotation.y,yaw))<.015 and g.speed<.12:
+  m.stance=delta
+  m.time=.001
+ return Vector3.ZERO
+
+func animate(g,dt):
+ var m=motion
+ if m.time<=0.:return
+ m.time+=dt
+ if m.time>=FINISH:
+  cancel(g)
+  return
+ var turn=smoothstep(CONTACT,RELEASE,m.time)
+ if turn>=.5 and not m.latched:
+  m.latched=true
+  _latch(g,m.house,m.main,m.adjust)
+ var angle=lerpf(m.first,m.last,turn)
+ if m.adjust:m.part.rotation.z=angle
+ else:m.part.rotation.x=angle
+ # The grip follows the rotating crossbar, not the hinge in the box.
+ var tip=m.part.to_global(Z*(.098 if m.main else (-.03 if m.adjust else -.051)))
+ var weight=smoothstep(0.,CONTACT,m.time)*(1.-smoothstep(RELEASE,FINISH,m.time))
+ _reach(g,m,tip,weight,turn)
+
+func _reach(g,m,tip,weight,turn):
+ var hero=g.hero
+ var i=m.hand
+ var side=2.*i-1.
+ var frame=hero.root.global_basis.orthonormalized()
+ var size0=hero.root.global_basis.get_scale().x
+ var arm=hero.arms[i]
+ var fore=hero.fore[i]
+ var hand=hero.hands[i]
+ # Push from above to turn off and lift from underneath to turn on.
+ # The regulator turns at the wrist instead of moving vertically.
+ var push=signf(m.last-m.first)*(1. if m.main else -1.)
+ var across=U.cross(m.normal)
+ var palm=Basis(U*push*side,m.normal,across*push*side)
+ var contact=tip+m.normal*.026+U*push*(.035 if m.main else .016)
+ if m.adjust:
+  palm=Basis(m.normal,(turn-.5)*signf(m.first-m.last)*1.12)*Basis(across*side,m.normal,-U*side)
+  contact=tip+m.normal*.042
+ var wrist=hand.global_position.lerp(contact+m.normal*.052*size0,weight)
+ wrist+=(across*side*.085-m.normal*.035)*sin(PI*weight)
+ var reach=wrist-arm.global_position
+ arm.global_position+=reach.normalized()*clampf(reach.length()-.505*size0,0.,.06*size0)*weight
+ var pole=frame*Vector3(.86*side,-1.,.39)
+ var elbow=g.limb_joint(arm.global_position,wrist,pole,.284*size0,.23*size0)
+ var blend=smoothstep(0.,.38,weight)
+ var resting=hand.global_basis.orthonormalized()
+ g.aim_down(arm,elbow-arm.global_position,size0,blend)
+ g.aim_down(fore,wrist-elbow,size0,blend)
+ hand.basis=fore.global_basis.orthonormalized().inverse()*resting.slerp(palm,weight)

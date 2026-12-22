@@ -70,6 +70,7 @@ func _install(g,kind,center,rot,at,light):
  boards.append({"kind":kind,"node":node,"light":light,"levers":toggles,"key":"dark_"+kind})
 
 func sync(g):
+ g.feast.yard.sync_power(g)
  for b in boards:
   var off=g.flags.get(b.key,false)
   b.light.visible=not off and (not g.flags.get("mains_home",false) if b.kind=="HOME" else g.shops.is_open(b.kind,g.mins))

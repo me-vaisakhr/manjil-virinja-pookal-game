@@ -6,6 +6,28 @@
 
 An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Kallumala – Vettukad bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
 
+## Kadavu post office
+
+At the counter or writing desk, press **E** or tap **Use** and choose **Write a letter**. The office opens from 9 am to 5 pm. The red pillar box outside also accepts letters after hours.
+
+- Pick one of five east-bank residents and write up to 160 characters. You can edit or discard the draft for free. Sending costs Rs 1 in the game. One letter per recipient can be in transit at a time.
+- The postman sets out at **10 am** and **3:30 pm**. Wait at the steps for the next round, follow him on the map or keep exploring. The letter reaches the gate on village time even if you leave the area.
+- Open **F9** or **Trails → Village life → Letter register** to read the last 20 letters and check delivery. This is local game mail. Letters are stored in your save.
+- Watch the clerks sort bundles, check the register and pass letters to the postmaster for stamping. The headmaster’s reply remains a separate errand.
+
+## Riding through rain
+
+Exposed pedestrians can shield their eyes or wipe their faces. On a scooter or Bullet, press **V** to see droplets in the rider’s view. Riders duck and squint while keeping both hands on the bars. A roof or open umbrella shields a face, and enclosed vehicles use their windscreens and wipers.
+
+## Kadavu maidan
+
+Open **F8** on a keyboard or **More → Village calendar** on a phone. You can also read a house calendar or the noticeboard across the road from West Bazaar. Choose a gathering to mark it on the map, set a reminder, visit now or wait for the next part of the programme. Waiting advances village time after confirmation.
+
+- The harvest fair starts at **3 pm on Day 1** and repeats weekly. Walk up to the musicians at 3:30 pm. Use **E** or **Use** to start, then clap as the rings meet on each deep drumbeat. Six of eight earns credit.
+- The wedding reception starts at **11 am on Day 3** and repeats every other week with a new couple. Offer namaskaram and, if you like, a gift of Rs 5.
+- Lay three rings of flowers in the centre of the pandal, talk to your neighbours, or serve them sadya at **4:40 pm** at the fair and **12:40 pm** at the wedding. Guests who haven’t been served will eat in turn and walk home afterwards.
+- Finish the floral carpet, keep the beat, give a gift or serve a leaf to help the community. The first gathering you help at adds a permanent drinking water stand. After three different gatherings the village adds a thatched shelter. Each event counts once.
+
 ## At home
 
 Use **E** or the touch action near a fixture. Face the pendulum clock and calendar in the hall to read village time and the date. The first day is Monday, 2 December. The calendar turns at midnight, including when you sleep.
@@ -21,7 +43,8 @@ On foot, open **3 → Village life → Public transport** to mark a traveller, s
 
 - **School and work** follows Sabu, Bindu, Amina, Moideen and Suma. They weigh the walk to the stop, estimated arrival, rain, available household cash and their school or work start. Two seats are available to these commuters. If they miss the bus or both seats are taken, they continue on foot from the stop. The fare is ₹1 per boarding.
 - **West Bazaar auto stand** operates from 7:15 am to 6:30 pm. Ask for the local rate when a passenger is negotiating, or meet an available auto and agree on your destination and fare. The queue and driver receipts run for the current session.
-- **Kadavu ferry** carries villagers between the two landings from 6 am to 6 pm, pausing for storms and obstructions. Players can watch the crossing and use their own canoe.
+- **Kadavu ferry** runs from 6 am to 6 pm between Kadavu and Ferry Camp. Find the green ferry icon on the map or mark a landing through Public transport. Step onto the wooden jetty and press **E** or tap **Use**. If the boat is away, choose **Wait here and board** to advance the village clock to the next departure. The free crossing follows 114 m of river in about 52 seconds, plus boarding and landing. Velu rows from the middle seat, with the player in the bow and another villager in the stern. Everyone steps off automatically. A swimmer beside the planks can use the same button to climb up.
+- Departures pause during thunderstorms. An underway trip finishes. The shuttle yields to your own canoe and steers around it where depth and clearance allow. If there is no safe way past, press **E** or **Use** when prompted to return to the departure jetty. Mid-trip saves resume at a dry landing.
 
 ### Market bus trips
 
@@ -51,7 +74,7 @@ Families earn money on their shifts and set aside cash for groceries and larger 
 
 While on foot, press **F6** or open **More → Christmas & village visits** on a phone. Choose the carol party, the pulkoodu and church, the temple courtyard, the mosque or the tea shop. The evening procession and paper stars look brightest after sunset. On a keyboard **]** cycles the speed of the village clock. **N** toggles sound.
 
-The carol and the bells come from their locations in the village. The church, temple and mosque show brief moments of prayer. See [festival sound and testing notes](tools/noel/README.md).
+The carol and the bells come from their locations in the village. The church, temple and mosque show brief moments of prayer. The player keeps the selected outfit during prayer, including the way a mundu or lungi is tied. Footwear stays outside until the player leaves the grounds. See [festival sound and testing notes](tools/noel/README.md).
 
 ## Play
 
@@ -89,7 +112,7 @@ Run the checks from the project root. The game checks bypass the menu and skip t
 
 ```sh
 godot --headless --script res://lobby_checks.gd
-for check in market_travel commutes auto_stand river_shuttle home_time home_power domestic_kitchen house_windows households
+for check in prayer_motion visits post_office post_visits post_round rain_reaction sand_sites sand_truck sand_run market_travel commutes auto_stand river_shuttle ferry_channel ferry_seats ferry_pass ferry_game home_time home_power domestic_kitchen house_windows households
 do
   godot --headless --script "res://tests/$check.gd" -- --test-sim --stream-terrain || exit 1
 done

@@ -149,4 +149,6 @@ func prompt(g,h,q):
 func inspect(g,_h):
  var now=calendar(g.day)
  var stamp="%s, %d %s"%[WEEK[now.weekday],now.day,MONTHS[now.month-1]]
- g.menu("Wall clock   ·   "+g.msg_time()+"\n"+stamp+"   ·   Day "+str(g.day),[["Step back",g.stay]])
+ var rows=[["Step back",g.stay]]
+ if g.get("events"):rows.append(["Village calendar",g.events.open.bind(g)])
+ g.menu("Wall clock   ·   "+g.msg_time()+"\n"+stamp+"   ·   Day "+str(g.day),rows)

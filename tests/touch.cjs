@@ -8,14 +8,14 @@ class Element {
   }
   setAttribute(){}
   setPointerCapture(){}
-  contains(el){return el===choice || el===visits}
+  contains(el){return el===choice || el===visits || el===calendar}
   getBoundingClientRect(){return {width:100,left:0,top:0}}
   closest(){return this}
 }
 const win=new Element(),doc=new Element(),pad=new Element(),stick=new Element()
 const ignition=new Element(),jumpLabel=new Element();
 const canvas=new Element(),panel=new Element(),more=new Element(),knob=new Element()
-const visits=new Element('F6'),choice=new Element('2'),use=new Element('E'),jump=new Element('Space')
+const calendar=new Element('F8'),visits=new Element('F6'),choice=new Element('2'),use=new Element('E'),jump=new Element('Space')
 panel.hidden=true // Mirrors the initial hidden attribute in the markup
 const log=[]
 canvas.dispatchEvent=e=>log.push(e)
@@ -69,6 +69,12 @@ pad.emit('pointerup',6)
 assert(panel.hidden)
 assert.equal(log.at(-1).code,'Digit2')
 assert.match(panel.innerHTML,/data-key="F6">Christmas & village visits/)
+assert.match(panel.innerHTML,/data-key="F8">Village calendar/)
+pad.emit('pointerdown',18,more)
+pad.emit('pointerdown',19,calendar)
+pad.emit('pointerup',19)
+assert(panel.hidden)
+assert.deepEqual(log.slice(-2).map(e=>[e.type,e.code]),[['keydown','F8'],['keyup','F8']])
 pad.emit('pointerdown',15,more)
 pad.emit('pointerdown',16,visits)
 pad.emit('pointerup',16)

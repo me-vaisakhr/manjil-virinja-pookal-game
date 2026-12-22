@@ -83,10 +83,15 @@
       // Touch presses register their pointer after dispatching the Use key.
       queueMicrotask(reset);
     },
-    type(callback,initial = '') {
+    type(callback,initial = '',recipient = '',limit = 80) {
       if (!active || pending) return;
       reset();
       pending = callback;
+      byId('slate-title').textContent = recipient ? 'Kadavu P.O.  ·  To ' + recipient : 'Write on the blackboard';
+      line.placeholder = recipient ? 'Your message…' : 'Tap to type…';
+      editor.querySelector('button[type=submit]').textContent = recipient ? 'Review letter' : 'Write';
+      editor.className = recipient ? 'inland' : '';
+      line.maxLength = recipient ? limit : 80;
       line.value = initial.slice(0,line.maxLength);
       count();
       position();

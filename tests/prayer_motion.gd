@@ -1,4 +1,6 @@
 extends SceneTree
+const Looks=preload("res://identity.gd")
+var outfit_error=""
 
 func _initialize():
  verify.call_deferred()
@@ -9,6 +11,23 @@ func start(g,site,z):
  assert(g.active=="Court")
  g.interact()
  assert(g.feast.scene_time==0.)
+
+func check_outfit(g,expected):
+ if not outfit_error.is_empty():return
+ var figure=g.feast.player_figure
+ if g.hero.profile!=expected:outfit_error="Prayer changed the saved outfit"
+ elif figure.profile.footwear!=2:outfit_error="Prayer figure still wearing shoes"
+ elif figure.profile.get("court_shirt",false):outfit_error="Prayer applied the NPC shirt"
+ elif figure.has_wrap!=g.hero.has_wrap or figure.wrap.visible!=g.hero.has_wrap:
+  outfit_error="Prayer showed the wrong garment"
+ else:
+  for field in ["top","bottom","tuck","folded","shirt","cloth","trim","pattern","border","towel","wrist"]:
+   if figure.profile[field]!=expected[field]:
+    outfit_error="Prayer changed "+field
+    break
+ if not outfit_error.is_empty():
+  printerr("FAIL ",outfit_error," at site ",g.feast.selected," time ",g.feast.scene_time)
+  quit(1)
 
 func check_church_shot(g):
  var f=g.feast
@@ -35,6 +54,7 @@ func check_court(g,i,seed0,key):
  var temple=i%3==1
  g.mins=330. if temple else 750.
  v.seed0=seed0
+ var outfit=g.hero.profile.duplicate(true)
  var hair=g.hero.profile.hair
  start(g,site,8.)
  if not temple and not g.hero.profile.female:
@@ -49,6 +69,7 @@ func check_court(g,i,seed0,key):
  var dt=.05
  for frame in 222:
   if f.scene_time<0.:break
+  check_outfit(g,outfit)
   var eye=site.to_local(g.cam.global_position)
   var target=f.player_figure.root.position+Vector3.UP*1.35
   for m in [leader,v.people[first],visitor,v.people[first+2]]:
@@ -70,6 +91,7 @@ func check_court(g,i,seed0,key):
    if planted>1.1:assert(absf(visitor.head.rotation.x)>.05,"Idle after reaching the prayer row")
  assert(motion>.35,"Service animation stalled")
  assert(f.scene_time<0. and g.hero.root.visible and visitor.praying)
+ assert(g.hero.profile==outfit and g.hero.wrap.visible==g.hero.has_wrap)
  # Let this same visitor finish praying. Start another shot mid-departure.
  for step in 120:
   g.mins+=dt
@@ -107,6 +129,13 @@ func verify():
  key.pressed=true
  key.keycode=KEY_ESCAPE
  var dt=1./60.
+ # Reproduce a customized adult player in trousers through entry, close-up and exit.
+ var look=Looks.preset(0)
+ look.bottom=4
+ look.cloth=Color("36536c")
+ g.apply_appearance(look)
+ var trousers=g.hero.profile.duplicate(true)
+ assert(trousers.bottom==4 and not g.hero.has_wrap)
  # Start mid-walk, including one round on an accelerated village clock.
  for i in [0,1,2]:
   var site=f.sites[i]
@@ -115,6 +144,7 @@ func verify():
   g.atmosphere.rate=rate
   var before=g.mins
   start(g,site,8.)
+  check_outfit(g,trousers)
   var priest=f.prayers.leaders[i]
   var origin=priest.root.position
   for frame in 30:
@@ -129,9 +159,11 @@ func verify():
    if i==2:assert(priest.root.position.y>=.323,"Maulavi sank into the floor")
   assert(origin.distance_to(priest.root.position)>(.29 if i==2 else .38))
   assert(absf(g.mins-before-.5*g.atmosphere.STEP)<.00001)
+  check_outfit(g,trousers)
   var last=priest.root.position
   g._unhandled_input(key)
   assert(f.scene_time<0. and g.hero.root.visible and not g.frozen)
+  assert(g.hero.profile==trousers and not g.hero.wrap.visible)
   f.pose(f.clock)
   assert(priest.root.position.is_equal_approx(last),"Route rewound on skip")
   assert(g.atmosphere.rate==rate)
@@ -156,13 +188,29 @@ func verify():
  assert(visitor.root.position.z<p.z-.4,"Visitor stepped in place")
  for frame in 631:
   g._physics_process(dt)
-  if f.scene_time>=0.:check_church_shot(g)
+  if f.scene_time>=0.:
+   check_outfit(g,trousers)
+   check_church_shot(g)
  assert(f.scene_time<0. and g.hero.root.visible)
  print("PASS continuous visitor walk and automatic end")
  # Day-one schedules with a visitor just past the shoe rack at each service.
  g.day=1
  var arrivals={1:708,2:586,4:15,5:41,7:285,8:89}
  for i in arrivals:check_court(g,i,arrivals[i],key)
+ # Try a different shirt, a full mundu, a tucked lungi and a sari as well.
+ g.mins=330.
+ for preset in [7,0,3,2]:
+  g.apply_appearance(Looks.preset(preset))
+  var before=g.hero.profile.duplicate(true)
+  start(g,f.temple,8.)
+  check_outfit(g,before)
+  g._physics_process(6.)
+  check_outfit(g,before)
+  g._unhandled_input(key)
+  assert(g.hero.profile==before and g.hero.root.visible and g.hero.wrap.visible==g.hero.has_wrap)
+ if not outfit_error.is_empty():return
+ print("PASS trousers, traditional wraps and accessories throughout prayer")
+ g.apply_appearance(trousers)
  for i in [0,1,2]:
   var site=f.sites[i]
   g.mins=[1199.,689.,1274.][i]

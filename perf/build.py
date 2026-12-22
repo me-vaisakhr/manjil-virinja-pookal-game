@@ -70,13 +70,15 @@ else:
    cache=Path(folder)/'lanes.bin'
    subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
    add('lanes.bin',cache.read_bytes())
- for stem in ('traffic_brain','auto_stand','river_shuttle','bus_journey','commutes','market_travel','market_parcel','household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
-              'places','hire_meter','hire_meter_checks','vehicle_view','district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','nilavilakku','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
+ for stem in ('post_office','postal_art','post_ledger','post_round','post_carrier','post_visits','letter_editor','rain_reaction',
+              'village_calendar','village_events','maidan','celebrants','festival_pandal','thanneer','event_guests','event_actions',
+              'traffic_brain','market_beat','market_safety','market_haul','bullock_cart','beat_cast','foot_detour','auto_stand','river_shuttle','ferry_channel','ferry_seats','ferry_pass','swimming','bus_journey','commutes','market_travel','market_parcel','household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
+              'places','hire_meter','hire_meter_checks','vehicle_view','district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','stepin','bus_steps','country','land','living','nilavilakku','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
-              'christmas','christmas_yard','christmas_tree','christmas_church','church_carving','christmas_crib',
+              'atmosphere','christmas','christmas_yard','christmas_tree','christmas_church','church_carving','christmas_crib',
               'road_voice','school_audio','campus_yard','village_rig','domestic_water','domestic_kitchen','local_power','households','family_cast','family_work','family_home','family_day','family_needs','village_memory','house_windows','family_talk','street_talk','passengers','family_paths','courtyard_gates','house_rooms','home_time','home_power','switchboard','trading_checks',
               'bazaar','sightline','school_hours','campus_rooms','chalk_hand','chalk_board','chalk_editor','school_slates','classroom_props','teacher_actions','classroom_visit','school_conversations','school_day','school_pitch','school_football','school_cricket','school_cast','routines','pedestrian_jobs',
-              'rain_cover','christmas_carol','krishna','kadavu_shrines','kadavu_prayer'):
+              'rain_cover','umbrella','christmas_carol','krishna','kadavu_shrines','kadavu_prayer'):
   name=stem+'.gd'
   remap=name+'.remap'
   if remap in entries:entries['original_'+remap]=entries.pop(remap)
@@ -116,7 +118,7 @@ if '--web' in sys.argv:
  files='window.KadavuVehicleFiles='+json.dumps(manifest,separators=(',',':'))+';'
  assert s.count('window.KadavuVehicleFiles=')==1
  s=re.sub(r'window.KadavuVehicleFiles=.*?;',files,s)
- for script in ('index.js','vehicle-stream.js'):
+ for script in ('index.js','vehicle-stream.js','touch.js','touch.css','slate.js','slate.css'):
   digest=sha256((path.parent/script).read_bytes()).hexdigest()[:16]
   s=re.sub(re.escape(script)+r'\?v=[a-f0-9]+',script+'?v='+digest,s)
  chunk=(len(b)+2)//3

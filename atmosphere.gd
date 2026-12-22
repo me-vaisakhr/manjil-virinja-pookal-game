@@ -275,6 +275,9 @@ func update(g):
  g.env.fog_light_color=mist.lerp(Color("dedcbf"),.41*daylight*(1.-cloud))
  g.env.fog_sky_affect=.073+.19*cloud
  g.env.fog_sun_scatter=.19*daylight
- g.lantern.light_energy=g.darkening*.86
+ update_fill(g)
  for l in g.bulbs:l.light_energy=.1+2.53*g.darkening+.42*cloud
  lamps.update(g,g.darkening>.16 or g.raining)
+
+func update_fill(g):
+ g.lantern.light_energy=g.darkening*.86*g.switches.homes.night_fill(g) if g.darkening>0. else 0.

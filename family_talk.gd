@@ -107,6 +107,17 @@ static func _line(g,h,a,known):
    return "Let me catch my breath. I’ll get back to it in a minute."
   "Company":return "I came to keep "+a.needs.companion+" company."
   "Hunger":return "I’m hungry already. Let’s get the rice ready."
+ if g.get("post") and not a.walking and not a.child:
+  var thanks=g.post.ledger.thanks(a.id)
+  if thanks!="":
+   a.mood="happy"
+   return thanks
+ if g.get("events") and not a.walking and not a.child and a.get("reminisced",-1)!=g.day:
+  var memory=g.events.book.memory(a.id,g.day)
+  if memory!="":
+   a.reminisced=g.day
+   a.mood="happy"
+   return memory
  if not a.outdoors and not a.walking and a.task in ["Resting","Sorting vegetables","Eating"]:
   var b=g.households.budget.review(h,g.day,g.mins)
   if b.short or (a.task=="Resting" and (a.seed+int(g.mins/15))%3==0):

@@ -54,7 +54,7 @@ static func _pin(g,m,art,i:int,p:Vector3,f:Vector3,side:float,size:float):
 # Call after the seated torso is posed. Steering and conversation remain live.
 static func seated(g,m,art,seat:Vector3,scale0:float,kind:String,side:float):
  m.lap_mix=1.
- m.wrap.visible=true
+ m.wrap.visible=m.has_wrap
  seat.x*=side
  for i in 2:
   var inside=(i==1)==(side>0.)
@@ -309,7 +309,7 @@ static func place(g,m,art,entry:Vector3,seat:Vector3,scale0:float,t:float,out:bo
  m.body.rotation=Vector3(-bend,side*twist,.053*side*sin(PI*turn))
  m.body.position=U*root_h-m.body.basis*(U*.79)
  m.lap_mix=lap
- m.wrap.visible=true
+ m.wrap.visible=m.has_wrap
  _pin(g,m,art,inner,pin0,Vector3(-cos(first_angle),0,sin(first_angle)),side,size)
  _pin(g,m,art,outer,pin1,Vector3(-cos(last_angle),0,sin(last_angle)),side,size)
  # The lower steel step requires a knee outside the upper tread. A

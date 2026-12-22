@@ -112,6 +112,10 @@ static func _adult(h,a,day,seed):
  if posmod(day-1,7)!=6 and not a.elder:
   # One short shift leaves a parent home in time to prepare the midday meal.
   if a.has("sand_role"):_trip(a,480.,1050.)
+  elif a.has("post_station"):
+   # Allow time to get from the door to each desk after opening, and
+   # back out before the shutters close. Vimala returns to cook at noon.
+   _trip(a,544.+a.post_station*4.,625. if morning else 984.+a.post_station*10.)
   elif a.has("work_site"):_trip(a,570.,951.+local%78)
   else:_trip(a,504.+local%57,610.+local%32 if morning else 951.+local%78)
   _add(a,a.return_at,"Resting" if morning else CHORES[local%3])

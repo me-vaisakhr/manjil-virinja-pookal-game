@@ -27,13 +27,20 @@ func _shape(parent,key):
    b.egg(U*.023,Vector3(.108,.036,.108),IVORY)
    b.egg(U*.049+X*.021,Vector3(.068,.018,.058),TEA)
    b.egg(U*.054-X*.043,Vector3(.029,.009,.021),LEAF,6,3)
+  "Wet earth":
+   b.egg(O,Vector3(.083,.044,.061),Color("765038"),8,4)
+   b.egg(X*.055-F*.035,Vector3(.04,.029,.036),Color("543a28"),6,3)
+   b.egg(-X*.064-F*.018,Vector3(.035,.026,.042),Color("976846"),6,3)
   "Road worker","Field worker":
-   b.rod(U*.13,-U*1.16,.021,CANE,.028)
-   b.box(-U*1.10,Vector3(.092,.086,.103),DARK)
    if key=="Field worker":
-    b.box(-U*1.101-F*.10,Vector3(.158,.020,.20),STEEL)
-    b.box(-U*1.101-F*.198,Vector3(.176,.020,.020),STEEL.lightened(.21))
+    var socket=-U*(HOE_LENGTH-.01)
+    b.rod(U*BUTT,socket-U*.047,.019,CANE,.026)
+    b.box(socket,Vector3(.092,.086,.103),DARK)
+    b.box(socket-F*.10,Vector3(.158,.020,.20),STEEL)
+    b.box(socket-F*.198,Vector3(.176,.020,.020),STEEL.lightened(.21))
    else:
+    b.rod(U*.13,-U*1.16,.021,CANE,.028)
+    b.box(-U*1.10,Vector3(.092,.086,.103),DARK)
     for sign0 in [-1,1]:
      b.rod(-U*1.1,-U*1.077+F*.245*sign0,.044,STEEL,.008,5)
   "Fruit picker","Coconut farmer":
@@ -56,6 +63,13 @@ func _shape(parent,key):
    b.rod(U*.082,U*.084,.059,TEA,.059,10)
   "Tea","Water":
    b.rod(O,-U,.007 if key=="Tea" else .012,TEA if key=="Tea" else Color("80a7b4"),-1.,5)
+  "Mail bundle","Letter":
+   for n in (5 if key=="Mail bundle" else 1):
+    var top=U*(n*.012)
+    var col=IVORY if n%2==0 else Color("a8ccde")
+    b.box(top,Vector3(.191,.011,.128),col)
+    b.box(top+U*.006+F*.036-X*.065,Vector3(.028,.003,.034),RED)
+    for l in 3:b.box(top+U*.006+X*.023-F*l*.012,Vector3(.087,.003,.004),DARK)
   "Post clerk","Office clerk":
    b.box(O,Vector3(.293,.035,.213),RED if key=="Post clerk" else LEAF)
    b.box(U*.021,Vector3(.264,.011,.193),IVORY)
@@ -128,9 +142,12 @@ func _pour(m,key,slot,tip,drop,active):
 
 # The cutting edge points back towards the worker. Each hand turns around
 # the shaft, with its centre 52 mm from the animated wrist.
-const HOE_EDGE=Vector3(0.,-1.111,.208)
+const HOE_LENGTH=.845
+const BUTT=.054
+const HOE_EDGE=Vector3(0.,-HOE_LENGTH,.208)
 const PICK_EDGE=Vector3(0.,-1.077,.245)
-const GRIP=.285
+const GRIP=.215
+const PICK_GRIP=.285
 const PALM=Vector3.DOWN*.052
 
 func _fist(m,side):
@@ -162,7 +179,7 @@ func _open(m):
  m.erase("free_hands")
  m.erase("field_pause")
 
-func _grasp(g,m,tool):
+func _grasp(g,m,tool,spacing):
  if not m.has("free_hands"):
   m.free_hands=[m.hands[0].mesh,m.hands[1].mesh]
   for i in 2:m.hands[i].mesh=_fist(m,i*2.-1.)
@@ -170,7 +187,7 @@ func _grasp(g,m,tool):
  var size0=basis.y.length()
  for i in 2:
   var side=i*2.-1.
-  var grip=tool.to_global(-U*GRIP*i)
+  var grip=tool.to_global(-U*spacing*i)
   var wrist_axis=(basis.x*side*.83+basis.z*.55).normalized()
   var shaft=basis.y.normalized()
   var hand=Basis(wrist_axis.cross(shaft),wrist_axis,shaft).scaled(Vector3.ONE*size0)
@@ -184,6 +201,45 @@ func _grasp(g,m,tool):
   g.aim_down(m.fore[i],wrist-elbow,size0)
   m.hands[i].global_basis=hand
 
+# A short-handled hoe is drawn across the crest of the varambu. Start the
+# pull under load, rise through the knees and let the blade drop faster
+# than it was lifted. The rear hand stays clear of the collar throughout.
+func _hoe(g,a,tool,lift,pull,pause):
+ var m=a.m
+ var size0=m.root.global_basis.get_scale().x
+ var depth=preload("res://paddy_beds.gd").WORK_SETBACK+lerpf(.079,-.079,pull)
+ var yaw=-.581+.187*pull+.217*lift
+ var grip=Vector3(-.132+.02*lift-.012*pull,0.,-.454+.087*pull-.36*(size0-.96))
+ # Solve the low blade angle at the actual bank, independent of stature.
+ var reach=(depth/size0+grip.z)/cos(yaw)
+ var pitch=asin(clampf(reach/HOE_EDGE.length(),-.95,.95))+atan2(HOE_EDGE.z,-HOE_EDGE.y)
+ var low=Basis(U,yaw)*Basis(X,pitch)*HOE_EDGE
+ var contact=m.root.to_global(grip+low)
+ var ground=(g.surface_height(contact.x,contact.z)-m.root.position.y)/size0
+ # Wet soil rolls up on the near side of the cutting edge, then settles
+ # back into the bank as the blade rises. Never carry it through the air.
+ var load=smoothstep(.02,.86,pull)*(1.-smoothstep(.0,.084,lift))
+ if load>.001:
+  var earth=_piece(m,1,"Wet earth")
+  var mound=grip+low+Basis(U,yaw)*(-F*.038)
+  mound.y=ground-.057+.068*load
+  earth.transform=Transform3D(Basis(U,yaw)*Basis(X,pull*.67),mound)
+ grip.y=lerpf(ground-low.y,1.212,lift)
+ grip.z=lerpf(grip.z,-.369,lift)
+ tool.transform=Transform3D(Basis(U,yaw)*Basis(X,lerpf(pitch,1.708,lift)),grip)
+ # Lead with the lower hand's foot. Transfer the weight toward the back
+ # heel during the draw, keeping both soles planted on the path.
+ var hip=Vector3(.029-.043*pull,.61+.108*lift+.012*pull,.071+.04*pull-.052*lift)
+ m.body.rotation=Vector3(-.70+.432*lift+.142*pull,.145-.05*lift-.091*pull,.022*pull)
+ m.body.position=hip-m.body.basis*m.hips.position
+ for i in 2:
+  var side=2.*i-1.
+  var foot=m.root.to_global(Vector3(.174*side,0.,-.13*side))
+  foot.y=g.surface_height(foot.x,foot.z)+.061*size0
+  g.plant(m,i,foot,m.root.global_basis*(F+X*side*.16))
+ m.head.rotation=Vector3(-.19+.13*lift+.32*pause,.12*(pull-lift),0.)
+ _grasp(g,m,tool,GRIP)
+
 func _dig(g,a,tool,clock,dt,field):
  var m=a.m
  var size0=m.root.global_basis.get_scale().x
@@ -193,16 +249,20 @@ func _dig(g,a,tool,clock,dt,field):
  var phase=fposmod(clock*.383+.172*lane+.043*sin(clock*.93+a.seed),1.)
  m.field_pause=move_toward(m.get("field_pause",0.),float(a.greet>.51 or a.has("exchange")),dt*2.1)
  var pause=smoothstep(0.,1.,m.field_pause)
- var lift=(smoothstep(.30,.715,phase)-smoothstep(.756,1.,phase))*(1.-pause)
+ var drop=smoothstep(.756,1.,phase)
+ if field:
+  # Accelerate down to contact rather than easing to a stop in mid-air.
+  var fall=clampf((phase-.778)/.222,0.,1.)
+  drop=fall*fall*(1.5-.5*fall)
+ var lift=(smoothstep(.30,.715,phase)-drop)*(1.-pause)
  var pull=lerpf(smoothstep(0.,.29,phase)-smoothstep(.44,.73,phase),.71,pause)
- var edge=HOE_EDGE if field else PICK_EDGE
+ if field:
+  _hoe(g,a,tool,lift,pull,pause)
+  return
+ var edge=PICK_EDGE
  var at=Vector3(-.137-.046*lift,0.,-.401+.157*pull)
  var yaw=-.41-.055*pull+.108*lift
- # Both banks have a raised, narrow crown. Work along its top, accounting
- # for the height of the resident and the actual ground under the blade.
- var depth=.86
- if field:depth=.94 if a.trip.get("place","")=="Kadavu south paddy" else .80
- depth+=.068-.136*pull
+ var depth=.86+.068-.136*pull
  var reach=(depth/size0+at.z)/cos(yaw)
  var pitch=asin(clampf(reach/edge.length(),-.95,.95))+atan2(edge.z,-edge.y)
  var low=Basis(U,yaw)*Basis(X,pitch)
@@ -218,7 +278,7 @@ func _dig(g,a,tool,clock,dt,field):
   g.plant(m,i,feet[i].origin,-feet[i].basis.z)
   m.feet[i].global_basis=feet[i].basis
  m.head.rotation=Vector3(-.24+.32*pause,.11*(pull-lift),0.)
- _grasp(g,m,tool)
+ _grasp(g,m,tool,PICK_GRIP)
 
 func pose(g,a,dt,clock):
  var m=a.m
@@ -227,10 +287,11 @@ func pose(g,a,dt,clock):
  var phase=fposmod(t*.24,1.)
  var lift=smoothstep(.09,.39,phase)-smoothstep(.55,.88,phase)
  var twist=sin(t*4.3)
+ if job=="Post clerk" and a.get("post_station",-1)==1:job="Mail bundle"
  var item=_piece(m,0,job)
  if job in ["Field worker","Road worker"]:
-  for i in range(1,m.work_props.size()):m.work_props[i].hide()
   _dig(g,a,item,clock,dt,job=="Field worker")
+  for i in range(m.work_count,m.work_props.size()):m.work_props[i].hide()
   Nuance.tick(g,m,dt,a.greet>0.,a.greet>0.,false)
   return
  _open(m)
@@ -270,6 +331,19 @@ func pose(g,a,dt,clock):
    high.transform=Transform3D(tilt,lip-tilt*(U*.082+X*.065))
    right=high.position-at-X*.047
    _pour(m,"Tea",2,lip,lip.y-at.y-.083,lift>.83)
+  "Mail bundle":
+   # Lift one inland letter, check the address and sort it to the side.
+   at=Vector3(.084,.995,-.345)
+   frame=Basis(X,.16)
+   left=X*.062-U*.026
+   var sheet=_piece(m,1,"Letter")
+   var read=smoothstep(.0,.38,phase)-smoothstep(.55,.86,phase)
+   var set_aside=smoothstep(.46,.76,phase)-smoothstep(.83,.99,phase)
+   var offset=Vector3(-.142*read-.22*set_aside,.061+.208*read,.02*read)
+   sheet.visible=phase<.85 or phase>.96
+   sheet.transform=Transform3D(Basis(X,.16+.54*read),at+frame*offset)
+   right=offset-X*.091
+   m.head.rotation=Vector3(-.4+.21*read,.12+.34*set_aside,0.)
   "Office clerk","Post clerk":
    frame=Basis(X,.29)
    left=X*.136

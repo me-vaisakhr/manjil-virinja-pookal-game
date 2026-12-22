@@ -617,7 +617,7 @@ func pose(model,dt,speed,mode=0):
   a=blend_clip(a,walk,model.stride)
  var tilt=a[0]*.51
  model.body.rotation=Vector3(tilt,a[1]*.47,a[2]*.29)
- model.wrap.visible=mode==0
+ model.wrap.visible=model.has_wrap and mode==0
  model.wrap.scale.z=1.+model.stride*(.17 if model.woman else .14)
  var drop=0.
  for i in 2:
@@ -760,6 +760,7 @@ func _verge_aim(p:Vector3,aim:Vector3,direction:float,riding):
  return aim
 
 func _step_local(w,m,root,dt):
+  m.erase("field_inspection")
   if m.has("errand_prop"):m.errand_prop.hide()
   if not w.has("plan"):FootJobs.setup(self,w,get("mins"))
   if w.get("abode",false):return
@@ -774,7 +775,7 @@ func _step_local(w,m,root,dt):
   if FootJobs.hold(self,w,dt):
    pose(m,dt,0.)
    var s=w.plan[w.index]
-   FootJobs.gesture(w,s.act,w.elapsed,s.time-w.elapsed)
+   FootJobs.gesture(w,s.act,w.elapsed,s.time-w.elapsed,self)
    return
   var aim=FootJobs.aim(self,w)
   if "riding" in self:

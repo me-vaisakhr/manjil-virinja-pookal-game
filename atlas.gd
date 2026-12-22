@@ -12,6 +12,8 @@ const SKETCH=Color("766448")
 const HIGHLIGHT=Color("72ddd4")
 const SIDEBAR=364.
 const MAX_ZOOM=32.
+const Calendar=preload("res://village_calendar.gd")
+const CART_NAME="Bullock cart"
 const TAGS={"Kadavu":"Village centre","Kallumala":"Hill Produce","Puthenchantha":"Market Hall","Kayalpuram":"Coir Society","Elamkulam":"Rice Mill","Vettukad":"Estate Office","Kurisumukku":"Parish Stores","Mukkavala":"Town Hall"}
 var g
 var body:Font
@@ -84,8 +86,8 @@ func centre_on(i):
 
 func choose(p,name0):
  pin=p.clamp(-EXTENT,EXTENT)
- # Stop at the crew, not nine metres away on the opposite road shoulder.
- if g.show_map and name0 in [g.sand.sites.PICKUP_NAME,g.sand.sites.SITE_NAME]:g.stalls.guided=name0
+ # Walk to the work site even when its pin has moved to fit the map.
+ if g.show_map and name0 in [g.sand.sites.PICKUP_NAME,g.sand.sites.SITE_NAME,CART_NAME,Calendar.NAME]:g.stalls.guided=name0
  if name0!=pin_name or not g.stalls.tracking or g.show_map:navigator.priority=navigator.context(g)
  pin_name=name0
  navigator.refresh(self,true)
@@ -368,6 +370,10 @@ func panel(h):
   for site in preload("res://courts.gd").SITES:
    if site[2]==pin_name:
     desc=preload("res://courts.gd").TIMES[preload("res://courts.gd").SITES.find(site)%3]+"   "+measure(planar(g.pos).distance_to(pin))
+  if pin_name==Calendar.NAME:
+   var next=Calendar.next(g.day,g.mins)
+   desc=Calendar.label(next)+"   ·   "+Calendar.date(next.day)+"   "+Calendar.stamp(next.start)
+  if pin_name==CART_NAME:desc="West Bazaar   ·   6 am – 6 pm   ·   "+measure(planar(g.pos).distance_to(pin))
   h.line_text(x,bottom-153.,desc,15,h.mint)
   h.box(a,Color("416359") if a.has_point(mouse) else Color("28463d"),8)
   h.line_text(a.get_center().x,a.get_center().y+5.,"Clear",15,h.white,null,true)
@@ -533,8 +539,8 @@ func free_space(q):
   if q.intersects(hit):return false
  return true
 
-func place(p,text,category=0,strong=false):
- var pt=paper(p)
+func place(p,text,category=0,strong=false,icon=Vector2.INF):
+ var pt=paper(p) if icon==Vector2.INF else icon
  if not Rect2(Vector2.ONE*5.,size-Vector2.ONE*10.).has_point(pt):return
  var major=category==0
  var dock=category==2
@@ -543,14 +549,17 @@ func place(p,text,category=0,strong=false):
  var half=Vector2(7.+font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x*.5,15. if major else 12.)
  var tone=FOREST if major else (Color("206c73") if dock else SKETCH)
  var selected=pin==p
- var r=5. if major else 3.6
- draw_circle(pt,r+2.,CREAM)
- draw_circle(pt,r,BRICK if selected or strong else tone)
- if major:draw_circle(pt,2.,CREAM)
+ var gap=16.
+ if icon==Vector2.INF:
+  gap=12. if major else 8.
+  var r=5. if major else 3.6
+  draw_circle(pt,r+2.,CREAM)
+  draw_circle(pt,r,BRICK if selected or strong else tone)
+  if major:draw_circle(pt,2.,CREAM)
  var choice=[Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(1.,-1.),Vector2(-1.,-1.),Vector2(1.,1.),Vector2(-1.,1.)]
  if dock:choice.push_front(Vector2.LEFT if p.x<28.75+g.reach_offset(p.y) else Vector2.RIGHT)
  for v in choice:
-  var spot=pt+v*(half+Vector2.ONE*(12. if major else 8.))
+  var spot=pt+v*(half+Vector2.ONE*gap)
   var rect=Rect2(spot-half,half*2.)
   if not free_space(rect):continue
   labels.append(rect.grow(3.))
@@ -698,8 +707,8 @@ func service_pin(point,caption,symbol):
    places.push_front([hit,point,caption])
    var focus=pin==point or hit.has_point(get_local_mouse_position())
    if radius>0.:draw_line(anchor,pt,Color("827050"),1.,true)
-   if focus or zoom>=6.:place(point,caption,1,focus)
-   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","garage":"465460","shovel":"205d56","masonry":"973f29"}[symbol]
+   if focus or zoom>=6.:place(point,caption,1,focus,pt if symbol in ["cart","pandal"] else Vector2.INF)
+   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","ferry":"12655c","garage":"465460","shovel":"205d56","masonry":"973f29","cart":"804118","pandal":"ad4526"}[symbol]
    draw_circle(pt,12.,SPICE if focus else CREAM,true,-1.,true)
    draw_circle(pt,10.5,Color(ink),true,-1.,true)
    var lines=[]
@@ -709,7 +718,12 @@ func service_pin(point,caption,symbol):
     "post":lines=[[-6,-4,6,-4,6,4,-6,4,-6,-4,0,1,6,-4]]
     "school":lines=[[-7,-2,0,-6,7,-2,0,1,-7,-2],[-4,0,-4,3,0,5,4,3,4,0]]
     "tea":lines=[[-6,-2,3,-2,2,4,-5,4,-6,-2],[3,-2,6,-2,6,1,3,2],[-4,-4,-4,-6],[0,-4,0,-6]]
+    "ferry":lines=[[-7,1,-4,4,4,4,7,1],[-6,0,6,0],[-3,0,-3,-4,3,-4,3,0],[-5,-4,5,-4],[-6,6,-3,5,0,6,3,5,6,6]]
     "boat":lines=[[-7,1,7,1,4,5,-4,5,-7,1],[0,1,0,-6,5,-2,0,-2]]
+    "pandal":lines=[[-6,5,-6,-1,0,-4,6,-1,6,5],[-7,-1,7,-1],[0,-4,0,-7,4,-6,0,-5]]
+    "cart":
+     draw_arc(pt+Vector2(-2.,3.),3.1,0.,TAU,16,CREAM,1.6,true)
+     lines=[[-7,-5,-5,0,3,0,5,-5,-7,-5],[3,0,7,0]]
     "garage":lines=[[-5,5,2,-2],[1,-6,0,-2,2,0,6,-1]]
     "shovel":lines=[[2,-6,6,-2,3,-2,2,-3,2,-6],[2,-2,-2,2],[-4,0,0,4,-2,6,-6,6,-6,2,-4,0]]
     "masonry":lines=[[-6,-5,6,-5,6,5,-6,5,-6,-5],[-6,-2,6,-2],[-6,2,6,2],[0,-5,0,-2],[-3,-2,-3,2],[3,-2,3,2],[0,2,0,5]]
@@ -729,8 +743,12 @@ func service_pins():
  if zoom<6.:
   service_pin(planar(g.bazaar.sites.market.point),"West Bazaar","shop")
  else:
+  service_pin(planar(Calendar.ENTRY),Calendar.NAME,"pandal")
+  service_pin(planar(preload("res://market_haul.gd").VISIT),CART_NAME,"cart")
   for id in g.bazaar.sites:
    service_pin(planar(g.bazaar.sites[id].point),g.bazaar.ROW[id][0],"garage" if id=="repair" else "shop")
+ for i in g.shuttle.entries.size():
+  service_pin(planar(g.shuttle.boarding_point(i)),g.shuttle.NAMES[i]+" public ferry","ferry")
  for i in g.PORTS.size():
   service_pin(planar(g.dock_point(i,false)),g.PORTS[i][2]+" jetty","boat")
  var shown=[]

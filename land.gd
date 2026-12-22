@@ -418,6 +418,7 @@ func house(x,z,ang,paint,kind=""):
  house_sites.append(center)
  house_radii.append(plot_radius(sideways))
  collide_top(center,turn,8.92,6.8)
+ if kind=="POST OFFICE":post_steps=center+turn.z*3.4
  # Closed sides stop a capsule from entering beneath the raised floor.
  solid(x,z,6.79 if sideways else 8.89,8.89 if sideways else 6.79,1.314,center.y-1.)
  if kind in ["SCHOOL","POST OFFICE","STORES","CHAYA"]:
@@ -491,7 +492,7 @@ func house(x,z,ang,paint,kind=""):
  b.rod(Vector3(-2.6,4.96,0),Vector3(2.6,4.96,0),.12,tile)
 
  if kind!="" and not home:
-  if kind!="CHAYA":
+  if kind not in ["CHAYA","POST OFFICE"]:
    b.box(Vector3(0,2.61,3.18),Vector3(3.38,.61,.18),teal*.57)
    b.box(Vector3(0,2.91,3.29),Vector3(3.43,.043,.03),brass)
    if kind=="SCHOOL":
@@ -698,6 +699,7 @@ func gardens():
 var cafe_layout={}
 var rooms=[]
 var interiors={}
+var postal_art=preload("res://postal_art.gd").new()
 var office_slate=preload("res://chalk_board.gd").new()
 func public_room(origin,turn,paint,kind):
  var shop=kind in ["STORES","CHAYA"]
@@ -749,22 +751,9 @@ func public_room(origin,turn,paint,kind):
  if kind=="SCHOOL":
   _school_office(loc,barrier)
  elif kind=="POST OFFICE":
-  for i in 5:
-   for j in 9:
-    var a=Vector3(-3.12+j*.78,.76+i*.354,-2.69)
-    b.box(a,Vector3(.756,.335,.44),wood*rr(.71,1.17))
-    b.box(a+Z*.224,Vector3(.3,.063,.015),brass)
-  b.box(Vector3(-1.91,.78,-.95),Vector3(3.71,.9,.82),wood)
-  b.box(Vector3(-1.91,1.25,-.95),Vector3(3.88,.08,.92),earth)
-  for k in 8:b.box(Vector3(-1.35,1.3+.02*k,-.95),Vector3(.36,.019,.22),ivory,Basis(UP,rr(-.12,.12)))
-  barrier.call(-1.91,-.95,3.83,.92,1.33)
-  interiors["Mail"]=loc.call(-1.12,-.58)
-  b.rod(Vector3(2.58,.34,-1.78),Vector3(2.58,1.61,-1.78),.35,red)
-  b.egg(Vector3(2.58,1.62,-1.78),Vector3(.4,.22,.4),red)
-  b.box(Vector3(2.58,1.41,-1.44),Vector3(.36,.09,.072),dark)
-  interiors["Postbox"]=loc.call(2.58,-1.39)
-  barrier.call(2.58,-1.78,.76,.76,1.85)
-  barrier.call(0,-2.69,7.1,.49,2.36)
+  postal_art.build(self,origin,turn,loc,barrier)
+  # Preserve the village layout seed used after the original cubbies and letters.
+  for i in 53:rr()
  elif kind=="CHAYA":
   cafe_layout=preload("res://shop_interior.gd").new().build(self,rooms.back())
   # Keep the garden and street seeds stable after replacing the old jars.

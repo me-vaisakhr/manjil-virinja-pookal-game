@@ -16,7 +16,7 @@ func walk(g,points):
  g.actor.velocity=Vector3.ZERO
  for target in points.slice(1):
   var reached=false
-  for tick in 250:
+  for tick in 250+ceili(target.distance_to(g.actor.position)*30.):
    var delta=target-g.actor.position
    var horizontal=Vector3(delta.x,0.,delta.z)
    if horizontal.length()<.06:
@@ -61,6 +61,64 @@ func body_probe():
  probe.shape.height=1.65
  probe.shape.radius=.295
  return probe
+
+func temple_access(g):
+ var plot=g.holy_sites.plots[4]
+ var temple=g.feast.sites[4]
+ var home=plot.homes[0]
+ var veranda=temple.to_global(Vector3(home.at.x,.34,home.at.y+2.92))
+ var entry=Vector3(home.end.x,g.surface_height(home.end.x,home.end.y),home.end.y)
+ var lane=preload("res://courts.gd").staff_lane(plot)
+ var path=[]
+ # Start in the courtyard, pass through the side opening and reach the
+ # veranda. The public approach must also work directly from the road.
+ for p in lane.slice(0,-1):path.append(temple.to_global(p))
+ path.append(veranda)
+ walk(g,path)
+ walk(g,[entry,veranda,entry])
+ # Sweep the actual lorry collider around the bend, including the cab's
+ # forward offset. Exclude the terrain under the tyres, not the compound.
+ var truck=g.sand.truck
+ var c=truck.car
+ var bay=c.duty.stops[1]
+ var hull=c.collider.get_child(0)
+ var probe=PhysicsShapeQueryParameters3D.new()
+ probe.shape=hull.shape
+ probe.collision_mask=1
+ probe.exclude=[g.floor_forms.get_rid(),g.actor.get_rid()]
+ var state=g.get_world_3d().direct_space_state
+ var steps=ceili((bay.d-bay.turn)*10.)
+ var route={"path":bay.path,"plan":{},"loop":false}
+ for j in steps+1:
+  var d=lerpf(bay.turn,bay.d,float(j)/steps)
+  var pose=truck.ground(g,g.traffic_brain.pose(route,d))
+  probe.transform=pose*hull.transform
+  var hits=state.intersect_shape(probe,1)
+  if hits:
+   check(false,"Lorry turns through "+str(hits[0].collider.get_path())+" at "+str(pose.origin))
+   break
+ print("Kadavu temple approaches and ",steps+1," turning positions")
+
+func old_trips(g):
+ var truck=g.sand.truck
+ var c=truck.car
+ var original=truck.save_data()
+ for bay in c.duty.stops:
+  var length=118.504707 if bay.id=="site" else 136.776154
+  var level=5 if bay.id=="site" else 0
+  var data={"to":bay.id,"parked":false,"d":length*.85,"speed":2.,"level":level,"done":3,
+   "plan":{"from":6.,"exit":8.,"taper":2.,"end":12.,"shift":1.}}
+  truck.restore(g,data)
+  check(truck.stop=="road" and absf(c.d-bay.d*.85)<.001 and c.plan.is_empty(),"Old route "+bay.id)
+  var pos=c.body.position
+  truck.restore(g,JSON.parse_string(JSON.stringify(truck.save_data())))
+  check(c.body.position.distance_to(pos)<.001 and c.course==level,"Rescaled twice on "+bay.id)
+  data.d=length+1.
+  truck.restore(g,data)
+  check(c.d==bay.d and c.vel==0.,"Stopped at end of "+bay.id)
+  for tick in 2:truck.request(g,c,c.target)
+  check(truck.stop==bay.id and c.duty.done==4 and c.course==level,"Arrive exactly once at "+bay.id)
+ truck.restore(g,original)
 
 func worker_paths(g,river):
  var sand=g.sand
@@ -263,6 +321,8 @@ func run():
  s.update(g,1.)
  await physics_frame
  await worker_paths(g,false)
+ temple_access(g)
+ old_trips(g)
  handoffs(g)
  var waiting=g.sand.shift.rest[3]
  var first=g.sand.shift.rest[2]

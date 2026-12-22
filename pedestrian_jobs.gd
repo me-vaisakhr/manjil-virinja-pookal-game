@@ -52,6 +52,7 @@ static func _child(g,w,t):
 
 static func setup(g,w,t):
  w.plan=[]
+ w.erase("post_ticket")
  w.service=""
  w.abode=false
  w.slot_day=g.day
@@ -76,11 +77,17 @@ static func setup(g,w,t):
    _stop(w,Vector3(39,0,-7.72),"East bank","Waiting for a handover",10.,"look",-.77)
    _stop(w,Vector3(41,0,-7.72),"Post road","Counting letters",9.,"sort")
   "Radha":
-   for x in [5.,9.,13.,17.,19.6]:
-    _stop(w,Vector3(x,0,1.3),"North bund","Inspecting seedlings" if x<19. else "Checking the water level",6. if x<19. else 12.,"inspect",PI)
+   # Pass behind the row of hoe workers and look between them at the
+   # seedlings. Step a little closer to the water at the end of the row.
+   w.field_row=preload("res://paddy_beds.gd").work_z(true)
+   for x in [5.,10.5,13.5,16.5,19.6]:
+    var z=w.field_row-(1.02 if x<19. else .84)
+    _stop(w,Vector3(x,0,z),"North bund","Inspecting seedlings" if x<19. else "Checking the water level",6. if x<19. else 12.,"field",PI)
   "Babu":
-   for x in [6.,11.,15.,19.9]:
-    _stop(w,Vector3(x,0,22.84),"South bund" if x<19. else "River bend","Looking for egrets" if x<19. else "Watching for a boat",7. if x<19. else 15.,"look",0. if x<19. else -1.57)
+   # Start beyond the pole at (8, 25) and pass the palm at (18, 24).
+   w.field_row=preload("res://paddy_beds.gd").work_z(false)
+   for x in [9.5,11.5,16.5,19.9]:
+    _stop(w,Vector3(x,0,w.field_row+2.02),"South bund" if x<19. else "River bend","Looking for egrets" if x<19. else "Watching for a boat",7. if x<19. else 15.,"look",0. if x<19. else -1.57)
   "Suma":
    _stop(w,_west(g,39.),"South lane","Folding a newspaper",3.,"sort")
    _stop(w,_west(g,Platforms.SOUTH_Z),"South stop","Waiting for a neighbour",12.,"look",-1.57)
@@ -91,18 +98,22 @@ static func setup(g,w,t):
    _stop(w,Vector3(42,0,1.),"Neighbour’s gate","Waiting for a reply",11.,"look",-1.57)
    _stop(w,Vector3(42,0,-6.8),"Post road","Checking the address",8.,"sort")
    _stop(w,Vector3(42,0,-20.),"Post office lane","Sorting letters",6.,"sort")
-   _stop(w,Vector3(45,0,-22.37),"Post office","Waiting for the postmaster",12.,"look",0.,540.)
+   _stop(w,Vector3(45.7,0,-22.37),"Post office","Checking opening hours",1.5,"mail")
  if not w.m.profile.child:
   # Several calls along one lane; errands change on the way back. At
   # the end the resident goes home until the next scheduled round.
   var start=w.plan[0]
   var mid=w.plan[1].duplicate()
   mid.work={"Sasi":"Counting the takings","Mary":"Looking out for the bus","Kannan":"Checking the next address","Radha":"Inspecting the bund","Babu":"Checking the field edge","Suma":"Waiting for the bus","Jose":"Delivering a reply"}[w.who]
-  mid.act="inspect" if w.who in ["Radha","Babu"] else "look"
+  if mid.act!="field":mid.act="inspect" if w.who=="Babu" else "look"
   w.plan.append(mid)
   _stop(w,start.p,start.place,"Resting between errands",8.,"look",start.face)
  for s in w.plan:s.p.y=g.surface_height(s.p.x,s.p.z)+.018
  w.m.root.position=w.plan[0].p
+ w.erase("field_turn")
+ if w.plan[0].act=="field":
+  var to=w.plan[1].p-w.plan[0].p
+  w.m.root.rotation.y=atan2(-to.x,-to.z)
  w.m.grounded=[null,null]
  w.index=0
  w.reverse=false
@@ -150,15 +161,42 @@ static func arrive(w):
  w.working=true
  if w.plan[w.index].act=="tea":w.service="CHAYA"
 
+# Decide at the doorstep. An early walker can queue until opening and a
+# late arrival goes home without walking through the closed shutters.
+static func _post(g,w):
+ var extra={"plan":[]}
+ var entry=Vector3(45.7,0.,-24.58)
+ var door=Vector3(45.7,0.,-26.33)
+ var counter=Vector3(43.98,0.,-26.92)
+ _stop(extra,entry,"Post office","Waiting in line",.6,"queue")
+ _stop(extra,door,"Post office","Going to the postmaster",0.)
+ _stop(extra,counter,"Post office","Posting a reply",7.,"post",-.21)
+ _stop(extra,Vector3(46.29,0.,-26.32),"Post office","Leaving the counter",0.)
+ _stop(extra,Vector3(46.29,0.,-24.42),"Post office","Putting away the receipt",.6,"receipt",PI)
+ _stop(extra,Vector3(46.29,0.,-22.25),"Post office lane","Heading home",0.)
+ for i in extra.plan.size():
+  var row=extra.plan[i]
+  row.p.y=g.surface_height(row.p.x,row.p.z)+.018
+  w.plan.insert(w.index+1+i,row)
+
 static func hold(g,w,dt):
  if not w.working:return false
  var s=w.plan[w.index]
  w.elapsed+=dt
+ if s.act=="field" and _field_turn(w,s,dt):return true
  # A customer who joined late waits through the actual pour and drink.
- if w.elapsed<s.time or g.mins<s.until or (w.service in ["BREW","DRINK"] and w.elapsed<45.):
-  if w.m.get("attention",0.)<.1:
+ # A return visit is preferable to waiting on the street for an hour.
+ var opening_soon=s.act=="mail" and g.mins>=536. and g.mins<540.
+ if w.elapsed<s.time or opening_soon or g.mins<s.until or (w.service in ["BREW","DRINK"] and w.elapsed<45.):
+  if s.act!="field" and w.m.get("attention",0.)<.1:
    w.m.root.rotation.y=rotate_toward(w.m.root.rotation.y,s.face,dt*2.48)
   return true
+ if s.act=="mail" and g.get("post") and g.shops.is_open("POST OFFICE",g.mins) and g.mins<1014.:
+  _post(g,w)
+ elif s.act=="queue":
+  if g.post.visitors.occupied:return true
+  w.post_ticket=true
+ elif s.act=="receipt":w.erase("post_ticket")
  w.service=""
  if w.index+1>=w.plan.size():
   w.abode=true
@@ -174,11 +212,74 @@ static func pace(g,w):
  if w.m.profile.child and not g.raining and (task.act=="play" or w.plan[w.index].act=="play"):return 2.58
  return w.speed*(1.26 if w.get("shade") and w.shade.visible else 1.)
 
-static func gesture(w,act,t,remaining):
+static func _field_turn(w,s,dt):
+ # Settle the last stride before turning in. Face along the bund again
+ # before taking a step, including when the next stop is back upstream.
+ if w.elapsed<.18 or w.m.get("attention",0.)>.05:
+  w.erase("field_turn")
+  return true
+ var root=w.m.root
+ var face=s.face
+ if s.time-w.elapsed<.82:
+  var to=w.plan[w.index+1].p-root.position
+  face=atan2(-to.x,-to.z)
+ var angle=angle_difference(root.rotation.y,face)
+ if absf(angle)<.001:
+  w.erase("field_turn")
+  return false
+ if not w.has("field_turn") or w.field_turn.face!=face:
+  w.field_turn={"start":root.rotation.y,"face":face,"angle":angle,"phase":0.}
+ var turn=w.field_turn
+ turn.phase=minf(1.,turn.phase+dt/.72)
+ root.rotation.y=turn.start+turn.angle*smoothstep(0.,1.,turn.phase)
+ return true
+
+static func _field_pose(g,w,t,remaining):
+ var m=w.m
+ m.field_inspection=true
+ if w.has("field_turn"):
+  # The inside foot steps first. Keep the other shoe planted until
+  # weight transfers, then bring it around to meet the new heading.
+  var turn=w.field_turn
+  var scale0=m.root.global_basis.x.length()
+  m.body.position.y-=.019*sin(PI*turn.phase)
+  for i in 2:
+   var lead=i==(1 if turn.angle<0. else 0)
+   var phase=clampf(turn.phase*2.-(0. if lead else 1.),0.,1.)
+   var axis=Basis(Vector3.UP,turn.start+turn.angle*smoothstep(0.,1.,phase))
+   var ankle=m.root.global_position+axis.x*(2*i-1)*.112*scale0
+   ankle.y=g.surface_height(ankle.x,ankle.z)+scale0*(.061+.054*sin(PI*phase))
+   g.plant(m,i,ankle,-axis.z)
+  return
+ # Look along the row, then closer at the waterline. Pivot the torso
+ # around the pelvis and cancel the bend on both planted leg chains.
+ var focus=smoothstep(.89,1.61,t)*smoothstep(1.,1.89,remaining)
+ var near=smoothstep(1.23,2.44,t)-smoothstep(3.07,4.46,t)
+ var second=smoothstep(5.69,6.91,t)-smoothstep(8.52,9.6,t)
+ var bend=focus*(.18+.22*near+.17*second)
+ var pivot=m.hips.position
+ var basis=Basis(Vector3.RIGHT,-bend)
+ var shift=Transform3D(basis,pivot-basis*pivot)
+ m.body.transform*=shift
+ var counter=shift.inverse()
+ for leg in m.legs:leg.transform=counter*leg.transform
+ var scan=.24-.48*smoothstep(1.69,3.87,t)+.39*smoothstep(5.9,8.54,t)
+ m.head.rotation=Vector3(-.4-.086*(near+second),scan,.012)*focus
+ # Keep the free hand low beside the shoots. Rain gear owns the right.
+ m.arms[0].rotation.x=lerpf(m.arms[0].rotation.x,bend+.05,focus)
+ m.fore[0].rotation.x=lerpf(m.fore[0].rotation.x,.23,focus)
+ if not w.get("shade") or not w.shade.visible:
+  m.arms[1].rotation.x=lerpf(m.arms[1].rotation.x,-.21,focus)
+  m.fore[1].rotation.x=lerpf(m.fore[1].rotation.x,.5+bend*.48,focus)
+
+static func gesture(w,act,t,remaining,g=null):
  var m=w.m
  var u=smoothstep(.0,.68,t)*smoothstep(.0,.51,remaining)
  prop(w,act,u)
  if m.get("attention",0.)>.05:return
+ if act=="field":
+  _field_pose(g,w,t,remaining)
+  return
  var pulse=sin(t*2.4)
  if act=="look":
   m.head.rotation.y=sin(t*1.23)*.43*u

@@ -183,7 +183,7 @@ func _draw():
  var objective_size=23
  while objective_size>14 and title.get_string_size(g.objective,HORIZONTAL_ALIGNMENT_LEFT,-1,objective_size).x>394.:objective_size-=1
  line_text(50,93,g.objective,objective_size,white,title)
- line_text(50,119,"Flask    %d s"%ceili(g.heat) if g.tea else ("V  Cabin    8  Mirrors    M  Map    H  Help" if g.mode in ["drive","jeep"] else "V  Cabin    M  Map    H  Help" if g.mode in ["bus","ride"] else "I  Bag & shops    M  Map    H  Help    Y  Garage"),16,mint)
+ line_text(50,119,"Flask    %d s"%ceili(g.heat) if g.tea else ("M  Map    H  Help" if g.mode=="ferry" else "V  Cabin    8  Mirrors    M  Map    H  Help" if g.mode in ["drive","jeep"] else "V  Cabin    M  Map    H  Help" if g.mode in ["bus","ride"] else "I  Bag & shops    M  Map    H  Help    Y  Garage"),16,mint)
  if g.tea:
   box(Rect2(182,108,255,7),Color("ffffff30"),3)
   box(Rect2(182,108,255*g.heat/190,7),gold,3)
@@ -223,6 +223,10 @@ func _draw():
   reserves(h)
  if g.catches.busy():g.catches.draw(self);return
  if g.glance.weight>.27 and g.dialogue=="":g.glance.draw(self);return
+ if g.events.rhythm and g.dialogue=="":
+  g.events.draw(self,mid,h)
+  hot_action(mid,w,h)
+  return
  if g.left<=0. and g.dialogue=="":g.chatter.draw(self)
  if g.left>0:
   notice_line(h,mid)
@@ -258,7 +262,8 @@ func hot_action(mid,w,h):
   line_text(mid+(20 if use_key else 0),h-56,command,22,gold if g.bite>0 and g.mode=="fish" else white,null,true)
  else:
   var controls="WASD   Walk     Shift   Run     3   Trails" if g.mode=="foot" else "W A S D    Walk      Shift    Run"
-  if g.swimming.wet:
+  if g.mode=="ferry":controls="Drag to look around     ·     Automatic landing"
+  elif g.swimming.wet:
    controls="WASD  Swim    Shift  Strong stroke    Ctrl  Look underwater" if g.swimming.blend>.5 else "W A S D    Wade      ·      Shallow water"
   elif g.mode=="foot" and (g.raining or g.umbrellas.requested):
    controls+="      4    "+("Stow umbrella" if g.umbrellas.requested else "Umbrella")
@@ -376,7 +381,7 @@ func draw_help():
  line_text(x,y-255,"K A D A V U     /     K E R A L A     /     1 9 8 4",16,gold,null,true)
  line_text(x,y-195,"Paused" if g.frozen else "Village life",42,white,title,true)
  var rows=[
- ["W A S D   /   Shift","Walk or run. 3 Trails, K Studio, F7 School."],
+ ["W A S D   /   Shift","Walk/run. 3 Trails, K Studio, F7 School, F8 Dates."],
  ["Drag   /   Arrows","Look around. Right click locks the pointer."],
  ["E  /  Tab  /  Esc","Throw, switch, cancel. T starts Mango Toss."],
  ["I / L / Shift + L","Ignition, manual lights, automatic lights."],

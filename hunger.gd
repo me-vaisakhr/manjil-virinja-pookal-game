@@ -107,7 +107,7 @@ func _clear(w):
   w.m.grounded=[null,null]
  if w.get("regional",false):return
  w.service=""
- if w.get("working",false):w.elapsed=maxf(w.elapsed,w.plan[w.index].time)
+ if w.get("working",false) and w.plan[w.index].act!="field":w.elapsed=maxf(w.elapsed,w.plan[w.index].time)
 
 func _finish(g,cancel=false):
  if guest.is_empty():return
@@ -355,4 +355,7 @@ func tick(g,dt):
   if s.place in ["Tea shop","Tea shop lane"] and w.service not in ["BREW","DRINK"] and g.shops.is_open("CHAYA",g.mins):
    _queue(g,w)
   elif not w.west and not g.raining and w.elapsed>1. and s.time>=7. and s.until<0. and not w.m.get("holding_cup",false):
+   # Finish surveying the field and stand upright before taking food
+   # out. Pause the clock here so the departure turn still follows.
+   if s.act=="field" and (s.time-w.elapsed>1. or w.has("field_turn") or w.m.get("attention",0.)>.05):continue
    _packed(g,w,s.place)

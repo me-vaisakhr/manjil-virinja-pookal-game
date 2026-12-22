@@ -29,6 +29,7 @@ func jump_target(g):
  if absf(p.x-g.CHANNEL_X)>42. or absf(p.z)>g.CHANNEL_LIMIT-3.:return null
  if g.groves.busy() or g.groves.holding or g.cafe.locked() or g.well.busy or g.village_dog.petting or not g.fauna.handling.is_empty() or not g.paddy.action.is_empty():return null
  var span=g.closest_span(p.z)
+ if g.ferry_deck(p.x,p.z,.34):return null
  if on_bridge(g,p):
   if absf(p.z-span)<2.05 or absf(p.x-g.CHANNEL_X)>7.8:return null
   var z=span+signf(p.z-span)*8.95
@@ -49,7 +50,9 @@ func jump_target(g):
 
 func clear_landing(g,p,target):
  for j in 13:
-  var local=g.canoe.to_local(p.lerp(target,j/12.))
+  var pt=p.lerp(target,j/12.)
+  if g.shuttle.near_hull(pt,1.22):return false
+  var local=g.canoe.to_local(pt)
   if absf(local.x)<1.13 and absf(local.z)<3.57:return false
  for r in g.river_visits.visitors:
   if r.m.root.visible and r.m.root.position.distance_squared_to(target)<2.6:return false
@@ -153,6 +156,7 @@ func depth(g,p:Vector3):
  if absf(p.x-28.75)>42.:return 0.
  if g.crossing_at(p.x,p.z) and p.y>0.:return 0.
  if p.y>-.04:
+  if g.ferry_deck(p.x,p.z,.18):return 0.
   for port in g.PORTS:
    if absf(p.z-port[0])>1.44:continue
    var inset=(p.x-g.bank_at(port[0],port[1]))*(1. if port[1] else -1.)

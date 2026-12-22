@@ -63,6 +63,7 @@ func make(parent:Node3D,id:String)->Node3D:
 func bite(parent:Node3D,id:String)->Node3D:
  if id in SIP:return make(parent,id)
  var obj=_model(parent,id)
+ if id=="banana":_part(obj,"BananaPeel",_peel)
  if id in ["banana","pazhampori"]:_portions(obj,id,true)
  else:
   var small=_part(obj,"Bite_"+id,_small_bite.bind(id))
@@ -425,32 +426,51 @@ func _fritter(b,i):
    for j in 16:b.face(p,ring[j],ring[(j+1)%16],p,SALT if s%21 else FRIED)
   profile=ring
 
+# The skin stays in the grip. Each of the three edible sections above
+# the thumb has a real end face for the next bite to meet.
+static func banana_point(piece:float):
+ var t=piece/PORTIONS.banana
+ return Vector3(lerpf(-.027,.106,t),.024+.022*t*t,0.)
+
+func _peel(b):
+ var base=banana_point(0.)
+ var stem=Vector3(-.10,.04,0.)
+ var gold=Color("ffbf18")
+ _skin(b,[stem,Vector3(-.084,.031,0.),Vector3(-.057,.025,0.),base],[.009,.02,.023,.023],Z,gold,1)
+ b.rod(stem,stem+Vector3(-.009,.006,0.),.007,Color("775830"),.004,8)
+ b.rod(base-X*.001,base,.021,SALT,-1,14)
+ for j in 3:
+  var side=Z.rotated(X,j*TAU/3.+.48)
+  var edge=X.cross(side)
+  var p=base+side*.021
+  var w=edge*.016
+  for k in 8:
+   var t=(k+1.)/8.
+   var q=base+side*(.021+.051*sin(t*1.96))-X*(.085*t*t)-U*(.027*t)
+   var v=edge*(.016-.011*pow(t,3.))
+   b.face(p-w,p+w,q+v,q-v,gold)
+   b.face(p-w-side*.002,q-v-side*.002,q+v-side*.002,p+w-side*.002,Color("ffe17a"))
+   p=q
+   w=v
+
 func _banana(b,i,held):
+ if held:
+  for k in 4:
+   var a=i+k*.25
+   b.rod(banana_point(a),banana_point(a+.25),.02,SALT,.012 if a==2.75 else .02,14)
+  return
  var pts=[]
  var widths=[]
  for j in 6:
   var t=(5*i+j)/15.
   var p=Vector3(lerpf(-.081,.081,t),.021+.019*pow(t*2.-1.,2.),0.)
   pts.append(p)
-  widths.append((.0165 if held and i>0 else .02)*[.4,.75,.91,1.,1.,1.,1.,1.,1.,1.,1.,1.,1.,.91,.74,.46][i*5+j])
- if held and i>0:
-  for j in 5:b.rod(pts[j],pts[j+1],widths[j],SALT,widths[j+1],14)
- else:_skin(b,pts,widths,Z,Color("ffcf35"),i,i)
+  widths.append(.02*[.4,.75,.91,1.,1.,1.,1.,1.,1.,1.,1.,1.,1.,.91,.74,.46][i*5+j])
+ _skin(b,pts,widths,Z,Color("ffcf35"),i,i)
  b.rod(pts[-1]-.0002*X,pts[-1],widths[-1]*.953,SALT,-1,13)
  if i==0:
   b.rod(pts[0],pts[0]+Vector3(-.008,.007,0.),.006,Color("775830"),.004,8)
-  if held:
-   for j in 3:
-    var side=Vector3(0,sin(j*2.1),cos(j*2.1))
-    var w=X.cross(side)*.008
-    var p=pts[-1]+side*.02
-    for k in 6:
-     var t=(k+1.)/6.
-     var q=pts[-1]+side*(.02+.019*t)-X*.041*t-U*.035*t*t
-     b.face(p-w,p+w,q+w,q-w,Color("ffbf21"))
-     b.face(p-w+U*.001,q-w+U*.001,q+w+U*.001,p+w+U*.001,SALT)
-     p=q
- if i==2 and not held:
+ if i==2:
   b.rod(pts[-1],pts[-1]+Vector3(.005,.004,0.),.005,BLACK,.0035,8)
 
 func _biscuit(b,i):

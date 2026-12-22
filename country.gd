@@ -13,6 +13,7 @@ var hearth:OmniLight3D
 var stream_time=0.0
 var house_sites=[]
 var house_radii=[]
+var post_steps:Vector3=Vector3.INF
 var verandas=preload("res://veranda.gd").new()
 var fields_wet=.04
 
@@ -285,7 +286,9 @@ func land_sample(x:float,z:float,gap:float,left:bool)->float:
   # Meet the east-bank steps at their foot instead of leaving their
   # raised collision ramp suspended above the sunken lane.
   if not foundations.is_empty() and z>8. and z<19.:
-   var entry=smoothstep(12.,14.,z)*(1.-smoothstep(15.,19.,z))
+   # Start the climb at the north edge of the landing. Starting at
+   # its centre left a steep lip across the three homes' shared path.
+   var entry=smoothstep(10.75,14.,z)*(1.-smoothstep(15.,19.,z))
    lane=lerpf(lane,foundations[Vector2(49,14)].y,entry)
   level=lerpf(level,lane,verge*ramp)
   # The raised house lane is 1.6 m above the East Bank jetty. Keep
@@ -342,7 +345,16 @@ func register_porch(f,top,run,rise):
    if not porch_cells.has(cell):porch_cells[cell]=[]
    porch_cells[cell].append(record)
 
+# A public ferry deck shares the collision height of its wooden planks.
+# Keep the small rectangle list available to terrain and swimming alike.
+var ferry_decks=[]
+func ferry_deck(x,z,margin=0.):
+ for center in ferry_decks:
+  if absf(z-center.z)<=1.80+margin and absf(x-center.x)<=center.y+margin:return true
+ return false
+
 func surface_height(x,z):
+ if ferry_deck(x,z):return .12
  if x>=-49. and x<=-32. and z>=-38.35 and z<=-30.85:return .44+.06*smoothstep(-38.35,-37.95,z)
  if x>=-50. and x<=-10. and z>=-53. and z<=-44.:return .44+.06*(1.-smoothstep(-44.4,-44.,z))
  var a=tyre_height(x,z)
@@ -368,15 +380,13 @@ func surface_height(x,z):
   if absf(z-port[0])>1.27:continue
   var depth=(x-bank_at(port[0],port[1]))*(1. if port[1] else -1.)
   if depth>=-1.8 and depth<=1.56:return .12*clampf((depth+1.8)/.48,0.,1.)
- for bed in [6.45,17.55]:
-  for mid in [8.8,16.5]:
-   var u=absf(x-mid)
-   var v=absf(z-bed)
-   if u<3.78 and v<4.53 and (u>3.4 or v>4.19):return .088
  for i in house_sites.size():
   var q=house_sites[i]
   var half=house_radii[i]
   if absf(x-q.x)<half.x and absf(z-q.z)<half.y:return q.y+.34
+ # The counter, public queue and player all use the same veranda ramp.
+ if absf(x-post_steps.x)<=1.03 and z>=post_steps.z and z<=post_steps.z+verandas.EXTENT:
+  return post_steps.y+verandas.TOP*(1.-(z-post_steps.z)/verandas.EXTENT)
  # Match the collision ramp on the tea shop's side entrance. Foot IK
  # samples either side of each ankle, so include the landing itself.
  if absf(z-2.19)<1.03 and x>=-5.6 and x< -4.65:return .34*(-4.65-x)/.95

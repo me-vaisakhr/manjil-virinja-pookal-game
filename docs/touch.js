@@ -28,7 +28,7 @@
     ['X','Door'],['T','Gear'],['L','Lights'],['U','Repair'],['B','Horn'],
     ['8','Mirrors'],['C','Zoom'],['J','Down'],['K','Up'],['Y','Garage'],
     ['H','Help'],['N','Sound'],['G','Route'],['R','Rescue'],['Enter','OK'],
-    ['F6','Christmas & village visits'],['F7','School & games']
+    ['F6','Christmas & village visits'],['F7','School & games'],['F8','Village calendar']
   ];
   panel.innerHTML = keys.map(([code,label]) =>
     '<button data-key="'+code+'">'+(label||code)+'</button>').join('');

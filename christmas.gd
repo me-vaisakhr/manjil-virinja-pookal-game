@@ -428,17 +428,12 @@ func begin_prayer():
   g.message(Courts.SITES[selected][2]+"   ·   "+Courts.TIMES[kind],4.)
   return
  focus_site=sites[selected]
+ # Keep the player’s own clothes. Only site NPCs use the temple outfit.
  var p=g.hero.profile.duplicate(true)
  p.footwear=2
  # Tuck the hair under the prayer cap on the temporary figure only.
  if kind==2 and not p.female and p.hair!=prayers.Hair.BALD:
   p.hair=prayers.Hair.CREW
- if kind==1 and not p.female and p.age>=18:
-  p.top=0
-  p.court_shirt=true
-  p.tuck=false
-  p.bottom=1
-  p.towel=false
  preload("res://identity.gd").derive(p)
  var old=g.b
  var state=g.rng.state

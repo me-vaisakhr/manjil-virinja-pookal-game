@@ -1,6 +1,7 @@
 extends RefCounted
 # Plan the outward walk once. Returning residents follow the same measured
 # bends backwards, including each house's own steps and surveyed footpath.
+const Post=preload("res://post_visits.gd")
 const Places=preload("res://places.gd")
 const U=Vector3.UP
 const STORES={
@@ -131,11 +132,13 @@ func _local(g,h,slot):
   return [[Vector2(-64.,-7.8),Vector2(-64.,5.5),Vector2(x,5.5),Vector2(x,6.9)],row[0],SHOPS[role],Vector2.DOWN]
  if role<18:
   var north=role<13
-  var z=1.3 if north else 22.84
-  return [[Vector2(g.road(z)+3.18,z),Vector2(6.+3.*((role-8)%5),z)],"Kadavu north paddy" if north else "Kadavu south paddy","Field worker",Vector2.DOWN if north else Vector2.UP]
+  var beds=preload("res://paddy_beds.gd")
+  var z=beds.work_z(north)
+  var station=Vector2(beds.WORK_X[(role-8)%beds.WORK_X.size()],z)
+  return [[Vector2(g.road(z)+3.18,z),station],"Kadavu north paddy" if north else "Kadavu south paddy","Field worker",Vector2.DOWN if north else Vector2.UP]
  if role<21:
-  var x=45.+(role-18)*1.34
-  return [[Vector2(43.35,-14.15),Vector2(43.35,-21.),Vector2(x,-21.),Vector2(x,-22.04)],"Kadavu post office","Post clerk",Vector2.UP]
+  h.family[slot].post_station=role-18
+  return Post.route(role-18)
  if role<24:
   var x=6.+(role-21)*1.52
   return [[Vector2(x,-14.15),Vector2(x,-17.22)],"Kadavu stores","Grocer",Vector2.UP]
@@ -300,7 +303,11 @@ func route(g,h,kind:String,slot:int,platform=null)->Dictionary:
  points.append(_point(g,_flat(gate.plot.gate)))
  for v in trail:
   var from=_flat(points.back())
-  var n=ceili(from.distance_to(v)/(.75 if from.x>41. and from.x<56. and from.y< -14. and from.y> -38. else 2.))
+  var gap=.75 if from.x>41. and from.x<56. and from.y< -14. and from.y> -38. else 2.
+  # The lane dips into the East Bank landing and immediately climbs
+  # back to the house steps. A two-metre chord cuts through the slope.
+  if absf(from.x-43.35)<.1 and absf(v.x-43.35)<.1 and minf(from.y,v.y)<16. and maxf(from.y,v.y)>11.:gap=.5
+  var n=ceili(from.distance_to(v)/gap)
   for j in range(1,n+1):
    var point=_point(g,from.lerp(v,float(j)/n))
    if point.distance_to(points.back())>.025:points.append(point)

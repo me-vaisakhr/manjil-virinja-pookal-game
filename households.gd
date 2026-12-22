@@ -31,6 +31,7 @@ var prepared=0
 var streets={}
 var watching=[]
 var visible=[]
+var visiting=[]
 var scan_streets=true
 var last_day=-1
 var warmed=-1
@@ -169,7 +170,7 @@ func _watch(g):
  for h in watching:
   if not h.active:
    for a in h.family:
-    if not a.has("errand") and not a.has("commuting"):_release(a)
+    if not a.has("errand") and not a.has("commuting") and not a.has("event_guest"):_release(a)
  watching=next
 
 static func _cell(pos):
@@ -397,19 +398,21 @@ func _pose(g,h,a,dt):
   g.pose(m,dt,a.speed)
   if working:
    cast.show_tool(g,a,"")
-   work.pose(g,a,dt,clock)
+   if a.has("post_run"):g.post.visitors.pose(g,a,dt)
+   else:work.pose(g,a,dt,clock)
   else:cast.animate(g,h,a,clock,dt)
   g.finish_clothes(m)
  cast.react(g,a,clock,dt)
  a.last=clock
 
 func _update(g,h,a,jump):
- if a.has("errand") or a.has("commuting"):return
+ if a.has("errand") or a.has("commuting") or a.has("event_guest"):return
  var task=Needs.choose(g,h,a,Day.update(h,a,g.day,g.mins))
- if a.get("leave_for_market",false) or a.get("leaving_bus",false):task="Getting ready"
+ if a.get("leave_for_market",false) or a.get("leaving_bus",false) or a.get("leaving_event",false):task="Getting ready"
  if a.has("early_home") and a.early_home[0]==g.day and g.mins<a.early_home[1] and task=="Walking home":task="Resting"
  var on_shift=task=="Working" and a.has("sand_role")
  if on_shift:g.sand.locate(g,a)
+ if a.has("post_station") and g.get("post"):g.post.visitors.locate(g,a,task)
  var outside=task in Day.OUT or task in Day.AWAY
  if task=="At school" or (a.pupil>=0 and g.school.on_campus(a.pupil)):
   _release(a)
@@ -441,11 +444,12 @@ func _update(g,h,a,jump):
   a.task=task
   a.outdoors=outside
  a.walking=task in Day.OUT if outside else not a.queue.is_empty()
+ if a.has("post_run"):a.walking=a.post_run.walking
  var dt=minf(.14,clock-a.last)
  if not outside:
   a.speed=_walk(h,a,dt) if a.walking else 0.
   a.world=h.frame*a.p
- else:a.speed=a.pace if a.walking else 0.
+ else:a.speed=(1.23 if a.has("post_run") else a.pace) if a.walking else 0.
  visible.append(a)
  if on_shift:
   cast.show_tool(g,a,"")
@@ -477,6 +481,7 @@ func tick(g,dt):
   prepared+=1
  if scan_streets:_watch(g)
  visible.clear()
+ visible.append_array(visiting)
  travel.draw(g,dt)
  commutes.draw(g,dt)
  var cooking
@@ -555,6 +560,7 @@ func prompt(g):
    focus=[h,"light"]
    best=sw
    g.prompt="Turn light off" if h.lamp.visible else "Turn light on"
+   if not g.switches.homes.powered(g,h):g.prompt="Lights   ·   Main switch off"
  if focus and (not focus[1] is Dictionary or focus[1].name=="front"):
   g.active="Household"
   return true

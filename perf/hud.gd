@@ -24,7 +24,7 @@ func play_redraw_due(now=Time.get_ticks_usec()):
  if (g.viewer!=null or g.frozen or g.show_map or g.help or g.dialogue!="" or
   g.cafe.menu.active or g.cafe.locked() or g.chaya.active or g.inspection.active or
   not g.board.is_empty() or g.glance.weight>0. or g.catches.busy() or g.groves.busy() or
-  g.well.busy or not g.paddy.action.is_empty() or not g.fauna.handling.is_empty()):
+  g.events.rhythm or g.well.busy or not g.paddy.action.is_empty() or not g.fauna.handling.is_empty()):
   next_play_draw=0
   return true
  var focus=[g.mode,g.active,g.prompt,g.travel_view,g.swimming.wet and g.swimming.blend>.47,g.left>0.,g.notice]
@@ -174,7 +174,7 @@ func line_text(x,y,text,sz=20,c=white,font=null,center=false):
  labels.append([roundi(x),roundi(y),str(text),roundi(sz),c.to_html(),center])
 
 func hot_action(mid,w,h):
- if not touch or g.mode not in ["foot","fish","bike","boat","sit","jeep","drive","bus","ride"] or g.dialogue!="":
+ if not touch or g.mode not in ["foot","fish","bike","boat","ferry","sit","jeep","drive","bus","ride"] or g.dialogue!="":
   super.hot_action(mid,w,h)
   return
  if not g.board.is_empty():

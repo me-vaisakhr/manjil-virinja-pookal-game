@@ -74,7 +74,8 @@ static func begin(g,w,dt)->bool:
    closest=d
    blocker=car
  # A stationary player can obstruct a footpath just like a parked car.
- if not blocker and start.distance_to(flat(g.actor.position))<1.05:
+ var passing_player=not blocker
+ if passing_player and start.distance_to(flat(g.actor.position))<1.05:
   blocker={"p":flat(g.actor.position),"x":Vector2.RIGHT,"h":Vector2(.38,.38),"r":.55}
  if not blocker:return false
  var phase=-1.
@@ -96,8 +97,24 @@ static func begin(g,w,dt)->bool:
   elif w.who=="Kannan":
    goal.x=move_toward(start.x,endpoint.x,blocker.r*2.+1.65)
    goal.y=g.path_z(goal.x)+3.28
+ # Household workers are not in the pedestrian list. Leave their
+ # working space clear when choosing which side to pass the player.
+ if w.has("field_row"):
+  for x in preload("res://paddy_beds.gd").WORK_X:
+   parked.append({"p":Vector2(x,w.field_row),"x":Vector2.RIGHT,"h":Vector2(.45,.45)})
+  # The path passes between palms. The first field walk can predate
+  # the first drive, when the shared tree and post grid is built.
+  if not g.walls.has_meta("district_grid"):
+   var contact=preload("res://wheel_contact.gd").new()
+   contact.g=g
+   contact._map()
  var grid=g.walls.get_meta("district_grid",{})
  var points=_around(g,grid,parked,blocker,start,goal)
+ if points.is_empty() and passing_player and w.has("field_row"):
+  # The north bund narrows between a tree and the hoes. A tighter
+  # corner can still clear the player (the same .82 m check applies).
+  blocker.h=Vector2(.38,.30)
+  points=_around(g,grid,parked,blocker,start,goal)
  if points.is_empty():return false
  w.bypass={"points":points,"phase":phase,"wait":0.,"last":start}
  w.bypass_retry=0.

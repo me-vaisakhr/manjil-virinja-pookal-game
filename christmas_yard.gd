@@ -9,6 +9,7 @@ var b=Craft.new()
 var lit=Craft.new()
 var glow=[]
 var stars=[]
+var eaves={}
 var palms=[]
 var haze=ShaderMaterial.new()
 var rng=RandomNumberGenerator.new()
@@ -26,10 +27,11 @@ func light(node,pos,d,power,colour):
 
 func _batch(parent):
  if not b.vertices.is_empty():b.flush(parent)
+ var bulbs
  if not lit.vertices.is_empty():
-  var mesh=lit.flush(parent)
-  mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- if glow.is_empty():return
+  bulbs=lit.flush(parent)
+  bulbs.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ if glow.is_empty():return null
  # Inexpensive additive falloff. Each filament occupies one camera-facing quad.
  var data=[]
  data.resize(Mesh.ARRAY_MAX)
@@ -56,6 +58,7 @@ func _batch(parent):
  obj.extra_cull_margin=1.3
  parent.add_child(obj)
  glow.clear()
+ return {"bulbs":bulbs,"halo":obj}
 
 func _string(a,c,sag,count,offset=0):
  var p=a
@@ -95,8 +98,22 @@ func _star(parent,p,r,colour,turn=0.):
     var q=center.lerp(a.lerp(c,.22 if i%2==0 else .78),t)+Z*.005*side
     shape.egg(q,Vector3.ONE*r*(.036-.004*j),Color("fffbd9"),5,3)
   shape.egg(center,Vector3.ONE*r*.113,Color("fffde5"),7,4)
- shape.flush(obj).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var star=shape.flush(obj)
+ star.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  glow.append([p,r*1.95,colour])
+ return star
+
+func sync_power(g):
+ # The decorations outlive the streamed interiors. Leave the paper and glass
+ # in place when disconnected, without changing the shared festival material.
+ for h in g.households.houses:
+  var fixture=eaves.get(h.index)
+  if not fixture:continue
+  var on=g.switches.homes.powered(g,h)
+  if on==fixture.halo.visible:continue
+  fixture.halo.visible=on
+  fixture.star.material_override=null if on else b.material
+  fixture.bulbs.material_override=null if on else b.material
 
 func animate(t):
  for i in stars.size():
@@ -230,13 +247,19 @@ func build(g,church,temple,mosque,marker):
  g.text3(marker,Y*1.33+Z*.055,"CAROL   ·   F6",.0036)
  _batch(marker)
  # Stars hang just outside the eaves at family homes and at the tea shop.
- for data in g.VILLAGE_PLAN:
+ for i in g.VILLAGE_PLAN.size():
+  var data=g.VILLAGE_PLAN[i]
   if data.size()>4 and data[4] not in ["CHAYA","HOME"]:continue
   var node=Node3D.new()
   g.add_child(node)
   node.position=Vector3(data[0],g.height_at(data[0],data[1]),data[1])
   node.rotation.y=data[2]*PI*.5
-  _star(node,Vector3(2.56,2.48,4.),.494,PALETTE[rng.randi_range(0,5)])
+  var star=_star(node,Vector3(2.56,2.48,4.),.494,PALETTE[rng.randi_range(0,5)])
   b.rod(Vector3(2.56,2.83,4.),Vector3(2.56,3.22,3.3),.014,TEAK)
   _string(Vector3(-4.,3.24,3.96),Vector3(4.,3.24,3.96),.28,26,2)
-  _batch(node)
+  var fixture=_batch(node)
+  if data.size()==4 or data[4]=="HOME":
+   fixture.star=star
+   eaves[i]=fixture
+ # Saved breakers are read before the festival is built.
+ sync_power(g)

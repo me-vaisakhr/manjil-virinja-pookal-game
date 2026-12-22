@@ -4,6 +4,8 @@ extends RefCounted
 const WIDTH=.16
 const TOE=.39
 const RIDGE=.125
+const WORK_SETBACK=.80
+const WORK_X=[6.,9.,12.,15.,18.]
 const VILLAGE_BEDS=[
  Rect2(5.24,2.1,7.12,8.7),Rect2(12.94,2.1,7.12,8.7),
  Rect2(5.24,13.2,7.12,8.7),Rect2(12.94,13.2,7.12,8.7)]
@@ -14,6 +16,9 @@ const BEDS=[
  Rect2(-49.6,50.7,12.1,12.4),Rect2(-36.5,50.7,12.1,12.4),
  Rect2(-49.6,64.2,12.1,12.4),Rect2(-36.5,64.2,12.1,12.4),
  Rect2(9.5,50.7,9.6,12.4)]
+
+static func work_z(north:bool)->float:
+ return VILLAGE_BEDS[0].position.y-WORK_SETBACK if north else VILLAGE_BEDS[2].end.y+WORK_SETBACK
 
 static func bund(x:float,z:float)->float:
  # Horizontal distance to the perimeter, including mitred corners.

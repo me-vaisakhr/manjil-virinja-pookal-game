@@ -107,6 +107,7 @@ func collect(g):
  vehicle(g.bus_art,observer)
  vehicle(g.jeep_art,observer)
  courtyard_roofs(g,observer)
+ if g.get("events"):g.events.site.add_roofs(self)
  # The connected classrooms and their open veranda share a single tiled roof.
  var school=Vector3(-30.,2.,-48.65)
  if observer.distance_squared_to(school)<1600.:

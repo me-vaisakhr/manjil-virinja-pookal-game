@@ -160,7 +160,7 @@ static func place(g,m,art,entry:Vector3,seat:Vector3,scale0:float,t:float,out:bo
  hip=minf(hip,2.347-size0*(.993*cos(lean)+.115*sin(lean)))
  hip=lerpf(hip,seat.y+.101*size0,sit)
  m.body.position=UP*((hip-pivot.y)/size0)-m.body.basis*(UP*.79)
- m.wrap.visible=sit<.52
+ m.wrap.visible=m.has_wrap and sit<.52
  m.lap_mix=sit
  for i in 2:
   var dir=art.global_basis*(Basis(UP,heading[i])*FORWARD)
