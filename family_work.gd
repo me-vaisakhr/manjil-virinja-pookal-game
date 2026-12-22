@@ -31,7 +31,8 @@ func _shape(parent,key):
    b.rod(U*.13,-U*1.16,.021,CANE,.028)
    b.box(-U*1.10,Vector3(.092,.086,.103),DARK)
    if key=="Field worker":
-    b.box(-U*1.122+F*.092,Vector3(.158,.018,.198),STEEL,Basis(X,-.17))
+    b.box(-U*1.101-F*.10,Vector3(.158,.020,.20),STEEL)
+    b.box(-U*1.101-F*.198,Vector3(.176,.020,.020),STEEL.lightened(.21))
    else:
     for sign0 in [-1,1]:
      b.rod(-U*1.1,-U*1.077+F*.245*sign0,.044,STEEL,.008,5)
@@ -116,6 +117,7 @@ func _piece(m,slot,key):
 
 func hide_tools(a):
  if not a.m or not a.m.has("work_props"):return
+ _open(a.m)
  for item in a.m.work_props:item.hide()
  a.m.work_count=0
 
@@ -123,6 +125,100 @@ func _pour(m,key,slot,tip,drop,active):
  if not active:return
  var flow=_piece(m,slot,key)
  flow.transform=Transform3D(Basis.IDENTITY.scaled(Vector3(1.,drop,1.)),tip)
+
+# The cutting edge points back towards the worker. Each hand turns around
+# the shaft, with its centre 52 mm from the animated wrist.
+const HOE_EDGE=Vector3(0.,-1.111,.208)
+const PICK_EDGE=Vector3(0.,-1.077,.245)
+const GRIP=.285
+const PALM=Vector3.DOWN*.052
+
+func _fist(m,side):
+ var skin=m.profile.skin
+ var key=str(skin,side)
+ if meshes.has(key):return meshes[key]
+ var b=Craft.new()
+ b.anatomical=true
+ b.egg(-U*.016,Vector3(.04,.023,.045),skin,12,7)
+ for j in 4:
+  var joint=F*(j-1.5)*.019
+  var last=joint-U*.019+X*side*.014
+  for v in [Vector2(.032,-.036),Vector2(.031,-.066),Vector2(.014,-.084),Vector2(-.011,-.082)]:
+   var p=joint+X*side*v.x+U*v.y
+   b.rod(last,p,.01,skin,.0095,7)
+   b.egg(p,Vector3.ONE*.01,skin,7,4)
+   last=p
+ var thumb=F*.033-X*side*.032-U*.054
+ b.rod(F*.016-U*.016,thumb,.017,skin,.013,9)
+ b.egg(thumb,Vector3.ONE*.014,skin)
+ var item=b.flush(m.root)
+ meshes[key]=item.mesh
+ item.free()
+ return meshes[key]
+
+func _open(m):
+ if not m.has("free_hands"):return
+ for i in 2:m.hands[i].mesh=m.free_hands[i]
+ m.erase("free_hands")
+ m.erase("field_pause")
+
+func _grasp(g,m,tool):
+ if not m.has("free_hands"):
+  m.free_hands=[m.hands[0].mesh,m.hands[1].mesh]
+  for i in 2:m.hands[i].mesh=_fist(m,i*2.-1.)
+ var basis=tool.global_basis
+ var size0=basis.y.length()
+ for i in 2:
+  var side=i*2.-1.
+  var grip=tool.to_global(-U*GRIP*i)
+  var wrist_axis=(basis.x*side*.83+basis.z*.55).normalized()
+  var shaft=basis.y.normalized()
+  var hand=Basis(wrist_axis.cross(shaft),wrist_axis,shaft).scaled(Vector3.ONE*size0)
+  var wrist=grip-hand*PALM
+  var arm=m.arms[i]
+  var reach=wrist-arm.global_position
+  arm.global_position+=reach.normalized()*clampf(reach.length()-.5*size0,0.,.054*size0)
+  var pole=m.root.global_basis*Vector3(side*1.12,-.86,.47)
+  var elbow=g.limb_joint(arm.global_position,wrist,pole,.284*size0,.23*size0)
+  g.aim_down(arm,elbow-arm.global_position,size0)
+  g.aim_down(m.fore[i],wrist-elbow,size0)
+  m.hands[i].global_basis=hand
+
+func _dig(g,a,tool,clock,dt,field):
+ var m=a.m
+ var size0=m.root.global_basis.get_scale().x
+ # Stagger adjacent stations along the bund. Slight variations in tempo
+ # keep the gathering, lift and quicker downswing independent of the clock.
+ var lane=m.root.position.x/3. if field else a.seed
+ var phase=fposmod(clock*.383+.172*lane+.043*sin(clock*.93+a.seed),1.)
+ m.field_pause=move_toward(m.get("field_pause",0.),float(a.greet>.51 or a.has("exchange")),dt*2.1)
+ var pause=smoothstep(0.,1.,m.field_pause)
+ var lift=(smoothstep(.30,.715,phase)-smoothstep(.756,1.,phase))*(1.-pause)
+ var pull=lerpf(smoothstep(0.,.29,phase)-smoothstep(.44,.73,phase),.71,pause)
+ var edge=HOE_EDGE if field else PICK_EDGE
+ var at=Vector3(-.137-.046*lift,0.,-.401+.157*pull)
+ var yaw=-.41-.055*pull+.108*lift
+ # Both banks have a raised, narrow crown. Work along its top, accounting
+ # for the height of the resident and the actual ground under the blade.
+ var depth=.86
+ if field:depth=.94 if a.trip.get("place","")=="Kadavu south paddy" else .80
+ depth+=.068-.136*pull
+ var reach=(depth/size0+at.z)/cos(yaw)
+ var pitch=asin(clampf(reach/edge.length(),-.95,.95))+atan2(edge.z,-edge.y)
+ var low=Basis(U,yaw)*Basis(X,pitch)
+ var tip=m.root.to_global(at+low*edge)
+ var ground=(g.surface_height(tip.x,tip.z)-m.root.position.y)/size0
+ at.y=lerpf(ground-(low*edge).y,1.37,lift)
+ at.z=lerpf(at.z,-.295,lift)
+ tool.transform=Transform3D(Basis(U,yaw)*Basis(X,lerpf(pitch,1.34,lift)),at)
+ var feet=[m.feet[0].global_transform,m.feet[1].global_transform]
+ m.body.rotation=Vector3(-.51+.338*lift+.131*pull,.139-.097*lift,.026*pull)
+ m.body.position=Vector3(.022*pull,.689+.049*lift,.021*pull)-m.body.basis*m.hips.position
+ for i in 2:
+  g.plant(m,i,feet[i].origin,-feet[i].basis.z)
+  m.feet[i].global_basis=feet[i].basis
+ m.head.rotation=Vector3(-.24+.32*pause,.11*(pull-lift),0.)
+ _grasp(g,m,tool)
 
 func pose(g,a,dt,clock):
  var m=a.m
@@ -132,6 +228,12 @@ func pose(g,a,dt,clock):
  var lift=smoothstep(.09,.39,phase)-smoothstep(.55,.88,phase)
  var twist=sin(t*4.3)
  var item=_piece(m,0,job)
+ if job in ["Field worker","Road worker"]:
+  for i in range(1,m.work_props.size()):m.work_props[i].hide()
+  _dig(g,a,item,clock,dt,job=="Field worker")
+  Nuance.tick(g,m,dt,a.greet>0.,a.greet>0.,false)
+  return
+ _open(m)
 
  var at=Vector3(0.,1.009+.137*lift,-.343)
  var frame=Basis(U,.164*twist)*Basis(X,-.29*lift)
@@ -145,15 +247,6 @@ func pose(g,a,dt,clock):
    m.head.rotation.x=-.34+.225*lift
    var mouth=m.root.to_local(m.head.to_global(Vector3(-.033,.069,-.163)))
    right=(-X*.027+U*.046+F*.037*twist).lerp(mouth-at,lift)
-  "Field worker","Road worker":
-   var stroke=1.-smoothstep(.02,.59,phase)+smoothstep(.59,.81,phase)
-   var down=Vector3(.242,-.83+.49*stroke,-.43-.66*stroke).normalized()
-   var crossbar=down.cross(F).normalized()
-   frame=Basis(crossbar,-down,crossbar.cross(-down))
-   at=Vector3(-.112,1.027+.286*stroke,-.264-.062*stroke)
-   right=O
-   left=-U*.244
-   m.head.rotation.x=-.43+.23*stroke
   "Coconut farmer","Fruit picker":
    at=Vector3(.033,.979+.21*lift,-.343)
    frame=Basis(X,(-.144 if job=="Fruit picker" else -.102)+.023*twist)*Basis(F,-.04+.037*lift)

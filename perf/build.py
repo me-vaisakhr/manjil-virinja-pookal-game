@@ -61,7 +61,7 @@ else:
   add('vehicle_stream.json',json.dumps(manifest,separators=(',',':')).encode())
  # Reuse the mobile terrain, graphics and lobby. Overlays are appended
  # after the original data so that --extract-base still round-trips it.
- for stem in ('game','cafe','dining','atlas','workday'):
+ for stem in ('game','cafe','dining','atlas','workday','hud'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
  # Paths are stable for this build. Keep gameplay and live traffic dynamic.
  import shutil,subprocess,tempfile
@@ -70,7 +70,8 @@ else:
    cache=Path(folder)/'lanes.bin'
    subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
    add('lanes.bin',cache.read_bytes())
- for stem in ('district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
+ for stem in ('household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
+              'places','hire_meter','hire_meter_checks','vehicle_view','district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'christmas','christmas_yard','christmas_tree','christmas_church','church_carving','christmas_crib',
               'road_voice','school_audio','campus_yard','village_rig','domestic_water','local_power','households','family_cast','family_work','family_home','family_day','family_needs','village_memory','house_windows','family_talk','street_talk','passengers','family_paths','courtyard_gates','house_rooms','switchboard','trading_checks',

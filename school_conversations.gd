@@ -19,8 +19,15 @@ var event=-1
 var return_paths=[]
 var retry=0.
 var field=""
+var partner={}
+var pairs=[]
+var spoken={}
+var next_group=0
+var peer_delay=0.
+var gathering=-1
 
 func clear():
+ _clear_peers()
  teacher=-1
  pupil=-1
  phase=""
@@ -255,3 +262,146 @@ func tick(g,s,dt,jump):
   var key=1 if bell==795 and g.mins>=775. else 0
   var start=760. if bell==795 else (655.5 if bell==670 else 880.5)
   if g.mins>=start and event!=key:_yard(g,s,key,remaining)
+
+# The four spectators stand in two separated pairs. Choose the grouping
+# with the strongest existing friendships. Never change the playing six,
+# coach's post or hopscotch rotation, and keep tied groups in roll order.
+static func pair_spectators(memory,team):
+ var best=7
+ var value=-INF
+ for j in range(7,10):
+  var left=[7,8,9]
+  left.erase(j)
+  var score=memory.affinity(memory.id_for_school(team[6]),memory.id_for_school(team[j]))
+  score+=memory.affinity(memory.id_for_school(team[left[0]]),memory.id_for_school(team[left[1]]))
+  if score>value:
+   value=score
+   best=j
+ var old=team[7]
+ team[7]=team[best]
+ team[best]=old
+
+func _clear_peers():
+ partner.clear()
+ pairs.clear()
+ spoken.clear()
+ gathering=-1
+ peer_delay=0.
+ next_group=0
+
+func recall(memory,i,day,fallback):
+ var story=memory.news(memory.id_for_school(i),day)
+ if story and story.source.begins_with("school/"):
+  var source=story.source.trim_prefix("school/")
+  if source.is_valid_int() and int(source)>=0 and int(source)<FIRST and int(source)!=i:
+   var who=Cast.NAMES[int(source)]
+   if story.event=="tutored":return "I heard you helped "+who+" with those sums. Can you show me too?"
+   if story.event=="disrupted":return "I heard "+who+" missed part of the lesson. Let’s talk out here."
+ if partner.has(i):
+  var p=partner[i]
+  var other=p.b if p.a==i else p.a
+  return "I’m catching up with "+Cast.NAMES[other]+"."
+ return fallback
+
+# A conversation is heard only within the group. Teacher coaching,
+# objectives and player dialogue have priority over incidental chatter.
+func _overhear(g,s,i,line):
+ if g.left>0. or g.mode!="foot" or not g.board.is_empty() or not g.actions.is_empty() or g.show_map or g.help:return false
+ if teacher>=0 and g.pos.distance_squared_to(s.walkers[teacher].p)<11.*11.:return false
+ var at=s.walkers[i].p
+ if g.pos.distance_squared_to(at)>3.8*3.8:return false
+ var q=PhysicsRayQueryParameters3D.create(g.pos+Vector3.UP*1.2,at+Vector3.UP,1)
+ if not g.get_world_3d().direct_space_state.intersect_ray(q).is_empty():return false
+ g.message(Cast.NAMES[i]+"   “"+line+"”",2.34)
+ return true
+
+static func _topic(g,s,i,friend):
+ var id=g.social.id_for_school(i)
+ if g.social.recalled(id,"tutored",g.day,1):
+  return ["I worked out those sums with a little help.","Show me how you did it?"]
+ if g.social.recalled(id,"disrupted",g.day,1):
+  return ["I missed a bit when our visitor came in.","Here, you can look at my notes."]
+ if s.stage=="Games":
+  if s.pitch.field=="Cricket":return ["Think we can run two?","Only if it gets past the bowler!"]
+  return ["Pass to me on the left next time?","I’ll look up before I kick."]
+ if friend:return ["Same place after the bell?","Wait for me by the gate!"]
+ if (i+g.day)%2==0:return ["I’ve got a piece of raw mango.","I’ve got salt in my tiffin!"]
+ return ["Did you see that nest by the gate?","Two little beaks poking out!"]
+
+func _free(s,i):
+ var w=s.walkers[i]
+ return w.attends and w.queue.is_empty() and not performing(i) and s.people.people[i].root.visible
+
+func _pair(g,s,group):
+ var candidates=s.lineup.slice(6,10) if s.stage=="Games" else range(group*s.SEATS,(group+1)*s.SEATS)
+ var best=-INF
+ var a=-1
+ var b=-1
+ for n in candidates.size():
+  var i=candidates[n]
+  if spoken.has(i) or not _free(s,i):continue
+  for j in candidates.slice(n+1):
+   if spoken.has(j) or not _free(s,j):continue
+   var distance=s.walkers[i].p.distance_squared_to(s.walkers[j].p)
+   if distance>(4.1 if s.stage=="Games" else 2.65):continue
+   var bond=g.social.affinity(g.social.id_for_school(i),g.social.id_for_school(j))
+   if bond<0:continue
+   # Classmates may turn to the next row or their immediate neighbour.
+   # Vary tied preferences between bells, without consuming the world RNG.
+   var score=bond*2.+posmod(i*43+j*17+g.day*29+gathering*13,97)/97.
+   if score>best:
+    a=i
+    b=j
+    best=score
+ if a<0:return
+ if (g.day+gathering+a)%2:
+  var tmp=a
+  a=b
+  b=tmp
+ var chat={"a":a,"b":b,"speaker":a,"start":s.clock,"lines":_topic(g,s,a,best>=2.),"heard":false}
+ pairs.append(chat)
+ for i in [a,b]:
+  partner[i]=chat
+  spoken[i]=true
+
+func peers(g,s,dt):
+ var games=s.stage=="Games"
+ if not (games or s.stage=="Break") or s.shelter or g.raining or s.playing or g.atmosphere.rate!=0 or not "social" in g or not g.social or (games and (not s.sim or s.assembling)):
+  if gathering>=0:_clear_peers()
+  return
+ var key=s.round_id+2 if games else (0 if g.mins<750. else 1)
+ if key!=gathering:
+  _clear_peers()
+  gathering=key
+ for n in range(pairs.size()-1,-1,-1):
+  var p=pairs[n]
+  var t=s.clock-p.start
+  if t>=5.8 or not _free(s,p.a) or not _free(s,p.b):
+   partner.erase(p.a)
+   partner.erase(p.b)
+   pairs.remove_at(n)
+  elif t>=2.95 and p.speaker==p.a:
+   # Only an uninterrupted exchange earns familiarity or passes news.
+   p.speaker=p.b
+   g.social.contact(g.social.id_for_school(p.a),g.social.id_for_school(p.b),g.day,g.mins,"school")
+   if p.heard:_overhear(g,s,p.b,p.lines[1])
+  elif t>=.34 and not p.has("started"):
+   p.started=true
+   p.heard=_overhear(g,s,p.a,p.lines[0])
+ peer_delay-=dt
+ if peer_delay>0.:return
+ peer_delay=1.62
+ _pair(g,s,next_group)
+ if not games:next_group=(next_group+1)%s.STAFF
+
+func show_peer(s,i):
+ if not partner.has(i):return false
+ var p=partner[i]
+ var talking=i==p.speaker
+ var to=s.walkers[p.b if p.a==i else p.a].p
+ var at=s.walkers[i].p
+ var t=fposmod(s.clock-p.start,2.95)
+ var gesture=smoothstep(.08,.63,t)-smoothstep(1.5,2.41,t)
+ s.people.show_person(i,at,atan2(at.x-to.x,at.z-to.z),"address" if talking else "notice",s.clock,gesture,-1,to+Vector3.UP*1.11)
+ if not talking:s.people.people[i].head.rotation.x-=.13*gesture*sin(t*7.)
+ return true

@@ -205,6 +205,10 @@ func react(g,a,clock,dt):
   return
  var mood=a.get("mood","neutral")
  var greet=a.get("greet",0.)
+ var exchange=a.get("exchange") if greet<=0. else null
+ if exchange:
+  mood=exchange.mood
+  greet=exchange.seconds
  if not m.has("family_reaction"):
   if mood=="neutral" and greet<=0.:return
   var base=Vector3(Nuance.SMILE[m.profile.expression],Nuance.BROW[m.profile.expression],0.)
@@ -247,12 +251,15 @@ func react(g,a,clock,dt):
   elif mood=="thoughtful":look+=Vector2(.64,.71)*response
   elif mood=="wary":look.x+=.66*response
   var speech=maxf(m.nuance.mouth,.52*laugh)*(1.-bite)
+  if exchange:
+   var syllable=clampf(.46+.24*sin(clock*24.)+.27*sin(clock*13.3),0.,.85)
+   speech=syllable*(1.-bite) if exchange.speaking else 0.
   Portrait.animate(m,maxf(blink,s.tone.z+.16*laugh),look,s.tone.x,speech,s.tone.y+.09*speech)
  # Keep the chest, gait and foot planting exactly where the job put them.
  # A cook can look back briefly, a walker only diverts their gaze a little.
  var turn=Vector3.ZERO
  if attention>0.:
-  var aim=m.body.to_local(g.pos+U*1.5)-m.head.position
+  var aim=m.body.to_local(exchange.point if exchange else g.pos+U*1.5)-m.head.position
   var limit=.43 if walking else (.55 if busy else .97)
   var tilt=clampf(atan2(aim.y,Vector2(aim.x,aim.z).length()),-.37,.44)
   var swivel=clampf(atan2(-aim.x,-aim.z),-limit,limit)

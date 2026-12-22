@@ -30,7 +30,7 @@ class Trial extends "res://game.gd":
    if active=="Platform":matched+=1
    else:print("No post ",i," ",active," ",prompt)
    ok=ok and line.name_of(line.next_stop(self))!=""
-  check(landings==order.size(),"Player can step down safely on all Route 12 platforms")
+  check(landings==order.size(),"Player can step down safely on all bus platforms")
   check(matched==order.size(),"Each signed platform has a reachable timetable")
   check(ok and names.size()==22,"Both terminals and twenty-two named places")
   var staff=0
@@ -61,12 +61,12 @@ class Trial extends "res://game.gd":
   var t=mins
   update_prompt()
   interact()
-  check(dialogue.contains("Route 12"),"Route number on the departure board")
+  check(dialogue.contains(line.name_of(12)) and dialogue.contains("Bus to "+line.towards(12)),"Stop and destination on the departure board")
   choose(0)
   check(mins!=t and bus.position.distance_to(route[12])<43. and bus.position.distance_to(route[12])>10.,"Waiting advances village time and brings the bus into view")
   for i in 350:move_bus(.05)
   check(stop_idx==12,"Service drives into Kallumala")
-  print("Route 12 length ",line.path.get_baked_length()," platforms ",landings," posters ",matched," commuters ",staff," failures ",failures)
+  print("Bus line length ",line.path.get_baked_length()," platforms ",landings," posters ",matched," commuters ",staff," failures ",failures)
   get_tree().quit(failures)
  func south_platform(line):
   var site=courts.filter(func(c):return c.center.distance_to(house_sites[1])<.05).front()

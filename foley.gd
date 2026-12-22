@@ -14,7 +14,7 @@ func setup(g):
   emitter.max_distance=22.
   emitter.max_db=-5.
   emitters.append(emitter)
- for kind in ["wood","shoe","wet","latch","splash","pull","tea","glass","sizzle"]:bank[kind]=make_sample(kind)
+ for kind in ["wood","shoe","wet","latch","splash","pull","tea","glass","sizzle","sand"]:bank[kind]=make_sample(kind)
 
  for kind in DINING:
   bank[kind]=make_sample(kind)
@@ -93,7 +93,7 @@ func _food(kind:String,variant:int):
 
 func make_sample(kind):
  if kind in DINING:return _food(kind,0)
- var length={"wet":.24,"wood":.22,"shoe":.18,"latch":.32,"splash":.32,"pull":.424,"tea":1.09,"glass":.32,"sizzle":1.72}[kind]
+ var length={"wet":.24,"wood":.22,"shoe":.18,"latch":.32,"splash":.32,"pull":.424,"tea":1.09,"glass":.32,"sizzle":1.72,"sand":.53}[kind]
  var wav=AudioStreamWAV.new()
  wav.mix_rate=RATE
  wav.format=AudioStreamWAV.FORMAT_16_BITS
@@ -123,6 +123,11 @@ func make_sample(kind):
    v=(bubbles+.42*soft+.22*(low-soft)+a*.036)*pow(maxf(0.,sin(PI*u)),.67)
   elif kind=="glass":
    v=(.45*sin(TAU*1674.*t)+.21*sin(TAU*3321.*t))*exp(-t*19.)+.76*a*exp(-t*205.)
+  elif kind=="sand":
+   # A short granular rush with a soft thud as the wet load lands.
+   var fall=smoothstep(0.,.12,u)*(1.-smoothstep(.21,1.,u))
+   v=(soft*.78+(low-soft)*.46+(a-low)*.095)*fall
+   v+=sin(t*439.)*.14*exp(-18.*t)
   elif kind=="wood":
    v=(sin(818.*t)*.53+sin(1511.*t)*.21)*exp(-t*31.)+low*exp(-t*69.)
   elif kind=="shoe":

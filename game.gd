@@ -67,6 +67,7 @@ var actor:CharacterBody3D
 var hero
 var cam:Camera3D
 var hud
+var sand=preload("res://sand_run.gd").new()
 var trails=preload("res://village_trails.gd").new()
 var yaw=.62
 var pitch=.34
@@ -108,7 +109,7 @@ var resting=false
 var new_markers={
  "Door":Vector3(-9.33,.34,23),"Radio":Vector3(-13.18,1.,23.35),
  "Bed":Vector3(-12.48,.8,26.08),"Kitchen":Vector3(-12.52,1.,19.97),
- "Oil lamp":Vector3(-8.28,.87,25.49),"Well":Vector3(-5.04,.42,17.76),
+ "Oil lamp":Vector3(-8.28,.87,25.49),"Well":well.CENTER+well.STAND,
  "Sluice":Vector3(16.4,.54,12.97),"Paper":Vector3(-4.91,.55,-.2)}
 var new_labels={"Bed":"Sleep until dawn","Kitchen":"Cook fish curry","Well":"Draw well water","Paper":"Read the paper","Dog":"Pet the village dog","Bench":"Rest on the bench","Flowers":"Water the hibiscus"}
 var dog_love=0.
@@ -204,10 +205,11 @@ func _ready():
  tie_to(0)
  create_motor()
  set_jeep_parked(true)
- if startup_progress.is_valid():await startup_progress.call("Starting Route 12",.56)
+ if startup_progress.is_valid():await startup_progress.call("Starting the bus service",.56)
  build_traffic()
  traffic_brain.service12.signs(self)
  await preload("res://circuits.gd").new().build(self,startup_progress)
+ sand.setup(self)
  make_yard()
  paper.setup(self)
  for i in range(1,7):
@@ -338,6 +340,7 @@ func _ready():
  school.setup(self)
  slates.setup(self)
  households.start(self)
+ wildlife.village.wire_roosts(self)
  if staging_web:await school.resume_nearby(self)
  if staging_web:await startup_progress.call("Getting traffic ready",.988)
  if not test:road_life.setup(self)
@@ -452,6 +455,7 @@ var visual_elapsed=0.
 # Wait until the static shapes are in the physics world. A valid position
 # stays untouched, even if it lies inside the outline of a building.
 func clear_old_position(p):
+ if well.blocks(p):return new_markers.Well+UP*.04
  var campus=p.x>=-51. and p.x<=-5. and p.z>=-80. and p.z<=-29.
  if not campus and households.near.is_empty():return p
  var probe=PhysicsShapeQueryParameters3D.new()
@@ -572,7 +576,10 @@ func _physics_process(dt):
   walk_people(crowd_dt)
  update_life(dt)
  if mode!="foot" or not board.is_empty():oars_and_pedals.pushing=0.
- if well.busy:well.step(self,dt)
+ if sand.busy():
+  speed=0.
+  actor.velocity=Vector3.ZERO
+ elif well.busy:well.step(self,dt)
  elif cafe.locked():speed=0.
  elif oars_and_pedals.pushing:oars_and_pedals.push(self,dt,move)
  elif mode=="foot" and board.is_empty():on_foot(dt,move,Input.is_key_pressed(KEY_SHIFT))
@@ -717,6 +724,7 @@ func _physics_process(dt):
  if draw_step or test:
   school.tick(self,dt if test else visual_dt)
   slates.tick(self)
+  sand.tick(self,dt if test else visual_dt)
   households.tick(self,dt if test else visual_dt)
  update_camera(dt)
  feast.tick(dt)
@@ -896,7 +904,7 @@ func update_camera(dt):
   if view_dist>.61:cam.look_at(pivot)
 
 func update_goal():
- if trails.goal(self):return
+ if trails.goal(self) or sand.goal(self):return
  if mode in ["fish","hen"]:
   goal_pos=pos
   task="KARIMEEN" if mode=="fish" else "THE HEN YARD"
@@ -934,7 +942,7 @@ func update_goal():
   return
  if mode=="bus":
   var service=traffic_brain.service12
-  task="ROUTE 12   /   "+service.board(self).to_upper()+"   ·   Q Stops   B Bell"
+  task="BUS TO "+service.board(self).to_upper()+"   ·   Q Stops   B Bell"
   objective=("Requested   ·   " if passengers.bell else "Next   ·   ")+service.label(self)
   if bus_wait>.67:objective=service.name_of(stop_idx)+"  ·  E Get off"
   goal_pos=route[service.next_stop(self)]
@@ -1016,6 +1024,10 @@ func update_goal():
   goal_pos=markers.Home
 
 func update_prompt():
+ if sand.busy():
+  prompt="Stop work" if sand.action=="load" else "Cancel"
+  active="Sand"
+  return
  if oars_and_pedals.pushing:
   active="Push bicycle"
   prompt="Park bicycle   ·   W/S Walk   ·   A/D Turn   ·   X Release"
@@ -1058,7 +1070,7 @@ func village_prompt():
  if passengers.locked(mode):
   prompt="Wait   ·   "+passengers.chosen.who+(" is getting in" if passengers.chosen.state=="enter" else " is getting out")
   return
- if yard_water.prompt(self) or gates.prompt(self) or switches.prompt(self) or households.prompt(self):return
+ if sand.prompt(self) or yard_water.prompt(self) or gates.prompt(self) or switches.prompt(self) or households.prompt(self):return
  if mode=="foot" and not cafe.locked() and not groves.holding and not groves.busy() and paddy.action.is_empty() and fauna.prompt(self,true):return
  if cafe.prompt(self):return
  if stalls.prompt(self):return
@@ -1226,6 +1238,10 @@ func finished(msg):
 func interact():
  if feast.scene_time>=0.:feast.end_prayer();return
  if active=="Tiffin":trails.handoff(self);return
+ if active=="Sand":
+  if sand.busy():sand.cancel(self)
+  else:sand.use(self)
+  return
  if active=="Court":feast.begin_prayer();return
  if active=="Household":households.use(self);return
  if active=="Neighbour":street.use(self);return
@@ -1582,6 +1598,9 @@ func open_studio():
 
 func _unhandled_input(e):
  if not ready_to_play or slate_editor:return
+ if sand.busy():
+  if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_E]:sand.cancel(self)
+  return
  if school.playing:
   school.key(self,e)
   return
@@ -1829,6 +1848,7 @@ func save_game(path=SAVE):
  if (test and path==SAVE) or not ready_to_play:return
  var saved=actor.position if mode in ["foot","bike","fish","hen"] else START
  if cafe.locked():saved=cafe.exit_pos
+ if sand.busy():saved=sand.start
  if swimming.wet or swimming.air>0.:saved=swimming.last_dry if swimming.last_dry!=Vector3.ZERO else START
  var out={"rainwater":monsoon.fill,"route12":service_model,"motor":motor.snapshot(),"port":moored,"swing":swing,"level":farm_level,"cash":cash,"x":saved.x,"z":saved.z,"bike_x":bicycle.position.x,"bike_z":bicycle.position.z,"heading":bicycle.rotation.y,"day":day,"mins":mins,"stamina":stamina,"tea":tea,"heat":heat,"jobs":jobs,"flags":flags,"fish":fish,"planted":planted,"yaw":yaw,"mute":muted}
  out["field_notes"]=trails.book
@@ -1847,6 +1867,8 @@ func save_game(path=SAVE):
  out["gates"]=gates.snapshot()
  out["houses"]=households.snapshot()
  out["social"]=social.snapshot()
+ out["budgets"]=households.budget.snapshot()
+ out["sand"]=sand.snapshot()
  out["shutters"]=home_windows.snapshot()
  out["slates"]=slates.snapshot()
  out["stock"]=stock
@@ -1931,6 +1953,8 @@ func load_game(path=SAVE):
  gates.restore(self,d.get("gates",{}))
  households.restore(self,d.get("houses",{}))
  social.restore(d.get("social",{}))
+ households.budget.restore(d.get("budgets",{}))
+ sand.restore(self,d.get("sand",{}))
  home_windows.restore(d.get("shutters",[]))
  slates.restore(d.get("slates",{}))
  check_old_position=not d.has("houses")
@@ -2185,6 +2209,7 @@ func local_prompt(nearest):
   if pos.distance_to(markers[active])<=pos.distance_to(new_markers.Sluice):return false
  elif active in ["Boat","Bus","Plant","Rajan","Gopi","Canoe","Fishing","Bicycle"] and not here:return false
  for k in new_markers:
+  if k=="Well" and not well.reachable(pos):continue
   if k in ["Kitchen","Bed","Radio"]:
    if not here:continue
    if k=="Kitchen" and pos.z>=21.46:continue
@@ -2544,7 +2569,7 @@ func check_village():
  try_here(Vector3(-8.29,.35,25.45))
  update_life(.1)
  check(lamp_flame.visible and lit_lamp.light_energy>1,"light lamp")
- try_here(Vector3(-4.,.1,17.76))
+ try_here(new_markers.Well)
  for i in 560:
   if not well.busy:break
   well.step(self,1./60.)
@@ -2552,6 +2577,10 @@ func check_village():
  try_here(Vector3(-7.63,.35,19.65))
  update_life(.1)
  check(new_roots[0].visible,"water flowering plant")
+ # A wandering dog closer than the paper offers petting on the same
+ # key. Stage it at home until the dedicated feeding test below.
+ yard_dog.position=dog_home
+ canine.position=dog_home
  try_here(Vector3(-4.12,.04,-.35))
  choose(0)
  check(mode=="sit" and resting,"read paper and sit")
@@ -3787,7 +3816,7 @@ func viewer_checks():
  viewer.display(14)
  var prior=bus_door
  _unhandled_input(event)
- check(service_model=="privatebus" and bus_hubs.size()==6 and bus_art.has_node("ConductorHead"),"private bus assigned to Route 12")
+ check(service_model=="privatebus" and bus_hubs.size()==6 and bus_art.has_node("ConductorHead"),"private bus assigned to the local service")
  check(is_equal_approx(bus_art.get_node("BusDoor").basis.z.z,cos(PI*smoothstep(0.,1.,prior))) and passengers.calls[0].art==bus_art,"bus transfer preserves door state and rider frame")
  steer_bus(.01,.003,.00001)
  var prev_mode=mode

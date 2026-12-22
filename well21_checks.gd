@@ -38,7 +38,7 @@ class Yard:
   add_child(walls)
   add_child(actor)
   add_child(cam)
-  well.setup(self,Vector3(-5.04,0.,17.76))
+  well.setup(self,well.CENTER)
   hero=person(Vector3.ZERO,Color.WHITE,Color.WHITE)
   hero.avatar=true
 
@@ -66,21 +66,24 @@ static func _exercise(g,host):
  var m=g.hero
  g.actor.position=w.base.to_global(Vector3(0.,0.,-1.46))
  w.start(g)
+ host.check(not w.busy,"no drawing through the rear of the yard")
+ g.actor.position=w.base.to_global(Vector3(.41,0.,1.62))
+ w.start(g)
  var ok=true
  for i in 300:
   w.step(g,1./30.)
   var at=w.base.to_local(g.actor.position)
-  var edge=Vector2(maxf(0.,absf(at.x)-1.),maxf(0.,absf(at.z)-1.))
+  var edge=Vector2(maxf(0.,absf(at.x)-w.HALF),maxf(0.,absf(at.z)-w.HALF))
   if edge.length()<.318:ok=false
   if w.elapsed>1.8:break
- host.check(ok and w.elapsed>1.8 and w.fill.visible and w.pail.position.y+.235<w.LEVEL,"walk around well, submerge and fill")
+ host.check(ok and w.elapsed>1.8 and w.fill.visible and w.pail.position.y+.235<w.LEVEL,"approach from gate, submerge and fill")
  w.cancel(g)
  host.check(not w.busy and not g.flags.has("water") and not w.fill.visible and g.finishes==0 and g.stamina==55.,"cancelled draw restores bucket without water or stamina")
  for height in [178,108,190]:
   var dt=1./60. if height==178 else 1./30.
   m.profile.height=height
   m.root.scale=Vector3.ONE*(height/178.)
-  g.actor.position=w.base.to_global(Vector3(1.46,0.,0.))
+  g.actor.position=w.base.to_global(Vector3(-.39,0.,1.46))
   g.stamina=55.
   g.flags.clear()
   g.finishes=0
@@ -109,7 +112,7 @@ static func _exercise(g,host):
     var view=g.cam.to_local(w.pail.to_global(Vector3.UP*.11))
     if absf(view.x)>-view.z*.77 or absf(view.y)>-view.z*.53:on_screen=false
    if w.elapsed>w.HAUL and w.elapsed<w.TOP:
-    travel=maxf(travel,absf(w.pail.position.y+w.bindings[1].position.y-w.HIGH-.59))
+    travel=maxf(travel,absf(w.pail.position.y+w.bindings[1].position.y-w.HIGH-w.FIRST_WRAP-w.WRAP_GAP))
    error=maxf(error,w.load_line.global_position.distance_to(knot))
    error=maxf(error,w.load_line.to_global(Vector3.UP).distance_to(w.base.to_global(w.DROP+Vector3.UP*w.AXLE)))
    for j in 2:

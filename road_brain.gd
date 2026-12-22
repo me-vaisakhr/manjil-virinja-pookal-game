@@ -3,3 +3,15 @@ var commuters=[]
 func observe(g,player,rider,solo=false):
  super.observe(g,player,rider,solo)
  for c in commuters:add(c.body,c.half,c.vel,0.,false,false,c.model)
+
+# On reload a worker may be standing on the plank beside the cab. Keep
+# the saved delivery in place instead of respawning it on a distant lane.
+func service(c,active):
+ if not c.has("sand_run"):super.service(c,active)
+
+func advance(g,c,travel:float)->float:
+ var moved=super.advance(g,c,travel)
+ if c.has("sand_run") and moved!=0.:
+  c.body.transform=preload("res://sand_truck.gd").ground(g,c.body.transform)
+  by_body[c.body].set_pose(c.body.transform)
+ return moved

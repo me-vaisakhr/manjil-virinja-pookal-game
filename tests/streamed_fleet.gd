@@ -140,6 +140,28 @@ func exercise_pending(folder,manifest,path):
  tick()
  return not stream.active and not stream.detail
 
+func inspect_lorry(folder,manifest,path):
+ var model=Fleet.mount(host,"lorry")
+ model.position=Vector3(340.,40.,340.)
+ host.cam.position=Vector3.ZERO
+ stream.staging_path=path
+ host.requests.clear()
+ stream.interested[model]=Time.get_ticks_msec()-700
+ for step in 3:
+  stream.last_ms=0
+  stream.last_frame=-1
+  stream.next_tick=0
+  stream.frame_ms=80.
+  stream.tick(host,false,false,false,model)
+  if step==0:
+   if host.requests!=["lorry"] or stream.pending!="lorry":return false
+   if not stage(path,folder.path_join(manifest.lorry[0]),int(manifest.lorry[1])):return false
+   host.result="lorry"
+ if not stream.active.has(model):return false
+ model.free()
+ tick()
+ return not stream.active and not stream.detail
+
 func run():
  root.add_child(host)
  host.add_child(host.cam)
@@ -168,4 +190,9 @@ func run():
   quit(1)
   return
  print("PASS pending vehicle eviction, stale download disposal and deferred repaint")
+ if not inspect_lorry(args[0],manifest,path):
+  push_error("Garage never obtained its own detailed lorry")
+  quit(1)
+  return
+ print("PASS garage preview streams detailed lorry independently of village camera")
  quit()

@@ -1,4 +1,4 @@
-extends "res://original_hud.gd"
+extends "res://shared_hud.gd"
 
 # One batch per changed draw. Keep the layout, controls and click regions
 # in Godot and let the browser rasterize the letters at device resolution.

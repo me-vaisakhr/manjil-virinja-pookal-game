@@ -23,7 +23,7 @@ func original_mesh(mesh:ArrayMesh)->ArrayMesh:
  mesh.set_meta("source_triangles",triangles)
  return mesh
 
-func reduce_mesh(mesh:ArrayMesh,cell:float,cargo:Array)->ArrayMesh:
+func reduce_mesh(mesh:ArrayMesh,cell:float,cargo:Array,front:bool)->ArrayMesh:
  var a=mesh.surface_get_arrays(0)
  var points:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
  var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
@@ -33,14 +33,18 @@ func reduce_mesh(mesh:ArrayMesh,cell:float,cargo:Array)->ArrayMesh:
  # Collapse short edges as in bake_distance.py. Shared positions close
  # seams even where a sharp corner needs a separate normal or pigment.
  var cells={}
+ # Preserve small metalwork and inset grille bars on the nose. A coarse
+ # 6 cm voxel welds the chrome surround to the recessed backing plate.
+ var trim={}
  var corners={}
  var positions=PackedInt32Array()
  var remap=PackedInt32Array()
  positions.resize(points.size())
  remap.resize(points.size())
  for i in points.size():
-  var key=Vector3i((points[i]/cell).round())
-  var anchor:int=cells.get_or_add(key,i)
+  var fine=front and points[i].z>2.61
+  var key=Vector3i((points[i]/(.012 if fine else cell)).round())
+  var anchor:int=(trim if fine else cells).get_or_add(key,i)
   positions[i]=anchor
   var c=colors[i]
   var tint=roundi(c.r*4.)+8*roundi(c.g*4.)+64*roundi(c.b*4.)
@@ -106,7 +110,8 @@ func bake(model:String,output:String)->bool:
   if mesh.has_meta("source_vertices") or mesh.get_surface_count()!=1:return false
   var cargo=Freight.TIES.get(model,[]) if row[0]=="Body" and row[1]=="paint" else []
   if cargo and cargo[0]!=mesh.surface_get_array_index_len(0):return false
-  var reduced=reduce_mesh(mesh,cell_size(model,row[0],row[1]),cargo)
+  var front=model in Freight.TIES and row[0]=="Body"
+  var reduced=reduce_mesh(mesh,cell_size(model,row[0],row[1]),cargo,front)
   if reduced.get_surface_count()!=1:return false
   # Stable subresource names keep identical builds byte-for-byte cacheable.
   reduced.resource_scene_unique_id="mesh_%04d"%parts.size()

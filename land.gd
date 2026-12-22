@@ -29,6 +29,8 @@ var zone_marks=[]
 var sprout=[]
 var bulbs=[]
 const Woods=preload("res://woodland.gd")
+const Verge=preload("res://verge.gd")
+var ixora_sites=PackedVector3Array()
 var arbor_shader:ShaderMaterial
 var wind_trees=[]
 var mango_sites=[]
@@ -320,6 +322,12 @@ func _near_house(x,z,margin):
   if absf(x-at.x)<half.x+margin and absf(z-at.z)<half.y+margin:return true
  return false
 
+# Include space to mount either motorcycle, roll out of a recovery slot,
+# and walk beside the bicycle. Allow for the full spread of the planting.
+static func _parking_verge(p:Vector3,margin:float):
+ var point=Vector2(p.x,p.z)
+ return Rect2(-8.52,9.84,5.17,3.43).grow(margin).has_point(point) or Rect2(-5.17,5.9,1.96,9.68).grow(margin).has_point(point)
+
 func trees():
  if not arbor_shader:arbor_shader=Woods.wind()
  var templates=[]
@@ -352,7 +360,7 @@ func trees():
   if in_field(p.x,p.z) or bank_clearance(p.x,p.z,.25,.25)<.2:
    for k in (54 if i%7==0 else 32):rr()
    continue
-  if _reserved_ground(p.x,p.z,1.3) or preload("res://plots16.gd").on_lane(p.x,p.z,1.4):
+  if _reserved_ground(p.x,p.z,1.3) or preload("res://plots16.gd").on_lane(p.x,p.z,1.4) or _parking_verge(p,.65):
    # Consume the eight grass blades and optional seven flowers as before.
    for k in (53 if i%7==0 else 32):rr()
    continue
@@ -361,8 +369,9 @@ func trees():
    var off=Vector3(rr(-.28,.28),rr(.17,.6),rr(-.28,.28))
    b.face(p-R*.06,p+R*.06,p+off,p+off,leaf*rr(.64,1.3))
   if i%7==0:
-   b.egg(p+UP*.3,Vector3(.82,.62,.71),green*.87,7,4)
-   for j in 7:b.egg(p+Vector3(rr(-.59,.59),rr(.5,.94),rr(-.49,.49)),Vector3.ONE*.1,Color("f1824c"),5,3)
+   ixora_sites.append(p)
+   # Preserve the former seven 3D offsets in the seeded village sequence.
+   for k in 21:rr()
  b.flush(self).material_override=grass_shader
  banyan()
 
@@ -539,18 +548,22 @@ func village():
  var finishes=[ivory,Color("bc8460"),teal,Color("db974d"),Color("d4ad6f"),Color("d09155")]
  for q in VILLAGE_PLAN:
   house(q[0],q[1],q[2]*PI/2,finishes[q[3]],q[4] if q.size()>4 else "")
- # Painted stops and roadside benches.
+ # Village stop posts. The service adds the matching painted boards on both kerbs.
  for id in Platforms.BENCHES.size():
   var near_stop=Platforms.pole(self,id)
   b.rod(near_stop,near_stop+UP*2.63,.055,wood)
-  b.box(near_stop+UP*2.45,Vector3(.1,.56,1.48),red)
-  text3(self,near_stop+Vector3(.062,2.45,0),"BUS",.008,PI*.5)
-  text3(self,near_stop+Vector3(-.062,2.45,0),"BUS",.008,-PI*.5)
   var seat=Platforms.bench(self,id)
-  b.box(seat+UP*.52,Vector3(.45,.1,2.6),wood)
+  # Slatted timber on limewashed supports. Keep the back within the
+  # original seat footprint and leave the road-facing edge clear to stand.
+  for n in 3:
+   b.box(seat+UP*.53+R*(n-1)*.152,Vector3(.144,.08,2.6),Color("905538")*(1.-n*.07))
+  for h in [.77,.95]:
+   b.box(seat+UP*h-R*.18,Vector3(.046,.135,2.6),wood)
   for off in [-1,1]:
    var foot=height_at(seat.x,seat.z+off)-seat.y-.06
-   b.box(seat+Vector3(0,(.52+foot)*.5,off),Vector3(.41,.52-foot,.15),wood)
+   b.box(seat+Vector3(0,(.49+foot)*.5,off),Vector3(.41,.49-foot,.15),Color("cbb891"))
+   b.box(seat+Vector3(0,.44,off),Vector3(.43,.10,.18),red)
+   b.box(seat+Vector3(-.22,.74,off),Vector3(.04,.58,.07),dark)
   solid(seat.x,seat.z,.48,2.6,.55,seat.y)
  # Shared deck geometry and physics at each village landing.
  for port in PORTS:
@@ -600,7 +613,22 @@ func build_world(progress=Callable()):
  Woods.new().orchard(self)
 
 
+func _plant_ixora():
+ # The former planting in the Chetak's bay belongs between the banana
+ # stands, clear of the east-west footpath and the home compound.
+ ixora_sites.append(Vector3(-8.95,height_at(-8.95,13.88),13.88))
+ # Compound walls, gateposts and wells are placed after trees().
+ for i in range(ixora_sites.size()-1,-1,-1):
+  var p=ixora_sites[i]
+  for obj in plot_blockers:
+   var half=obj.shape.size*.5
+   if absf(p.x-obj.position.x)<half.x+.68 and absf(p.z-obj.position.z)<half.z+.68:
+    ixora_sites.remove_at(i)
+    break
+ Verge.ixora(self,ixora_sites)
+
 func gardens():
+ _plant_ixora()
  # Banana leaves with folded midribs and natural splits.
  # Both front plants belong behind the two-wheeler bay. Clearing the tea
  # shop alone used to shift their trunks into the Chetak and its reset slot.
@@ -645,9 +673,9 @@ func gardens():
   # Keep the full reach of the swaying shrub off the seat and paper.
   # Still consume grass random draws to preserve the village seed.
   var seat_gap=(Vector2(p.x,p.z)-Vector2(-4.91,-.2)).abs()-Vector2(.26,1.355)
-  var keep_clear=maxf(seat_gap.x,seat_gap.y)<.75 or preload("res://plots16.gd").on_lane(p.x,p.z,1.4)
+  var keep_clear=maxf(seat_gap.x,seat_gap.y)<.75 or _parking_verge(p,.65) or preload("res://plots16.gd").on_lane(p.x,p.z,1.4)
   if not keep_clear and i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
-   preload("res://verge.gd").patch(b,p,i)
+   Verge.patch(b,p,i)
   for j in 8:
    var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
    var blade=Vector3(cos(j*2.4),0,sin(j*2.4))*.018
@@ -663,7 +691,7 @@ func gardens():
   if abs(z-12)<4 or abs(z+11)<3:continue
   b.egg(Vector3(x,-.22,z),Vector3(.44,.016,.32),green*rr(.76,1.21),8,3)
   if i%6==0:
-   preload("res://verge.gd").flower(b,Vector3(x,-.192,z),UP,.139,Color("ff99b0"))
+   Verge.flower(b,Vector3(x,-.192,z),UP,.139,Color("ff99b0"))
  b.flush(self)
 
 

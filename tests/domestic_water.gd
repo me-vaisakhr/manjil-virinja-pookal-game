@@ -2,6 +2,53 @@ extends SceneTree
 
 func _initialize():run.call_deferred()
 
+func home(g):
+ var w=g.well
+ var court=g.courts.filter(func(c):return c.center==g.house_sites[1])[0]
+ var point=w.base.position
+ var d=point-court.center
+ var depth=d.dot(court.front)
+ assert(depth-w.HALF>3.49 and depth+w.HALF<court.d-.23)
+ assert(absf(d.dot(court.right))-w.HALF>court.half+.34)
+ # Test the entire frame against the real solid walls, including the
+ # player well which is independent of the neighbours' water fixtures.
+ var q=PhysicsShapeQueryParameters3D.new()
+ q.shape=BoxShape3D.new()
+ q.shape.size=Vector3(1.49,2.66,1.49)
+ q.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*1.36)
+ q.collision_mask=1
+ for hit in g.get_world_3d().direct_space_state.intersect_shape(q):
+  var piece=hit.collider.shape_owner_get_owner(hit.collider.shape_find_owner(hit.shape))
+  assert(piece==w.block,"Well frame overlaps "+str(piece.position))
+ assert(g.clear_old_position(point)==g.new_markers.Well+Vector3.UP*.04)
+ g.pos=point+court.front*1.28+Vector3.BACK*1.13
+ g.actor.position=g.pos
+ g.update_prompt()
+ assert(g.active!="Well" and not w.reachable(g.pos))
+ # Walk from the open gate, passing the veranda steps on the garden side.
+ var end=g.new_markers.Well
+ g.actor.position=Vector3(end.x,.43,court.gate.z)
+ for frame in 130:
+  if g.actor.position.z<=end.z+.03:break
+  g.actor.velocity=Vector3(0,-1.7,-2.)
+  g.actor.move_and_slide()
+ g.pos=g.actor.position
+ g.update_prompt()
+ assert(g.pos.distance_to(end)<.08 and g.active=="Well","Gate walk stopped at %s (%s)"%[g.pos,g.active])
+ g.interact()
+ assert(w.busy)
+ for frame in 360:
+  if not w.busy:break
+  w.step(g,1./60.)
+  assert(not w.blocks(g.actor.position))
+ assert(g.flags.get("water",false))
+ g.pos=Vector3(-7.63,.35,19.65)
+ g.actor.position=g.pos
+ g.update_prompt()
+ assert(g.active=="Flowers","Well shadows the hibiscus")
+ g.interact()
+ print("PASS home well, wall clearance, approach, bucket and hibiscus")
+
 func run():
  var g=load("res://village.tscn").instantiate()
  root.add_child(g)
@@ -10,6 +57,7 @@ func run():
  g.test=true
  g.set_physics_process(false)
  await physics_frame
+ home(g)
  var water=g.yard_water
  var wells=0
  var taps=0
@@ -45,6 +93,15 @@ func run():
   # On a slope the rounded bottom touches the high side before the
   # capsule centre reaches the sampled terrain level.
   g.actor.position=pos+Vector3.UP*.6
+  # This survey teleports between distant plots with game physics paused.
+  # The web streamer can need a second frame at a chunk boundary. Probe
+  # without moving, then run the same collision and slope checks below.
+  if g.stream_terrain:
+   g.pos=g.actor.position
+   for tick in 3:
+    await g.survey.stream(g)
+    await physics_frame
+    if g.actor.move_and_collide(Vector3.DOWN*1.1,true):break
   var floor_hit=g.actor.move_and_collide(Vector3.DOWN*1.1)
   if not floor_hit or floor_hit.get_collider()!=g.floor_forms or floor_hit.get_normal().y<cos(g.actor.floor_max_angle):
    print("Bad floor at house ",i," ",pos," ",floor_hit.get_normal() if floor_hit else null)
@@ -81,7 +138,11 @@ func run():
   for j in 30:water.tick(g,1./30.)
   assert(water.active==row and row.tile.visible)
   if outer:assert(water.pour.visible and water.pour.global_transform.is_equal_approx(row.frame))
-  if row.well:assert(row.pail.position.y<.15 and row.line.scale.y>1.45)
+  if row.well:
+   assert(row.pail.position.y<.15 and row.line.scale.y>1.45)
+   assert(row.pail.position.y+.245<water.LEVEL)
+   assert(row.line.position.distance_to(row.pail.transform*(Vector3.UP*water.KNOT))<.0001)
+   assert((row.line.transform*Vector3.UP).distance_to(water.HUB-Vector3.BACK*water.R)<.0001)
   else:assert(row.stream.visible)
   g.pos=court.gate
   water.tick(g,.05)

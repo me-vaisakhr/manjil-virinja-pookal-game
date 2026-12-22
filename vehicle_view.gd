@@ -10,7 +10,7 @@ const RECORDS=[
  ["saloon","Premier Padmini","Aamne Samne (1982)   /   FIA A-5283 (1985)   ·   2,340 mm wheelbase",3.96,.34,-.49],
  ["auto","Bajaj Type 24","Science Museum Group   ·   1982 vehicle, later photograph",2.68,.38,-.49],
  ["lorry","Tata 1210   ·   Goods carrier","Surviving Tata lorry   /   Round wings and woven grille",6.07,.91,-.49],
- ["bus","KSRTC ordinary bus","Route 12    /    Single rear entrance and split screen",8.68,1.45,0.],
+ ["bus","KSRTC ordinary bus",preload("res://places.gd").BUS_LINE+"    /    Single rear entrance and split screen",8.68,1.45,0.],
  ["jeep","Mahindra CJ-3B","Akalmand (1984)   ·   80-inch wheelbase and canvas hood",3.54,.432,-.471],
  ["bike","Roadster bicycle","1982 Atlas roadster   /   Science Museum Group   ·   1982-1363",1.92,.56,0.],
  ["canoe","Vallam","FAO, June 1984   ·   Coastal canoe adapted for the backwaters",6.17,.32,-.215],
@@ -264,6 +264,9 @@ func control(e):
    pitch=clampf(pitch+e.relative.y*.006,.019,1.47)
  adjust()
 func _process(dt):
+ var game=get_parent()
+ if OS.has_feature("web") and "vehicles" in game.distance_lod:
+  game.distance_lod.vehicles.tick(game,game.distance_lod.phone,game.distance_lod.safe,false,model)
  for label in ["FrontL","FrontR","RearL","RearR","CabL"]:
   var hinge=model.get_node_or_null(label)
   if hinge:hinge.rotation.y=move_toward(hinge.rotation.y,(-1.09 if label.ends_with("L") else 1.09) if doors else 0.,dt*2.65)

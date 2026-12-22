@@ -15,6 +15,7 @@ static func parked(c):
  return c.has("bay") and c.has("duty") and c.duty.state=="handling"
 
 static func available(c):
+ if c.has("sand_run"):return false
  if c.get("finishing",false) or c.get("resting",false) or c.get("clearing",false):return false
  if not c.get("plan",{}).is_empty() or c.get("rollback",0.)>0.:return false
  if c.has("pickup"):return c.pickup!="leaving"
@@ -97,6 +98,7 @@ static func _walk(player,p):
 # Compare left-side passenger doors, never the current position of a driver
 # or the middle of the road. Previewing a driver must not hold a parking bay.
 func offer(g,c,player,drop=false):
+ if c.has("sand_run"):return {}
  var brain=g.traffic_brain
  if not brain.jobs.initialized:brain.jobs.setup(g)
  if not c.has("plan") or (c.recorded>=0. and absf(c.recorded-c.d)>.05):brain.reset(c)

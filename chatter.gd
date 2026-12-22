@@ -47,6 +47,9 @@ func eligible(g,w):
  var p=m.root.position
  return p.distance_to(g.pos)<17. and absf(p.x-g.road(p.z))>3.12 and absf(p.z-g.path_z(p.x))>3.05
 
+static func _id(a):
+ return a.w.get("social_id","walker/"+a.who) if a.w else "staff/"+a.who
+
 func encounter(g):
  var nearby=[]
  for w in g.walker:
@@ -68,7 +71,7 @@ func encounter(g):
    var b=nearby[j]
    var d=p.distance_to(b.m.root.position)
    if d<1.05 or d>(2.72 if b.w else 3.35) or absf(p.y-b.m.root.position.y)>.63:continue
-   var score=d+.32*p.distance_to(g.pos)
+   var score=d+.32*p.distance_to(g.pos)-.19*g.social.affinity(_id(a),_id(b))
    if score>=best or not g.greetings.visible(g,a.m,b.m.head.global_position):continue
    best=score
    pair=[a,b]
@@ -90,14 +93,14 @@ func tick(g,dt):
   if not pair.is_empty():stop()
   return
  if pair.is_empty():
-  if g.game_time<cooldown:return
+  if g.game_time<cooldown or not g.households.encounters.pair.is_empty():return
   wait-=dt
   if wait>0.:return
   wait=.63
   encounter(g)
   if pair.is_empty():return
  time+=dt
- if time>=6.6 or pair[0].m.root.position.distance_to(pair[1].m.root.position)>3.85:stop();return
+ if pair[0].m.root.position.distance_to(pair[1].m.root.position)>3.85:stop();return
  for i in 2:
   var a=pair[i]
   var m=a.m
@@ -112,15 +115,25 @@ func tick(g,dt):
    var v=dest.root.position-m.root.position
    m.root.rotation.y=rotate_toward(m.root.rotation.y,atan2(-v.x,-v.z),dt*2.32)
 
+ if time>=6.6:
+  g.social.contact(_id(pair[0]),_id(pair[1]),g.day,g.mins,"street")
+  stop()
+
 func draw(h):
- if pair.is_empty() or time<.47 or time>6.27:return
- var n=0 if time<3.31 else 1
- var a=pair[n]
- if a.m.root.position.distance_to(h.g.pos)>12.:return
- var text=a.who+"    “"+line[n]+"”"
- var width=h.body.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+46.
+ var text=h.g.households.encounters.subtitle()
+ if text=="":
+  if pair.is_empty() or time<.47 or time>6.27:return
+  var n=0 if time<3.31 else 1
+  var a=pair[n]
+  if a.m.root.position.distance_to(h.g.pos)>12.:return
+  text=a.who+"    “"+line[n]+"”"
+ var pt=18
+ var width=h.body.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x+46.
+ while width>h.size.x-24 and pt>12:
+  pt-=1
+  width=h.body.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x+46.
  h.box(Rect2((h.size.x-width)*.5,h.size.y-182,width,44),h.panel,15)
- h.line_text(h.size.x*.5,h.size.y-153,text,18,h.mint,h.body,true)
+ h.line_text(h.size.x*.5,h.size.y-153,text,pt,h.mint,h.body,true)
 
 func talk(g,w,job):
  var topic=RAIN if g.raining else CLEAR

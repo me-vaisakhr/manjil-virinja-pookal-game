@@ -1,5 +1,5 @@
 extends RefCounted
-# Route 12 is a through service. The outward and return have separate
+# The Kallumala – Vettukad bus is a through service. The outward and return have separate
 # kerbs, linked by one-way district runs around the two termini.
 const Places=preload("res://places.gd")
 const Roads=preload("res://circuits.gd")
@@ -161,12 +161,15 @@ func kerb(g,i,along=0.,side=2.52):
  p.y=g.surface_height(p.x,p.z)+.02
  return p
 
+func _paint(c,at,right,up,col):
+ c.face(at-right-up,at+right-up,at+right+up,at-right+up,col)
+
 func signs(g):
  var c=preload("res://craft.gd").new()
  for id in CALLS.size():
   var p=kerb(g,id,.42,3.12)
   if id in [0,1,2]:
-   # Keep the existing bench and pole. Add a directional plate underneath.
+   # Share the village bench's existing pole.
    p=pole(g,id)
   else:
    c.box(p+U*1.04,Vector3(.102,2.32,.102),Color("67432c"))
@@ -177,17 +180,37 @@ func signs(g):
   var place=Places.MALAYALAM[CALLS[id][1]][CALLS[id][0]]
   if id>=Courts.START:place=Courts.LOCAL[id-Courts.START]
   elif TOWN.has(id):place=["കടവ് തെക്ക്","കടവ് കവല","കടവ് സ്കൂൾ"][id if id<3 else 7-id]
-  # Painted timber, thin oxide border and a separate route-number panel.
+  # Painted timber, thin oxide border and full-width place lettering.
   c.box(center,Vector3(2.36,.54,.12),Color("723427"),rot)
+  var crest=center+U*.52
+  c.box(crest,Vector3(1.68,.50,.12),Color("f1d095"),rot)
   for side in [-1.,1.]:
    var a=ang+(PI if side<0. else 0.)
    var face=Basis(U,a)
+   # Paint both faces in the same world direction. The arrow should
+   # still point along the coach's lane when read from across the road.
+   var oxide=Color("9a3624")
+   var paint=Color("ffedc4")
+   var ink=crest+face.z*.069
+   var x=forward(id)
+   var y=U*side
+   _paint(c,ink,x*.81,y*.22,oxide)
+   var bus_word=g.text3(g,ink+face.z*.008,"BUS",.0065,a,paint)
+   bus_word.visibility_range_end=44.
+   var arrow=ink+face.z*.005+x*.58
+   _paint(c,arrow-x*.10,x*.10,y*.036,paint)
+   c.face(arrow-y*.128,arrow+x*.17,arrow+y*.128,arrow-y*.128,paint)
+   var emblem=ink+face.z*.005-x*.56
+   _paint(c,emblem,x*.15,y*.14,paint)
+   for edge in [-1.,1.]:
+    var body=emblem+face.z*.004
+    _paint(c,body+x*.065*edge+U*.037,x*.053,y*.055,oxide)
+    _paint(c,body+x*.096*edge-U*.086,x*.022,y*.017,oxide)
+    _paint(c,emblem+x*.096*edge-U*.16,x*.026,y*.02,paint)
    c.box(center+face.z*.064,Vector3(2.29,.47,.012),Color("ebd29b"),face)
-   c.box(center+face*Vector3(-.927,0,.074),Vector3(.38,.407,.012),Color("843721"),face)
-   for j in 2:
-    var label=g.text3(g,center+face*Vector3(-.927 if j==0 else .186,0,.086),"12" if j==0 else place,.003,a,Color("ffe6ad") if j==0 else Color("371d13"))
-    Courts.lettering(label,label.text,.30 if j==0 else 1.77,.32 if j==0 else .36)
-    label.visibility_range_end=68.
+   var label=g.text3(g,center+face.z*.078,place,.003,a,Color("371d13"))
+   Courts.lettering(label,place,2.12,.36)
+   label.visibility_range_end=68.
   c.flush(g).visibility_range_end=92.
 
 func prompt(g):
@@ -201,7 +224,7 @@ func prompt(g):
    return true
   wait_for=i
   g.active="Platform"
-  g.prompt="Route 12   ·   "+towards(i)+"   ·   See times"
+  g.prompt="Bus to "+towards(i)+"   ·   See times"
   return true
  return false
 
@@ -215,7 +238,7 @@ func inspect(g):
  var mins=ceili(elapsed*g.atmosphere.STEP)
  var label0="Wait about %d game minutes"%mins if mins>1 else "Bus due shortly"
  var note="Bus to "+towards(i)+"   ·   ₹1   ·   Next stop after here is "+name_of(ORDER[(ORDER.find(i)+1)%ORDER.size()])+"."
- g.menu("Route 12   ·   "+name_of(i)+"\n"+note,[[label0,_wait.bind(g,i)],["Keep walking",g.stay]])
+ g.menu(name_of(i)+"   ·   Bus stop"+"\n"+note,[[label0,_wait.bind(g,i)],["Keep walking",g.stay]])
 
 func estimate(g,i):
  var distance=fposmod(stops[i]-g.traffic_brain.coach.d,path.get_baked_length())
@@ -278,4 +301,4 @@ func _wait(g,i):
  g.bus_panel(g.bus_art,0.)
  g.bus.transform=brain.pose(here,here.d)
  g.bus_body.global_transform=g.bus.global_transform
- g.message("Route 12   ·   "+towards(i)+" bus approaching   ·   Meet Jose at the gate",5.)
+ g.message("Bus to "+towards(i)+" approaching   ·   Meet Jose at the gate",5.)

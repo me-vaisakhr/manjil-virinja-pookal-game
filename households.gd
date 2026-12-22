@@ -17,6 +17,8 @@ const PEOPLE=[
  ["Amina",5],["Balakrishnan",11],["Vimala",17],["Mustafa",3],["Elsy",6]]
 # Abbreviate the family house name as on a local name board.
 const INITIALS=["A","B","C","D","E","G","I","J","K","M","N","P","R","S","T","V"]
+var encounters=preload("res://neighbour_life.gd").new()
+var budget=preload("res://household_budget.gd").new()
 var families=[]
 var pupils={}
 var home=Home.new()
@@ -109,6 +111,8 @@ func setup(g):
    a.mood="neutral"
    if a.pupil>=0:pupils[a.pupil]=a
 
+ budget.setup(families)
+
 func start(g):
  paths.setup(g)
 
@@ -132,6 +136,7 @@ func _prepare(g,h):
 
 func _release(a):
  if not a.m:return
+ encounters.interrupt(a)
  a.m.root.hide()
  a.m.root.queue_free()
  a.m=null
@@ -368,6 +373,9 @@ func _pose(g,h,a,dt):
     "Cooking","Winnowing","Sorting vegetables":yaw+=h.k*PI*(.5 if a.elder else -.5)
     _:yaw+=PI
   var to=g.actor.position-a.world
+  if a.has("exchange") and a.task in ["Playing","Waiting for the bus"]:
+   var facing=a.exchange.point-a.world
+   yaw=atan2(-facing.x,-facing.z)
   if a.greet>0. and not a.walking and not working and a.task not in ["Cooking","Sweeping"]:yaw=atan2(-to.x,-to.z)
   if a.last>=0. and absf(m.root.rotation.x)<.15:yaw=lerp_angle(m.root.rotation.y,yaw,1.-exp(-dt*11.))
   m.root.position=a.world
@@ -385,6 +393,8 @@ func _pose(g,h,a,dt):
 
 func _update(g,h,a,jump):
  var task=Needs.choose(g,h,a,Day.update(h,a,g.day,g.mins))
+ var on_shift=task=="Working" and a.has("sand_role")
+ if on_shift:g.sand.locate(g,a)
  var outside=task in Day.OUT or task in Day.AWAY
  if task=="At school" or (a.pupil>=0 and g.school.on_campus(a.pupil)):
   _release(a)
@@ -422,6 +432,17 @@ func _update(g,h,a,jump):
   a.world=h.frame*a.p
  else:a.speed=a.pace if a.walking else 0.
  visible.append(a)
+ if on_shift:
+  cast.show_tool(g,a,"")
+  work.hide_tools(a)
+  a.greet=maxf(0.,a.greet-dt)
+  g.sand.animate(g,a)
+  if a.greet<=0.:a.mood="neutral"
+  if a.sand_action in ["sort","screen","record","level","dredge","carry","wet_return","wet_lift","dump"]:
+   cast.react(g,a,clock,dt)
+  a.last=clock
+  return
+ if a.m.has("sand_work"):preload("res://sand_motion.gd").clear(a.m)
  if not changed and not a.walking and a.greet<=0. and distance>100. and dt<.12:return
  _pose(g,h,a,dt)
 
@@ -443,6 +464,7 @@ func tick(g,dt):
  var cooking
  var closest=7.*7.
  for h in watching:
+  budget.review(h,g.day,g.mins)
   var meal=false
   var sleeping=false
   var awake=false
@@ -464,6 +486,7 @@ func tick(g,dt):
    h.lamp.visible=(night and awake) if h.light<0 else h.light==1
  for h in near:_doors(g,h,dt)
  _hearth(g,cooking)
+ encounters.tick(g,self,dt,jump)
 
 func personal_space(g,velocity,dt):
  for a in visible:
@@ -535,6 +558,7 @@ func use(g):
   h.lamp.visible=h.light==1
   g.contacts.emit(g,"latch",h.frame.origin+U,-13.)
  else:
+  encounters.interrupt(h)
   Talk.speak(g,families[h.family],h)
   return
  g.save_game()

@@ -68,6 +68,10 @@ static func _trip(a,start,end):
  a.duration=duration
  a.pace=speed
  a.depart=start-duration
+ # A longer trip may begin before the usual post-breakfast rest.
+ if a.has("sand_role") and a.times.back()>=a.depart-1.56 and a.tasks.back()=="Resting":
+  a.times.pop_back()
+  a.tasks.pop_back()
  a.return_at=end+duration
  _add(a,a.depart-1.56,"Getting ready")
  _add(a,a.depart,OUT[2] if bus else (OUT[0] if a.child else OUT[1]))
@@ -75,8 +79,8 @@ static func _trip(a,start,end):
  _add(a,start+(3. if bus else 0.),"At school" if a.child else "Working")
  if bus:_add(a,end-1.5,"Back from school")
  elif not a.child and end>830.:
-  _add(a,740.+a.seed%30,"Lunch break")
-  _add(a,797.+a.seed%18,"Working")
+  _add(a,750. if a.has("sand_role") else 740.+a.seed%30,"Lunch break")
+  _add(a,790. if a.has("sand_role") else 797.+a.seed%18,"Working")
  _add(a,end,"Walking home")
 
 static func _child(a,day,seed):
@@ -107,7 +111,8 @@ static func _adult(h,a,day,seed):
  var morning=a.slot==0
  if posmod(day-1,7)!=6 and not a.elder:
   # One short shift leaves a parent home in time to prepare the midday meal.
-  _trip(a,504.+local%57,610.+local%32 if morning else 951.+local%78)
+  if a.has("sand_role"):_trip(a,480.,1050.)
+  else:_trip(a,504.+local%57,610.+local%32 if morning else 951.+local%78)
   _add(a,a.return_at,"Resting" if morning else CHORES[local%3])
  else:
   _add(a,528.+local%30,CHORES[local%3])

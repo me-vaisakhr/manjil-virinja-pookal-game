@@ -4,7 +4,23 @@
 
 [Play in your browser](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/)
 
-An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Route 12 bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
+An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Kallumala – Vettukad bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
+
+## River sand deliveries
+
+Press **3** on foot and choose **Sand deliveries**. Pin the river landing or building site, or track Sukumaran’s lorry. The crew works Monday to Saturday from 8 am to 5:30 pm with lunch from 12:30 to 1:10 pm.
+
+Mathew and Radha wade into the shallows, scoop the riverbed and tip full pans onto the bank. Watch the two mounds build up to ten pans, then shrink as the crew carries the sand up the planks. The next batch can start while the previous one is on the road. When stock is ready and the lorry is away, the crew screens sand and clears gravel.
+
+At the landing, press **E** during loading to take a turn. Walk away to give up a place in the queue. During a turn, **E** or **Esc** stops work. A completed pan earns Rs 2 after the load is delivered. Meet the foreman at the building site and press **E** to collect. The crew works independently while you explore.
+
+The game compresses a full load into five paired rounds and twenty unloading strokes. Wages are gameplay values. Earnings and household spending on provisions are tracked in the save.
+
+## People and households
+
+Press **5** to follow a resident’s current activity. Listen for short exchanges at work, over family meals and during school breaks. A finished conversation can bring two people closer or pass along news from class. Walking away mid-conversation cancels it.
+
+Families earn money on their shifts and set aside cash for groceries and larger purchases. Press **3** and choose **Village life** to find a nearby family running short. Buy rice at the grocer, return to the house and talk to an adult to share it. A donation uses one measure from your bag.
 
 ## Christmas in Kadavu
 

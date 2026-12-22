@@ -216,7 +216,7 @@ func guide():
   g.objective="Balan arrives at 6:30 AM" if selected==0 else "Devaki arrives at 6:50 AM"
   return true
  if selected==2:
-  g.task="ROUTE 12   /   G   NEXT"
+  g.task=preload("res://places.gd").BUS_LINE.to_upper()+"   /   G   NEXT"
   g.goal_pos=g.bus_art.to_global(Vector3(1.95,.55,g.bus_entry(g.bus_art)))
   g.objective="Find the bus steps"
   if g.bus.position.distance_to(g.pos)>45.:

@@ -1,5 +1,6 @@
 extends RefCounted
 # Rows follow increasing Z. District centres retain their original names.
+const BUS_LINE="Kallumala – Vettukad"
 const NAMES=[
  ["Kallumala","Kurinjimedu","Malakkadavu","Mukkavala","Nellikkunnu"],
  ["Chembakam","Kottappadi","Vadakkekara","Panangad","Mannur"],

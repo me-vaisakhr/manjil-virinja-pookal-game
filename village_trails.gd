@@ -1,6 +1,7 @@
 extends RefCounted
 # Persistent one-time field notes. Completing a page never consumes an item.
 const Birds=preload("res://village_birds.gd")
+const Day=preload("res://family_day.gd")
 const ROUTE=[
  ["Tea shop",Vector3(-5.18,0,5),"Look for the serving window."],
  ["West bazaar",Vector3(-51.8,0,7),"Find the fishmonger's painted sign."],
@@ -25,8 +26,10 @@ func open(g):
   rows.append(["Tiffin run · Options",offer.bind(g)])
  elif book.get("paid_day",-1)!=g.day:
   rows.append(["Rajan’s tiffin run · Rs 12 + tip",offer.bind(g)])
- rows.append(["Close",g.stay])
- var note="Choose a trail to follow. Your discoveries carry over to tomorrow."
+ rows.append(["Sand deliveries",g.sand.notebook.bind(g)])
+ # Dialogue number shortcuts run through 5. Esc also closes the notebook.
+ if rows.size()<5:rows.append(["Close",g.stay])
+ var note="Choose a trail or delivery. Your discoveries carry over to tomorrow."
  if book.has("best_run"):
   note="Tiffin runs   ·   %d completed   ·   Best %ds"%[int(book.get("runs",1)),ceili(book.best_run)]
   if book.get("paid_day",-1)==g.day:note+="   ·   New order tomorrow"
@@ -42,11 +45,55 @@ func start(g,page):
    g.message(ROUTE[i][0]+"   ·   "+ROUTE[i][2]+" Follow the green arrow.",5.)
    return
   left.append(Birds.TYPES[i] if page=="Birdwatching" else ["Catch a karimeen","Feed an animal","Water the hibiscus","Deliver the parcel","Ride to a destination"][i])
+ if page=="Village life":
+  var note="Still to find   ·   "+", ".join(left) if left else "Page complete. Reward collected."
+  var rows=[]
+  var h=_rice_home(g)
+  if h:
+   note+="\n"+h.who+"’s family is short of rice. Talk to an adult at home."
+   rows.append(["Mark "+h.who+"’s house",_visit.bind(g,h)])
+   if not g.flags.get("rice",false):
+    rows.append(["Mark the grocer   ·   Rice Rs %d"%g.households.budget.RICE,grocer.bind(g,h)])
+  rows.append(["Keep exploring",g.stay])
+  g.menu("Village life\n"+note,rows)
+  return
  if left.is_empty():
   g.message(page+" complete. Reward collected.")
   return
- var hint="Watch birds within 12 m in daylight. Try the paddy and tea shop." if page=="Birdwatching" else "Help the villagers and try their trades."
+ var hint="Watch birds within 12 m in daylight. Try the paddy and tea shop."
  g.menu(hint+"\nStill to find   ·   "+", ".join(left),[["Keep exploring",g.stay]])
+
+# Remember which house sent us to the counter, even after a save. A
+# different family mustn't take its place just because the grocer is nearer.
+func _rice_home(g):
+ var budget=g.households.budget
+ var saved=budget.homes.get(book.get("rice_home",""))
+ var nearest
+ var distance=INF
+ var local=g.households.houses.duplicate()
+ if saved:local.push_front(saved)
+ for h in local:
+  if h.player:continue
+  var b=budget.review(h,g.day,g.mins)
+  if not b.short or b.gift>=g.day:continue
+  var adult=budget._plan(h,0,g.day)
+  var task=adult.tasks[maxi(0,adult.times.bsearch(g.mins,false)-1)]
+  if task=="Sleeping" or task in Day.OUT or task in Day.AWAY:continue
+  if h==saved:return h
+  var d=g.pos.distance_squared_to(h.frame.origin)
+  if d<distance:
+   nearest=h
+   distance=d
+ return nearest
+
+func _visit(g,h):
+ book.rice_home=h.account_key
+ g.stalls.pin(g,h.frame*g.households.PORCH,h.who+"’s home")
+
+func grocer(g,h):
+ book.rice_home=h.account_key
+ g.stalls.locate(g,"grocery")
+ g.message("Grocer "+g.bazaar.hours("grocery")+"   ·   Return via Trails → Village life",5.)
 
 func stamp(g,page,i,label):
  var key=page+str(i)

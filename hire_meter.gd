@@ -109,7 +109,7 @@ func badge(g):
  var title="ON HIRE"
  var hint="₹1 / km   ·   E   Stop"
  if role=="ticket":
-  title="ROUTE 12 TICKET"
+  title="BUS TICKET"
   hint="Flat fare"
  elif role=="driver":
   title={"vacant":"VACANT","running":"ON HIRE","stopped":"FARE STOPPED"}[state]

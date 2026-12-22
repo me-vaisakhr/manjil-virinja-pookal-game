@@ -42,7 +42,7 @@ func check():
   var width=label.font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.font_size).x*label.pixel_size
   assert(width>0. and width<=label.get_meta("paint_width")+.001)
   painted+=1
- assert(painted>=27*4+18)
+ assert(painted>=line.posts.size()*2+18)
  print("PASS ",painted," painted labels fit")
  var total=0.
  g.show_map=true
@@ -243,7 +243,7 @@ func check():
   assert(s.get_meta("opened")==0 and not f.prayers.leaders[i].root.visible)
   g.interact()
   assert(f.scene_time<0.)
- print("PASS prayer scenes, timed visits and Route 12")
+ print("PASS prayer scenes, timed visits and Kallumala – Vettukad")
  g.mins=960
  g.update_life(.016)
  for room in g.rooms:

@@ -88,6 +88,10 @@ func _bell(g,snap):
    w.attends=Hours.attends(current_day,i) if i<FIRST else Hours.weekday(current_day) or i==FIRST
    w.arrival=Hours.arrival(current_day,i) if i<FIRST else 0.
    w.dismissal=Hours.dismissal(current_day,i) if i<FIRST else Hours.GATE_CLOSE
+ # Pair spectators only when everyone is about to take their places.
+ # Loading a saved game restores the relationship ledger after setup.
+ if next=="Games" and (slot!="Games" or snap) and "social" in g and g.social:
+  chats.pair_spectators(g.social,lineup)
  if next!=slot and nearby and not snap and next not in ["Home","Closed","Arrival"]:
   _ring(g)
   g.message("School bell   ·   "+("Period %s"%next if next.is_valid_int() else str(next)),2.5)
@@ -290,9 +294,10 @@ func _pick_game(wet):
   if posmod(lineup[i]*7+current_day*3+i*2+round_id,11)<6:votes+=1
  return "Football" if wet or votes>3 or (votes==3 and (current_day+round_id)%2==0) else "Cricket"
 
-func _regroup():
+func _regroup(g):
  round_id+=1
  _teams()
+ if "social" in g and g.social:chats.pair_spectators(g.social,lineup)
  hop_time=0.
  for i in lineup:
   var w=walkers[i]
@@ -357,7 +362,7 @@ func _games(g,dt,snap):
   if playing:leave(g,sim.result)
   rest=4.
   _clear_match()
-  _regroup()
+  _regroup(g)
 
 func _cross_campus(i,dt):
  var w=walkers[i]
@@ -459,7 +464,7 @@ func _routine(i,dt):
   people.hide_person(i)
   return
  if _walk(i,dt):return
- if chats.performing(i):return
+ if chats.performing(i) or chats.show_peer(self,i):return
  var zone=_zone(i,stage,shelter)
  if zone=="gate":
   people.hide_person(i)
@@ -563,6 +568,7 @@ func tick(g,dt):
  if stage=="Games" and not shelter:
   if walkers[lineup[10]].queue.is_empty() and walkers[lineup[11]].queue.is_empty():hop_time+=dt
   _games(g,dt,jump)
+ chats.peers(g,self,dt)
  for i in Cast.N:_routine(i,dt)
  chats.tick(g,self,dt,jump)
 
@@ -607,6 +613,10 @@ func describe(i):
   next="Go home"
  elif stage=="Home":activity="Going home"
  elif stage=="Arrival" and not Hours.weekday(current_day):next="Games"
+ if chats.partner.has(i):
+  var peer=chats.partner[i]
+  activity=("Talking to " if peer.speaker==i else "Listening to ")+Cast.NAMES[peer.b if peer.a==i else peer.a]
+  if stage=="Break":loc="School courtyard"
  if not walkers[i].queue.is_empty() and stage=="Lessons":activity="Heading to "+subjects[room]
  return {"current":activity,"next":next,"place":loc,"point":m.root.global_position}
 
@@ -671,6 +681,8 @@ func use(g):
   elif stage=="Lessons":quote="We’re in the middle of "+subjects[_room(i)]+". Let’s talk at break."
   elif stage=="Lunch":quote="Have you brought your lunch? Come sit with us."
   elif stage=="Break":quote="Want to see our playground before the bell rings?"
+  if stage in ["Break","Lunch","Games"] and not g.social.recalled(id,"disrupted",g.day) and not g.social.recalled(id,"tutored",g.day,1):
+   quote=chats.recall(g.social,i,g.day,quote)
   g.message(Cast.NAMES[i]+"   “"+quote+"”",3.6)
   return
  if focus is int:

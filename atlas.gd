@@ -84,6 +84,8 @@ func centre_on(i):
 
 func choose(p,name0):
  pin=p.clamp(-EXTENT,EXTENT)
+ # Stop at the crew, not nine metres away on the opposite road shoulder.
+ if g.show_map and name0 in [g.sand.sites.PICKUP_NAME,g.sand.sites.SITE_NAME]:g.stalls.guided=name0
  if name0!=pin_name or not g.stalls.tracking or g.show_map:navigator.priority=navigator.context(g)
  pin_name=name0
  navigator.refresh(self,true)
@@ -311,7 +313,7 @@ func panel(h):
  h.box(Rect2(pad-Vector2(6.,6.),Vector2(width0+SIDEBAR+12.,height0+12.)),h.ink,11)
  h.draw_rect(sidebar,h.ink)
  h.line_text(x,y+40.,"KERALA   /   ROAD MAP   /   1984",14,h.gold)
- h.line_text(x,y+84.,"Route 12" if transit else "Kadavu",38,h.white,h.title)
+ h.line_text(x,y+84.,Settlements.BUS_LINE if transit else "Kadavu",22 if transit else 38,h.white,h.title)
  var close=close_box()
  h.box(close,Color("416359") if close.has_point(mouse) else Color("28463d"),10)
  for j in [-1,1]:
@@ -379,7 +381,7 @@ func panel(h):
   elif i==1:h.diamond(u,8,h.gold)
   else:h.draw_circle(u,5.,Color("ff9365") if i==2 else Color("c9eee3"))
   h.line_text(u.x+13.,u.y+5.,["You","Goal","Bus","Traffic"][i],14,h.white)
- h.line_text(x,bottom-64.,("B   Hide bus line" if transit else "B   Route 12")+"      Scroll   Zoom     M   Close",15,h.gold)
+ h.line_text(x,bottom-64.,("B   Hide bus line" if transit else "B   Bus line")+"      Scroll   Zoom     M   Close",15,h.gold)
  h.line_text(x,bottom-34.,"Tab   Region     Space   Near me     V   Village",14,h.mint)
 
 # A shaded relief sampled from the same terrain that supports the tyres.
@@ -697,7 +699,7 @@ func service_pin(point,caption,symbol):
    var focus=pin==point or hit.has_point(get_local_mouse_position())
    if radius>0.:draw_line(anchor,pt,Color("827050"),1.,true)
    if focus or zoom>=6.:place(point,caption,1,focus)
-   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","garage":"465460"}[symbol]
+   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","garage":"465460","shovel":"205d56","masonry":"973f29"}[symbol]
    draw_circle(pt,12.,SPICE if focus else CREAM,true,-1.,true)
    draw_circle(pt,10.5,Color(ink),true,-1.,true)
    var lines=[]
@@ -709,6 +711,8 @@ func service_pin(point,caption,symbol):
     "tea":lines=[[-6,-2,3,-2,2,4,-5,4,-6,-2],[3,-2,6,-2,6,1,3,2],[-4,-4,-4,-6],[0,-4,0,-6]]
     "boat":lines=[[-7,1,7,1,4,5,-4,5,-7,1],[0,1,0,-6,5,-2,0,-2]]
     "garage":lines=[[-5,5,2,-2],[1,-6,0,-2,2,0,6,-1]]
+    "shovel":lines=[[2,-6,6,-2,3,-2,2,-3,2,-6],[2,-2,-2,2],[-4,0,0,4,-2,6,-6,6,-6,2,-4,0]]
+    "masonry":lines=[[-6,-5,6,-5,6,5,-6,5,-6,-5],[-6,-2,6,-2],[-6,2,6,2],[0,-5,0,-2],[-3,-2,-3,2],[3,-2,3,2],[0,2,0,5]]
    for path in lines:
     var points=PackedVector2Array()
     for j in range(0,path.size(),2):points.append(pt+Vector2(path[j],path[j+1]))
@@ -719,6 +723,9 @@ func service_pins():
  for item in [["Market","Grocery","shop"],["Rajan","Chayakada","tea"],["Home","Home","home"],["School","School","school"],["Post office","Post office","post"]]:
   service_pin(planar(g.markers[item[0]]),item[1],item[2])
  service_pin(planar(g.cafe.stall.point),g.cafe.stall.NAME,"tea")
+ var works=g.sand.sites
+ service_pin(planar(works.registration),works.PICKUP_NAME,"shovel")
+ service_pin(planar(works.foreman),works.SITE_NAME,"masonry")
  if zoom<6.:
   service_pin(planar(g.bazaar.sites.market.point),"West Bazaar","shop")
  else:

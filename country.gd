@@ -285,9 +285,16 @@ func land_sample(x:float,z:float,gap:float,left:bool)->float:
   # Meet the east-bank steps at their foot instead of leaving their
   # raised collision ramp suspended above the sunken lane.
   if not foundations.is_empty() and z>8. and z<19.:
-   var entry=smoothstep(8.,13.,z)*(1.-smoothstep(15.,19.,z))
+   var entry=smoothstep(12.,14.,z)*(1.-smoothstep(15.,19.,z))
    lane=lerpf(lane,foundations[Vector2(49,14)].y,entry)
   level=lerpf(level,lane,verge*ramp)
+  # The raised house lane is 1.6 m above the East Bank jetty. Keep
+  # its lower landing until the bend towards the house at z=14.
+  # Spread the climb over the full approach. A smoothstep on the
+  # short verge alone produced a >60 degree triangle across the path.
+  if x<43.35 and absf(z-12.)<2.:
+   var approach_grade=lane*clampf((x-41.51)/1.84,0.,1.)
+   level=lerpf(approach_grade,level,smoothstep(.82,2.,absf(z-12.)))
  # A single level terrace for the wing and playing field. Ease back to
  # the existing road, neighbouring plots and the paddy to the west.
  if x< -4. and z< -27. and z> -85.:

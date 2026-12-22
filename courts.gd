@@ -1,5 +1,5 @@
 extends RefCounted
-# Route 12 leg, road coordinate, local name. Keep stop IDs 0–17 stable.
+# Kallumala – Vettukad leg, road coordinate, local name. Keep stop IDs 0–17 stable.
 const SITES=[
  [7,-185.,"St Mary's Church"],[0,-548.,"Kallumala Krishna Temple"],[2,-535.,"Chembakam Juma Masjid"],
  [1,-570.,"St George Church"],[7,185.,"Kadavu Krishna Temple"],[4,165.,"Kanjiraveli Juma Masjid"],

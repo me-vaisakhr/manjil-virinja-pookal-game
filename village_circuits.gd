@@ -4,6 +4,7 @@ extends RefCounted
 static func circuit(world,idx:int,coach=false):
  var path=Curve3D.new()
  path.bake_interval=.34
+ var turns=[]
  var wide=1.46 if coach else (1.55 if idx<2 else 1.66)
  var east=idx<2
  var bay=2.7
@@ -35,9 +36,18 @@ static func circuit(world,idx:int,coach=false):
     r=lerpf(r,curve+s*bay_width,outer)
    add(world,path,Vector2(t,r) if east else Vector2(r,t),h)
   if j==2:break
-  # End bays are asymmetric. One lane fans out before the turn so
-  # that even a bus with a long overhang has room for the return.
   var mid=world.path_z(b) if east else world.road(b)
+  if not coach:
+   # Only two-wheelers make local U-turns. The old bus apron crossed
+   # the through lanes twice and fed riders back in beside other cars.
+   var centre=Vector2(b,mid) if east else Vector2(mid,b)
+   var forward=(Vector2.RIGHT if east else Vector2.DOWN)*s
+   var side=Vector2(forward.y,-forward.x)
+   for i in 48:
+    var angle=PI*i/48.
+    add(world,path,centre+bay*(forward*sin(angle)+side*cos(angle)),h)
+    if i==0:turns.append({"d":path.get_baked_length(),"centre":centre,"forward":forward})
+   continue
   var arc=[]
   # Two opposing arcs fan one lane out, then the continuous terminal
   # semicircle. Its minimum rear-axle radius is 8.35 m.
@@ -62,6 +72,7 @@ static func circuit(world,idx:int,coach=false):
    add(world,path,p,h)
  var end=path.get_point_position(0)
  if path.get_point_position(path.point_count-1).distance_to(end)>.001:path.add_point(end)
+ path.set_meta("turns",turns)
  return path
 
 static func add(world,path,p,h):

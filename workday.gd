@@ -59,9 +59,9 @@ func search(g):
   candidate={"kind":"driver","subject":g.ride,"who":g.ride.driver+" · "+g.ride.label,"node":g.ride.body,"height":1.45}
   return
  if g.mode=="bus":
-  candidate={"kind":"bus","subject":null,"who":"Jose · Route 12","node":g.bus,"height":1.68}
+  candidate={"kind":"bus","subject":null,"who":"Jose · "+g.traffic_brain.service12.board(g)+" bus","node":g.bus,"height":1.68}
   return
- if not g.loan.coach:consider(g,"bus",null,"Jose · Route 12",g.bus,1.68,56.)
+ if not g.loan.coach:consider(g,"bus",null,"Jose · "+g.traffic_brain.service12.board(g)+" bus",g.bus,1.68,56.)
 
 func toggle(g):
  if not target.is_empty():
@@ -107,7 +107,7 @@ func describe(g,t):
    var upcoming=service.next_stop(g)
    loc=service.name_of(upcoming)
    point=g.route[upcoming]
-   d={"current":"Boarding at "+service.name_of(g.stop_idx) if g.bus_wait>0. else "Route 12  ·  "+service.board(g),"next":"Depart for "+loc if g.bus_wait>0. else "Set down passengers and take fares"}
+   d={"current":"Boarding at "+service.name_of(g.stop_idx) if g.bus_wait>0. else "Bus to "+service.board(g),"next":"Depart for "+loc if g.bus_wait>0. else "Set down passengers and take fares"}
    var brain=g.traffic_brain
    d.remaining=fposmod(brain.stops[upcoming]-brain.coach.d,brain.coach.path.get_baked_length())
    if g.bus.get_meta("clearing",false):
@@ -135,18 +135,21 @@ func describe(g,t):
     "walk":
      loc="Bus stop"
      point=a.home
-     d={"current":"Walking to the bus stop","next":"Wait for Route 12"}
+     d={"current":"Walking to the bus stop","next":"Wait for the bus"}
     _:d={"current":"Waiting for a "+method,"next":"Travel to "+loc}
   "resident":
    var going_home=a.task=="Walking home"
    loc=a.home if going_home or not a.outdoors else a.trip.place
    point=(a.trip.points.front() if going_home else a.trip.points.back()) if a.outdoors else a.world
-   var activity=a.trip.job if a.task=="Working" else a.task
+   var activity=a.get("sand_label",a.trip.job) if a.task=="Working" else a.task
    if not a.outdoors:activity=a.role+" · "+activity
    var next_task=a.next
    if a.needs.get("resume","")!="":
     activity+=" · "+a.needs.reason
     next_task="Resume "+a.needs.resume.to_lower()
+   if a.has("exchange"):
+    next_task=activity
+    activity="Talking to "+a.exchange.who
    d={"current":activity if a.queue.is_empty() else "Walking inside","next":next_task}
   "school":
    d=g.school.describe(a)

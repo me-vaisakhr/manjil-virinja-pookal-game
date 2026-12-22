@@ -276,6 +276,7 @@ func route(g,h,kind:String,slot:int)->Dictionary:
  if kind=="school":
   dest=[[Vector2(-3.18,-42.3),_flat(g.school.ENTRANCE)],"Kadavu Primary School","Pupil",Vector2.LEFT]
  elif kind=="bus":dest=pickups[start][slot]
+ elif kind=="work" and h.family[slot].has("sand_dest"):dest=h.family[slot].sand_dest
  elif not f.get("regional",false):dest=_local(g,h,slot)
  elif slot==0 and jobs.has(center):dest=jobs[center]
  else:dest=_assignment(g,start,center,slot)

@@ -1,6 +1,7 @@
 extends RefCounted
 # Jobs are measured along the live lane, so waiting for a pedestrian, a hail
 # or a borrowed lorry cannot complete a delivery by elapsing a timer.
+const SandTruck=preload("res://sand_truck.gd")
 const Places=preload("res://places.gd")
 const Connections=preload("res://road_services.gd")
 const Geometry=preload("res://separation.gd")
@@ -19,6 +20,7 @@ func setup(g):
  grid=survey.districts
  survey.g=null
  for c in g.traffic:
+  if c.has("sand_run"):continue
   if not services.has(c.path):
    services[c.path]=_stops(g,c)
  # A connection is made only on physically shared road, in the same
@@ -28,6 +30,7 @@ func setup(g):
    bay.links=Connections.links(services,path,bay)
  var truck=0
  for c in g.traffic:
+  if c.has("sand_run"):continue
   if c.kind=="lorry":
    # Different loads in the village. Keep original cargo in the regional fleet.
    _manifest(c,[2,1,3,0,0,0,1,2,3,0][truck%10])
@@ -108,6 +111,7 @@ func _release(c):
  c.next_scan=0.
 
 func reset(c):
+ if c.has("sand_run"):return
  _release(c)
  c.erase("pickup")
  c.erase("resting")
@@ -140,6 +144,7 @@ func _can_rejoin(g,c):
  return true
 
 func request(g,c,dt,goal,occupied):
+ if c.has("sand_run"):return SandTruck.request(g,c,goal)
  if not c.has("duty"):return goal
  var job=c.duty
  var length=c.path.get_baked_length()
@@ -292,6 +297,7 @@ func _purpose(c,loaded):
  return ["Take "+fare,"Drop off "+fare,"Pull in","Let passengers out","Collect fare"] if loaded else ["Seek a fare","Pick up passengers","Join the stand","Waiting for a fare","Board passengers"]
 
 func describe(c):
+ if c.has("sand_run"):return SandTruck.describe(c)
  var result={"now":"On the road","next":"Continue to the next stop","destination":c.body.position,"completed":0,"place":"","action":"","remaining":0.}
  if not c.has("duty"):return result
  var j=c.duty

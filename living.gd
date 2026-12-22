@@ -192,8 +192,7 @@ func home_furnishings():
  return inside
 
 func make_yard():
- var p=Vector3(-5.04,0,17.76)
- well.setup(self,p)
+ well.setup(self,well.CENTER)
  # Sluice and spillway beside the first bund.
  var q=Vector3(16.4,0,12.97)
  for x in [-.83,.83]:b.box(q+Vector3(x,.48,0),Vector3(.18,1.02,.23),wood)

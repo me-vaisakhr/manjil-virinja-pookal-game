@@ -63,7 +63,7 @@ func switch_mesh(g,art,key,high):
  if high:active[art]=key
  else:active.erase(art)
 
-func tick(g,phone,safe,smooth=false):
+func tick(g,phone,safe,smooth=false,preview=null):
  # Compatibility mode keeps the working compact models for the whole
  # session, including after a crash while streaming optional detail.
  if not bridge or safe or last_frame==Engine.get_process_frames():return
@@ -77,13 +77,17 @@ func tick(g,phone,safe,smooth=false):
   if not bridge.playable:return
   started=true
   # Give the first live frames priority over background work.
-  next_tick=now+3000
-  return
+  if not preview:
+   next_tick=now+3000
+   return
  var limit=1 if smooth else (2 if phone else 4)
  var radius=9. if smooth else (13. if phone else 19.)
  var eye=g.cam.global_position
  var candidates=[]
- for art in g.get_tree().get_nodes_in_group("stream_vehicle"):
+ # Inspecting a vehicle pauses village physics. Its model has a separate
+ # camera hundreds of metres away, including during orbit and repainting.
+ if preview and preview.has_meta("stream_key"):candidates.append([0.,preview])
+ for art in ([] if preview else g.get_tree().get_nodes_in_group("stream_vehicle")):
   if not art.is_visible_in_tree():continue
   var d=eye.distance_squared_to(art.global_position)
   if active.has(art):
@@ -127,7 +131,7 @@ func tick(g,phone,safe,smooth=false):
   elif not keys.has(key):DirAccess.remove_absolute(staging_path)
   elif not install(key,staging_path):retry_after[key]=now+60000
   return
- if frame_ms>FRAME_LIMIT_MS:return
+ if not preview and frame_ms>FRAME_LIMIT_MS:return
  for art in wanted:
   if active.has(art):continue
   var key=wanted[art]
@@ -137,7 +141,7 @@ func tick(g,phone,safe,smooth=false):
    return
   # Skip passing traffic and brief camera cuts. Request one model only
   # after it has stayed nearby for several samples.
-  if now-interested[art]<650:continue
+  if now-interested[art]<(200 if preview else 650):continue
   if now>=retry_after.get(key,0) and bridge.request(key):
    pending=key
    return

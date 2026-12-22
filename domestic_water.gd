@@ -11,8 +11,18 @@ const ROPE=Color("c29554")
 const IRON=Color("383d3a")
 const BRASS=Color("c79446")
 const WATER=Color("4f9692")
-const HUB=Vector3(0,1.99,.27)
-const R=.18
+# Both the garden well and the smaller household supplies use a kappi
+# suspended from an iron strap. The rope runs over one grooved sheave.
+const HUB=Vector3(0,2.09,.474)
+const R=.24
+const DROP=Vector3(0,0,.234)
+const LINE=Vector3(0,0,.714)
+const REST=Vector3(.084,.818,.535)
+const RIM=.816
+const LEVEL=.365
+const CLEAR=.91
+const LOW=.071
+const OUTER=.665
 const KNOT=.405
 var sites=[]
 var regional=[]
@@ -41,44 +51,103 @@ static func _turn(b,center,profile,colors,n=16):
    var w=Z.rotated(U,(i+1)*TAU/n)
    b.face(center+v*a.x+U*a.y,center+w*a.x+U*a.y,center+w*c.x+U*c.y,center+v*c.x+U*c.y,colors[j-1])
 
+static func masonry(b,g=null):
+ # Cut the blocks as arcs so there is no jagged box sticking out of the
+ # edge. The player's 72 colour draws keep the other village seeds stable.
+ for j in 4:
+  var outer=OUTER if j==3 else .643
+  var inner=.412 if j==3 else .432
+  var bottom=j*.204
+  var h=.204
+  var bed=Color("bfad87") if j==3 else Color("9b5c3a")
+  for i in 18:
+   var shade=bed*(g.rr(.83,1.04) if g else .93+.087*sin(i*67.+j*18.))
+   var a=Z.rotated(U,(i+j*.5)*TAU/18.)
+   var c=Z.rotated(U,(i+1.+j*.5)*TAU/18.)
+   var foot=U*bottom
+   var top=foot+U*h
+   b.face(foot+a*outer,foot+c*outer,top+c*outer,top+a*outer,shade)
+   b.face(foot+c*inner,foot+a*inner,top+a*inner,top+c*inner,shade.darkened(.38))
+   if j==3:b.face(top+a*inner,top+a*outer,top+c*outer,top+c*inner,shade.lightened(.09))
+   else:b.face(top+a*.623,top+a*.644,top+c*.644,top+c*.623,shade)
+   var edge=a*(outer+.001)
+   var next=c*(outer+.001)
+   b.face(foot+edge,foot+next,foot+next+U*.012,foot+edge+U*.012,IRON)
+   b.face(foot+edge,foot+edge.lerp(next,.038),top+edge.lerp(next,.038),top+edge,shade.darkened(.38))
+ b.rod(-U*.24,U*.024,.641,Color("5b5441"),.635,18)
+ b.rod(U*.026,U*LEVEL,.432,Color("225552"),.432,36)
+ for i in 12:
+  var p=Vector3(.23*sin(5.98*i),LEVEL+.001,.24*cos(3.89*i))
+  b.rod(p,p+X*(.025+.019*sin(i)),.002,Color("589d91"),-1,5)
+
+static func gantry(b):
+ # Both uprights bear directly on the coping. The iron stirrup cradles
+ # a short through-pin, leaving the groove and the two falls unobstructed.
+ var lintel=HUB+U*.369
+ for s in [-1.,1.]:
+  var p=Vector3(.415*s,RIM,HUB.z-.092)
+  var height=lintel.y-RIM-.074
+  b.box(p+U*height*.5,Vector3(.125,height,.136),TEAK)
+  b.box(p+U*.074,Vector3(.153,.158,.164),IRON)
+  b.box(p+U*(height-.041),Vector3(.142,.076,.152),IRON)
+  var cap=lintel+X*.415*s-Z*.092
+  b.box(cap,Vector3(.069,.183,.189),IRON)
+  b.rod(cap+Z*.094,cap+Z*.103,.017,Color("93826a"),-1.,6)
+  var strap=HUB+X*.061*s
+  b.box(strap+U*.174,Vector3(.018,.376,.064),IRON)
+  b.rod(strap-X*.011,strap+X*.011,.049,IRON,-1.,12)
+  b.rod(strap+X*s*.012,strap+X*s*.033,.027,Color("92775a"),-1.,6)
+ b.box(lintel-Z*.092,Vector3(1.18,.162,.174),TEAK)
+ b.box(lintel-Z*.053,Vector3(.147,.184,.236),IRON)
+ b.rod(HUB-X*.085,HUB+X*.085,.018,IRON)
+ var prev=HUB-Z*R
+ for i in range(1,21):
+  var q=HUB-Z.rotated(X,PI*i/20.)*R
+  b.rod(prev,q,.013,ROPE,-1.,6)
+  prev=q
+ # Hang the free end outside the stonework so even the low grip on an
+ # alternating pull never enters the coping.
+ b.rod(LINE+U*HUB.y,LINE+U*.038,.012,ROPE,-1.,6)
+ for i in 3:b.ring(LINE-X*.13+Z*.071+U*(.015+i*.021),X,Z,.089-i*.006,.011,ROPE,12)
+ b.rod(LINE+U*.038,LINE-X*.076+U*.035,.012,ROPE)
+
+static func sheave(b):
+ # Recessed iron disc with two retaining flanges either side of the rope.
+ var rust=Color("734c34")
+ b.rod(-X*.019,X*.019,R-.012,rust,-1.,28)
+ for s in [-1.,1.]:
+  var prev=Z
+  for i in range(1,29):
+   var next=Z.rotated(X,i*TAU/28.)
+   var foot=X*s*.016
+   var edge=X*s*.034
+   var a=foot+prev*(R-.012)
+   var c=foot+next*(R-.012)
+   var u=edge+prev*(R+.011)
+   var v=edge+next*(R+.011)
+   b.face(a,c,v,u,IRON)
+   b.face(u,v,edge+next*(R-.047),edge+prev*(R-.047),Color("565044"))
+   b.face(edge+prev*(R-.047),edge+next*(R-.047),c*.84,a*.84,IRON)
+   prev=next
+  b.rod(X*s*.015,X*s*.045,.069,IRON,-1.,16)
+  for j in 3:
+   var bolt=Z.rotated(X,j*TAU/3.)*.122
+   b.rod(bolt+X*.018*s,bolt+X*.024*s,.014,IRON,-1.,6)
+
 static func _well():
  var node=Node3D.new()
  node.name="Kinar"
  var b=Craft.new()
- # Staggered laterite blocks, worn lime cap, dark damp inner stones.
- for j in 4:
-  for i in 16:
-   var angle=(i+.5*j)*TAU/16.
-   var shade=Color("c3ae87") if j==3 else (Color("675740") if j==0 else Color("9e5939"))
-   var axis=Z.rotated(U,angle)
-   var height=.148 if j==3 else .196
-   var y=.654 if j==3 else .075+.2*j
-   var thick=.236 if j==3 else .194
-   b.box(axis*.553+U*y,Vector3(.237,height,thick),shade*(.89+.105*sin(i*67.+j*18.)),Basis(U,angle))
- b.rod(U*(-.18),U*.036,.642,Color("5b5441"),.637,20)
- b.rod(U*.037,U*.204,.474,Color("255556"),.474,24)
- for side in [-1.,1.]:
-  var at=Vector3(.47*side,0,HUB.z)
-  b.box(at+U*1.402,Vector3(.104,1.376,.105),TEAK)
-  b.box(at+U*.792,Vector3(.128,.131,.127),IRON)
-  b.rod(at+U*1.71,at+U*2.156-X*.21*side,.038,TEAK)
-  for j in 3:b.box(at+U*(1.864+j*.026),Vector3(.112,.02,.117),ROPE)
- b.box(HUB+U*.274,Vector3(1.25,.117,.154),TEAK)
- b.rod(HUB-X*.57,HUB+X*.57,.027,IRON)
- for i in 12:
-  var a=HUB-Z.rotated(X,PI*i/12.)*R
-  var c=HUB-Z.rotated(X,PI*(i+1)/12.)*R
-  b.rod(a,c,.012,ROPE,-1.,5)
- var end=HUB+Z*R
- b.rod(end,end-U*1.16,.011,ROPE)
- for j in 4:b.rod(end-U*(1.16-j*.039),end-U*(1.13-j*.039),.022,TEAK)
+ masonry(b)
+ gantry(b)
  _mesh(b,node,"Stonework")
- for i in 6:b.rod(Vector3.ZERO,U.rotated(X,i*PI/3.)*.166,.014,TEAK)
- b.ring(Vector3.ZERO,U,Z,.157,.018,TEAK,16)
- b.rod(-X*.057,X*.057,.053,BRASS)
+ sheave(b)
  _mesh(b,node,"Pulley",HUB)
- b.rod(Vector3.ZERO,U,.011,ROPE,-1.,6)
+ b.rod(Vector3.ZERO,U,.012,ROPE,-1.,6)
  _mesh(b,node,"Line")
+ for i in 3:
+  b.rod(U*.131*i,U*(.131*i+.028),.016,TEAK,-1.,6)
+ _mesh(b,node,"Whipping")
  _turn(b,Vector3.ZERO,[Vector2(.107,0),Vector2(.14,.23),Vector2(.147,.232),Vector2(.145,.245),Vector2(.133,.245),Vector2(.10,0)],[Color("829492"),IRON,Color("bac7c1"),IRON,Color("4e5d59")])
  b.rod(U*.001,U*.008,.109,IRON)
  for i in 10:b.rod(U*.236+X.rotated(Z,i*PI/10.)*.15,U*.236+X.rotated(Z,(i+1)*PI/10.)*.15,.009,IRON)
@@ -144,6 +213,7 @@ func setup(g):
     row.tile=base.get_node("Pail/Water")
     row.line=base.get_node("Line")
     row.wheel=base.get_node("Pulley")
+    row.whipping=base.get_node("Whipping")
    else:
     row.tile=base.get_node("Water")
     row.stream=base.get_node("Stream")
@@ -213,15 +283,24 @@ func _refresh(p:Vector3):
 
 func _pose(row,t):
  if row.well:
-  var lift=.5*(smoothstep(1.13,1.61,t)+smoothstep(1.71,2.21,t))
-  var drop=smoothstep(.2,.96,t)-lift
-  var y=.864-.805*drop
-  row.pail.position=Vector3(0,y,HUB.z-R)
-  row.line.position=row.pail.position+U*KNOT
-  row.line.scale.y=HUB.y-row.line.position.y
-  row.wheel.rotation.x=drop*.805/R
-  row.tile.visible=t>.9
-  row.tile.position.y=.199*smoothstep(.9,1.2,t)
+  var rise=.5*(smoothstep(1.13,1.61,t)+smoothstep(1.71,2.21,t))
+  var dip=smoothstep(.26,.94,t)-rise
+  var over=smoothstep(.09,.26,t)-smoothstep(2.21,2.47,t)
+  var raised=smoothstep(0.,.09,t)-smoothstep(2.47,2.6,t)
+  var anchor=REST.lerp(DROP,over)
+  anchor.y=lerpf(REST.y,CLEAR,raised)-(CLEAR-LOW)*dip
+  var tilt=.22*(smoothstep(.74,.96,t)-smoothstep(1.08,1.35,t))
+  row.pail.transform=Transform3D(Basis(Z,tilt),anchor)
+  var knot=row.pail.transform*(U*KNOT)
+  var line=DROP+U*HUB.y-knot
+  var side=line.cross(Z).normalized()
+  row.line.transform=Transform3D(Basis(side,line,side.cross(line).normalized()),knot)
+  var paid=line.length()-(HUB.y-CLEAR-KNOT)
+  row.wheel.rotation.x=-paid/R
+  row.whipping.position=LINE+U*(.871+paid)
+  row.tile.visible=t>.86
+  row.tile.position.y=.199*smoothstep(.86,1.18,t)
+  row.tile.rotation.z=-tilt
  else:
   var level=.405+.071*smoothstep(.3,1.48,t)
   row.tile.position.y=level

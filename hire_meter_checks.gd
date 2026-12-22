@@ -59,7 +59,7 @@ static func run(g):
   w.bus.position.x+=3.
   w.bus.position.z-=4.
   m.tick(w,.1)
- g.check(m.metres==2000. and m.fare==1 and m.badge(w).title=="ROUTE 12 TICKET" and w.cash==0,"bus ticket stays flat for actual distance")
+ g.check(m.metres==2000. and m.fare==1 and m.badge(w).title=="BUS TICKET" and w.cash==0,"bus ticket stays flat for actual distance")
  w.mode="drive"
  w.loan.active=true
  w.loan.body=body

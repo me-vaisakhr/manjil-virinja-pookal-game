@@ -1,35 +1,38 @@
 extends RefCounted
 
-# Spatial measurements are local to the centre of the stonework. The two
-# vertical lines define the tangencies of a single, slightly skewed pulley.
+# The home well sits in the strip between the veranda and the front
+# boundary. Work from the gate side. The wheel and rope share two tangents.
+const Well=preload("res://domestic_water.gd")
+const CENTER=Vector3(-6.8,0.,19.24)
 const Craft=preload("res://craft.gd")
 const Umbrella=preload("res://umbrella.gd")
 const U=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK
-const REST=Vector3(.19,.745,.964)
-const DROP=Vector3(.19,0.,.605)
-const LINE=Vector3(-.133,0.,1.132)
-const LEVEL=.37
-const LOW=.073
-const HIGH=.812
+const REST=Well.REST
+const DROP=Well.DROP
+const LINE=Well.LINE
+const LEVEL=Well.LEVEL
+const LOW=Well.LOW
+const HIGH=Well.CLEAR
 const KNOT=.389
-const AXLE=2.16
-const STAND=Vector3(.076,0.,1.54)
+const AXLE=Well.HUB.y
+const STAND=Vector3(.027,0.,1.089)
+const FIRST_WRAP=.625
+const WRAP_GAP=.145
 const HAUL=2.06
 const BEAT=.49
 const TOP=HAUL+3.*BEAT
 const END=TOP+1.38
-const CORD=Color("c18e52")
-const OAK=Color("69442a")
+const CORD=Well.ROPE
 const IRON=Color("384346")
 const STEEL=Color("9badb1")
 const SHINE=Color("d7e6dc")
 const FOAM=Color("bde9e6")
-var hub=(LINE+DROP)*.5+U*AXLE
-var radius=LINE.distance_to(DROP)*.5
-var along=(LINE-DROP).normalized()
-var axis=U.cross(along)
+const HUB=Well.HUB
+const RADIUS=Well.R
+const HALF=.666
+var block:CollisionShape3D
 var base:Node3D
 var pail:Node3D
 var fill:Node3D
@@ -53,49 +56,17 @@ func setup(g,p:Vector3):
  g.add_child(base)
  base.position=p
  var b=Craft.new()
- # Four courses with staggered joints. The broad capstones support the
- # bucket. Keep the same random samples as the original yard masonry.
- for i in 18:
-  for k in 4:
-   var a=TAU*(i+.5*k)/18.
-   var size=Vector3(.354,.178,.25) if k<3 else Vector3(.358,.19,.292)
-   b.box(Vector3(sin(a),.1+.183*k,cos(a)),size,Color("897860")*g.rr(.65,1.08),Basis(U,a))
- b.rod(U*.015,U*(LEVEL-.009),.88,Color("163430"),.88,36)
- b.rod(U*(LEVEL-.01),U*LEVEL,.87,Color("29736e"),.87,48)
- for i in 18:
-  var c=Vector3(.65*sin(5.98*i),LEVEL+.001,.63*cos(3.89*i))
-  b.rod(c,c+X*(.025+.039*sin(i)),.003,Color("589d91"))
- # Braced gantry. The axle follows the wheel normal.
- for s in [-1.,1.]:
-  var foot=Vector3(.861*s,0.,.46)
-  var top=foot+U*(AXLE+.15)
-  var end=hub+axis*s*.58
-  b.rod(foot,top,.073,OAK)
-  b.rod(foot+U*1.78,end,.046,OAK)
-  b.rod(top-U*.15,end,.058,OAK)
-  b.rod(top-U*.23,top-U*.16,.078,IRON)
-  b.rod(end,end-axis*s*.044,.08,IRON)
- b.rod(hub-axis*.6,hub+axis*.6,.038,IRON)
- b.ring(hub,along,U,radius-.015,.021,OAK,36)
- var prev=hub-along*radius
- for i in range(1,25):
-  var ang=PI*i/24.
-  var point=hub+radius*(U*sin(ang)-along*cos(ang))
-  b.rod(prev,point,.015,CORD)
-  prev=point
- b.rod(LINE+U*AXLE,LINE+U*.036,.013,CORD)
- for i in 5:
-  b.ring(LINE-X*.14+U*(.022+i*.014),X,Z,.14-i*.006,.012,CORD,18)
- b.flush(base)
- g.solid(p.x,p.z,2.,2.,.745)
- for i in 6:
-  var v=radius*(U*cos(i*PI/3.)+along*sin(i*PI/3.))
-  b.rod(Vector3.ZERO,v*.93,.018,OAK)
- for s in [-1.,1.]:
-  b.ring(axis*s*.026,along,U,radius-.008,.015,IRON,36)
-  b.rod(axis*s*.023,axis*s*.085,.066,Color("c59b55"))
- wheel=b.flush(base,hub)
- b.rod(Vector3.ZERO,U,.013,CORD)
+ Well.masonry(b,g)
+ Well.gantry(b)
+ b.flush(base).name="Stonework"
+ g.solid(p.x,p.z,HALF*2.,HALF*2.,Well.RIM+.01,p.y)
+ block=g.walls.get_child(-1)
+ block.set_meta("property","Home well")
+ g.plot_blockers.append(block)
+ Well.sheave(b)
+ wheel=b.flush(base,HUB)
+ wheel.name="Kappi"
+ b.rod(Vector3.ZERO,U,.012,CORD,-1.,6)
  load_line=b.flush(base)
  # Dark whipping on the working end makes the direction of travel legible
  # even when the wheel is above the camera.
@@ -168,9 +139,9 @@ func _rig(t:float):
  var tangent=length.cross(Z).normalized()
  load_line.transform=Transform3D(Basis(tangent,length,tangent.cross(length).normalized()),knot)
  var paid=length.length()-(AXLE-KNOT-HIGH)
- wheel.basis=Basis(axis,-paid/radius)
+ wheel.basis=Basis(X,-paid/RADIUS)
  for i in bindings.size():
-  bindings[i].position=LINE+U*(.21+.38*i+paid)
+  bindings[i].position=LINE+U*(FIRST_WRAP+WRAP_GAP*i+paid)
  var amount=smoothstep(1.54,1.91,t)
  if full:amount=maxf(amount,1.-smoothstep(.08,.41,t))
  fill.visible=amount>.01
@@ -183,8 +154,8 @@ func _rig(t:float):
   var ring=glints[j]
   ring.visible=q>0. and q<1.
   if ring.visible:
-   var r=.103+.281*q
-   ring.position=DROP+U*(LEVEL+.003+j*.001)-Z*q*.198
+   var r=.103+.20*q
+   ring.position=DROP+U*(LEVEL+.003+j*.001)-Z*q*.134
    ring.scale=Vector3(r,.27,r)
  for i in spray.size():
   var drop=spray[i]
@@ -198,8 +169,17 @@ func _rig(t:float):
   drop.visible=age>0. and age<.47 and at.y>LEVEL
   if drop.visible:drop.position=at
 
+func blocks(p:Vector3):
+ var q=p-CENTER
+ var outer=Vector2(maxf(0.,absf(q.x)-HALF),maxf(0.,absf(q.z)-HALF))
+ return q.y<Well.RIM and outer.length_squared()<.32*.32
+
+func reachable(p:Vector3):
+ var q=base.to_local(p)
+ return absf(q.x)<.516 and q.z>.938 and q.z<1.78 and absf(q.y)<.22
+
 func start(g):
- if busy or g.mode!="foot" or not g.board.is_empty():return
+ if busy or g.mode!="foot" or not g.board.is_empty() or not reachable(g.actor.position):return
  busy=true
  elapsed=0.
  strokes=0
@@ -217,15 +197,10 @@ func start(g):
    var mesh=g.umbrellas._hand(base,last_skin)
    mesh.visible=false
    hands.append(mesh)
- # Walk around the collision box to the rope instead of teleporting or
- # reaching through the opposite wall. The corners clear the capsule.
+ # The plastered wall and veranda close the sides of this narrow yard.
+ # Stay in the clear strip in front of the parapet for the whole approach.
  route.clear()
- var here=base.to_local(g.actor.global_position)
- var side=1. if here.x>=0. else -1.
- if here.z<1.318:
-  if here.z<-.99 and absf(here.x)<1.32:route.append(Vector3(side*1.36,0.,-1.36))
-  route.append(Vector3(side*1.36,0.,1.36))
- route.append(Vector3(-.034,0.,1.36).lerp(STAND,smoothstep(.63,1.,m.profile.height/178.)))
+ route.append(Vector3(0.,0.,.997).lerp(STAND,smoothstep(.63,1.,m.profile.height/178.)))
  g.message("Drawing water",1.3)
 
 func cancel(g):
@@ -268,7 +243,7 @@ func step(g,dt:float):
   var at=HAUL+j*BEAT
   if last<at and elapsed>=at:
    strokes+=1
-   g.contacts.emit(g,"pull",hub+base.position,-7.)
+   g.contacts.emit(g,"pull",HUB+base.position,-7.)
  if last<TOP+.72 and elapsed>=TOP+.72:g.contacts.emit(g,"wood",pail.global_position,-5.)
  if elapsed>=END:
   full=true
@@ -339,10 +314,10 @@ func animate(g,_dt):
   var goal=LINE+U*height+Vector3(side*.118,.0,.051)*opening
   var close=opening<.36
   if i==1:
-   var near=smoothstep(.72,.92,pail.position.z)
+   var near=smoothstep(.22,.5,pail.position.z)
    var follow=guide*lerpf(near,1.,adult)
    var edge=pail.transform*Vector3(.025,.215,.141)
-   edge.z=maxf(edge.z,1.36+.18*adult-.628*size0)
+   edge.z=maxf(edge.z,.997+.092*adult-.615*size0)
    goal=goal.lerp(edge,follow)
    goal.x+=.102*sin(follow*PI)
    close=close and follow<.08
@@ -356,8 +331,8 @@ func camera(g,_dt):
  var t=elapsed
  var dip=smoothstep(.5,1.82,t)-smoothstep(2.08,TOP+.28,t)
  var scale0=g.hero.profile.height/178.
- var focus=Vector3(.039,.965+.52*(scale0-1.)-.29*dip,1.035-.28*dip)
- var eye=Vector3(1.42+.02*dip,1.682+.87*dip,1.044-.26*dip)
+ var focus=Vector3(.039,1.069+.46*(scale0-1.)-.34*dip,.57-.31*dip)
+ var eye=Vector3(1.57+.05*dip,1.745+1.16*dip,1.235-.39*dip)
  g.hero.root.visible=true
  g.cam.global_position=base.to_global(eye)
  g.cam.look_at(base.to_global(focus),U)

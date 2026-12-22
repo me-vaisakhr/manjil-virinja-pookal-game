@@ -122,7 +122,7 @@ func _draw():
   box(Rect2(w-253,24,229,56),ink,14)
   line_text(w-138,59,"Tab     All vehicles",19,gold,null,true)
   if v.index in [4,14]:
-   var route_hint="On Route 12" if g.service_model==v.item[0] else ("Enter    Use on Route 12" if g.mode!="bus" and not g.loan.coach else "Return bus to switch")
+   var route_hint="On village service" if g.service_model==v.item[0] else ("Enter    Use this bus" if g.mode!="bus" and not g.loan.coach else "Return bus to switch")
    box(Rect2(w-253,88,229,48),ink)
    line_text(w-138,119,route_hint,16,mint,null,true)
   var actions="X    Doors" if v.index in [0,1,3,4,5,11,12,13,14] else ""

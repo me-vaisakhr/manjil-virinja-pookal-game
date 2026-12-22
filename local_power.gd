@@ -11,9 +11,16 @@ const GLAZE=Color("d4ded0")
 const TEAK=Color("734327")
 
 var poles=[]
+var perches=[]
 var c=Craft.new()
 
 func _wire(mesh,a,b,sag):
+ # Collect exact midpoints on one outside conductor of each span.
+ # Ignore short household drops and preserve the actual mesh sag.
+ if mesh==c and a.distance_to(b)>6. and absf(a.y-b.y)<2.:
+  var mid=a.lerp(b,.5)-U*sag
+  if perches.is_empty() or perches.back().point.distance_to(mid)>2.:
+   perches.append({"point":mid,"yaw":atan2(b.z-a.z,a.x-b.x)})
  var here=a
  # Two crossing strips keep the wire visible both from below and side-on.
  var lateral=(b-a).cross(U).normalized()*.013

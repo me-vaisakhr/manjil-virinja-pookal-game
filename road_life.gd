@@ -67,6 +67,13 @@ func spawn(g,s):
  var car=k=="taxi"
  var b=g.traffic_brain
  var c={"model":k,"kind":k,"lane":s[1],"d":s[2],"target":s[3],"path":g.paths[s[1]],"vel":0.,"loop":true,"half":Vector2(.85,2.16) if car else Vector2(.386,1.09),"spin":0.,"crank":0.,"angle":0.}
+ # Private Ambassadors start on the same street but continue round the
+ # district with the through services. They need a wider turning circle.
+ if car:
+  var start=c.path.sample_baked(c.d)
+  c.path=g.traffic[c.lane].path
+  c.d=c.path.get_closest_offset(start)
+ c.turns=c.path.get_meta("turns",[])
  b.reset(c)
  var t=b.pose(c,c.d)
  for i in 70:
@@ -116,6 +123,25 @@ func spawn(g,s):
   c.hub=c.front.position
  animate(g,c,0.,0.,.016)
 
+# Check the opposing stream before leaving the approach lane. Once a
+# rider has committed, normal braking and the swept hull still apply.
+func _turn_speed(g,c,me):
+ for turn in c.turns:
+  var remaining=fposmod(turn.d-c.d,c.path.get_baked_length())
+  if remaining>16. or remaining<.4:continue
+  for other in g.traffic_brain.neighbours(me,96.):
+   if other.person:continue # The ordinary scan tests walkers along the actual arc.
+   var relative=other.p-turn.centre
+   var lateral=relative.cross(turn.forward)
+   if lateral>0. or lateral< -3.6-other.h.x:continue
+   var along=relative.dot(turn.forward)
+   if along< -5.-other.h.y:continue
+   var dir=Vector2(-other.x.y,other.x.x)*(-1. if other.body==g.bus else 1.)
+   var closing=maxf(0.,-dir.dot(turn.forward)*other.speed)
+   if along<other.h.y+6.+5.6*closing:
+    return sqrt(5.*maxf(0.,remaining-2.))
+ return INF
+
 func tick(g,dt,wet):
  if not active:return
  if not queue.is_empty() and (not OS.has_feature("web") or Time.get_ticks_msec()>=next_paint):
@@ -133,15 +159,17 @@ func tick(g,dt,wet):
   if c.next_scan<=0.:
    c.near=b.neighbours(me,26.)
    b.scan(g,c,me,Vector2(-me.x.y,me.x.x),16.)
+   c.turn_speed=_turn_speed(g,c,me)
    c.next_scan=rng.randf_range(.08,.12)
-  var target=minf(c.target*(.84 if wet else 1.),c.curve)
+  var target=minf(c.target*(.84 if wet else 1.),minf(c.turn_speed,c.curve))
   if c.headway<INF:
    var gap=maxf(0.,c.headway-c.reserve)
    target=minf(target,minf(1.72*gap,sqrt(c.hazard*c.hazard+5.65*gap)))
   c.vel=move_toward(c.vel,target,dt*(4. if target<c.vel else (1.12 if c.model=="bike" else 2.25)))
   var old=c.body.basis.z
+  # advance() resets speed on contact. A clear first step from rest
+  # can be smaller than a millimetre at 60 Hz, so keep its velocity.
   var moved=b.advance(g,c,c.vel*dt)
-  if moved<.001:c.vel=0.
   c.collider.global_transform=c.body.global_transform
   var bend=old.signed_angle_to(c.body.basis.z,UP)/maxf(.01,moved)
   c.elapsed+=dt

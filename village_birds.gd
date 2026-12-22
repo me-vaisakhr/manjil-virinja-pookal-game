@@ -79,6 +79,33 @@ func setup(g):
    u.rotation.y=bird.phase
    flock.append(bird)
 
+# Give each small roadside bird its own bit of wire. The original
+# feeding sites remain ground targets, including all wading birds.
+func wire_roosts(g):
+ var open=g.service_lines.perches.duplicate()
+ for r in flock:
+  if r.kind not in [0,1,3] or open.is_empty():continue
+  var nearest=-1
+  var dist=22.*22.
+  for i in open.size():
+   var d=open[i].point.distance_squared_to(r.body.position)
+   if d<dist:
+    dist=d
+    nearest=i
+  if nearest<0:continue
+  var span=open.pop_at(nearest)
+  r.perch=span.point+U*(r.feet+.01)
+  r.sit_yaw=span.yaw+(PI if r.site%2 else 0.)
+  r.wire=r.site==1
+  if r.wire:
+   r.flight=0.
+   r.legs.rotation.x=0.
+   for wing in r.wings:wing.hide()
+   r.body.rotation=Vector3.ZERO
+   r.body.position=r.perch
+   r.body.rotation.y=r.sit_yaw
+   r.wait=19.+r.kind*4.
+
 func spot(g,r):
  var p=r.sites[r.site]+Vector2(rng.randf_range(-.36,.36),rng.randf_range(-.46,.46))
  return Vector3(p.x,g.surface_height(p.x,p.y)+r.feet-.003,p.y)
@@ -97,6 +124,9 @@ func tick(g,dt,player,t):
     r.neck.rotation=Vector3(-.08-1.95*dip,.34*sin(t*1.23+r.phase),0.)
     r.neck.get_child(0).rotation.x=1.18*dip
     r.torso.rotation.x=-.19*dip
+   elif r.get("wire",false):
+    r.torso.rotation.x=.045*sin(t*2.2+r.phase)
+    r.torso.rotation.y=.27*sin(t*1.12+r.phase)
    else:r.torso.rotation.x=-.51*pow(peck,6)
    if r.kind==2 and r.get("rest",0.)>0.:
     r.rest=maxf(0.,r.rest-dt)
@@ -125,14 +155,20 @@ func tick(g,dt,player,t):
     if score>best:
      choice=index
      best=score
-   r.site=choice
+   var from_wire=r.get("wire",false)
+   r.wire=r.has("perch") and not from_wire and (d<10. or rng.randf()<.56)
+   r.torso.rotation.y=0.
    r.start=u.position
-   r.finish=spot(g,r)
+   if r.wire:r.finish=r.perch
+   else:
+    r.site=choice
+    r.finish=spot(g,r)
    var distance=r.start.distance_to(r.finish)
    var speed=[8.2,6.7,7.6,10.2,8.5][r.kind]*rng.randf_range(.89,1.12)
    r.span=maxf(1.24,distance/speed+.58)
    r.flight=r.span
    r.arc=clampf(distance*rng.randf_range(.20,.34),1.1,10.)
+   if from_wire or r.wire:r.arc=maxf(r.arc,3.4)
    r.bend=(r.finish-r.start).cross(U).normalized()*minf(distance*.22,6.)*rng.randf_range(-1.,1.)
    r.torso.rotation.x=0.
    if r.kind==2:
@@ -162,6 +198,7 @@ func tick(g,dt,player,t):
   var flight_height=r.arc*arch*(1.12+.27*cos(PI*progress))
   u.position=r.start.lerp(r.finish,progress)+r.bend*arch+U*(flight_height-.035*lift*(1.-glide)*flap)
   var yaw=atan2(-aim.x,-aim.z)
+  if r.get("wire",false):yaw=lerp_angle(yaw,r.sit_yaw,smoothstep(.75,.95,k))
   u.rotation.y=lerp_angle(u.rotation.y,yaw,1.-exp(-dt*13.))
   u.rotation.z=clampf(aim.cross(r.bend).y/maxf(1.,delta.length_squared())*2.4,-.52,.52)*arch
   u.rotation.x=.32*cos(PI*progress)*lift+.31*smoothstep(.82,.94,k)*(1.-smoothstep(.94,1.,k))
@@ -181,6 +218,9 @@ func tick(g,dt,player,t):
    u.rotation.x=0.
    u.rotation.z=0.
    r.wait=rng.randf_range(8.,28.)
+   if r.get("wire",false):
+    u.rotation.y=r.sit_yaw
+    r.wait+=9.
 
 
 # Flap through the push-off, streamline the neck and trail both legs.

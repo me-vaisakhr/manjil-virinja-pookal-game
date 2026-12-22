@@ -44,7 +44,7 @@ func build(g):
  yard.local_buildings()
  _walkways()
  # Reserve the grounds before allocating any of the outlying homes or
- # their gated compounds. Include the approach from the Route 12 stop.
+ # their gated compounds. Include the approach from the Kallumala – Vettukad stop.
  for plot in world.holy_sites.plots:
   var gate=plot.p+Vector2(sin(plot.angle),cos(plot.angle))*25.
   _reserve(plot.p.x,plot.p.y,20.,20.)

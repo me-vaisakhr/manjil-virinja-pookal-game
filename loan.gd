@@ -55,7 +55,7 @@ func on_loan(node):
 func choose(key0):
  if key0 in COACHES:return null
  for c in g.traffic:
-  if c.model==key0 and not c.get("clearing",false) and not c.body.has_meta("clearing"):return c
+  if c.model==key0 and not c.has("sand_run") and not c.get("clearing",false) and not c.body.has_meta("clearing"):return c
  return null
 
 func title_for(k):
@@ -190,7 +190,7 @@ func at_door(c):
 func begin(k,c,quick):
  if k in COACHES:
   if g.bus.has_meta("clearing"):return false
- elif not c or c.get("clearing",false) or c.body.has_meta("clearing"):return false
+ elif not c or c.has("sand_run") or c.get("clearing",false) or c.body.has_meta("clearing"):return false
  _release_crew()
  var reentry=key==k and body and not active and (coach or car==c)
  if body and not reentry and not release(true):return false

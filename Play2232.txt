@@ -30,7 +30,7 @@ On the road
 
 • Rain beads and trails collect on the windows of covered vehicles while you ride. Wiper sweeps clear the windscreen as the rain builds.
 • In a motor vehicle, V switches to the driver’s view. Press 8 to toggle live rear views. The two sides refresh in turn to limit rendering work.
-• In a taxi or auto you are driving, press 9 to start the hire meter, 9 again to stop, and 9 once more to clear. This manual meter does not award money. When you ride as a passenger, the first kilometre costs ₹1 and each additional kilometre started costs ₹1. Press E to request a stop and freeze the fare. Route 12 has a flat ₹1 ticket.
+• In a taxi or auto you are driving, press 9 to start the hire meter, 9 again to stop, and 9 once more to clear. This manual meter does not award money. When you ride as a passenger, the first kilometre costs ₹1 and each additional kilometre started costs ₹1. Press E to request a stop and freeze the fare. Kallumala – Vettukad has a flat ₹1 ticket.
 
 • Pick a destination with M, or take a trip with G. Follow the turquoise arrows along the left lane. The top display shows the next turn and remaining route distance. The gold marker still points straight to the objective. Near a destination, walk or pull over to the marked spot. A missed turn recalculates the route.
 • An active trip takes priority over an older pin. Placing a new pin overrides the trip route. Clear it on the map with Backspace, Delete or right-click to resume the trip directions.
@@ -120,8 +120,8 @@ You can watch the driver while riding as a passenger, including in the Kerala Ro
 
 To sit up front in a Matador, hail a van with Q, approach the left side and press E. Choose 1 for the front seat or 2 for the bench. Choose 3 to ask about the road or 4 to take the wheel.
 
-Route 12
-Open M and press B to trace the bus route. The round trip runs 5.33 km, with 18 calls at 13 named stops. It serves Kadavu, Vadakkekara, Malakkadavu, Kurinjimedu, Kallumala, Chembakam, Kottappadi, Vallakkadavu, Thekkekara, Kanjiraveli and Vettukad. Several stops are served in both directions. The service repeats after a full trip. Press E beside a route board and choose to wait if the next bus is far away. Waiting advances the clock. At the steps press E to pay ₹1. On the bus press B to ring for the next stop and E to step down when the gate opens. Look for Kesavan travelling from Vadakkekara to check the produce tally in Kallumala and Sheela going from Vallakkadavu to sort estate slips in Vettukad.
+Kallumala – Vettukad
+Open M and press B to trace the bus route. The round trip runs 5.33 km, with 27 calls at 22 named stops. It serves Kadavu, Vadakkekara, Malakkadavu, Kurinjimedu, Kallumala, Chembakam, Kottappadi, Vallakkadavu, Thekkekara, Kanjiraveli and Vettukad. Several stops are served in both directions. The service repeats after a full trip. Press E beside a route board and choose to wait if the next bus is far away. Waiting advances the clock. At the steps press E to pay ₹1. On the bus press B to ring for the next stop and E to step down when the gate opens. Look for Kesavan travelling from Vadakkekara to check the produce tally in Kallumala and Sheela going from Vallakkadavu to sort estate slips in Vettukad.
 
 An unattended bicycle
 The first blocked driver looks for a dry, safe verge and a clear walking route. The helper steps down, moves the bicycle and returns. On a bus, Jose helps while the driver stays in the cab. Keep the walking path clear. Occupied bicycles and powered vehicles stay where they are. Other drivers yield, pass or reverse when possible. If no safe path exists, a queue may still need your help.
@@ -169,7 +169,7 @@ Press N for sound. A previous mute setting carries over. For a listening test st
 
 Routines
 
-At night Rajan and the other shopkeepers go off duty. The tea shop is open from 5 AM to 8 PM, the store from 7 AM to 8 PM, school from 8 AM to 5 PM and the post office from 9 AM to 5 PM. Night traffic includes goods vehicles, a taxi and Route 12. Most people are off the streets at 3 AM. Residents on a break or asleep are offscreen. When you meet a stranger they usually continue walking. Familiar people may offer one brief greeting. Talking with E is still available during their rounds.
+At night Rajan and the other shopkeepers go off duty. The tea shop is open from 5 AM to 8 PM, the store from 7 AM to 8 PM, school from 8 AM to 5 PM and the post office from 9 AM to 5 PM. Night traffic includes goods vehicles, a taxi and Kallumala – Vettukad. Most people are off the streets at 3 AM. Residents on a break or asleep are offscreen. When you meet a stranger they usually continue walking. Familiar people may offer one brief greeting. Talking with E is still available during their rounds.
 
 After switching apps, walking resumes when you return. Driving remains paused until you resume with P. To try the weather, sit in a vehicle in a monsoon shower and press V to see through the windows. Open bikes and boats stay exposed.
 
@@ -218,13 +218,13 @@ Play in the village
 
 Press Y for the garage. Press Tab for all 15 vehicles. Click a name or use the arrows and Enter. Press E to take the wheel, ride or paddle. You can also select Drive or Paint with the mouse. For a quick first trip, choose the Padmini, press E and follow the road. Press V for a driver’s view. If the game pauses when switching between apps, press Esc to resume.
 
-The garage shortcut puts you in a real village vehicle. A traffic vehicle starts on a clear stretch of road. The jeep, bicycle, canoe and motorcycles use their current locations. On foot you can instead hail a driver with Q, meet them on the passenger side, speak with E and choose 3 at a stop. Choose 1 to remain a passenger. Pick either bus in the garage to drive it, or use Enter to change the Route 12 service while it is in NPC hands.
+The garage shortcut puts you in a real village vehicle. A traffic vehicle starts on a clear stretch of road. The jeep, bicycle, canoe and motorcycles use their current locations. On foot you can instead hail a driver with Q, meet them on the passenger side, speak with E and choose 3 at a stop. Choose 1 to remain a passenger. Pick either bus in the garage to drive it, or use Enter to change the Kallumala – Vettukad service while it is in NPC hands.
 
 Driving the cars, lorries, autos, buses and van
 
 W accelerates. S slows, then reverses in automatic. A and D steer. Hold Space to brake. Press T for manual shifting. J shifts down through neutral and reverse, K shifts up. In manual, W powers the selected gear, S brakes. The clutch and hill starts are assisted. Use I for ignition, L for headlights and B for the horn. To refill, charge and cool the engine, stop, switch it off with I and press U. Press I again to restart.
 
-When stopped use X to open or close a fitted cab door. On either bus, line up with a Route 12 stop and press X for the passenger door. Leave room on the left. Allow passengers to finish on the steps before closing. Press E to park on level ground with space at the side. Use E again to get back in. Walking more than 23 metres away hands the vehicle back to its route once space is available. You can also switch from one of these ten vehicles to another through the garage when stationary. Step out of other vehicles before choosing a different one. R recovers you at the tea shop.
+When stopped use X to open or close a fitted cab door. On either bus, line up with a Kallumala – Vettukad stop and press X for the passenger door. Leave room on the left. Allow passengers to finish on the steps before closing. Press E to park on level ground with space at the side. Use E again to get back in. Walking more than 23 metres away hands the vehicle back to its route once space is available. You can also switch from one of these ten vehicles to another through the garage when stationary. Step out of other vehicles before choosing a different one. R recovers you at the tea shop.
 
 Paint and wear
 
@@ -248,12 +248,12 @@ To watch the motion, press G to find Balan at the jeep, then offer him a lift wi
 
 To operate a parked jeep door, stand on that side and press X. It stays open. Use X again on the same side to shut it. E can board through an already open driver's door. Shut an unattended passenger door before trying to drive. In the inspection viewer, X still previews door travel directly.
 
-Hailing a taxi, car or lorry leaves its door closed. E, followed by your dialogue choice, starts the full reaching and boarding sequence. The rider steps past the open door, sits, reaches out and pulls the inner handle. Press E while travelling to ask for a stop. Once stopped, press E again to exit. The auto has an open side. On Route 12 the entrance follows the coach you selected.
+Hailing a taxi, car or lorry leaves its door closed. E, followed by your dialogue choice, starts the full reaching and boarding sequence. The rider steps past the open door, sits, reaches out and pulls the inner handle. Press E while travelling to ask for a stop. Once stopped, press E again to exit. The auto has an open side. On Kallumala – Vettukad the entrance follows the coach you selected.
 
 See MotionNotes9.txt for the movement research, verification limits and remaining contact issues.
 
 Carry a passenger
-On foot outside, press G to cycle through Balan’s school run, Devaki’s crossing, the Route 12 bus and regular errands. Follow the gold marker and stand beside the person or vehicle. Use Q to offer a ride and 1 to accept or 2 to decline. Allow the passenger to settle before boarding with E.
+On foot outside, press G to cycle through Balan’s school run, Devaki’s crossing, the Kallumala – Vettukad bus and regular errands. Follow the gold marker and stand beside the person or vehicle. Use Q to offer a ride and 1 to accept or 2 to decline. Allow the passenger to settle before boarding with E.
 
 Balan waits by the blue jeep near the banyan. Drive to the school gate. Hold Space to stop, leave room beside the passenger door, then press Q to let him out. He pays ₹3 after stepping out.
 
@@ -282,7 +282,7 @@ Scroll or C   Zoom or change camera distance
 E             Interact, board, dismount or strike a fish
 1 to 4        Choose a conversation option
 Esc           Close a menu, cancel fishing or release the mouse
-M             District map and directions. B toggles Route 12 on the map.
+M             District map and directions. B toggles Kallumala – Vettukad on the map.
 Z             In a cab, cycle between controls, footwell and road.
 H             Help
 P             Pause or resume

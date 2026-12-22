@@ -28,7 +28,14 @@ static func run(g):
   var head=m.art.position
   var fuel=m.fuel
   g.leave_vehicle(start+.025*U)
-  g.check(g.actor.test_move(g.actor.global_transform,m.art.position+U*.021-start),"parked "+id+"blocks walkers")
+  # Reset can move the bike to a fallback bay. This synchronous test runs
+  # before the next physics tick would normally publish the new transform.
+  m.blocker.force_update_transform()
+  var hit=KinematicCollision3D.new()
+  var blocked=g.actor.test_move(g.actor.global_transform,m.art.position+U*.021-start,hit)
+  if not blocked or hit.get_collider()!=m.blocker:
+   print("Parking probe ",id,start," to ",m.art.position," blocker ",m.blocker.position," layer ",m.blocker.collision_layer," physics ",PhysicsServer3D.body_get_state(m.blocker.get_rid(),PhysicsServer3D.BODY_STATE_TRANSFORM)," hit ",hit.get_collider() if blocked else null)
+  g.check(blocked and hit.get_collider()==m.blocker,"parked "+id+"blocks walkers")
   g.update_prompt()
   g.check(g.active=="Motorcycle" and g.prompt.contains(m.label),id+"can be approached from beside the saddle")
   g.interact()
