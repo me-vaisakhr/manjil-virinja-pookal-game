@@ -8,6 +8,7 @@
   // Only the interrupted tab's explicit retry may restore an unpaid order.
   const restoreKey = 'kadavu.graphicsRetry';
   const failedShaders = new Set();
+  let playableAt = null, preset = 'auto';
   const args = safe ? ['--','--safe-gpu'] : phone ? ['--','--phone'] : [];
   try {
     if (safe && sessionStorage.getItem(restoreKey) === '1') args.push('--restore-table');
@@ -34,10 +35,15 @@
     return Math.min(dpr, phone ? 1.5 : dpr, Math.sqrt(budget / pixels));
   }
   const state = window.KadavuGraphics = {
+    // A compatibility retry replaces --phone. Keep device identity separate
+    // so settings can still choose the mobile preset before the first draw.
+    phone,
+    recovering: args.includes('--restore-table'),
     lost: false,
     needsBrowser: false,
     args,
     useCompatibility() {
+      state.recovering = true;
       if (safe) return;
       safe = true;
       desktopSafe = !phone;
@@ -79,8 +85,7 @@
             // Phones and recovery after a real interruption stay protected.
             if (delay && !safe && !phone) desktopRetry = true;
             if (delay && !safe && phone) {
-              safe = true;
-              args.splice(0, args.length, '--', '--safe-gpu');
+              state.useCompatibility();
             }
             canvas.addEventListener('webglcontextlost', onLoss, true);
             return canvas;
@@ -101,6 +106,7 @@
     },
     ready() {
       if (state.lost) return;
+      playableAt = Date.now();
       failedShaders.clear();
       try { sessionStorage.removeItem(restoreKey); } catch {}
     },
@@ -114,13 +120,18 @@
         // core vertex pipelines fail while isContextLost() still says false.
         const stage = /\b(Scene|Skeleton)ShaderGLES3: Vertex shader compilation failed/.exec(line);
         if (stage) failedShaders.add(stage[1]);
-        if (failedShaders.size === 2 || /Could not create 3D internal buffers, status: 0\b/.test(line)) {
-          interrupt('The browser couldn’t create the 3D view. Close other game tabs, then restart with lighter graphics.');
+        if (failedShaders.size === 2) {
+          interrupt('Shader compilation failed');
+          return;
+        }
+        if (/Could not create 3D internal buffers, status: 0\b/.test(line)) {
+          interrupt('3D buffer creation failed');
           return;
         }
       }
     },
     setQuality(options) {
+      preset = options.mode;
       highDensity = wantsDetail(options);
     },
     canvasSize(options) {
@@ -134,16 +145,20 @@
     event.stopImmediatePropagation();
     interrupt();
   }
-  function interrupt(message) {
+  function interrupt(reason = 'WebGL context lost') {
     if (state.lost) return;
     state.lost = true;
     window.KadavuSettings?.stop();
     window.KadavuTouch?.stop();
     window.KadavuType?.clear();
     panel.hidden = false;
-    if (message) panel.querySelector('p').textContent = message;
+    // Keep the failure distinguishable in a phone screenshot. Nothing is
+    // sent to a server or stored with the player's save.
+    const elapsed = playableAt === null ? 'Loading' : Math.round((Date.now() - playableAt) / 1000) + 's in game';
+    panel.querySelector('small').textContent = [reason, safe ? 'Compatibility' : 'Standard', preset,
+      canvas.width + '×' + canvas.height, elapsed].join(' · ');
     if (safe) {
-      panel.querySelector('p').textContent = 'Graphics stopped in compatibility mode. Close other game tabs and reopen your browser before retrying.';
+      panel.querySelector('p').textContent = 'The browser stopped rendering the game. Reload to try again from your last save.';
       retry.textContent = 'Reload game';
     }
     retry.focus();

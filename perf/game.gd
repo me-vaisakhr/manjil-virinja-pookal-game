@@ -1,5 +1,40 @@
 extends "res://shared_game.gd"
 
+func person(pos,shirt:Color,skirt:Color,hair_style=0,female=false,ang=0.,spec=null):
+ var model=super.person(pos,shirt,skirt,hair_style,female,ang,spec)
+ if distance_lod.safe and not distance_lod.desktop_safe:
+  _distant_portrait(model)
+ return model
+
+# On a small recovery canvas a face at 12 m is only a few pixels across.
+# Keep the actual hair, skin colour and silhouette, but skip the individual
+# corneas, eyelids and mouth meshes. Visibility is per camera (also mirrors).
+func _distant_portrait(model):
+ var face=model.head.get_node("Portrait")
+ var reach=12.
+ face.visibility_range_end=reach
+ for detail in face.find_children("*","GeometryInstance3D",true,false):
+  detail.visibility_range_end=reach
+ var profile=model.profile
+ var outline=preload("res://portrait.gd")
+ var previous=[]
+ for height in [-.02,.012,.07,.126,.19,.25,.30,.323]:
+  var row=[]
+  for i in 12:
+   row.append(outline.scalp(profile,height,i*TAU/12.))
+  if previous:
+   for i in 12:
+    b.face(previous[i],previous[i-1],row[i-1],row[i],profile.skin)
+  previous=row
+ for side in [-1.,1.]:
+  b.egg(Vector3(.046*side,.15,-.148),Vector3(.019,.01,.011),profile.skin.darkened(.7),5,3)
+ var distant=b.flush(model.head)
+ distant.name="DistantPortrait"
+ distant.scale=face.scale
+ distant.visibility_range_begin=reach
+ # Match the visibility switch point even with different face proportions.
+ distant.custom_aabb=face.get_aabb()
+
 # Avoid the procedural plaster fragment shader on WebGL. Multiply the
 # authored vertex colours by one shared, mipmapped tile in world space.
 func make_plaster(_code):

@@ -16,7 +16,14 @@ func _physics_process(dt):
    qa_cpu=0
   test=true
   qa_time+=dt
-  if qa_idx==0 and qa_time>1.:
+  if distance_lod.safe and qa_idx==0 and qa_time>1.:
+   qa_phase="First pan"
+   yaw+=dt*3.
+   # Exercise the first slow sample even on a fast desktop GPU.
+   if qa_time>1.5 and distance_lod.tier==0:
+    distance_lod.sample(self,110.,Time.get_ticks_msec()+3000)
+  if qa_idx==0 and qa_time>(3. if distance_lod.safe else 1.):
+   qa_time=1.
    qa_idx+=1
    qa_phase="Tea"
    var person=cast[1]

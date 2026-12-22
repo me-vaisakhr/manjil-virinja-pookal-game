@@ -19,6 +19,8 @@ var clock=0.
 var g
 const Courts=preload("res://courts.gd")
 var sites=[]
+var staffed={}
+var last_actor_frame=-1
 var selected=-1
 var scene_time=-1.
 var saved={}
@@ -181,17 +183,34 @@ func setup(game):
    g.collide_top(court.to_global(house),court.global_basis*frame,8.3,6.6)
   _entrance(court,i)
  group=_node(church,"CarolParty",Vector3.ZERO)
- band.setup(g,group)
- _ground_party()
  yard.light(group,Vector3(2.,1.86,2.2),4.6,.68,"ffdbb4")
  yard.light(group,Vector3(-.38,2.95,3.5),7.6,2.46,"ffdfb5")
  prayers.setup(g,sites)
+ var args=OS.get_cmdline_user_args()
+ if not (args.has("--phone") or args.has("--safe-gpu")):
+  for i in sites.size():_staff(i,true)
  _audio(group,"carol",Vector3(0,1.55,.35),24.,-5.)
  _audio(church,"church",Vector3(3.,7.,4.),39.,-7.)
  _audio(temple,"temple",Vector3(-1.,2.,4.),24.,-6.)
  _audio(mosque,"mosque",Vector3(4.,.8,4.),22.,-4.)
  g.rng.state=original
  pose(0.)
+
+# Keep all buildings, prompts and audio active. On phones the actors are
+# built during the approach, before the 72 m prayer / 58 m carol cutoffs.
+# Saved arrivals and fast travel must also work on the first frame.
+func _staff(i,immediate):
+ if not immediate:
+  var frame=Engine.get_process_frames()
+  if frame==last_actor_frame:return
+  last_actor_frame=frame
+ while prayers.build_next(sites[i],i):
+  if not immediate:return
+ if i==0:
+  band.setup(g,group,immediate)
+  if band.members.size()<band.FORM.size():return
+  _ground_party()
+ staffed[i]=true
 
 func march(t):
  var a=fposmod(t,32.)
@@ -272,13 +291,16 @@ func pose(t):
  _footwear()
  var elapsed=absf(t-clock)
  clock=t
- march(t)
  var eye=g.cam.global_position
  for i in sites.size():
   var site=sites[i]
   Courts.update(site,i%3,g.mins,elapsed,g.raining)
-  var near=eye.distance_squared_to(site.global_position)<164.*164.
+  var d2=eye.distance_squared_to(site.global_position)
+  # The carol moves up to 18 m beyond the church origin.
+  if d2<110.*110. and not staffed.has(i):_staff(i,d2<80.*80.)
+  var near=d2<164.*164.
   if near!=site.visible:site.visible=near
+ march(t)
  var nearby=eye.distance_squared_to(group.global_position)<58.*58.
  if nearby!=group.visible:group.visible=nearby
  if nearby:

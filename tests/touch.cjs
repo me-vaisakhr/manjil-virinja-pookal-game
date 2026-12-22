@@ -132,6 +132,33 @@ journal([[316,174,'M   Map    5   Stop']]);
 assert.equal(follow.textContent,'Stop');
 journal([]);
 assert.equal(follow.hidden,true);
+// A landscape cutout must shift the task and Follow/Stop with their
+// backing cards without displacing the meter or the world-space marker.
+env.innerWidth=784;
+env.getComputedStyle=el=>{assert.equal(el,pad);return {paddingLeft:'59px'}};
+const hud=win.KadavuHUD;
+assert.equal(hud.leftInset(),59/784);
+const cutout=Math.ceil(1970*hud.leftInset())-29;
+const safePaint=(inset,following=false)=>hud.paint(JSON.stringify([1970,900,[
+  [50,57,'TEA RUN',15,'ffffffff',false],[50,93,'Meet Rajan',23,'ffffffff',false],
+  [50,119,'I  Bag & shops  Y  Garage',16,'ffffffff',false],[50,853,'Energy',15,'ffffffff',false],
+  [200,232,'8 m',16,'ffffffff',true],
+  following?[316,174,'M   Map    5   Stop',15,'ffffffff',false]:[71,173,'Follow Rajan · Saloon',16,'ffffffff',false],
+  [49,204,'Making tea',18,'ffffffff',false]
+],'','','foot',null,inset]));
+const left=x=>x*100/1970+'%';
+safePaint(cutout);
+assert.equal(follow.textContent,'Follow Rajan');
+assert.equal(follow.style.left,left(29+cutout));
+assert.deepEqual(type.children.slice(0,5).map(n=>n.style.left),[
+  left(50+cutout),left(50+cutout),left(50+cutout),left(50),left(200)]);
+safePaint(cutout,true);
+assert.equal(follow.style.left,left(310+cutout));
+assert.equal(type.children[6].style.left,left(49+cutout));
+safePaint(0,true);
+assert.equal(type.children[0].style.left,left(50));
+assert.equal(follow.style.left,left(310));
+journal([]);
 win.KadavuHUD.paint(JSON.stringify([1970,900,[],'Park and step out',
  'V   Cabin     W S   Drive     Space   Brake     I   Ignition     T   Auto/manual     J K   Shift     L   Lights','jeep']));
 assert.equal(ignition.textContent,'Ignition');
@@ -154,6 +181,9 @@ assert.equal(log.at(-1).code,'ControlLeft');
 assert.equal(log.at(-1).type,'keyup');
 assert.equal(log.at(-1).ctrlKey,false);
 const css=fs.readFileSync('docs/touch.css','utf8');
+assert.match(css,/#pad\{padding-left:env\(safe-area-inset-left\)/);
+assert.match(css,/#phone-follow\{[^}]*display:flex[^}]*align-items:center/);
+assert.match(css,/#loading :is\(header,footer,\.caption\)\{left:max\(var\(--edge\),var\(--left\)\)/);
 const buttonStyle=css.match(/#pad #phone-options button\{([^}]+)\}/)[1];
 assert.match(buttonStyle,/\bwidth:auto/);
 assert.match(buttonStyle,/\bheight:auto/);

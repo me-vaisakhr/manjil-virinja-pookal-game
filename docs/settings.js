@@ -25,27 +25,30 @@
     const auto = Math.min(max, Math.max(50, Math.round(100 * Math.sqrt(budget / Math.max(pixels,1)))));
     const [scale,distance,shadows,adaptive] = {
       auto: [auto, safe ? 72 : phone ? 118 : 178, !safe && !phone, true],
-      smooth: [safe ? 55 : 65, safe ? 50 : 80, false, true],
+      smooth: [safe && !phone ? 55 : 65, safe ? 50 : 80, false, true],
       balanced: [safe ? 72 : 85, safe ? 64 : phone ? 105 : 130, false, true],
       high: [max, safe ? 72 : phone ? 140 : 200, !safe && !phone, safe]
     }[mode];
     return {mode,scale,distance,shadows,adaptive,fps:counter};
   }
   function defaults() {
-    return profile(phone && !safe ? 'smooth' : 'auto');
+    return profile(phone ? 'smooth' : 'auto');
   }
   function load() {
     // The WebGL startup retry can switch to safe mode. Read its final
     // arguments only after initialization, before the village is built.
     const args = window.KadavuGraphics.args;
     safe = args.includes('--safe-gpu');
-    phone = args.includes('--phone');
+    phone = window.KadavuGraphics.phone || args.includes('--phone');
     desktopSafe = args.includes('--desktop-safe');
     control('scale').max = safe ? (desktopSafe ? 85 : 82) : 100;
     control('distance').max = safe ? 72 : phone ? 140 : 200;
     control('shadows').disabled = control('adaptive').disabled = safe;
     key = 'kadavu.graphics.v1.' + (desktopSafe ? 'desktop-safe' : safe ? 'safe' : phone ? 'phone' : 'desktop');
     saved = defaults();
+    // Honor a lighter retry for this launch even if High was previously
+    // saved in compatibility mode. Leave the player's preference intact.
+    if (phone && safe && window.KadavuGraphics.recovering) return;
     try {
       const data = JSON.parse(localStorage.getItem(key));
       if (!data || !switches.every(k => typeof data[k] === 'boolean')) return;

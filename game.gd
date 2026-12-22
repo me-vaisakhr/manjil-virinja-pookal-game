@@ -320,9 +320,12 @@ func _ready():
  # the particle warm-up while the loader still owns the screen and input.
  if not test:distance_lod.select_meshes(self)
  await finish_terrain(staging_web)
+ if staging_web:await startup_progress.call("Preparing the sky and rain",.981)
  await _prime_weather()
  playback.setup(self)
+ if staging_web:await startup_progress.call("Opening the village",.985)
  feast.setup(self)
+ if staging_web:await startup_progress.call("Getting traffic ready",.988)
  if not test:road_life.setup(self)
  ready_to_play=true
  village_loaded.emit()

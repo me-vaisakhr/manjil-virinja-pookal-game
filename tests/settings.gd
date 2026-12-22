@@ -71,6 +71,10 @@ func go():
  l.preferences={"mode":"smooth","scale":65,"distance":80,"shadows":false,"adaptive":true}
  l.web_budget(g,true)
  verify(g.cam.far==80. and not g.sun.shadow_enabled and is_equal_approx(viewport.scaling_3d_scale,.65),"Mobile Smooth starts light")
+ l.tier=2
+ l.web_budget(g,true)
+ verify(g.cam.far==54. and is_equal_approx(viewport.scaling_3d_scale,.65),"Smooth limits range without resizing the target on a pan")
+ l.tier=0
  l.preferences=previous
  l.web_budget(g,true)
  verify(g.cam.far==140. and is_equal_approx(viewport.scaling_3d_scale,.93),"Phone range limit")
@@ -80,8 +84,17 @@ func go():
  l.preferences.adaptive=false
  l.safe=true
  l.web_budget(g,true)
- verify(g.cam.far==72. and not g.sun.shadow_enabled and viewport.scaling_3d_scale<.7,"Compatibility mode overrides unsafe controls")
+ verify(g.cam.far==38. and not g.sun.shadow_enabled and is_equal_approx(viewport.scaling_3d_scale,.82),"Compatibility mode caps unsafe controls")
  l.phone=false
+ viewport.size=Vector2i(740,338)
+ for config in [{"mode":"auto"},{"mode":"smooth","scale":65,"distance":50}]:
+  l.preferences=config
+  var target=.82 if config.mode=="auto" else .65
+  for level in [0,2,1,0]:
+   l.tier=level
+   l.web_budget(g,true)
+   verify(is_equal_approx(viewport.scaling_3d_scale,target) and g.cam.far<=72. and not g.sun.shadow_enabled,"Small recovery viewport keeps a fixed scaled path at tier "+str(level))
+ viewport.size=original_size
  l.safe=false
  l.tier=0
  l.preferences={"mode":"auto"}

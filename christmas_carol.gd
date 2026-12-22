@@ -27,13 +27,13 @@ var members=[]
 var game
 var b=Craft.new()
 
-func setup(g,parent:Node3D):
+func setup(g,parent:Node3D,immediate=true):
  game=g
  b.anatomical=true
  var old=g.rng.state
  var batch=g.b
  g.b=Craft.new()
- for j in FORM.size():
+ for j in range(members.size(),FORM.size()):
   var row=FORM[j]
   var p=Looks.preset(row[0])
   p.expression=1
@@ -101,6 +101,7 @@ func setup(g,parent:Node3D):
    # Give the pavada the same knee clearance as the long wrap.
    m.wrap.mesh.surface_get_material(0).set_shader_parameter(&"ankle_length",true)
   members.append(m)
+  if not immediate:break
  g.b=batch
  g.rng.state=old
  if parent.is_inside_tree():tick(0.)

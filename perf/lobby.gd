@@ -26,7 +26,9 @@ func stage(label:String,fraction:float):
  if web_loader and label=="Starting village life" and get_tree().paused:
   for child in get_tree().root.get_children():
    if child.has_method("boarding_pose") and child.ready_to_play:
-    if child.distance_lod.phone and not child.distance_lod.safe:
+    if child.distance_lod.safe and not child.distance_lod.desktop_safe:
+     await prime_street(child)
+    elif child.distance_lod.phone and not child.distance_lod.safe:
      await prime_views(child)
     elif not child.distance_lod.safe and child.sun.shadow_enabled and child.distance_lod.preferences.get("mode","auto")=="auto":
      # Desktop Auto can disable shadows on the first timing sample. Compile
@@ -36,6 +38,22 @@ func stage(label:String,fraction:float):
      child.sun.shadow_enabled=true
      await super.stage("Lighting the road",.998)
     break
+
+func prime_street(g):
+ # First swipe from Rajan's counter reveals the traffic and river all at
+ # once. Visit the nearby material variants one direction per paused frame.
+ # Reuse the scaled main view. Do not create mirrors or start a cutscene.
+ var camera=g.cam
+ var original=camera.global_transform
+ var reach=camera.far
+ camera.far=minf(reach,26.)
+ for i in 3:
+  camera.global_transform=original
+  camera.rotate_y((i+1)*PI*.5)
+  await super.stage("Preparing the street",.992+i*.002)
+ camera.global_transform=original
+ camera.far=reach
+ await super.stage("Opening the tea shop view",.998)
 
 func prime_views(g):
  var camera=g.cam

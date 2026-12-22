@@ -91,6 +91,9 @@ func check():
  for i in f.sites.size():
   var s=f.sites[i]
   assert(s.has_node("Laterite entrance"))
+  # A direct arrival must be fully staffed before the first frame.
+  f.visit(s,8.)
+  assert(f.prayers.leaders[i] and f.prayers.leaders[i].site_id==i)
   if i%3==0:
    assert(s.has_node("Lectern"))
    var father=f.prayers.leaders[i]

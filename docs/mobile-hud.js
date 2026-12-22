@@ -139,13 +139,18 @@
   }
   // Reuse native text nodes. A moving marker only changes its own position.
   const rows=[];
-  let lastWidth,lastHeight;
-  window.KadavuHUD={paint(raw) {
-    const [w,h,labels,action,notice,mode='foot',menu]=JSON.parse(raw);
+  let lastWidth,lastHeight,lastInset;
+  // Godot draws the card backgrounds, so measure the cutout once per
+  // viewport change and use the same logical offset for the DOM labels.
+  function leftInset() {
+    return (parseFloat(getComputedStyle(pad).paddingLeft)||0)/Math.max(1,innerWidth);
+  }
+  window.KadavuHUD={leftInset,paint(raw) {
+    const [w,h,labels,action,notice,mode='foot',menu,inset=0]=JSON.parse(raw);
     if (menu || !slate.hidden) renderMenu(menu);
     window.KadavuTouch.mode?.(mode);
-    const resized=w!==lastWidth || h!==lastHeight;
-    lastWidth=w;lastHeight=h;
+    const resized=w!==lastWidth || h!==lastHeight || inset!==lastInset;
+    lastWidth=w;lastHeight=h;lastInset=inset;
     prompts(action,notice);
     let followLabel='';
     while(rows.length>labels.length) rows.pop().node.remove();
@@ -154,7 +159,9 @@
       // whole strip a single target and leave ordinary numeric labels alone.
       if (x===46 && y===173 && text==='5') text='';
       if (x===71 && y===173 && text.startsWith('Follow ')) {
-        followLabel=text;
+        // Vehicle details belong to the expanded tracking card. Keep
+        // the narrow tap target legible when a driver is in reach.
+        followLabel=text.split(' · ')[0];
         text='';
       } else if (x===316 && y===174 && text.includes('Stop')) {
         followLabel='Stop';
@@ -169,7 +176,9 @@
       }
       if(changed) {
         Object.assign(row,{x,y,center,size});
-        style.left=x*100/w+'%';
+        const task=x===50 && (y===57 || y===93 || y===119);
+        const tracking=x===49 && (y===174 || y===204 || y===261) || y===232 && x>=49 && x<420;
+        style.left=(x+(!center && (task || tracking)?inset:0))*100/w+'%';
         style.top=y*100/h+'%';
         const meter=x===50 && y===h-47;
         const scale=(meter?17:size*1.06)*100/h;
@@ -184,7 +193,7 @@
       follow.textContent=followLabel;
       const stop=followLabel==='Stop';
       follow.style.top=(stop?167:166)*100/h+'%';
-      follow.style.left=(stop?310:29)*100/w+'%';
+      follow.style.left=(inset+(stop?310:29))*100/w+'%';
       follow.style.width=(stop?130:308)*100/w+'%';
     }
   }};

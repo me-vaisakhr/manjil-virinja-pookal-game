@@ -22,40 +22,52 @@ const Fleet=preload("res://fleet.gd")
 const Rider=preload("res://rider.gd")
 var seed0=0
 
+# Stable visitor slots keep the daily timetable and driver identities
+# independent of the order in which the player discovers the sites.
+const VISITORS=[
+ [Prayer.ROSARY,Vector3(-.72,.046,1.41),5,"712b44","b94e52"],
+ [Prayer.ROSARY,Vector3(.74,.046,2.56),16,"54768a","fcf3dc"],
+ [Prayer.ANJALI,Vector3(-.93,0,7.36),2,"942f44","fcf3dc"],
+ [Prayer.ANJALI,Vector3(.92,0,7.51),15,"fff6da","fcf3dc"],
+ [Prayer.ANJALI,Vector3(-1.83,0,8.03),8,"23594e","e2ae68"],
+ [Prayer.QIYAM,Vector3(-.72,.334,3.1),7,"6a9692","fcf3dc"],
+ [Prayer.QIYAM,Vector3(0,.334,3.1),4,"d9e5e6","fcf3dc"],
+ [Prayer.QIYAM,Vector3(.72,.334,3.1),3,"b8a28a","fcf3dc"]]
+
 func setup(g,sites):
- var church=sites[0]
- var temple=sites[1]
- var mosque=sites[2]
  seed0=randi()%100000
  host=g
- var state=g.rng.state
- var batch=g.b
- g.b=Craft.new()
- # Quiet personal prayer in the nave, clear of the centre aisle.
- _place(church,Vector3(-.72,.046,1.41),Prayer.ROSARY,5,"712b44","b94e52")
- _place(church,Vector3(.74,.046,2.56),Prayer.ROSARY,16,"54768a")
- # Darshan from either side of the lamp, outside the inner enclosure.
- _place(temple,Vector3(-.93,0,7.36),Prayer.ANJALI,2,"942f44")
- _place(temple,Vector3(.92,0,7.51),Prayer.ANJALI,15,"fff6da")
- _place(temple,Vector3(-1.83,0,8.03),Prayer.ANJALI,8,"23594e","e2ae68")
- _place(mosque,Vector3(-.72,.334,3.1),Prayer.QIYAM,7,"6a9692")
- _place(mosque,Vector3(0,.334,3.1),Prayer.QIYAM,4,"d9e5e6")
- _place(mosque,Vector3(.72,.334,3.1),Prayer.QIYAM,3,"b8a28a")
- for i in sites.size():
-  var k=i%3
-  var leader=_place(sites[i],[Vector3(0,.05,-2.98),Vector3(-1.,.354,1.47),Vector3(0,.336,1.2)][k],k,[15,11,11][k],"fffbea","fcf3dc",true)
+ leaders.resize(sites.size())
+ people.resize(VISITORS.size())
+
+func build_next(site,i):
+ var k=i%3
+ var j=-1
+ if leaders[i]:
+  for slot in VISITORS.size():
+   if VISITORS[slot][0]==k and not people[slot]:
+    j=slot
+    break
+  if j<0:return false
+ var state=host.rng.state
+ var batch=host.b
+ host.b=Craft.new()
+ if j<0:
+  var leader=_place(site,[Vector3(0,.05,-2.98),Vector3(-1.,.354,1.47),Vector3(0,.336,1.2)][k],k,[15,11,11][k],"fffbea","fcf3dc",true)
   leader.site_id=i
   leader.root.name=["Father","Poojari","Maulavi"][k]+str(i)
-  leaders.append(leader)
- for j in people.size():
-  var m=people[j]
+  leaders[i]=leader
+ else:
+  var row=VISITORS[j]
+  var m=_place(site,row[1],k,row[2],row[3],row[4])
+  people[j]=m
   m.driver=j in [1,3,5]
   if m.driver:
-   m.scooter=Fleet.mount(m.root.get_parent(),"scooter")
+   m.scooter=Fleet.mount(site,"scooter")
    m.scooter.visible=false
- g.b=batch
- g.rng.state=state
-
+ host.b=batch
+ host.rng.state=state
+ return true
 
 func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="fcf3dc",leader=false):
  var p=Identity.preset(index)
@@ -144,7 +156,6 @@ func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="f
     [13.,PREP,PI/2],[14.,PREP,shrine],[16.,OFFER,shrine],[17.,OFFER,0.],
     [26.,OFFER,0.],[27.,OFFER,steps],[30.,STEPS,steps],[31.,STEPS,PI],
     [34.5,STEPS,PI],[35.5,STEPS,0.],[38.,m.at,0.],[40.,m.at,m.face]]
- else:people.append(m)
  footwear(m,index%2)
  return m
 
@@ -585,6 +596,7 @@ func tick(t,sites,dt):
  for i in sites.size():
   var site=sites[i]
   var m=leaders[i]
+  if not m:continue
   if eye.distance_squared_to(site.global_position)>72.*72.:
    m.root.visible=false
    for shoe in m.shoes:shoe.visible=false
@@ -595,6 +607,7 @@ func tick(t,sites,dt):
   duty(m,t,dt)
  for j in people.size():
   var m=people[j]
+  if not m:continue
   var i=nearest[m.prayer]
   if i==null:
    m.root.visible=false

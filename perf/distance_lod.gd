@@ -71,6 +71,10 @@ func cafe_view(g):
  if g.cam.far!=distance:g.cam.far=distance
 
 func web_budget(g,low):
+ # The first slow sample often coincides with turning away from the shop.
+ # Keep the mobile recovery target allocated across tiers. Let visibility,
+ # vehicle detail and simulation frequency absorb load instead.
+ var recovery_view=safe and not desktop_safe
  if preferences.get("mode","auto")!="auto":
   # The browser selects a bounded canvas. This percentage affects only
   # the 3D pass inside it. UI text stays at screen resolution.
@@ -87,8 +91,13 @@ func web_budget(g,low):
   # and avoids rebuilding the material shaders during a live preview.
   scale=minf(scale,.995 if phone else .999)
   if level>0:
-   scale=maxf(.5,scale*sqrt([1.,.74,.54][level]))
-   distance=minf(distance,[118.,96.,76.][level] if phone or safe else 118.)
+   if recovery_view:
+    distance=minf(distance,[72.,48.,38.][level])
+   elif phone and preferences.mode=="smooth":
+    distance=minf(distance,[80.,68.,54.][level])
+   else:
+    scale=maxf(.5,scale*sqrt([1.,.74,.54][level]))
+    distance=minf(distance,[118.,96.,76.][level] if phone or safe else 118.)
   g.get_viewport().scaling_3d_scale=scale
   g.sun.shadow_enabled=not safe and level==0 and preferences.get("shadows",false)
   outdoor_far=distance
@@ -105,17 +114,17 @@ func web_budget(g,low):
   return
  light_mode=true
  g.sun.shadow_enabled=false
- outdoor_far=72. if safe else [118.,96.,76.][tier]
+ outdoor_far=[72.,48.,38.][tier] if recovery_view else (72. if safe else [118.,96.,76.][tier])
  cafe_view(g)
  var v=g.get_viewport()
  var pixels=maxf(1.,v.size.x*v.size.y)
  var budget=340000. if safe else 700000.
  if desktop_safe:budget=1160000.
- var target=minf(pixels,budget)*[1.,.74,.54][tier]
+ var target=minf(pixels,budget)*(1. if recovery_view else [1.,.74,.54][tier])
  # Switching between native and scaled targets on GLES changes the
  # tonemapping shader for every visible material. Keep one render path
  # across tiers, even on small phone viewports that fit the full budget.
- var ceiling=.995 if desktop_safe or (phone and not safe) else 1.
+ var ceiling=(.85 if desktop_safe else .82) if safe else .995
  v.scaling_3d_scale=clampf(sqrt(target/pixels),.5,ceiling)
 
 func setup(g):
@@ -184,14 +193,15 @@ func tick(g,dt):
  sample_time=now
 
 func select_meshes(g):
- if tier==0 or not web or not (phone or safe):
+ var compact=safe and not desktop_safe
+ if (tier==0 and not compact) or not web or not (phone or safe):
   super.select_meshes(g)
   return
  # Reuse the game's existing painted shells. Never mask the current ride,
  # a player-controlled vehicle, a boarding vehicle, or a nearby hailed car.
  var eye=g.cam.global_position
  full_count=0
- var radius=12. if tier==1 else 9.
+ var radius=12. if tier<2 else 9.
  for item in entries:
   var c=item.car
   if not c.body.visible:

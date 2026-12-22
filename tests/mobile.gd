@@ -24,7 +24,9 @@ func check_warmup(g):
  var was_visible=tea.board.visible
  g.distance_lod.safe=true
  await overlay.stage("Starting village life",.99)
- assert(m.views.is_empty())
+ assert(overlay.web_loader.labels.count("Preparing the street")==3)
+ assert(m.views.is_empty() and g.cam.global_transform.is_equal_approx(start))
+ assert(not tea.busy and not tea.active and tea.ml==cups)
  g.distance_lod.safe=false
  await overlay.stage("Starting village life",.99)
  assert(overlay.web_loader.labels.has("Checking the mirrors"))
@@ -39,7 +41,7 @@ func check_warmup(g):
   assert(m.cameras[i].fov==38.)
  overlay.free()
  paused=false
- print("PASS Loading restores camera, mirrors and tea counter, skips safe mode")
+ print("PASS Recovery primes only the street. Both profiles restore the camera and tea counter.")
 
 func _initialize():
  go.call_deferred()

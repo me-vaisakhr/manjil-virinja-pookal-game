@@ -41,12 +41,16 @@ function boot(href, phone = false, sessionStorage = session, attempts = ['ok'], 
     }
   }
   const canvas = createCanvas()
-  const panel = {hidden: true, querySelector: () => ({})}
+  const details = {}
+  const panel = {hidden: true, querySelector: selector => details[selector] ??= {}}
   const retry = {focus() {}}
   const elements = {canvas, 'graphics-lost': panel, 'graphics-retry': retry}
   const state = {
     quits: 0, stops: 0, panel, retry, requests, delays,
     get args() {return Array.from(api.args)},
+    get recovering() {return api.recovering},
+    get phone() {return api.phone},
+    useCompatibility() {api.useCompatibility()},
     get pixels() {return innerWidth * innerHeight * api.pixelRatio() ** 2},
     setQuality(options) {api.setQuality(options)},
     size(options) {return Array.from(api.canvasSize(options))},
@@ -144,6 +148,11 @@ async function test() {
   assert.equal(mobile.pixels, 1704 * 786)
   const phoneRetry = boot(start, true, session, ['null','ok'])
   await phoneRetry.prepared
+  assert.ok(phoneRetry.phone && phoneRetry.recovering)
+  const interrupted = boot(start,true)
+  interrupted.useCompatibility()
+  assert.ok(interrupted.phone && interrupted.recovering)
+  assert.deepEqual(interrupted.args, ['--','--safe-gpu'])
   phoneRetry.setQuality(high)
   assert.deepEqual(phoneRetry.args, ['--','--safe-gpu'])
   assert.equal(Math.round(phoneRetry.pixels), 500000)
@@ -154,6 +163,7 @@ async function test() {
   assert.equal(game.quits, 1)
   assert.equal(game.stops, 1)
   assert.equal(game.panel.hidden, false)
+  assert.match(game.panel.querySelector('small').textContent,/WebGL context lost .*Loading/)
   game.retry.onclick()
   assert.equal(game.next, safe)
   const recovery = boot(safe)
@@ -164,6 +174,7 @@ async function test() {
   for (let i = 0; i < 2; i++) {
     const attempt = boot(safe, true, session, ['lost', 'ok'])
     await attempt.prepared
+    assert.ok(attempt.phone && attempt.recovering)
     assert.deepEqual(attempt.requests.map(r => r.attrs.powerPreference), ['low-power', 'low-power'])
     assert.deepEqual(attempt.args, ['--', '--safe-gpu', '--restore-table'])
     assert.equal(Math.round(attempt.pixels), 500000)
@@ -186,6 +197,7 @@ async function test() {
   assert.equal(stalled.panel.hidden, true)
   stalled.report('WARNING: Could not create 3D internal buffers, status: 0')
   assert.equal(stalled.panel.hidden, false)
+  assert.match(stalled.panel.querySelector('small').textContent,/3D buffer creation failed/)
   stalled.interrupt()
   stalled.flush()
   assert.equal(stalled.quits, 1)
@@ -194,7 +206,14 @@ async function test() {
   broken.report('ERROR: SceneShaderGLES3: Vertex shader compilation failed:')
   broken.report('ERROR: SceneShaderGLES3: Vertex shader compilation failed:')
   assert.equal(broken.panel.hidden, true)
+  const playing = boot(safe,true)
+  await playing.prepared
+  playing.ready()
+  playing.setQuality({mode:'smooth'})
+  playing.interrupt()
+  assert.match(playing.panel.querySelector('small').textContent,/WebGL context lost · Compatibility · smooth .*s in game/)
   broken.report('ERROR: SkeletonShaderGLES3: Vertex shader compilation failed:')
+  assert.match(broken.panel.querySelector('small').textContent,/Shader compilation failed/)
   broken.flush()
   assert.equal(broken.panel.hidden, false)
   assert.equal(broken.quits, 1)

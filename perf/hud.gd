@@ -10,6 +10,7 @@ var action=""
 var notice=""
 var previous=""
 var touch=false
+var safe_x=0
 var previous_frozen=false
 func _ready():
  super._ready()
@@ -19,8 +20,17 @@ func _ready():
   if browser.hasOwnProperty("KadavuHUD"):
    phone_ui=browser.KadavuHUD
    touch=phone_ui!=null
+   if touch and phone_ui.hasOwnProperty("leftInset"):
+    resized.connect(_measure_inset)
+    _measure_inset()
   elif browser.hasOwnProperty("KadavuType"):
    typography=browser.KadavuType
+
+func _measure_inset():
+ # Keep the full-width world. Only move the task and follow cards, with
+ # enough room left for the centred navigation panel on narrower screens.
+ safe_x=clampi(ceili(size.x*phone_ui.leftInset())-29,0,maxi(0,int(size.x*.5)-645))
+ queue_redraw()
 
 func _exit_tree():
  if typography:typography.clear()
@@ -83,7 +93,7 @@ func _draw():
   notice=g.cafe.headline
   action=_table_actions(g.cafe,state)
  else:super._draw()
- var frame=JSON.stringify([size.x,size.y,labels,action,notice,state,menu])
+ var frame=JSON.stringify([size.x,size.y,labels,action,notice,state,menu,safe_x])
  if frame!=previous:
   previous=frame
   phone_ui.paint(frame)
@@ -142,13 +152,15 @@ func notice_line(h,mid):
 
 func marker_x(x,y):
  if y>=177.:return x
- return clampf(x,504.,size.x-356.)
+ return clampf(x,504.+safe_x,size.x-356.)
 
 func diamond(p,r,col):
  if touch:p.x=marker_x(p.x,p.y)
  super.diamond(p,r,col)
 
 func box(rect,color=panel,rad=15):
+ if touch and safe_x and (rect.position==Vector2(29,27) or rect.position==Vector2(29,147) or rect.position==Vector2(182,108)):
+  rect.position.x+=safe_x
  if touch and rect.size==Vector2(68,30) and rad==10:
   rect.position.x=marker_x(rect.position.x+34,rect.position.y-19)-34
  super.box(rect,color,rad)

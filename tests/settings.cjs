@@ -6,7 +6,7 @@ const path = require('node:path')
 const read = name => fs.readFileSync(path.join(__dirname, '..', 'docs', name), 'utf8')
 const page = read('index.html'), source = read('settings.js')
 const store = new Map()
-function load(args = [], storage = store) {
+function load(args = [], storage = store, device = {}) {
   const events = {}, timers = new Map(), messages = []
   const el = () => ({
     classList:{add(){},remove(){}}, dataset:{}, style:{setProperty(){}}, focus(){},
@@ -23,7 +23,7 @@ function load(args = [], storage = store) {
   dialog.querySelector = el
   const document = {body:el(),getElementById:id=>elements[id]}
   const graphics = {
-    args, setQuality(options){this.mode = options.mode},
+    args, ...device, setQuality(options){this.mode = options.mode},
     canvasSize(options){return options.mode === 'high' || options.highDensity ? [3024,1712] : [1920,1080]}
   }
   const window = {KadavuGraphics:graphics,addEventListener(k,f){events[k]=f},dispatchEvent(){}}
@@ -90,6 +90,19 @@ const mobileDefault = {mode:'smooth',scale:65,distance:80,adaptive:true,shadows:
 assert.deepEqual(load(phone).connect(),mobileDefault)
 assert.deepEqual(load(phone,null).connect(),mobileDefault)
 assert.deepEqual(load(phone,{get:()=>'{'}).connect(),mobileDefault)
+const compatibility = ['--', '--safe-gpu']
+const mobileSafe = {phone:true}
+const safeDefault = {...mobileDefault, distance:50}
+assert.deepEqual(load(compatibility, null, mobileSafe).connect(),safeDefault)
+assert.equal(load(['--safe-gpu','--desktop-safe']).connect().mode,'auto')
+const manualSafe = load(compatibility,store,mobileSafe)
+manualSafe.open()
+manualSafe.buttons.high.onclick()
+manualSafe.control('apply').onclick()
+assert.equal(load(compatibility,store,mobileSafe).connect().mode,'high')
+assert.deepEqual(load(compatibility,store,{phone:true,recovering:true}).connect(),safeDefault)
+assert.equal(load(compatibility,store,mobileSafe).connect().mode,'high')
+assert.deepEqual(load(phone).connect(),mobileDefault)
 for (const args of [['--phone'],['--safe-gpu'],['--safe-gpu','--desktop-safe']]) {
   const profile = load(args)
   profile.open()
