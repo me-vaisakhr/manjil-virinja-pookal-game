@@ -18,6 +18,7 @@ var settings_callback
 var preferences={}
 var preview_state={}
 var next_fps=0
+var vehicles=preload("res://vehicle_stream.gd").new()
 
 # Keep the render loop alive for the preview without advancing the clock,
 # moving the player or completing an interaction in the background.
@@ -95,6 +96,10 @@ func web_budget(g,low):
   return
  if not (phone or safe):
   super.web_budget(g,low)
+  # A native -> scaled transition recompiles the WebGL material variants
+  # when Auto first adapts. Keep the same pass across both budgets.
+  var viewport=g.get_viewport()
+  viewport.scaling_3d_scale=minf(viewport.scaling_3d_scale,.999)
   outdoor_far=g.cam.far
   cafe_view(g)
   return
@@ -115,6 +120,7 @@ func web_budget(g,low):
 
 func setup(g):
  if OS.has_feature("web") and not panel:
+  vehicles.connect_browser()
   var browser=JavaScriptBridge.get_interface("window")
   if browser.hasOwnProperty("KadavuSettings"):
    panel=browser.KadavuSettings
@@ -166,6 +172,7 @@ func tick(g,dt):
   recovery=0
   stable=0
  super.tick(g,dt)
+ if web:vehicles.tick(g,phone,safe,phone and preferences.get("mode")=="smooth")
  if not web or not (phone or safe):return
  var now=Time.get_ticks_msec()
  var elapsed=now-sample_time

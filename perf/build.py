@@ -2,7 +2,8 @@
 from pathlib import Path
 from struct import unpack_from,pack,pack_into
 from hashlib import md5,sha256
-import gzip,sys
+import gzip,sys,json
+import vehicle_packs
 # A clone can recover the exact pre-overlay export from the three Pages
 # chunks. This avoids tracking another copy of the 45 MB download.
 root=Path(__file__).resolve().parents[1]
@@ -29,6 +30,10 @@ def add(name,b):
  out.extend(b)
  out.extend(bytes(-len(out)%16))
 if extract:
+ manifest={}
+ if 'vehicle_stream.json' in entries:
+  offset,size=unpack_from('<QQ',entries['vehicle_stream.json'])
+  manifest=json.loads(src[base+offset:base+offset+size])
  # The original pack data is untouched. Only the directory was moved
  # and each overridden script gained a new entry and a renamed remap.
  offsets=[]
@@ -44,11 +49,16 @@ if extract:
  if 'original_project.binary' in entries:
   entries['project.binary']=entries.pop('original_project.binary')
  del out[base+start:]
+ if manifest:out=vehicle_packs.restore(root/'docs',out,base,entries,manifest)
 else:
+ if '--web' in sys.argv:
+  out,manifest=vehicle_packs.split(root,sys.argv[1],out,base,entries)
  for path in sorted((root/'perf').glob('*.gd')):
   name=path.name
   entries['original_'+name+'.remap']=entries.pop(name+'.remap')
   add(name,path.read_bytes())
+ if '--web' in sys.argv:
+  add('vehicle_stream.json',json.dumps(manifest,separators=(',',':')).encode())
  # Reuse the mobile terrain, graphics and lobby. Overlays are appended
  # after the original data so that --extract-base still round-trips it.
  for stem in ('game','cafe','dining','atlas'):
@@ -60,7 +70,7 @@ else:
    cache=Path(folder)/'lanes.bin'
    subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
    add('lanes.bin',cache.read_bytes())
- for stem in ('circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
+ for stem in ('district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','country','land','living','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'christmas','christmas_yard','christmas_tree','christmas_church','christmas_crib',
               'rain_cover','christmas_carol','krishna','kadavu_shrines','kadavu_prayer'):
@@ -77,7 +87,7 @@ else:
  original=entries.pop('project.binary')
  entries['original_project.binary']=original
  offset,size=unpack_from('<QQ',original)
- settings=src[base+offset:base+offset+size]
+ settings=out[base+offset:base+offset+size]
  version=next(line.split('"')[1] for line in (root/'project.godot').read_text().splitlines() if line.startswith('config/version=')).encode()
  assert settings.count(b'22.5.2')==1 and len(version)==6
  add('project.binary',settings.replace(b'22.5.2',version))
@@ -100,7 +110,16 @@ if '--web' in sys.argv:
  s=re.sub(r'assets-[0-9a-f]{16}\.bin',name+'.bin',path.read_text())
  s=re.sub(r'"index.pck":\d+',f'"index.pck":{len(out)}',s)
  s=re.sub(r"const compressedSize = Number\('\d+'\)",f"const compressedSize = Number('{len(b)}')",s)
- for j in range(3):Path('docs/'+name+f'-{j}.bin').write_bytes(b[j*16000000:(j+1)*16000000])
+ files='window.KadavuVehicleFiles='+json.dumps(manifest,separators=(',',':'))+';'
+ assert s.count('window.KadavuVehicleFiles=')==1
+ s=re.sub(r'window.KadavuVehicleFiles=.*?;',files,s)
+ for script in ('index.js','vehicle-stream.js'):
+  digest=sha256((path.parent/script).read_bytes()).hexdigest()[:16]
+  s=re.sub(re.escape(script)+r'\?v=[a-f0-9]+',script+'?v='+digest,s)
+ chunk=(len(b)+2)//3
+ for j in range(3):Path('docs/'+name+f'-{j}.bin').write_bytes(b[j*chunk:(j+1)*chunk])
  path.write_text(s)
  for old in path.parent.glob('assets-*.bin'):
   if not old.name.startswith(name):old.unlink()
+ for old in path.parent.glob('vehicle-*.bin'):
+  if old.name not in [row[0] for row in manifest.values()]:old.unlink()

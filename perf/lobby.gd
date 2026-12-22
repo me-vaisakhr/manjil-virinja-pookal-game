@@ -28,6 +28,13 @@ func stage(label:String,fraction:float):
    if child.has_method("boarding_pose") and child.ready_to_play:
     if child.distance_lod.phone and not child.distance_lod.safe:
      await prime_views(child)
+    elif not child.distance_lod.safe and child.sun.shadow_enabled and child.distance_lod.preferences.get("mode","auto")=="auto":
+     # Desktop Auto can disable shadows on the first timing sample. Compile
+     # that lighting variant while paused instead of freezing the player.
+     child.sun.shadow_enabled=false
+     await super.stage("Preparing daylight",.996)
+     child.sun.shadow_enabled=true
+     await super.stage("Lighting the road",.998)
     break
 
 func prime_views(g):

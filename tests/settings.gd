@@ -67,6 +67,11 @@ func go():
  l.cafe_view(g)
  verify(g.cam.far==162.,"Leaving the cafe restores the chosen range")
  l.phone=true
+ var previous=l.preferences
+ l.preferences={"mode":"smooth","scale":65,"distance":80,"shadows":false,"adaptive":true}
+ l.web_budget(g,true)
+ verify(g.cam.far==80. and not g.sun.shadow_enabled and is_equal_approx(viewport.scaling_3d_scale,.65),"Mobile Smooth starts light")
+ l.preferences=previous
  l.web_budget(g,true)
  verify(g.cam.far==140. and is_equal_approx(viewport.scaling_3d_scale,.93),"Phone range limit")
  l.tier=2

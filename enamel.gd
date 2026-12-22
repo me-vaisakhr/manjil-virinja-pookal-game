@@ -33,13 +33,20 @@ static func defaults(key)->Dictionary:
 static func _paint(source:ArrayMesh,runs:Array,delta:Dictionary,wear:float)->ArrayMesh:
  var a=source.surface_get_arrays(0)
  var cs:PackedColorArray=a[Mesh.ARRAY_COLOR]
+ var ids:PackedInt32Array=source.get_meta("source_vertices",PackedInt32Array())
  var dust:=Color(.605,.481,.346)
  for run in runs:
   var name=run[0]
   if wear==0. and not delta.has(name):continue
   var shift:Color=delta.get(name,Color(0,0,0,0))
   var i:int=run[3]
-  for j in range(int(run[1]),int(run[2])):
+  var first=int(run[1])
+  var end=int(run[2])
+  if not ids.is_empty():
+   first=ids.bsearch(first)
+   end=ids.bsearch(end)
+  for j in range(first,end):
+   if not ids.is_empty():i=int(run[3])+2*(ids[j]-int(run[1]))
    # The baked optical response carries light occlusion, contrasts between
    # adjacent seams, paint darkening around wheels and the original wood grain.
    var c:Color=cs[j]+shift*(float(_response[i])/173.)
@@ -52,12 +59,15 @@ static func _paint(source:ArrayMesh,runs:Array,delta:Dictionary,wear:float)->Arr
  a[Mesh.ARRAY_COLOR]=cs
  result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
  result.surface_set_material(0,source.surface_get_material(0))
+ for key in ["source_triangles","tie_range"]:
+  if source.has_meta(key):result.set_meta(key,source.get_meta(key))
  return result
 
-static func apply(art,key,scheme):
+static func apply(art,key,scheme,changing_detail=false):
  _ensure()
  if not is_instance_valid(art) or not _index.has(key):return
  if art.get_meta(&"fleet_key","")!=key:return
+ if not changing_detail and art.is_in_group("stream_vehicle"):art.set_meta("stream_paint",scheme.duplicate())
  var bare=art.get_meta(&"bare_bed",false)
  if bare:preload("res://freight.gd").bed(art,key,false)
  var parts:Dictionary=art.get_meta(&"paint_parts",{})
@@ -72,7 +82,7 @@ static func apply(art,key,scheme):
     delta[zone]=col-entry.defaults[zone]
  # The next preview always starts with the unmodified source mesh. The
  # cached active colours skip costly rebuilds of completely untouched layers.
- if art.has_meta(&"distant_skin"):
+ if not changing_detail and art.has_meta(&"distant_skin"):
   _distant(art,key,delta)
  for path in entry.layers:
   if not parts.has(path):continue
@@ -90,7 +100,7 @@ static func apply(art,key,scheme):
    obj.remove_meta(&"enamel_delta")
    continue
   var original:ArrayMesh=obj.get_meta(&"factory_mesh",obj.mesh)
-  if original.surface_get_array_len(0)!=int(layer[0]):
+  if not original.has_meta("source_vertices") and original.surface_get_array_len(0)!=int(layer[0]):
    push_warning("Paint mask mismatch for "+key+" "+path)
    continue
   obj.set_meta(&"factory_mesh",original)

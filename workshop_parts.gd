@@ -22,14 +22,20 @@ func detach(art,key,moving):
   var arrays=old.surface_get_arrays(0)
   var mat=old.surface_get_material(0)
   var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
-  assert(indices.size()==int(record[0]),"Regenerate fleet/tooling.kv for "+key)
-  if indices.size()!=int(record[0]):continue
+  var faces:PackedInt32Array=old.get_meta("source_triangles",PackedInt32Array())
+  if faces.is_empty() and indices.size()!=int(record[0]):
+   push_warning("Regenerate fleet/tooling.kv for "+key)
+   continue
   var stay=PackedInt32Array()
   var pieces_by_mark={}
   var cursor=0
   for span in ranges:
    var start=int(span[1])
    var end=int(span[2])
+   if not faces.is_empty():
+    start=3*faces.bsearch(start)
+    end=3*faces.bsearch(end)
+    if start==end:continue
    stay.append_array(indices.slice(cursor,start))
    cursor=end
    if moving[span[0]]:
@@ -40,6 +46,14 @@ func detach(art,key,moving):
   var fixed=ArrayMesh.new()
   fixed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
   fixed.surface_set_material(0,mat)
+  if not faces.is_empty():
+   var remaining=PackedInt32Array()
+   var from=0
+   for span in ranges:
+    remaining.append_array(faces.slice(from,faces.bsearch(int(span[1]))))
+    from=faces.bsearch(int(span[2]))
+   remaining.append_array(faces.slice(from))
+   fixed.set_meta("source_triangles",remaining)
   originals.append([source,old,fixed])
   if not source.has_meta(&"factory_mesh"):source.set_meta(&"factory_mesh",old)
   source.mesh=fixed

@@ -1,13 +1,18 @@
-These scripts extend the existing Godot 4.7.2 mobile export. Run from the repository root with Python 3. The build takes the gameplay scripts and river and cycling shaders from the repository root, retaining the mobile streaming, HUD and graphics overrides. The baseline must be the original export, before applying the overrides.
+These scripts extend the existing Godot 4.7.2 mobile export. Run from the repository root with Python 3, Godot 4.7.2 and Node 22 or newer. The build takes the gameplay scripts and river and cycling shaders from the repository root, retaining the mobile streaming, HUD and graphics overrides. The baseline must be the original export, before applying the overrides.
 
 ```sh
 python3 perf/build.py --extract-base /tmp/mobile-base.pck
 python3 perf/build.py /tmp/mobile-base.pck /tmp/mobile.pck --web
+node tests/launch.cjs
+node tests/vehicle-stream.cjs
 node tests/touch.cjs
 node tests/graphics.cjs
 node tests/settings.cjs
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/settings.gd" -- --stream-terrain
 node web/check-loader.cjs
+TEST_UA=iPhone node web/check-loader.cjs
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/streamed_fleet.gd" -- "$PWD/docs"
+HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/mobile_district.gd" -- --stream-terrain --phone
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/river_motion_checks.gd" -- --test
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/tea_bench.gd"
 HOME=/tmp godot --headless --main-pack /tmp/mobile.pck --script "$PWD/tests/tea_benches.gd" -- --stream-terrain --safe-gpu --desktop-safe
@@ -42,3 +47,11 @@ python3 tests/transitions/run.py /tmp/mobile-base.pck
 The browser test runs in a temporary copy with a separate local origin. Press Start Game and leave the tab in the foreground. It stages a tea pour, turns the camera, boards the jeep, alternates views and accelerates for 3.7 seconds. The test is intentionally hands-free and may end in the river. Stop the server with Ctrl+C.
 
 The table reports the 95th percentile and longest interval in milliseconds between simulation updates on distinct rendered frames, plus peak physics time, draw calls, thousands of primitives, shader compile calls per phase, peak buffer and texture uploads, slowest monitored GL call in milliseconds, and highest graphics tier number. Compare like-sized windows and repeat runs because GPU caches and background activity can affect timings. The test uses the phone profile and a 740 × 338 viewport. Actual Safari performance depends on the device.
+
+## Progressive startup
+
+The three starter chunks form a single gzip stream. The pack contains playable, articulated versions of the fleet. Keep all 13 optional vehicle files with the export. The build uses them to reconstruct the original base when running `--extract-base`. To check reproducibility, extract again after building and compare both base files with `cmp`.
+
+The browser stages one optional model at a time after the village becomes playable. The game prioritizes nearby vehicles, swaps geometry on existing pivots and releases distant detail. Smooth on phones holds one detailed vehicle, other phone profiles hold two, and desktop holds four. Compatibility mode skips the optional requests. A failed request leaves the starter model in place.
+
+For a local 20-second frame interval report, run `python3 tests/startup_profile.py --uploads` and open the printed URL. Choose Play now and leave the tab in front. Use a fresh origin for each run. Add `--baseline` for the previous release or `--phone` to exercise phone graphics settings. The latter still uses the host GPU and memory limits. The frame report measures browser animation callbacks. Verify device stability separately on a physical phone.

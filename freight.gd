@@ -33,8 +33,9 @@ static func bed(art,key,bare):
    var ids:PackedInt32Array=a[Mesh.ARRAY_INDEX]
    if path=="Body/paint":
     var span=TIES[key]
-    if ids.size()!=span[0]:continue
-    for i in range(span[1],span[2]):ids[i]=0
+    if ids.size()!=span[0] and not source.has_meta("tie_range"):continue
+    var ties=source.get_meta("tie_range",Vector2i(span[1],span[2]))
+    for i in range(ties.x,ties.y):ids[i]=0
    else:
     # The distant mesh combines paint, fabric and chassis. Strip the
     # load above the sideboards and inside the bed, keeping the cab.
@@ -50,6 +51,7 @@ static func bed(art,key,bare):
    var mesh=ArrayMesh.new()
    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
    mesh.surface_set_material(0,source.surface_get_material(0))
+   if source.has_meta("source_triangles"):mesh.set_meta("source_triangles",source.get_meta("source_triangles"))
    mesh.set_meta(&"bare",true)
    source.set_meta(&"unladen",mesh)
   part.set_meta(&"laden",source)

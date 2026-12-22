@@ -6,7 +6,6 @@
 <title>Manjil Virinja Pookal</title>
 <meta name="theme-color" content="#092021">
 <link rel="icon" type="image/svg+xml" href="hibiscus.svg">
-<link rel="preload" as="image" href="taxi.webp">
 <style>
 *{box-sizing:border-box}
 :root{--gold:#ffcd77;--paper:#fff2d4;--edge:clamp(20px,5.4vw,126px);--foot:clamp(86px,14vh,150px)}
@@ -177,8 +176,10 @@ footer{bottom:max(4.7vh,20px)}
 <script src="touch.js?v=9"></script>
 <script src="mobile-hud.js?v=5"></script>
 <script src="desktop-hud.js?v=2"></script>
+<script>window.KadavuVehicleFiles={"auto":["vehicle-auto-6346130726508a40.bin",4048896],"bike":["vehicle-bike-d991f5c46e79a821.bin",2368546],"bus":["vehicle-bus-fc9c4fd9561ad04f.bin",9134366],"canoe":["vehicle-canoe-709544c711dcba09.bin",6972985],"classic":["vehicle-classic-8d75a0921792585d.bin",5958963],"goods":["vehicle-goods-280f5fd37d592556.bin",10378695],"jeep":["vehicle-jeep-ea1dcaa3e3b0f1e7.bin",5437715],"lorry":["vehicle-lorry-b36889f31ec8dee3.bin",8090031],"matador":["vehicle-matador-090b631c05bc13cb.bin",5930317],"pinkauto":["vehicle-pinkauto-1b5d8804e7a86af1.bin",5327100],"privatebus":["vehicle-privatebus-103e167a44266765.bin",10440914],"saloon":["vehicle-saloon-1a448d1e5fe93f48.bin",7820131],"taxi":["vehicle-taxi-c475e63454e4e89e.bin",7575988]};</script>
+<script src="vehicle-stream.js?v=7979592818ef7916"></script>
 <script src="graphics.js?v=2262"></script>
-<script src="settings.js?v=2"></script>
+<script src="settings.js?v=3"></script>
 <script id="features" type="application/json">[
   {"image":"taxi","tag":"On the road","title":"Take the wheel","detail":"Borrow an Ambassador taxi and follow the winding roads through Kadavu.","key":"V","action":"Switch to the driver’s view"},
   {"image":"river","tag":"By the water","title":"Cast a line","detail":"Borrow Mani’s rod at the north end of the jetty. Watch the float for a bite.","key":"E","action":"Reel in when the float dips"},
@@ -212,6 +213,15 @@ window.KadavuLoading = (() => {
     byId('open-lobby').textContent='Open lobby with usual settings';
     byId('entry-progress').textContent='Startup stopped at “'+interrupted+'”.';
   }
+  // Reuse the entry artwork through launch on small devices. Four full
+  // resolution slideshow textures would compete with the first 3D frame.
+  const single = !!interrupted || window.KadavuGraphics?.args?.some(
+    flag => flag === '--phone' || flag === '--safe-gpu');
+  if (single) {
+    cards.splice(0,cards.length-1);
+    overlay.querySelector('nav').hidden=true;
+    if (matchMedia('(pointer: coarse)').matches) cards[0].key='Use';
+  }
   let paused = reduce.matches, current = -1, timer;
   const pages = cards.map((card, i) => {
     const page = document.createElement('article');
@@ -223,6 +233,10 @@ window.KadavuLoading = (() => {
       page.querySelector(selector).textContent = card[key];
     }
     gallery.appendChild(page);
+    if (single) {
+      page.style.opacity = '1';
+      return page;
+    }
     const fraction = 1/cards.length, fade = 750/duration;
     // All slides share one timeline. The incoming picture fades up before the old one disappears.
     const timing = {duration, iterations:Infinity, delay:(i-cards.length)*interval};
@@ -236,7 +250,7 @@ window.KadavuLoading = (() => {
     ],timing));
     return page;
   });
-  const index = () => Math.floor((animations[0].currentTime || 0)/interval)%cards.length;
+  const index = () => single ? 0 : Math.floor((animations[0].currentTime || 0)/interval)%cards.length;
   function count() {
     const slide = index();
     if (current === slide) return;
@@ -252,7 +266,7 @@ window.KadavuLoading = (() => {
   function sync() {
     clearInterval(timer);
     for (const a of animations) paused || overlay.hidden ? a.pause() : a.play();
-    if (!paused && !overlay.hidden) timer = setInterval(count,150);
+    if (!single && !paused && !overlay.hidden) timer = setInterval(count,150);
     byId('toggle').setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');
     byId('symbol').setAttribute('d',paused?'M7 5l11 7-11 7Z':'M8 5v14M16 5v14');
     count();
@@ -275,6 +289,7 @@ window.KadavuLoading = (() => {
     if (launch || entry.hidden) return;
     launch=mode;
     entry.hidden=true;
+    if (!ready) record('Downloading game');
     if (ready) finishBoot();
     else if (interrupted) {
       if (mode==='play') window.KadavuGraphics.useCompatibility();
@@ -338,7 +353,10 @@ window.KadavuLoading = (() => {
       window.KadavuSettings?.scene(starting && checkpoint === 'Welcome to Kadavu' ? 'playing' : 'lobby');
       if (starting) {
         if (checkpoint === "Welcome to Kadavu") {
+          for (const page of pages) page.querySelector('img').removeAttribute?.('src');
+          for (const animation of animations) animation.cancel?.();
           window.KadavuGraphics?.ready?.();
+          if (window.KadavuVehicles) window.KadavuVehicles.playable=true;
           window.KadavuTouch?.start();
         }
         starting = false;
@@ -378,13 +396,13 @@ window.KadavuLoading = (() => {
   };
 })();
 </script>
-<script src="index.js?v=f114fc8e3cc289d8"></script>
+<script src="index.js?v=4f65169124e61414"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":124585716,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":55447324,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-6c584d6372cacc6f.bin';
+const packURL = 'assets-bf41fa8fae902525.bin';
 config.fileSizes['index.wasm'] = Number('10114302');
-const compressedSize = Number('47724061');
+const compressedSize = Number('29784215');
 let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;
@@ -449,7 +467,15 @@ async function boot() {
   config.onProgress = bytes => {engineBytes=bytes;update()};
   config.onPrintError = window.KadavuGraphics.onPrintError;
   const engine = window.KadavuGraphics.engine = new Engine(config);
-  await Promise.all([engine.init(config.executable),loadVillage(engine),loadLobby(engine)]);
+  // On phones allow the compiler to release the WebAssembly input before
+  // allocating the unpacked village. Keep parallel transfer on desktop.
+  if (window.KadavuGraphics.args.some(a=>a==='--phone' || a==='--safe-gpu')) {
+    await engine.init(config.executable);
+    await loadVillage(engine);
+    await loadLobby(engine);
+  } else {
+    await Promise.all([engine.init(config.executable),loadVillage(engine),loadLobby(engine)]);
+  }
   if (window.KadavuGraphics.lost || !Engine.isWebGLAvailable(2, config.canvas)) {
     throw Error('The graphics connection dropped while downloading the game. Please try again.');
   }

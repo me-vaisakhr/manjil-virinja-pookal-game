@@ -138,6 +138,9 @@ static func mount(parent,key):
   if item[1]=="glass":obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   group.add_child(obj)
   parts[item[0]+"/"+item[1]]=obj
+ if FileAccess.file_exists("res://vehicle_stream.json") and key not in ["paddle","scooter","bullet"]:
+  art.add_to_group("stream_vehicle")
+  art.set_meta("stream_key",key)
  art.set_meta(&"paint_parts",parts)
  preload("res://windscreen.gd").install(art,key)
  preload("res://indicator_fit.gd").mount(art,key)

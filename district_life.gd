@@ -36,6 +36,13 @@ var seed=RandomNumberGenerator.new()
 var grid={}
 var visits={}
 var now=0.
+# Regional residents have schedules even without a body. Mobile and
+# compatibility builds keep room for five adults of each group and both
+# schoolchildren. A rig is never shared by two visible residents.
+const ADULT_LIMIT=5
+var deferred_bodies=false
+var body_frame=-1
+var body_rng=0
 
 func build(g,report=Callable()):
  seed.seed=22061984
@@ -86,30 +93,38 @@ func build(g,report=Callable()):
      var side=1. if (n+h+segment)%2==0 else -1.
      _route(g,across,n,u,v,side,0,ADULTS[seed.randi_range(0,15)],h+2)
  grid={}
- # Build the high-detail bodies once during scene loading. Reuse a
- # matching performer for subsequent visits, never build a 45k triangle
- # mesh when driving into sight of the market.
- var state=g.rng.state
+ # Build the records above on every platform. Keep the desktop pool eager.
+ var args=OS.get_cmdline_user_args()
+ deferred_bodies=args.has("--phone") or args.has("--safe-gpu")
+ body_rng=g.rng.state
+ if deferred_bodies:return
  for style in ACTORS:
   if report.is_valid() and pool.size()%3==0:
    await report.call("Waking up the neighbourhood",.85+.11*pool.size()/ACTORS.size())
-  var p=Looks.preset(style)
-  # Regional variants keep the established garment and stature while
-  # differentiating them from principal characters back at the shop.
-  p.seed+=4127
-  p.face=(p.face+1)%6
-  p.eyes=(p.eyes+2)%5
-  if not p.child:
-   p.shirt=Color(Looks.CLOTH[(style+3)%9])
-   if p.bottom not in [0,1,4]:p.cloth=Color(Looks.CLOTH[(style+5)%10])
-   p.hair=[5,6,7,8][style%4] if p.female else [0,1,2,3,4,8][(style+2)%6]
-   if not p.female:p.beard=[0,1,2,5,7][style%5]
-  var m=g.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,Looks.derive(p))
-  g.cast.pop_back()
-  m.root.hide()
-  var w={"m":m}
-  g.umbrellas.prepare(w)
-  pool[style]=w
+  _make_body(g,style)
+
+func _make_body(g,style):
+ # The order in which districts come into view must not affect other jobs.
+ var state=g.rng.state
+ g.rng.state=body_rng
+ var p=Looks.preset(style)
+ # Regional variants keep the established garment and stature while
+ # differentiating them from principal characters back at the shop.
+ p.seed+=4127
+ p.face=(p.face+1)%6
+ p.eyes=(p.eyes+2)%5
+ if not p.child:
+  p.shirt=Color(Looks.CLOTH[(style+3)%9])
+  if p.bottom not in [0,1,4]:p.cloth=Color(Looks.CLOTH[(style+5)%10])
+  p.hair=[5,6,7,8][style%4] if p.female else [0,1,2,3,4,8][(style+2)%6]
+  if not p.female:p.beard=[0,1,2,5,7][style%5]
+ var m=g.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,Looks.derive(p))
+ g.cast.pop_back()
+ m.root.hide()
+ var w={"m":m}
+ g.umbrellas.prepare(w)
+ pool[style]=w
+ body_rng=g.rng.state
  g.rng.state=state
 
 func _allowed(g,point:Vector2)->bool:
@@ -251,19 +266,38 @@ func _scan(g,p):
     todo.append(w)
  todo.sort_custom(func(a,b):return a.priority>b.priority)
 
-func _arrive(g,w):
+# Prefer an exact slot, then a compatible idle performer. If the requested
+# style is already in use, find another unused style in the same group.
+func _slot(g,w):
+ if pool.has(w.style):return w.style
+ var female=Looks.CAST[w.style][2]
+ for choice in ACTORS:
+  if pool.has(choice) and (choice in [13,14])==w.child and Looks.CAST[choice][2]==female:
+   return choice
+ if not deferred_bodies:return -1
+ var used=[]
+ for active in present:
+  if active.child==w.child and Looks.CAST[active.slot][2]==female:used.append(active.slot)
+ if not w.child and used.size()>=ADULT_LIMIT:return -1
+ var style=w.style
+ if style in used:
+  style=-1
+  for choice in ACTORS:
+   if (choice in [13,14])==w.child and Looks.CAST[choice][2]==female and choice not in used:
+    style=choice
+    break
+  if style<0:return -1
+ # Multiple catch-up physics steps can run before a single drawn frame.
+ var frame=Engine.get_process_frames()
+ if body_frame==frame:return -2
+ body_frame=frame
+ _make_body(g,style)
+ return style
+
+func _arrive(g,w,style):
  w.phase=fposmod(w.phase+now-w.stamp,w.period)
  w.stamp=now
  var point=w.path.sample_baked(progress(w,w.phase))
- var style=w.style
- if not pool.has(style):
-  var female=Looks.CAST[style][2]
-  style=-1
-  for choice in ACTORS:
-   if pool.has(choice) and (choice in [13,14])==w.child and Looks.CAST[choice][2]==female:
-    style=choice
-    break
-  if style<0:return
  var old=pool[style]
  pool.erase(style)
  w.slot=style
@@ -305,7 +339,11 @@ func tick(g,dt):
  if timer<=0. or last.distance_squared_to(player)>144.:_scan(g,player)
  # The nearest residents have priority if the player jumps across the map.
  # Bound the cost of pose setup on entering a dense settlement.
- for i in mini(todo.size(),ACTORS.size() if entered else 3):_arrive(g,todo.pop_back())
+ for i in mini(todo.size(),ACTORS.size() if entered else 3):
+  var style=_slot(g,todo.back())
+  if style==-2:break # Keep the nearest pending resident for the next frame.
+  var newcomer=todo.pop_back()
+  if style>=0:_arrive(g,newcomer,style)
  for w in present:
   var root=w.m.root
   var speed=0.

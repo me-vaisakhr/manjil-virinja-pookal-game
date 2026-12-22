@@ -7,6 +7,7 @@ const Rider=preload("res://rider.gd")
 const UP=Vector3.UP
 var rng=RandomNumberGenerator.new()
 var queue=[]
+var next_paint=0
 var active=false
 
 func paint(g,art,k,private_car=false):
@@ -117,9 +118,13 @@ func spawn(g,s):
 
 func tick(g,dt,wet):
  if not active:return
- if not queue.is_empty():
+ if not queue.is_empty() and (not OS.has_feature("web") or Time.get_ticks_msec()>=next_paint):
   var next=queue.pop_back()
-  paint(g,next.art,next.model)
+  if OS.has_feature("web") and next.body.position.distance_squared_to(g.actor.position)>120.*120.:
+   queue.push_front(next)
+  else:
+   paint(g,next.art,next.model)
+   next_paint=Time.get_ticks_msec()+200
  var b=g.traffic_brain
  for c in b.commuters:
   var me=b.by_body.get(c.body)

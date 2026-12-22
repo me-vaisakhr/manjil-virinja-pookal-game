@@ -31,6 +31,9 @@
     }[mode];
     return {mode,scale,distance,shadows,adaptive,fps:counter};
   }
+  function defaults() {
+    return profile(phone && !safe ? 'smooth' : 'auto');
+  }
   function load() {
     // The WebGL startup retry can switch to safe mode. Read its final
     // arguments only after initialization, before the village is built.
@@ -42,7 +45,7 @@
     control('distance').max = safe ? 72 : phone ? 140 : 200;
     control('shadows').disabled = control('adaptive').disabled = safe;
     key = 'kadavu.graphics.v1.' + (desktopSafe ? 'desktop-safe' : safe ? 'safe' : phone ? 'phone' : 'desktop');
-    saved = profile('auto');
+    saved = defaults();
     try {
       const data = JSON.parse(localStorage.getItem(key));
       if (!data || !switches.every(k => typeof data[k] === 'boolean')) return;
@@ -52,7 +55,7 @@
         saved = {mode:'custom', scale:data.scale, distance:data.distance, highDensity:data.highDensity === true,
           shadows:!safe && data.shadows, adaptive:safe || data.adaptive, fps:data.fps};
       }
-    } catch {} // Malformed or unavailable storage falls back to Auto.
+    } catch {} // Keep the device default if storage is unavailable.
   }
   function prepare() {
     if (key) return;
@@ -152,7 +155,7 @@
   open.onclick = show;
   control('apply').onclick = () => close(true);
   control('cancel').onclick = control('close').onclick = () => close();
-  control('defaults').onclick = () => {draft = profile('auto'); update();};
+  control('defaults').onclick = () => {draft = defaults(); update();};
   dialog.oncancel = e => {e.preventDefault(); close();};
   function peek() {
     clearTimeout(changeTimer);
