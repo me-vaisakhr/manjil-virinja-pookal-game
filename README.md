@@ -6,9 +6,26 @@
 
 An open-world game set in 1980s Kerala. Meet Rajan at the chayakada, catch the Kallumala – Vettukad bus, pick mangoes by the banyan or drive an Ambassador through the monsoon.
 
-## Market bus trips
+## At home
 
-On foot, press **3 → Village life → Market bus trips**. Choose Krishnan or Ouseph to mark their usual stop or track an active trip. Press **5** while looking at the shopper to follow their current task. Talk to them with **E** on foot. The timetable at a stop lets you wait for the next bus.
+Use **E** or the touch action near a fixture. Face the pendulum clock and calendar in the hall to read village time and the date. The first day is Monday, 2 December. The calendar turns at midnight, including when you sleep.
+
+- The switch under the porch meter disconnects the room light and ceiling fan for that house. Inside the front door, use the separate fan regulator to turn the fan on or off. **X** cycles three speeds. The brass nilavilakku on your veranda burns oil and works with the power off.
+- Ground-floor window shutters can be opened from either side. Shutter positions and electrical settings are saved separately for each home.
+- At your aduppu, use **E** by the clay pot to cook with ingredients, or use **X** to reach the utensils. On touch, step to the brass kettle end and use the action button. Draw water from your well, boil it, then return in two village minutes for a cup. The rice paddle uses a measure of rice to make kanji.
+- Cooking smoke rises into the hood and escapes through the capped flue outside the eaves. Cooking leaves soot on the hood and wall. Let the stove cool, then brush it clean from the utensils menu.
+
+## Public transport
+
+On foot, open **3 → Village life → Public transport** to mark a traveller, stand or ferry landing.
+
+- **School and work** follows Sabu, Bindu, Amina, Moideen and Suma. They weigh the walk to the stop, estimated arrival, rain, available household cash and their school or work start. Two seats are available to these commuters. If they miss the bus or both seats are taken, they continue on foot from the stop. The fare is ₹1 per boarding.
+- **West Bazaar auto stand** operates from 7:15 am to 6:30 pm. Ask for the local rate when a passenger is negotiating, or meet an available auto and agree on your destination and fare. The queue and driver receipts run for the current session.
+- **Kadavu ferry** carries villagers between the two landings from 6 am to 6 pm, pausing for storms and obstructions. Players can watch the crossing and use their own canoe.
+
+### Market bus trips
+
+On foot, press **3 → Village life → Public transport → Market bus trips**. Choose Krishnan or Ouseph to mark their usual stop or track an active trip. Press **5** while looking at the shopper to follow their current task. Talk to them with **E** on foot. The timetable at a stop lets you wait for the next bus.
 
 Krishnan travels from the Kottappadi Juma Masjid stop and Ouseph from Vettukad. When their family needs rice and can spare ₹4, they leave home as the bus approaches, ride to Kadavu Junction and walk to the West Bazaar grocer. They carry the packet back from the opposite side of the junction. The household pays ₹1 per boarding and ₹2 at the counter. Rice reaches the household when the shopper gets home.
 
@@ -72,7 +89,10 @@ Run the checks from the project root. The game checks bypass the menu and skip t
 
 ```sh
 godot --headless --script res://lobby_checks.gd
-godot --headless --script res://tests/market_travel.gd -- --test-sim --stream-terrain
+for check in market_travel commutes auto_stand river_shuttle home_time home_power domestic_kitchen house_windows households
+do
+  godot --headless --script "res://tests/$check.gd" -- --test-sim --stream-terrain || exit 1
+done
 godot --headless -- --test
 godot --headless --script res://indicator_checks.gd -- --test
 godot --headless --script res://reverse_checks.gd -- --test

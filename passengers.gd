@@ -12,6 +12,7 @@ var chosen=null
 var regular=null
 var porter:
  get:
+  if g.households.commutes.crossing:return g.households.commutes.crossing
   var crossing=g.households.travel.crossing
   return crossing if crossing else regular
 var last_stop=-1
@@ -72,6 +73,7 @@ func _local_queue(start,art):
 
 func change_coach(art):
  g.households.travel.change_coach(g,art)
+ g.households.commutes.change_coach(g,art)
  for r in calls:
   r.art=art
   if r.get("regional",false):
@@ -519,6 +521,7 @@ func transport_bus(dt):
    if g.stop_idx!=regular.start and g.stop_idx==regular.get("alight",g.stop_idx):
     try_exit(regular)
  g.households.travel.tick(g,dt)
+ g.households.commutes.tick(g,dt)
  if g.bus_wait<=0.:last_stop=-1
  for r in calls:
   if r==regular:continue

@@ -569,7 +569,13 @@ func tick(g,dt):
   if walkers[lineup[10]].queue.is_empty() and walkers[lineup[11]].queue.is_empty():hop_time+=dt
   _games(g,dt,jump)
  chats.peers(g,self,dt)
- for i in Cast.N:_routine(i,dt)
+ for i in Cast.N:
+  # While a bus is late the family rig is still outside. The pupil
+  # joins their classmates only when the household reaches the gate.
+  if i<FIRST and g.households.pupils[i].has("commuting"):
+   people.hide_person(i)
+   continue
+  _routine(i,dt)
  chats.tick(g,self,dt,jump)
 
 func describe(i):

@@ -15,7 +15,7 @@ static func parked(c):
  return c.has("bay") and c.has("duty") and c.duty.state=="handling"
 
 static func available(c):
- if c.has("sand_run"):return false
+ if c.has("sand_run") or c.has("stand_fare"):return false
  if c.get("finishing",false) or c.get("resting",false) or c.get("clearing",false):return false
  if not c.get("plan",{}).is_empty() or c.get("rollback",0.)>0.:return false
  if c.has("pickup"):return c.pickup!="leaving"

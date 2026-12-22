@@ -18,6 +18,7 @@ const PEOPLE=[
 # Abbreviate the family house name as on a local name board.
 const INITIALS=["A","B","C","D","E","G","I","J","K","M","N","P","R","S","T","V"]
 var encounters=preload("res://neighbour_life.gd").new()
+var commutes=preload("res://commutes.gd").new()
 var travel=preload("res://market_travel.gd").new()
 var budget=preload("res://household_budget.gd").new()
 var families=[]
@@ -41,7 +42,9 @@ var changes={}
 var loaded={}
 var world
 var near=[]
+const Windows=preload("res://house_windows.gd")
 var rooms=Rooms.new()
+var kitchen=preload("res://domestic_kitchen.gd").new()
 var focus
 var clock=0.
 var scan=Vector3.INF
@@ -100,8 +103,11 @@ func setup(g):
  var regional=district.values()
  regional.sort_custom(func(a,b):return a.frame.origin.distance_squared_to(g.school.ENTRANCE)<b.frame.origin.distance_squared_to(g.school.ENTRANCE))
  families.append_array(regional)
+ var teak=Windows.timber(g,Windows.TEAK)
  for j in families.size():
   var h=families[j]
+  h.windows=Windows.new()
+  h.windows.mount(g,h.frame,g.home_windows.batch.mesh if h.index%3==1 else teak)
   Day.assign(h,j)
   h.inside=false
   h.prepared=false
@@ -117,6 +123,7 @@ func setup(g):
 func start(g):
  paths.setup(g)
  travel.setup(g)
+ commutes.setup(g)
 
 # Bucket the roads as well as the houses. A walker remains visible when
 # followed around a bend after their home has streamed out of view.
@@ -162,7 +169,7 @@ func _watch(g):
  for h in watching:
   if not h.active:
    for a in h.family:
-    if not a.has("errand"):_release(a)
+    if not a.has("errand") and not a.has("commuting"):_release(a)
  watching=next
 
 static func _cell(pos):
@@ -233,8 +240,9 @@ func _remember(h):
  var key=h.get("key",str(h.index))
  var doors=h.doors.map(func(d):return d.open)
  if h.auto_close and doors.size()>2:doors[2]=false
- if h.light<0 and doors==[true,true,false]:changes.erase(key)
- else:changes[key]={"doors":doors,"light":h.light}
+ var panes=[] if h.player else h.windows.snapshot()
+ if h.light<0 and doors==[true,true,false] and not panes.has(false):changes.erase(key)
+ else:changes[key]={"doors":doors,"light":h.light,"shutters":panes}
 
 func snapshot():
  for h in houses:_remember(h)
@@ -244,6 +252,7 @@ func snapshot():
 func _apply(g,h,row):
  if not row is Dictionary:return
  var doors=row.get("doors",[])
+ if not h.player:h.windows.restore(row.get("shutters",[]))
  h.auto_close=false
  h.light=clampi(int(row.get("light",-1)),-1,1)
  for i in h.doors.size():
@@ -395,9 +404,10 @@ func _pose(g,h,a,dt):
  a.last=clock
 
 func _update(g,h,a,jump):
- if a.has("errand"):return
+ if a.has("errand") or a.has("commuting"):return
  var task=Needs.choose(g,h,a,Day.update(h,a,g.day,g.mins))
- if a.get("leave_for_market",false):task="Getting ready"
+ if a.get("leave_for_market",false) or a.get("leaving_bus",false):task="Getting ready"
+ if a.has("early_home") and a.early_home[0]==g.day and g.mins<a.early_home[1] and task=="Walking home":task="Resting"
  var on_shift=task=="Working" and a.has("sand_role")
  if on_shift:g.sand.locate(g,a)
  var outside=task in Day.OUT or task in Day.AWAY
@@ -454,6 +464,7 @@ func _update(g,h,a,jump):
 func tick(g,dt):
  clock+=dt
  _scan(g.actor.position)
+ rooms.home_time.tick(g,near,clock)
  var jump=last_day!=g.day or absf(g.mins-last_minute)>5.
  last_minute=g.mins
  last_day=g.day
@@ -467,6 +478,7 @@ func tick(g,dt):
  if scan_streets:_watch(g)
  visible.clear()
  travel.draw(g,dt)
+ commutes.draw(g,dt)
  var cooking
  var closest=7.*7.
  for h in watching:
@@ -490,8 +502,12 @@ func tick(g,dt):
    home.props(g,h,meal,sleeping)
    var night=g.mins<391. or g.mins>1082.
    h.lamp.visible=(night and awake) if h.light<0 else h.light==1
- for h in near:_doors(g,h,dt)
- _hearth(g,cooking)
+ for h in near:
+  _doors(g,h,dt)
+  if not h.player:h.windows.tick(dt)
+ g.switches.homes.tick(g,near,dt)
+ kitchen.tick(g,dt,cooking)
+ _hearth(g,kitchen.lit)
  encounters.tick(g,self,dt,jump)
 
 func personal_space(g,velocity,dt):
@@ -507,7 +523,18 @@ func prompt(g):
  var best=1.58
  for h in near:
   var q=h.frame.affine_inverse()*g.pos
+  if not h.player:
+   var id=h.windows.nearest(g.pos,1.18)
+   if id>=0:
+    focus=[h,"window",id]
+    g.active="Household"
+    g.prompt=("Close" if h.windows.is_open(id) else "Open")+" window shutters"
+    return true
   if absf(q.x)>4.1 or q.z< -3.1 or q.z>3.28 or absf(q.y-.35)>.68:continue
+  if kitchen.prompt(g,h,q):
+   focus=[h,"kitchen"]
+   g.active="Household"
+   return true
   for d in h.doors:
    var diff=q-d.local
    var dist=Vector2(diff.x,diff.z).length()
@@ -521,6 +548,7 @@ func prompt(g):
    best=dist
    focus=[h,d]
    g.prompt=("Close " if d.open else "Open ")+d.name+" door"+("  ·  "+h.who if d.name=="front" else "")
+  if not focus and rooms.home_time.prompt(g,h,q):focus=[h,"time"]
   if h.player:continue
   var sw=q.distance_to(Vector3(1.08,.35,1.32))
   if q.z<=1.4 and q.x<1.47 and sw<minf(best,.9):
@@ -559,7 +587,13 @@ func use(g):
    return
   _toggle(g,h,what,not what.open)
   g.hand_anim=1.
+ elif what=="window":
+  h.windows.toggle(g,focus[2])
+  g.hand_anim=1.
+ elif what=="kitchen":kitchen.use(g,h);return
+ elif what=="time":rooms.home_time.inspect(g,h);return
  elif what=="light":
+  if not g.switches.homes.powered(g,h):g.message("The main switch on the porch is off.");return
   h.light=0 if h.lamp.visible else 1
   h.lamp.visible=h.light==1
   g.contacts.emit(g,"latch",h.frame.origin+U,-13.)

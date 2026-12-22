@@ -2,6 +2,7 @@ extends RefCounted
 # Two independent shopping runs on opposite halves of the through service.
 # The resident owns their identity and rig. The ticket owns a seat only
 # between getting on and getting off, even outside the player's draw range.
+const Journey=preload("res://bus_journey.gd")
 const Paths=preload("res://family_paths.gd")
 const Parcel=preload("res://market_parcel.gd")
 const Budget=preload("res://household_budget.gd")
@@ -153,24 +154,6 @@ func _next(g,r):
   "to_return":r.state="wait_return"
   "home","walk_back":_finish(g,r)
 
-func _advance(g,r,dt):
- var left=dt*(1.08+.04*r.id)
- while left>0. and r.index<r.path.size():
-  var end=r.path[r.index]
-  var p=r.at.move_toward(end,left)
-  var delta=p-r.at
-  if delta.length_squared()>.000001:
-   if not g.traffic_brain.cross_safe(r.at,p):
-    r.a.walking=false
-    return
-   r.a.yaw=atan2(-delta.x,-delta.z)
-   r.a.walking=true
-   left-=delta.length()
-   r.at=p
-  if p.is_equal_approx(end):r.index+=1
-  else:break
- if r.index>=r.path.size():_next(g,r)
-
 func _ticket(g,r):
  if r.tickets>int(r.returning):return true
  g.households.budget.review(r.h,g.day,g.mins)
@@ -179,32 +162,17 @@ func _ticket(g,r):
  return true
 
 func _arrived(g,r,point):
- var a=r.a
- r.at=point
- if a.m:
-  a.m.root.show()
-  a.m.root.scale=Vector3.ONE*a.m.profile.height/178.
-  a.m.pedestrian=true
-  a.m.grounded=[null,null]
- a.on_bus=false
- r.m=null
+ Journey.ashore(g,r,point)
  aboard=null
  crossing=null
  if r.returning:
   _walk(r,"home",_home(r))
  else:_walk(r,"shop",_market(g,r,point))
 
-func _rig(g,r):
- if not r.a.m:g.households.cast.build(g,r.a)
- r.m=r.a.m
- r.m.pedestrian=false
- g.households.cast.show_tool(g,r.a,"")
- r.a.on_bus=true
-
 func _board(g,r):
  var p=g.passengers
  if aboard or not p.can_transfer() or g.stop_idx!=r.start:return
- _rig(g,r)
+ Journey.rig(g,r)
  r.m.root.position=r.at
  if not p.can_enter(r) or not _ticket(g,r):
   r.a.on_bus=false
@@ -214,28 +182,6 @@ func _board(g,r):
  crossing=r
  g.bus_wait=maxf(g.bus_wait,10.2)
  p.begin(r,false,r.at)
-
-func _on_bus(g,r,dt):
- var p=g.passengers
- if r.state=="ride":
-  # Keep the ticket active on distant stretches without evaluating an
-  # articulated pose every physics tick on the other side of the district.
-  if g.bus.position.distance_squared_to(g.actor.position)>80.*80. and g.stop_idx!=r.alight:
-   r.m.root.hide()
-   r.at=g.bus.position
-   return
-  r.m.root.show()
-  p.seat_pose(r,dt)
-  if g.stop_idx==r.alight and p.try_exit(r):crossing=r
- else:
-  g.bus_wait=maxf(g.bus_wait,1.4)
-  p.move_rider(r,dt)
-  if r.state=="ride":crossing=null
-  elif r.state=="walk":
-   _arrived(g,r,r.stop)
-   return
- r.at=r.m.root.position
- Parcel.show(g,r.a,r.state,r.time,r.bought,r.prev_t)
 
 func _shop(g,r):
  if r.time>=3. and not r.bought and g.bazaar.is_open("grocery",g.mins):
@@ -276,10 +222,12 @@ func tick(g,dt):
     r.state="done"
    elif _due(g,r):_depart(g,r)
   if r.state in ["idle","done"]:continue
-  if r.state in TRANSIT:_on_bus(g,r,dt)
+  if r.state in TRANSIT:
+   if not Journey.update(g,r,dt,self):Parcel.show(g,r.a,r.state,r.time,r.bought,r.prev_t)
   else:
    r.time+=dt
-   if r.state in WALKING:_advance(g,r,dt)
+   if r.state in WALKING:
+    if Journey.advance(g,r,dt,1.08+.04*r.id):_next(g,r)
    elif r.state=="buy":_shop(g,r)
    elif r.state in WAITING:
     _late(g,r)
@@ -309,7 +257,7 @@ func skip(g,start,distance):
    _arrived(g,aboard,line.kerb(g,i,.815+g.bus_entry(g.bus_art),2.414))
   for r in trips:
    if aboard or r.state not in WAITING or r.start!=i or not _ticket(g,r):continue
-   _rig(g,r)
+   Journey.rig(g,r)
    aboard=r
    r.state="ride"
    r.entry=Vector3(2.57,0.,g.bus_entry(r.art))

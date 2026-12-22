@@ -138,6 +138,7 @@ func describe(g,t):
      d={"current":"Walking to the bus stop","next":"Wait for the bus"}
     _:d={"current":"Waiting for a "+method,"next":"Travel to "+loc}
   "resident":
+   if a.has("commuting"):return g.households.commutes.describe(g,a.commuting)
    if a.has("errand"):return g.households.travel.describe(g,a.errand)
    var going_home=a.task=="Walking home"
    loc=a.home if going_home or not a.outdoors else a.trip.place

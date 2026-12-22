@@ -1,6 +1,8 @@
 extends "res://transport.gd"
 var check_old_position=false
 var households=preload("res://households.gd").new()
+var shuttle=preload("res://river_shuttle.gd").new()
+var auto_stand=preload("res://auto_stand.gd").new()
 var yard_water=preload("res://domestic_water.gd").new()
 var slate_editor
 var slates=preload("res://school_slates.gd").new()
@@ -340,6 +342,8 @@ func _ready():
  school.setup(self)
  slates.setup(self)
  households.start(self)
+ shuttle.setup(self)
+ auto_stand.setup(self)
  wildlife.village.wire_roosts(self)
  if staging_web:await school.resume_nearby(self)
  if staging_web:await startup_progress.call("Getting traffic ready",.988)
@@ -561,7 +565,9 @@ func _physics_process(dt):
  loan.idle(dt)
  bodywork.tick(self,dt)
  if crowd_step and not loan.coach:move_bus(crowd_dt)
- if crowd_step:traffic_tick(crowd_dt,actor.position,mode in ["bus","jeep","boat","ride","drive"],raining)
+ if crowd_step:
+  traffic_tick(crowd_dt,actor.position,mode in ["bus","jeep","boat","ride","drive"],raining)
+  auto_stand.tick(self,crowd_dt)
  if draw_step:engine_visuals(visual_dt)
  street_life(dt)
  if mode!="jeep":
@@ -684,6 +690,7 @@ func _physics_process(dt):
  if not cafe.locked() and board.is_empty() and carry and tea and mode=="foot":hero.arms[1].rotation.x=.18
  carry.visible=not cafe.locked() and tea and mode=="foot" and board.is_empty() and swimming.blend<.12
  passengers.tick(dt)
+ if draw_step:shuttle.tick(self,visual_dt)
  if mode=="moto":riding.place(self,dt)
  if mode=="drive":
   hero.root.visible=false
@@ -1166,6 +1173,7 @@ func village_prompt():
  # Leave the post itself usable. Next to the queue, speak to the
  # passenger first and keep the timetable available in their dialogue.
  if not active:
+  if auto_stand.prompt(self):return
   var line=traffic_brain.service12
   var at_post=line.prompt(self)
   if at_post and pos.distance_squared_to(line.posts[line.wait_for])<.26:return
@@ -1328,6 +1336,7 @@ func interact():
  if active=="Paddy":paddy.interact(self);return
  if active=="Fauna":fauna.interact(self);return
  if active=="Aal":commons.interact(self);return
+ if active=="Auto stand":auto_stand.notebook(self);return
  if active=="Platform":
   traffic_brain.service12.inspect(self)
   return
@@ -1706,6 +1715,9 @@ func _unhandled_input(e):
    return
   if key==KEY_8 and mirrors.toggle(self):return
   if key==KEY_X and active=="Switchboard":switches.use(self,true);return
+  if key==KEY_X and mode=="foot" and active=="Kitchen":
+   households.kitchen.use(self,households.houses[0])
+   return
   if key in [KEY_7,KEY_KP_7] and mode in ["foot","moto","drive","jeep"]:glance.toggle(self);return
   if key==KEY_3 and mode=="foot" and not swimming.wet and not village_dog.petting and not fauna.handling and not well.busy and not groves.busy() and not cafe.locked():
    trails.open(self)
@@ -1866,8 +1878,10 @@ func save_game(path=SAVE):
  out["fruit"]=fruit
  out["gates"]=gates.snapshot()
  out["houses"]=households.snapshot()
+ out["kitchens"]=households.kitchen.snapshot()
  out["social"]=social.snapshot()
  out["budgets"]=households.budget.snapshot()
+ out["commutes"]=households.commutes.snapshot()
  out["market_trips"]=households.travel.snapshot()
  out["sand"]=sand.snapshot()
  out["shutters"]=home_windows.snapshot()
@@ -1953,9 +1967,11 @@ func load_game(path=SAVE):
  actor.position=bazaar.relocate(actor.position)
  gates.restore(self,d.get("gates",{}))
  households.restore(self,d.get("houses",{}))
+ households.kitchen.restore(self,d.get("kitchens",{}))
  social.restore(d.get("social",{}))
  households.budget.restore(d.get("budgets",{}))
  households.travel.restore(self,d.get("market_trips",{}))
+ households.commutes.restore(self,d.get("commutes",{}))
  sand.restore(self,d.get("sand",{}))
  home_windows.restore(d.get("shutters",[]))
  slates.restore(d.get("slates",{}))
@@ -2265,9 +2281,15 @@ func local_prompt(nearest):
  if key=="Door":prompt="Close front door" if swing else "Open front door"
  if key=="Sluice":prompt=("Close drain" if flags.get("drain",false) else "Open drain")+"  ·  %d cm"%roundi(farm_level*100)
  if key=="Radio":prompt="Switch radio off" if radio_playing else "Tune the radio"
- if key=="Oil lamp":prompt="Put out the lamp" if flags.get("lamp",false) else "Light the brass lamp"
+ if key=="Oil lamp":prompt="Put out the nilavilakku" if flags.get("lamp",false) else "Light the nilavilakku"
  if key in ["Paper","Kitchen","Oil lamp"]:prompt=paper.hint(self,key,prompt)
- if key=="Kitchen" and stalls.can_cook(self):prompt="Cook vendakka sambar"
+ if key=="Kitchen":
+  if households.kitchen.by_kettle(self):prompt="Use kitchen utensils"
+  elif stalls.can_cook(self):prompt="Cook vendakka sambar   ·   X Utensils"
+  elif fish>0:prompt="Cook fish curry   ·   X Utensils"
+  elif flags.get("rice",false):prompt="Cook kanji   ·   X Utensils"
+  else:prompt="Use kitchen utensils"
+  prompt=paper.hint(self,key,prompt)
  if key=="Dog":prompt="Pet or feed the dog    ·    Q   Pet"
  return true
 
@@ -2319,6 +2341,10 @@ func local_action():
    sound(154,.33,.62)
    message("Walk through the doorway. Look around with the mouse or arrow keys." if swing else "The door is shut.")
   "Kitchen":
+   if households.kitchen.by_kettle(self):
+    households.kitchen.use(self,households.houses[0])
+    return true
+   if stalls.can_cook(self) or fish>0 or flags.get("rice",false):households.kitchen.cooked(self)
    if stalls.can_cook(self):stalls.curry(self)
    elif fish==0 and flags.get("rice",false):
     flags["rice"]=false
@@ -2328,7 +2354,7 @@ func local_action():
    elif fish>0:
     cook()
     stir_time=5.
-   else:message("The pot is hot. Catch a fish at the jetty first.")
+   else:households.kitchen.use(self,households.houses[0])
   "Radio":
    radio_playing=not radio_playing or radio_shop
    radio_shop=false
@@ -2456,6 +2482,7 @@ func update_life(dt):
  hearth.light_energy=(.49 if stir_time>0 else .32)*(1.+flicker)
  stove_flame.scale.y=(1.08 if stir_time>0 else .92)+flicker*.35
  lamp_flame.visible=flags.get("lamp",false)
+ if lamp_flame.visible:lamp_flame.scale.y=1.+.12*sin(game_time*13.)+.056*sin(game_time*21.)
  lit_lamp.light_energy=1.8+.23*sin(game_time*13.) if lamp_flame.visible else 0.
  if radio_shop and not shops.is_open("CHAYA",mins):
   radio_shop=false
@@ -2889,6 +2916,7 @@ func tie_to(idx):
  speed=0.
 
 func can_float(p,course):
+ if not shuttle.clear_for_player(p,course):return false
  var dir=Vector3(-sin(course),0,-cos(course))
  for t in [-1.,-.74,-.45,0.,.45,.74,1.]:
   var pt=p+dir*(3.*t)
@@ -2929,35 +2957,38 @@ func paddle_step(dt,move,braking):
  oars_and_pedals.paddle(self,dt,move,braking)
 
 func paddle_pose():
- hero.root.global_transform=canoe.global_transform*Transform3D(Basis.IDENTITY,UP*.33)
- var u=fposmod(stroke_phase,TAU)/TAU
- var rowing=smoothstep(.01,.45,absf(pull))
- var extend=cos(stroke_phase)
+ row_pose(hero,canoe,boat_blade,stroke_phase,pull,oars_and_pedals.draw)
+
+func row_pose(model,hull,blade,phase,drive,draw):
+ model.root.global_transform=hull.global_transform*Transform3D(Basis.IDENTITY,UP*.33)
+ var u=fposmod(phase,TAU)/TAU
+ var rowing=smoothstep(.01,.45,absf(drive))
+ var extend=cos(phase)
  # Reach with the right shoulder, unwind through the power stroke, then
  # lift the lower hand and roll the T-grip to slice the blade back forward.
  var set_blade=smoothstep(.013,.157,u)*(1.-smoothstep(.478,.644,u))
  var bury=rowing*set_blade
  var feather=smoothstep(.451,.653,u)*(1.-smoothstep(.878,.996,u))
- var wind=cos(stroke_phase-.38)
- hero.body.rotation=Vector3(-.102-.098*wind*rowing,.052+.355*wind*rowing,-.075-.094*bury)
- hero.body.position=UP*.101-hero.body.basis*(UP*.79)
+ var wind=cos(phase-.38)
+ model.body.rotation=Vector3(-.102-.098*wind*rowing,.052+.355*wind*rowing,-.075-.094*bury)
+ model.body.position=UP*.101-model.body.basis*(UP*.79)
  for i in 2:
-  plant(hero,i,canoe.to_global(Vector3((2*i-1)*.11,.018,-.405)),-canoe.global_basis.z)
- if board.is_empty():inertia.apply_live(canoe,hero,.31)
+  plant(model,i,hull.to_global(Vector3((2*i-1)*.11,.018,-.405)),-hull.global_basis.z)
+ if model==hero and board.is_empty():inertia.apply_live(hull,model,.31)
  # The original paddle is 1.91 m from grip centre to tip. Solve the
  # crossing at the rail first so neither hand has to stretch to clear it.
  var top=Vector3(.097+.147*bury,1.026+.069*wind*rowing-.033*feather*rowing,-.291-.062*rowing-.049*extend*rowing)
  var tip_z=lerpf(-.19,-.43-.71*extend,rowing)
  var dz=(tip_z-top.z)/1.91
  var slope=(.772-top.x)/(top.y-.32)+(.91+.21*feather)*(1.-bury)
- slope+=.165*absf(oars_and_pedals.draw)*bury*(1.+oars_and_pedals.draw*cos(stroke_phase))
+ slope+=.165*absf(draw)*bury*(1.+draw*cos(phase))
  var shaft=Vector3(slope,-1.,0.).normalized()*sqrt(1.-dz*dz)+Vector3.BACK*dz
  var across=Vector3.BACK.cross(shaft).normalized()
  var roll=lerpf(1.11,1.49*feather,rowing)
- boat_blade.position=top
- boat_blade.basis=Basis(across,-shaft,across.cross(-shaft))*Basis(UP,roll)
- reach_hand(hero,0,canoe.to_global(top),true)
- reach_hand(hero,1,canoe.to_global(top+shaft*.49))
+ blade.position=top
+ blade.basis=Basis(across,-shaft,across.cross(-shaft))*Basis(UP,roll)
+ reach_hand(model,0,hull.to_global(top),true)
+ reach_hand(model,1,hull.to_global(top+shaft*.49))
 
 func river_checks():
  var grip_error=0.
@@ -3110,6 +3141,7 @@ func best_car(skip=[]):
  return best
 
 func near_door(c,p):
+ if c.has("stand_fare"):return false
  if c.get("resting",false) or c.get("finishing",false):return false
  if not traffic_brain.kerb.parked(c) and (c.has("pickup") or c!=hailed):return false
  if c.get("clearing",false) or not c.body.visible or c.get("borrowed",false) or c.vel>.012 or (not c.get("loop",false) and c.path.get_baked_length()-c.d<8.):return false

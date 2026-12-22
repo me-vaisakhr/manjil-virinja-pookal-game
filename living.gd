@@ -163,15 +163,8 @@ func home_furnishings():
  for z in [22.07,23.97]:
   c.rod(Vector3(-10.3,2.95,z),Vector3(-10.3,2.35,z),.016,dark)
   c.rod(Vector3(-10.3,2.28,z),Vector3(-10.3,2.36,z),.19,brass,.04)
- c.rod(Vector3(-8.28,.35,25.49),Vector3(-8.28,1.37,25.49),.058,brass)
- for y in [.39,.53,1.25]:c.rod(Vector3(-8.28,y,25.49),Vector3(-8.28,y+.075,25.49),.21,brass,.147)
  c.flush(self).material_override=plaster
- var glow=StandardMaterial3D.new()
- glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- glow.albedo_color=Color("ffcd68")
- c.egg(Vector3.ZERO,Vector3(.055,.139,.061),brass)
- lamp_flame=c.flush(self,Vector3(-8.28,1.47,25.49))
- lamp_flame.material_override=glow
+ lamp_flame=preload("res://nilavilakku.gd").build(self)
  stove_flame=preload("res://aduppu.gd").build(self)
  hearth=OmniLight3D.new()
  hearth.omni_range=1.46
@@ -182,7 +175,7 @@ func home_furnishings():
  lit_lamp.omni_range=6.
  lit_lamp.light_color=Color("ffbf64")
  add_child(lit_lamp)
- lit_lamp.position=lamp_flame.position+UP*.26
+ lit_lamp.position=lamp_flame.position+Vector3(-.223,.21,0.)
  var inside=OmniLight3D.new()
  inside.omni_range=5.
  inside.light_color=Color("ffe1ac")

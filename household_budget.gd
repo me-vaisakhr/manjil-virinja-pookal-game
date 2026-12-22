@@ -81,6 +81,7 @@ static func _plan(h,slot,day):
  if a.plan_day==day:return a
  var plan={"slot":slot,"seed":a.seed,"child":false,"elder":false,"times":[],"tasks":[],
   "trip":a.trip if a.trip.has("length") else {"length":0.}}
+ if a.has("work_site"):plan.work_site=a.work_site
  Day.plan(h,plan,day)
  return plan
 
@@ -142,6 +143,13 @@ func reserve(h,amount):
  b.reserved=clampi(amount,0,b.cash)
  _update(h,b)
  return b.reserved==amount
+
+func pay_fare(h,day,mins):
+ var b=review(h,day,mins)
+ if b.cash<=b.reserved:return false
+ _spend(b,1,false)
+ _update(h,b)
+ return true
 
 func pay_market(h,amount,groceries):
  var b=accounts[h.account_key]

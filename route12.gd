@@ -277,6 +277,7 @@ func _wait(g,i):
   return
  var duration=maxf(.0,estimate(g,i)-gap/5.)
  g.households.travel.skip(g,here.d,distance-gap)
+ g.households.commutes.skip(g,here.d,distance-gap)
  var rider=g.passengers.regular
  if rider and rider.state=="ride":
   var end=rider.get("alight",ORDER[(ORDER.find(rider.start)+1)%ORDER.size()])

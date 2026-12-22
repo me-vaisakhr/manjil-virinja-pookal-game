@@ -1,8 +1,7 @@
 extends RefCounted
 
-# House coordinates face +Z. Timber, iron and plaster are all batched in
-# the house mesh. Only the player's six pairs of shutters move, together
-# sharing one mesh and one draw call.
+# House coordinates face +Z. Each ground floor uses one draw for six
+# hinged pairs. All homes reuse the same fielded timber meshes.
 const Craft=preload("res://craft.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
@@ -22,16 +21,18 @@ var inverse:Transform3D
 
 # The three wall faces meet the same footprints used for collision. The
 # waist wall and fixed grille still exclude a person even with leaves open.
-static func shell(b,wall,control=null):
- var coat=Color("2d6359") if control else (Color("365b55") if wall.r>.86 else TEAK)
+static func _ground(player):
+ var bays=[]
  for side in [-1.,1.]:
-  var front=Vector3(side*(2.48 if control else 2.51),HEIGHT,1.51)
-  _bay(b,front,0.,3.46 if control else 3.40,.735,wall,coat,control)
-  _bay(b,Vector3(side*2.61,HEIGHT,-3.05),PI,3.18,.714,wall,coat,control)
-  # Keep the side opening in the clear patch in front of the spice
-  # shelves. A high ventilator admits air above the bed or cooking pots.
-  var p=Vector3(side*4.1,HEIGHT,.506)
-  _bay(b,p,side*PI*.5,2.002,.488,wall,coat,control)
+  bays.append([Vector3(side*(2.48 if player else 2.51),HEIGHT,1.51),0.,3.46 if player else 3.40,.735])
+  bays.append([Vector3(side*2.61,HEIGHT,-3.05),PI,3.18,.714])
+  bays.append([Vector3(side*4.1,HEIGHT,.506),side*PI*.5,2.002,.488])
+ return bays
+
+static func shell(b,wall,player=false):
+ for bay in _ground(player):
+  _bay(b,bay[0],bay[1],bay[2],bay[3],wall,TEAK)
+ for side in [-1.,1.]:
   _vent(b,Vector3(side*4.1,2.616,-1.777),side*PI*.5,wall)
  b.box(Vector3(0.,1.68,-3.05),Vector3(2.04,2.7,.19),wall)
  b.box(Vector3(0.,.554,-3.05),Vector3(2.04,.43,.206),wall.darkened(.37))
@@ -57,7 +58,7 @@ static func _vent(b,p,angle,wall):
  for i in [-1,0,1]:
   b.box(p+U*(i*.082),Vector3(.981,.021,.129),REBATE,r*Basis(X,.46))
 
-static func _bay(b,p,angle,span,half,wall,paint,control=null):
+static func _bay(b,p,angle,span,half,wall,paint):
  var r=Basis(U,angle)
  var lower=p.y<3.
  var flank=span*.5-half
@@ -69,7 +70,7 @@ static func _bay(b,p,angle,span,half,wall,paint,control=null):
   b.box(p+r.x*(half+flank*.5)*side,Vector3(flank,1.228,.19),wall,r)
   b.box(p+r.x*(half-.027)*side,Vector3(.083,1.242,.224),TEAK,r)
   b.box(p+U*(side*.586),Vector3(2.*half+.051,.078,.226),TEAK,r)
-  if control:
+  if lower:
    # Stop beads inside and strap hinge knuckles outside.
    b.box(p+r.x*(half-.069)*side-r.z*.08,Vector3(.023,1.106,.04),REBATE,r)
    for y in [-.39,.39]:
@@ -93,10 +94,8 @@ static func _bay(b,p,angle,span,half,wall,paint,control=null):
    dx=-dz
    dz=temp
  b.box(p+U*.227-r.z*.032,Vector3(2.*half-.121,.022,.012),IRON,r)
- var width=half-.034
- if control:
-  control.windows.append({"at":p,"r":r,"width":width,"open":true,"travel":1.})
- else:
+ if not lower:
+  var width=half-.034
   for side in [-1.,1.]:
    var fold=OPEN+side*.056
    var local=_pivot(p,r,width,side,fold)
@@ -135,25 +134,34 @@ static func _panel(b,frame,paint,movable):
    b.rod(q+z*.046,q+z*.093,.013,BRASS,.021,6)
    b.rod(q+z*.092-U*.036,q+z*.092+U*.036,.013,BRASS,-1,6)
 
+static func timber(g,paint):
+ var b=Craft.new()
+ _panel(b,Transform3D.IDENTITY,paint,true)
+ var panel=b.flush(g)
+ var mesh=panel.mesh
+ mesh.surface_set_material(0,g.plaster)
+ panel.free()
+ return mesh
+
 func build(g,frame,wall):
+ shell(g.b,wall,true)
+ mount(g,frame,timber(g,Color("38645b")),true)
+
+func mount(g,frame,mesh,player=false):
  inverse=frame.affine_inverse()
  windows.clear()
  moving.clear()
- shell(g.b,wall,self)
- var b=Craft.new()
- _panel(b,Transform3D.IDENTITY,Color("38645b"),true)
- var panel=b.flush(g)
+ for bay in _ground(player):
+  windows.append({"at":bay[0],"r":Basis(U,bay[1]),"width":bay[3]-.034,"open":true,"travel":1.})
  batch=MultiMesh.new()
  batch.transform_format=MultiMesh.TRANSFORM_3D
- batch.mesh=panel.mesh
- batch.mesh.surface_set_material(0,g.plaster)
+ batch.mesh=mesh
  batch.instance_count=windows.size()*2
- panel.free()
  var shutters=MultiMeshInstance3D.new()
  shutters.name="Home • timber shutters"
  shutters.transform=frame
  shutters.multimesh=batch
- shutters.visibility_range_end=102.
+ shutters.visibility_range_end=102. if player else 68.
  g.add_child(shutters)
  for i in windows.size():_place(i)
 
@@ -164,11 +172,11 @@ func _place(i):
   var angle=smoothstep(0.,1.,w.travel)*(OPEN+side*.046)
   batch.set_instance_transform(2*i+j,_pivot(w.at,w.r,w.width,side,angle))
 
-func nearest(pos:Vector3)->int:
+func nearest(pos:Vector3,reach=1.59)->int:
  if windows.is_empty():return -1
  var p=inverse*pos
  if absf(p.x)>5.8 or p.z< -4.7 or p.z>3.2 or absf(p.y-.33)>.82:return -1
- var best=1.59*1.59
+ var best=reach*reach
  var id=-1
  for i in windows.size():
   var w=windows[i]

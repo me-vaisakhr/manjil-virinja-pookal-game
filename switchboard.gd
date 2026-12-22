@@ -9,6 +9,7 @@ const IN=Vector3.FORWARD
 const ACTION="Switchboard"
 const FAN="tea_fan_off"
 var boards=[]
+var homes=preload("res://home_power.gd").new()
 
 func setup(g,home_light):
  var home=Vector3(-11.,g.building_y(-11.,23.),23.)
@@ -71,7 +72,7 @@ func _install(g,kind,center,rot,at,light):
 func sync(g):
  for b in boards:
   var off=g.flags.get(b.key,false)
-  b.light.visible=not off and (b.kind=="HOME" or g.shops.is_open(b.kind,g.mins))
+  b.light.visible=not off and (not g.flags.get("mains_home",false) if b.kind=="HOME" else g.shops.is_open(b.kind,g.mins))
   b.levers[0].rotation.x=.67 if off else -.67
   if b.levers.size()==2:
    b.levers[1].rotation.x=.67 if g.flags.get(FAN,false) else -.67
@@ -89,16 +90,24 @@ func nearby(g):
  return null
 
 func prompt(g):
+ if homes.prompt(g):return true
  var b=nearby(g)
  if not b:return false
  g.active=ACTION
+ if b.kind=="HOME" and g.flags.get("mains_home",false):
+  g.prompt="Lights   ·   Main switch off"
+  return true
  g.prompt="Turn lights off" if b.light.visible else "Turn lights on"
  if b.levers.size()==2:g.prompt+="    ·    X   Fan "+("on" if g.flags.get(FAN,false) else "off")
  return true
 
 func use(g,fan=false):
+ if homes.use(g,fan):return
  var b=nearby(g)
  if not b or (fan and b.levers.size()!=2):return
+ if b.kind=="HOME" and g.flags.get("mains_home",false):
+  g.message("Turn on the main switch beneath the porch meter.")
+  return
  var key=FAN if fan else b.key
  g.flags[key]=not g.flags.get(key,false)
  sync(g)

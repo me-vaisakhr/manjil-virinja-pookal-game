@@ -76,16 +76,50 @@ func run():
  check(house.snapshot().all(func(open):return open),"old save fallback")
  house.restore(saved)
  check(not house.snapshot().has(true),"closed state lost")
+ var k=g.households
+ for h in [k.houses[1], k.houses[2], k.district.values()[0]]:
+  for i in h.windows.windows.size():
+   var bay=h.windows.windows[i]
+   g.leave_vehicle(h.frame*(bay.at+bay.r.z*.69-U*1.4))
+   k.tick(g,.05)
+   g.update_prompt()
+   check(g.active=="Household" and g.prompt=="Close window shutters","neighbour %d window %d prompt "%[h.index,i]+g.prompt)
+   if g.prompt!="Close window shutters":continue
+   g.interact()
+   k.tick(g,1.)
+   check(not bay.open and bay.travel==0.,"neighbour shutter stuck")
+  var state=k.snapshot()
+  h.windows.restore([])
+  g.leave_vehicle(g.START)
+  k.tick(g,.05)
+  k.restore(g,state)
+  g.leave_vehicle(h.frame*Vector3(2.51,.34,.96))
+  k.tick(g,.05)
+  g.update_prompt()
+  check(not h.windows.snapshot().has(true),"neighbour shutters reset on revisit")
+  check(g.prompt=="Open window shutters","inside shutter action "+g.prompt)
+  g.interact()
+  k.tick(g,1.)
+  check(h.windows.is_open(3),"could not reopen from inside")
+ g.flags["lamp"]=false
+ g.leave_vehicle(Vector3(-8.28,.35,25.49))
+ k.tick(g,.05)
+ g.update_prompt()
+ check(g.prompt.contains("nilavilakku"),"veranda prompt "+g.prompt)
+ for lit in [true,false]:
+  g.interact()
+  g.update_life(.1)
+  check(g.lamp_flame.visible==lit and (g.lit_lamp.light_energy>0.)==lit,"oil lamp flame and light")
  var district=preload("res://scenery.gd").new()
  district.world=g
  district.root=g
- for k in [0,1,3]:
-  district._homestead(k)
-  var faces=district.meshes[k].get_faces()
+ for style in [0,1,3]:
+  district._homestead(style)
+  var faces=district.meshes[style].get_faces()
   for w in house.windows:
    var p=w.at+U*.245
    if p.z>1.:p.x=2.51*signf(p.x)
    verify(faces,p,w.r)
-  if k==3:verify(faces,Vector3(0.,4.55,2.65),Basis.IDENTITY)
+  if style==3:verify(faces,Vector3(0.,4.55,2.65),Basis.IDENTITY)
  print("Window mesh and interaction problems ",problems)
  quit(int(problems>0))

@@ -35,6 +35,14 @@ func open(g):
   if book.get("paid_day",-1)==g.day:note+="   ·   New order tomorrow"
  g.menu("Field notebook   ·   Rs 5 for each completed page\n"+note,rows)
 
+func transport(g):
+ g.menu("Public transport\nFollow a passenger or mark a stop on the map.",[
+  ["School and work",g.households.commutes.notebook.bind(g)],
+  ["Market bus trips",g.households.travel.notebook.bind(g)],
+  ["West Bazaar auto stand",g.auto_stand.notebook.bind(g)],
+  ["Kadavu ferry",g.shuttle.notebook.bind(g)],
+  ["Back",start.bind(g,"Village life")]])
+
 func start(g,page):
  active=page
  var left=[]
@@ -54,7 +62,7 @@ func start(g,page):
    rows.append(["Mark "+h.who+"’s house",_visit.bind(g,h)])
    if not g.flags.get("rice",false):
     rows.append(["Mark the grocer   ·   Rice Rs %d"%g.households.budget.RICE,grocer.bind(g,h)])
-  rows.append(["Market bus trips",g.households.travel.notebook.bind(g)])
+  rows.append(["Public transport",transport.bind(g)])
   rows.append(["Keep exploring",g.stay])
   g.menu("Village life\n"+note,rows)
   return

@@ -278,6 +278,12 @@ func route(g,h,kind:String,slot:int,platform=null)->Dictionary:
   dest=[[Vector2(-3.18,-42.3),_flat(g.school.ENTRANCE)],"Kadavu Primary School","Pupil",Vector2.LEFT]
  elif kind=="bus":dest=pickups[start][slot]
  elif kind=="work" and h.family[slot].has("sand_dest"):dest=h.family[slot].sand_dest
+ elif h.family[slot].has("work_site"):
+  # Work across the counter from the existing staff at these two stalls.
+  var key=h.family[slot].work_site
+  var row=g.bazaar.ROW[key]
+  var x=row[2]-1.24
+  dest=[[Vector2(-64.,-7.8),Vector2(-64.,5.5),Vector2(x,5.5),Vector2(x,6.9)],row[0],"Market assistant" if key=="produce" else "Tailor",Vector2.DOWN]
  elif not f.get("regional",false):dest=_local(g,h,slot)
  elif slot==0 and jobs.has(center):dest=jobs[center]
  else:dest=_assignment(g,start,center,slot)

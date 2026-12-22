@@ -163,7 +163,7 @@ func roster(g,player,dt):
  var eye=flat(player)
  for c in g.traffic:
   if c.get("clearing",false):continue
-  if c.get("borrowed",false) or c==g.hailed or c==g.ride or c.called:continue
+  if c.has("stand_fare") or c.get("borrowed",false) or c==g.hailed or c==g.ride or c.called:continue
   if not g.board.is_empty() and g.board.art==c.art:continue
   var due=working(c,g.mins)
   c.finishing=not due

@@ -17,6 +17,7 @@ const PART=1.54
 const SIDE_Z=-.34
 const FRONT_Z=1.53
 const WIDTH=1.38
+var home_time=preload("res://home_time.gd").new()
 var furnishings={}
 var leaves={}
 var partitions={}
@@ -201,6 +202,7 @@ static func place(d):
 
 func furnish(g,h):
  var b=Craft.new()
+ if h.player:preload("res://domestic_kitchen.gd").fittings(b,true)
  for side in [-1.,1.]:
   for span in [[-3.,SIDE_Z-.8],[SIDE_Z+.8,1.45]]:
    var p=Vector3(PART*side,1.61,(span[0]+span[1])*.5)
@@ -277,6 +279,7 @@ static func _interior(b,style):
  b.egg(cot-Z*.778+U*.206,Vector3(.432,.093,.218),LIME)
  b.box(cot+Z*.651+U*.204,Vector3(1.194,.069,.712),cloth)
  for j in 4:b.box(cot+Z*(.418+j*.046)+U*.243,Vector3(1.198,.011,.019),COIR)
+ preload("res://domestic_kitchen.gd").fittings(b,false)
  # The low arippa and an enamel pot sit beside a soot-darkened hearth.
  var stove=Vector3(3.51,.681,-1.59)
  b.box(stove,Vector3(.91,.662,2.47),CLAY)
@@ -298,20 +301,11 @@ static func _interior(b,style):
    var height=.168+.032*((i+style)%4)
    b.rod(jar,jar+U*height,.091,[CLAY,BRASS,MILK,cloth][(i+style)%4],.089)
    b.rod(jar+U*height,jar+U*(height+.026),.106,DARK,.103)
- # Cane bench, woven reed mat, wall calendar and carved pendulum clock.
+ # Cane bench and woven reed mat. The timepieces mount independently of
+ # the mirrored kitchen mesh so the dial and dates always read normally.
  b.box(Vector3(0,.77,-2.573),Vector3(2.24,.118,.61),TEAK)
  for x in [-.963,.963]:
   for z in [-2.747,-2.371]:b.box(Vector3(x,.552,z),Vector3(.083,.43,.081),DARK)
  for j in 7:b.box(Vector3(0.,.833,-2.817+.079*j),Vector3(2.16,.011,.039),COIR)
  b.box(Vector3(0,.358,-.96),Vector3(1.946,.008,1.775),COIR)
  for i in range(-8,9):b.box(Vector3(.106*i,.364,-.96),Vector3(.033,.003,1.735),cloth if absi(i)>6 else COIR.darkened(.115))
- b.box(Vector3(-.845,1.81,-2.931),Vector3(.556,.724,.016),MILK)
- b.box(Vector3(-.845,2.05,-2.916),Vector3(.545,.214,.018),cloth)
- for j in 5:
-  for k in 7:b.box(Vector3(-1.064+k*.075,1.864-j*.069,-2.918),Vector3(.035,.029,.012),CLAY if k==0 else IRON)
- b.box(Vector3(.36,2.,-2.87),Vector3(.434,.776,.12),TEAK)
- var clock=Vector3(.36,2.126,-2.797)
- b.rod(clock,clock+Z*.02,.182,LIME,.18,16)
- for dir in [U*.14,(X+U)*.069]:b.rod(clock+Z*.026,clock+Z*.026+dir,.011,DARK)
- b.rod(clock-U*.144,clock-U*.376,.009,BRASS)
- b.egg(clock-U*.389,Vector3(.065,.065,.024),BRASS)

@@ -12,6 +12,7 @@ const TEAK=Color("734327")
 
 var poles=[]
 var perches=[]
+var meters={}
 var c=Craft.new()
 
 func _wire(mesh,a,b,sag):
@@ -92,7 +93,17 @@ func _board(mesh,post,frame,out,height):
  mesh.box(panel+front*.14+U*.076,Vector3(.185,.091,.012),GLAZE,frame)
  for digit in 5:
   mesh.box(panel+front*.149+U*.078+frame.x*(digit-2)*.029,Vector3(.015,.034,.012),IRON,frame)
- mesh.box(panel+front*.066-U*.175,Vector3(.118,.065,.096),GLAZE,frame)
+ # A ceramic fuse carrier and a separate iron-clad double pole switch
+ # share the original timber backboard with the mechanical meter.
+ var base=panel-U*.368
+ mesh.box(base,Vector3(.35,.308,.051),TEAK,frame)
+ mesh.box(base+front*.095,Vector3(.254,.258,.151),IRON,frame)
+ mesh.box(base+front*.174,Vector3(.222,.219,.018),Color("687364"),frame)
+ mesh.box(panel+front*.066-U*.175,Vector3(.162,.068,.096),GLAZE,frame)
+ mesh.box(base+front*.191,Vector3(.059,.153,.015),CABLE,frame)
+ for s in [-1.,1.]:
+  mesh.rod(base+front*.137+frame.x*.086*s+U*.09,base+front*.194+frame.x*.086*s+U*.09,.009,GLAZE,-1,6)
+  mesh.box(base+front*.19+U*.074*s+frame.x*.069,Vector3(.046,.032,.01),Color("e3bd82") if s>0 else Color("a03b2b"),frame)
  var joint=post+front*.116+U*(height-.345)
  var rack=post+front*out+U*height
  mesh.rod(panel+U*.224,joint,.021,IRON,-1,5)
@@ -159,7 +170,9 @@ func wire_houses(g,scenery,grid):
   var pole=_source(at,frame,poles)
   if not pole:continue
   var side=1. if (pole[0]-at).dot(frame.x)>0 else -1.
-  var rack=_board(c,at+frame*Vector3(4.15*side,0,3.),frame,1.27,3.13)
+  var post=at+frame*Vector3(4.15*side,0,3.)
+  meters[i]=post+frame*Vector3(0,1.392,.316)
+  var rack=_board(c,post,frame,1.27,3.13)
   _drop(c,rack,frame,pole)
   service[at]=pole[0]
  var drops=c.flush(g)
@@ -178,7 +191,8 @@ func wire_houses(g,scenery,grid):
   var height=2.56 if hut else 3.36
   var rack=_board(scenery.c,Vector3.ZERO,Basis.IDENTITY,out,height)
   scenery._save(key)
-  for f in g.frontages:
+  for i in g.frontages.size():
+   var f=g.frontages[i]
    if service.has(f.center) or (f.kind=="hut")!=hut:continue
    var at=f.center
    var angle=atan2(f.forward.x,f.forward.z)
@@ -191,6 +205,7 @@ func wire_houses(g,scenery,grid):
    if not pole:continue
    var side=1. if (pole[0]-at).dot(frame.x)>0 else -1.
    var post=at+frame*(Vector3(1.02*side,0,2.286) if hut else Vector3(3.94*side,0,2.91))
+   meters[1000+i]=post+frame*Vector3(0,1.392,.316)
    scenery._place(key,post,angle)
    _drop(cells[cell],post+frame*rack,frame,pole)
    f.supply=pole[0]
