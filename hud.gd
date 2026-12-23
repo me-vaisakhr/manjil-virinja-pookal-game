@@ -248,7 +248,11 @@ func _draw():
  hot_action(mid,w,h)
 
 func reserves(h):
- box(Rect2(29,h-106,286,78))
+ var recovery=g.incidents.recovery.player(g)
+ var healing=recovery.hours>0
+ box(Rect2(29,h-130 if healing else h-106,286,102 if healing else 78))
+ if healing:
+  line_text(48,h-104,"%s   ·   %dh to recover"%[recovery.severity,recovery.hours],15,gold)
  if g.fruit>0:line_text(47,h-73,"₹ %d   ·   %d fish   ·   %d mango%s"%[g.cash,g.fish,g.fruit,"es" if g.fruit!=1 else ""],17,white)
  else:line_text(50,h-73,"₹ %d     •     %d fish"%[g.cash,g.fish],21,white)
  line_text(50,h-47,"Energy",15,mint)
@@ -276,7 +280,7 @@ func hot_action(mid,w,h):
    line_text(mid-l/2+35,h-56,"E",21,ink,null,true)
   line_text(mid+(20 if use_key else 0),h-56,command,22,gold if g.bite>0 and g.mode=="fish" else white,null,true)
  else:
-  var controls="WASD   Walk     Shift   Run     3   Trails" if g.mode=="foot" else "W A S D    Walk      Shift    Run"
+  var controls=("WASD   Walk     Shift   Run     3   Trails" if g.incidents.recovery.player(g).sprint else "WASD   Walk     Rest at home to recover") if g.mode=="foot" else "W A S D    Walk      Shift    Run"
   if g.mode=="ferry":controls="Drag to look around     ·     Automatic landing"
   elif g.swimming.wet:
    controls="WASD  Swim    Shift  Strong stroke    Ctrl  Look underwater" if g.swimming.blend>.5 else "W A S D    Wade      ·      Shallow water"

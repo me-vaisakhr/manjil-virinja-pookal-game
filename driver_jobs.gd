@@ -73,6 +73,12 @@ static func _sample(path,bay,d):
  return p+Vector3.UP.cross(forward).normalized()*bay.offset*(1.-smoothstep(2.,bay.span,delta))
 
 func _safe(g,path,bay):
+ # Keep the whole pull-out, including the merge and the lorry's nose,
+ # outside the local riders' turning circle on either side of the road.
+ var anchor=Geometry.flat(path.sample_baked(bay.d))
+ for local in g.paths:
+  for turn in local.get_meta("turns",[]):
+   if anchor.distance_to(turn.centre)<bay.span+turn.radius+4.:return false
  # Survey the whole manoeuvre against the longest lorry, river and posts.
  for i in range(-ceili(bay.span),ceili(bay.span)+1):
   var d=bay.d+i

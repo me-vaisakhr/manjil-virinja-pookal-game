@@ -1,4 +1,4 @@
-extends "res://original_trading.gd"
+extends "res://shared_trading.gd"
 
 func directory(g,page=0):
  super.directory(g,page)

@@ -194,6 +194,8 @@ func trade(g,id,offer,page=0):
  g.save_game()
  open(g,id,page,result,k if buy and id!="barber" else "")
 
+const Garage=preload("res://garage_service.gd")
+
 func parked(g):
  var options=[]
  if g.jeep.position.distance_to(g.bazaar.BAY)<5.45 and g.jeep.linear_velocity.length()<.3:
@@ -202,30 +204,62 @@ func parked(g):
   options.append([g.loan.slot,g.loan.label,g.loan.dyn])
  for m in g.riding.machines:
   if m.state=="park" and m.art.position.distance_to(g.bazaar.BAY)<5.45:options.append([m.kind,m.label,m])
+ if g.damage.loss("bike")>0. and g.bicycle.position.distance_to(g.bazaar.BAY)<5.45:options.append(["bike","Roadster bicycle",null])
  return options
 
 func workshop(g):
  var options=[]
  for car in parked(g):
-  var fee=6 if g.damage.loss(car[0])>0. else 2
-  options.append([("Repair & service " if fee==6 else "Service ")+car[1]+"    ₹%d"%fee,service.bind(g,car[0])])
- var detail="Park in the bay outside. Get out and come back to the counter." if options.is_empty() else "Service includes fuel. Repairs also clear impact damage."
+  var q=Garage.quote(g,car[0],true)
+  var label=("Repair & service " if q.wear else "Service ")+car[1]+"   ·   Rs %d"%q.total
+  options.append([label,service.bind(g,car[0],q.total,true)])
+ var detail="Park in the bay outside and return to the counter." if options.is_empty() else "Service includes fuel for motor vehicles."
  if options.is_empty():options.append(["Mark the parking bay",pin.bind(g,g.bazaar.BAY,"Garage bay")])
- g.menu("Repair Garage    ·    ₹%d\n%s"%[g.cash,detail],options)
+ if Garage.damaged(g):
+  detail+=" I can send a mechanic out for Rs 3 extra."
+  options.append(["Inspect damage and parts prices",repair_book.bind(g)])
+ g.menu("Repair Garage    ·    Rs %d\n%s"%[g.cash,detail],options)
 
-func service(g,slot):
- if g.bazaar.nearby(g.pos)!="repair" or not g.bazaar.is_open("repair",g.mins):return
- for car in parked(g):
-  if car[0]!=slot:continue
-  var fee=6 if g.damage.loss(slot)>0. else 2
-  if g.cash<fee:g.message("You need ₹%d more."%(fee-g.cash));return
-  if slot in ["scooter","bullet"]:car[2].fuel=car[2].spec.tank
-  else:car[2].service()
-  g.damage.repair(g,slot)
-  g.cash-=fee
-  g.finished(car[1]+" serviced   ·   ₹%d paid"%fee)
+func repair_book(g,page=0):
+ if not Garage.at_counter(g):return
+ var slots=Garage.damaged(g)
+ if slots.is_empty():workshop(g);return
+ if page*Garage.PAGE>=slots.size():page=0
+ var choices=[]
+ for i in range(page*Garage.PAGE,mini(slots.size(),(page+1)*Garage.PAGE)):
+  var slot=slots[i]
+  var wear=roundi(g.damage.records[slot].wear*100.)
+  choices.append(["%s   ·   %d%% damage"%[Garage.label(g,slot),wear],inspect_repair.bind(g,slot,page)])
+ if slots.size()>Garage.PAGE:
+  choices.append(["More vehicles" if (page+1)*Garage.PAGE<slots.size() else "First vehicles",repair_book.bind(g,page+1)])
+ choices.append(["Back to the counter",workshop.bind(g)])
+ g.menu("Mechanic   ·   Repair register\nChoose a vehicle for a free estimate.",choices)
+
+func inspect_repair(g,slot,page):
+ if not Garage.at_counter(g) or slot not in Garage.damaged(g):return
+ var bay=parked(g).any(func(c):return c[0]==slot)
+ var q=Garage.quote(g,slot,bay)
+ var title=Garage.label(g,slot)+"   ·   %d%% damage"%q.wear
+ var pay="Repair in bay" if bay else "Send the mechanic"
+ var note="Engine disabled. " if q.wear>=96 and slot!="bike" else ""
+ g.menu(title+"\n"+note+q.text+"\nIn pocket   ·   Rs %d"%g.cash,[
+  ["%s   ·   Rs %d"%[pay,q.total],service.bind(g,slot,q.total,bay)],
+  ["Back to the register",repair_book.bind(g,page)]])
+
+func service(g,slot,quoted=-1,in_bay=true):
+ if not Garage.at_counter(g):return
+ var bay=parked(g).any(func(c):return c[0]==slot)
+ if bay!=in_bay or (not bay and slot not in Garage.damaged(g)):
+  g.message("Bring the vehicle back or request a new estimate.")
   return
- g.message("Park the vehicle inside the marked bay.")
+ var q=Garage.quote(g,slot,bay)
+ if quoted>=0 and quoted!=q.total:
+  g.message("The work needed has changed. Ask for a new estimate.")
+  return
+ if g.cash<q.total:g.message("You need Rs %d more."%(q.total-g.cash));return
+ Garage.service(g,slot)
+ g.cash-=q.total
+ g.finished(Garage.label(g,slot)+" serviced   ·   Rs %d paid"%q.total)
 
 func bag(g):
  var rod=["No rod","Branch rod","Cane rod"][clampi(qty(g,"rod"),0,2)]

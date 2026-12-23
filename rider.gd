@@ -387,8 +387,9 @@ static func place(g,m,art,kind:String,t:float,speed:float,steer:float,accel:floa
  var basis=art.global_basis*Basis(U,angle)*OPPOSITE
  m.root.global_transform=Transform3D(basis.scaled(Vector3.ONE*size),art.to_global(hip-U*.79*size))
  m.body.rotation=Vector3(-forward,0.,roll)
- m.body.position=U*.79-m.body.basis*(U*.79)
  m.head.rotation=Vector3(.88*forward-.168*action,.444*steer,-.64*roll)
+ if moving and "inertia" in g:g.inertia.rider_pose(art,m)
+ m.body.position=U*.79-m.body.basis*(U*.79)
  for i in 2:
   _leg(g,m,art,kind,i,t,side,plant,mount_ground,reverse,size,controls)
   _arm(g,m,art,kind,i,t,steer,side,size,controls)

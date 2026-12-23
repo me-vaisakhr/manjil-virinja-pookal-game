@@ -98,6 +98,7 @@ func _face(m,point,dt):
 
 func _walk(g,m,point,pace,dt,action=""):
  m.on_round=true
+ pace*=m.get("recovery_pace",1.)
  var p=m.root.position
  point.y=p.y
  var goal=point

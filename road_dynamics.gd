@@ -85,6 +85,7 @@ var _diesel=false
 var _cg_z=0.
 var _inertia=0.
 var _brake=0.
+var walker_brake=false
 var _roll_rate=0.
 var _pitch_rate=0.
 var _lag=0.
@@ -136,6 +137,7 @@ func setup(model):
 # Contact resolution leaves the motor idling. Disengage the clutch before
 # another throttle request so the driver can reverse away immediately.
 func impact():
+ walker_brake=false
  speed=0.
  lateral=0.
  yaw_rate=0.
@@ -148,6 +150,20 @@ func impact():
  shift=0.
  _lag=0.
  if automatic:gear=1
+
+# Apply a single impulse to the existing suspension. The wheel sweep
+# remains stopped and immediately reversible. Scale by spring frequency
+# and axle reach so a bus cannot dip as far as a car in angular terms.
+func jolt(point:Vector3,normal:Vector3,closing:float):
+ if closing<=2.35:return
+ var kick=TAU*_body[8]*smoothstep(2.35,16.,closing)
+ var corner=clampf(point.x*2./track,-1.,1.)
+ var pitch_kick=.135/maxf(1.1,maxf(absf(front_z),absf(rear_z)))
+ var roll_kick=.064/maxf(.5,track*.5)
+ # A front strike dives the nose (+pitch), with extra compression at
+ # the struck wheel. A rear strike dips the tail instead.
+ _pitch_rate-=normal.z*pitch_kick*kick
+ _roll_rate+=(normal.x-.5*absf(normal.z)*corner)*roll_kick*kick
 
 func service():
  condition_loss=0.
@@ -385,6 +401,10 @@ func update(dt,axis,turn,brake,wet,grade,grip):
  var moisture=clampf(float(wet),0.,1.)
  var elapsed=clampf(dt,0.,.25)
  if elapsed<=0.:return
+ if walker_brake:
+  axis=0.
+  brake=true
+  if absf(speed)<.045:walker_brake=false
  var steps=maxi(1,ceili(elapsed*120.-.000001))
  for step in steps:
   _step(elapsed/steps,clampf(axis,-1.,1.),clampf(turn,-1.,1.),brake,moisture,slope,clampf(grip,.15,1.1))

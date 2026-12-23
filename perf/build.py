@@ -61,7 +61,7 @@ else:
   add('vehicle_stream.json',json.dumps(manifest,separators=(',',':')).encode())
  # Reuse the mobile terrain, graphics and lobby. Overlays are appended
  # after the original data so that --extract-base still round-trips it.
- for stem in ('game','cafe','dining','atlas','workday','hud'):
+ for stem in ('game','cafe','dining','atlas','workday','hud','trading','traffic_brain'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
  # Paths are stable for this build. Keep gameplay and live traffic dynamic.
  import shutil,subprocess,tempfile
@@ -70,9 +70,9 @@ else:
    cache=Path(folder)/'lanes.bin'
    subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
    add('lanes.bin',cache.read_bytes())
- for stem in ('home_visit','presence','foot_traffic','walker_space','family_sleep','player_sleep','village_arrival','post_office','postal_art','post_ledger','post_round','post_carrier','post_visits','letter_editor','rain_reaction',
+ for stem in ('soft_body','road_recovery','road_incidents','road_cases','garage_service','transport','atlas_route','impact_contact','pedestrian_response','police_station','damage','crumple','inertia','cab_driver','wheel_damage','riding','active_travel','rain_cover','home_visit','presence','foot_traffic','walker_space','family_sleep','player_sleep','village_arrival','post_office','postal_art','post_ledger','post_round','post_carrier','post_visits','letter_editor','rain_reaction',
               'village_calendar','village_events','maidan','celebrants','festival_pandal','thanneer','event_guests','event_actions',
-              'traffic_brain','market_beat','market_safety','market_haul','bullock_cart','beat_cast','foot_detour','auto_stand','river_shuttle','ferry_channel','ferry_seats','ferry_pass','swimming','bus_journey','commutes','market_travel','market_parcel','household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
+              'market_beat','market_safety','market_haul','bullock_cart','beat_cast','foot_detour','auto_stand','river_shuttle','ferry_channel','ferry_seats','ferry_pass','swimming','bus_journey','commutes','market_travel','market_parcel','household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
               'places','hire_meter','hire_meter_checks','vehicle_view','district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','route12','road_brain','road_life','cast','stepin','bus_steps','country','land','living','nilavilakku','loan','rider','river_fish','stride','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
               'atmosphere','christmas','christmas_yard','christmas_tree','christmas_church','church_carving','christmas_crib',
@@ -83,7 +83,7 @@ else:
   remap=name+'.remap'
   if remap in entries:entries['original_'+remap]=entries.pop(remap)
   add(name,(root/name).read_bytes())
- for name in ('cycling_mundu.gdshader','river_bubbles.gdshader','river_floor.gdshader','river_leaves.gdshader','river_light.gdshaderinc','river_surface.gdshader'):
+ for name in ('damage_marks.gdshader','wheel_damage.gdshader','crumple.gdshader','crumple.gdshaderinc','cycling_mundu.gdshader','river_bubbles.gdshader','river_floor.gdshader','river_leaves.gdshader','river_light.gdshaderinc','river_surface.gdshader'):
   add(name,(root/name).read_bytes())
  for name in ('carol','temple','mosque','church'):
   path='fleet/noel_'+name+'.kv'

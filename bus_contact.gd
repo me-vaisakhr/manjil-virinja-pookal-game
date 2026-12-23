@@ -12,7 +12,7 @@ var prior=Transform3D.IDENTITY
 
 func release():
  for w in wheels:
-  if is_instance_valid(w.node):w.node.position=w.rest
+  if is_instance_valid(w.node):w.node.position=w.rest-UP*w.node.get_meta(&"tyre_drop",0.)
   if is_instance_valid(w.patch):w.patch.queue_free()
  wheels.clear()
  owner_id=0
@@ -40,9 +40,9 @@ void fragment(){
   patch.visibility_range_end=55.
   patch.visibility_range_end_margin=4.
   g.add_child(patch)
-  var radius=hub.position.y
-  wheels.append({"node":hub,"rest":hub.position,"r":radius,"patch":patch,
-    "local":g.bus_art.transform*hub.position,"front":hub.position.z>0.})
+  var rest=hub.position+UP*hub.get_meta(&"tyre_drop",0.)
+  wheels.append({"node":hub,"rest":rest,"r":rest.y,"patch":patch,
+    "local":g.bus_art.transform*rest,"front":rest.z>0.})
 
 func fit(g):
  if g.bus_hubs.size()!=6 or g.loan.coach:return
@@ -76,7 +76,8 @@ func fit(g):
   var p=center+frame*w.local
   # A rolling tyre on a grade touches at a point offset from its hub.
   var h=g.tyre_height(p.x,p.z)
-  var lift=(h+w.r*sqrt(1.+pitch*pitch)-p.y-.002)/frame.y.y
+  var radius=w.r-w.node.get_meta(&"tyre_drop",0.)
+  var lift=(h+radius*sqrt(1.+pitch*pitch)-p.y-.002)/frame.y.y
   var q=p+frame.y*lift
   lift+=(g.tyre_height(q.x,q.z)-h)/frame.y.y
   w.node.position=w.rest+UP*lift

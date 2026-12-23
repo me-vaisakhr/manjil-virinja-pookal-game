@@ -474,7 +474,6 @@ func tick(dt,dyn,inside):
  press=move_toward(press,1. if dyn.braking else 0.,dt*7.)
  var pitch=(-.038 if bars else -.015)+nod+.006*sin(phase*2.9)
  if not shared:m.body.rotation=Vector3(-pitch,.23*gaze,-lean)
- m.body.position=U*.101-m.body.basis*(U*.79)
  m.head.rotation=Vector3(pitch-.40*motion.neck.x,.77*gaze,.55*lean)
  # The rig under AtWheel is not part of the walking cast. Sample air
  # here, using the chassis direction and its actual signed road speed.
@@ -484,6 +483,16 @@ func tick(dt,dyn,inside):
  if not shared:
   Air.update(m,clock,rain,.34 if bars else .045,dt,art.global_basis.z.normalized()*speed)
   g.small_motion(m,dt,true)
+ if motion.get("hurt",{}):g.inertia.driver_pose(art,m,shared)
+ elif not shared:
+  # The recovered owner and the player borrowing this car have
+  # independent histories. Keep the hands and pedals under IK below.
+  var sore=art.get_meta(&"crew_strain",0.) if npc else 0.
+  if not npc and g.get("incidents") and g.mode=="drive":
+   sore=g.incidents.recovery.player(g).strength
+  m.body.rotation.x-=.085*sore
+  m.head.rotation.x-=.094*sore
+ m.body.position=U*.101-m.body.basis*(U*.79)
  m.bodice.visible=not inside
  m.head.visible=not inside
  # Keep the seated camera anchor with the rig. Both cockpit and chase

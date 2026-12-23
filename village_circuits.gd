@@ -46,7 +46,7 @@ static func circuit(world,idx:int,coach=false):
    for i in 48:
     var angle=PI*i/48.
     add(world,path,centre+bay*(forward*sin(angle)+side*cos(angle)),h)
-    if i==0:turns.append({"d":path.get_baked_length(),"centre":centre,"forward":forward})
+    if i==0:turns.append({"d":path.get_baked_length(),"centre":centre,"forward":forward,"radius":bay})
    continue
   var arc=[]
   # Two opposing arcs fan one lane out, then the continuous terminal

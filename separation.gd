@@ -62,41 +62,51 @@ static func body_blocks(p:Vector2,u:Vector2,h:Vector2,other,key,old:Vector2,last
 
 # Use live scene transforms instead of a frame-old physics server snapshot
 # when the route controller or player has just changed a vehicle's transform.
-static func obstacle(g,body,p:Vector2,u:Vector2,h:Vector2,old:Vector2,last:Vector2,margin:float=.035)->String:
+static func obstacle(g,body,p:Vector2,u:Vector2,h:Vector2,old:Vector2,last:Vector2,margin:float=.035,contact=null)->String:
  # Borrowed cars, the jeep and two-wheelers share this swept footprint.
  # Check additional streamed walkers at each substep, retaining an escape
  # direction when someone stepped against a parked vehicle.
  var presence=g.get("presence") if body else null
  if presence:
   var reach=h.length()+margin+.44
-  for person:Vector3 in presence.pedestrians(g):
-   var at=flat(person)
+  var positions=presence.pedestrians(g)
+  for i in positions.size():
+   var at=flat(positions[i])
    if p.distance_squared_to(at)>reach*reach:continue
-   if blocks(p,u,h,at,u,Vector2(.31,.31),old,last,margin):return "Pedestrian"
+   if blocks(p,u,h,at,u,Vector2(.31,.31),old,last,margin):return _found(contact,"Pedestrian",presence.people[i])
+ var incidents=g.get("incidents")
+ if incidents and incidents.station.jeep and incidents.station.jeep!=body and body_blocks(p,u,h,incidents.station.jeep,"jeep",old,last,margin):
+  return _found(contact,"Police Jeep",incidents.station.jeep)
  var market=g.get("market_beat")
  if market and market.working:
   var cart=market.haul.cart
-  if blocks(p,u,h,flat(cart.position),flat(cart.basis.x),market.haul.HALF,old,last,margin):return "Bullock cart"
+  if blocks(p,u,h,flat(cart.position),flat(cart.basis.x),market.haul.HALF,old,last,margin):return _found(contact,"Bullock cart",cart)
  if g.get("road_life") and g.road_life.active:
   for c in g.traffic_brain.commuters:
    if c.body==body:continue
    var q=flat(c.body.global_position)
-   if p.distance_squared_to(q)<100. and blocks(p,u,h,q,flat(c.body.global_basis.x).normalized(),c.half,old,last,margin):return "Local traffic"
+   if p.distance_squared_to(q)<100. and blocks(p,u,h,q,flat(c.body.global_basis.x).normalized(),c.half,old,last,margin):return _found(contact,"Local traffic",c.body)
  if g.get("feast"):
   for site in g.feast.sites:
    if p.distance_squared_to(flat(site.position))>42.*42.:continue
    var q=flat(site.to_global(Vector3(0,0,8.)))
    if blocks(p,u,h,q,flat(site.basis.x),Vector2(8.,17.),old,last,margin):return "Pedestrian courtyard"
  for car in g.traffic:
-  if car.body!=body and body_blocks(p,u,h,car.body,car.model,old,last,margin,car.art):return car.label
- if g.bus!=body and body_blocks(p,u,h,g.bus,g.service_model,old,last,margin,g.bus_art):return "Bus"
- if g.jeep!=body and body_blocks(p,u,h,g.jeep,"jeep",old,last,margin,g.jeep_art):return "Jeep"
- if g.bicycle!=body and body_blocks(p,u,h,g.bicycle,"bike",old,last,margin):return "Bicycle"
+  if car.body!=body and body_blocks(p,u,h,car.body,car.model,old,last,margin,car.art):return _found(contact,car.label,car.body)
+ if g.bus!=body and body_blocks(p,u,h,g.bus,g.service_model,old,last,margin,g.bus_art):return _found(contact,"Bus",g.bus)
+ if g.jeep!=body and body_blocks(p,u,h,g.jeep,"jeep",old,last,margin,g.jeep_art):return _found(contact,"Jeep",g.jeep)
+ if g.bicycle!=body and body_blocks(p,u,h,g.bicycle,"bike",old,last,margin):return _found(contact,"Bicycle",g.bicycle)
  for m in g.riding.machines:
-  if m.art!=body and body_blocks(p,u,h,m.art,m.kind,old,last,margin):return m.label
+  if m.art!=body and body_blocks(p,u,h,m.art,m.kind,old,last,margin):return _found(contact,m.label,m.art)
  return ""
 
-static func passage(g,body,kind:String,pos:Vector3,course:float,original:Vector3,yaw:float,margin:float=.035)->bool:
+# Supply identity only to callers committing movement. Clearance, parking
+# and driver planning queries remain read-only.
+static func _found(contact,label,other)->String:
+ if contact!=null:contact.other=other
+ return label
+
+static func passage(g,body,kind:String,pos:Vector3,course:float,original:Vector3,yaw:float,margin:float=.035,contact=null)->bool:
  var origin=flat(original)
  var destination=flat(pos)
  var previous=axis(yaw)
@@ -107,7 +117,10 @@ static func passage(g,body,kind:String,pos:Vector3,course:float,original:Vector3
   var t=float(i+1)/steps
   var p=origin.lerp(destination,t)
   var u=axis(yaw+delta*t)
-  if obstacle(g,body,p,u,h,origin.lerp(destination,float(i)/steps),previous,margin)!="":return false
+  var reason=obstacle(g,body,p,u,h,origin.lerp(destination,float(i)/steps),previous,margin,contact)
+  if reason!="":
+   if contact!=null:contact.reason=reason
+   return false
   previous=u
  return true
 

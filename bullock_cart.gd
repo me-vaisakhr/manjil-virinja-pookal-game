@@ -20,6 +20,7 @@ const RADIUS=.67
 const YOKE=Vector3(0.,1.23,-1.62)
 const SEAT=Vector3(0.,.89,.65)
 const STRIDE=1.12
+const LEAD_LINKS=4
 var root:Node3D
 var cargo:Node3D
 var sacks=[]
@@ -46,14 +47,15 @@ func build(g,parent:Node3D)->Node3D:
  _harvest(b)
  for i in 2:
   var s=2.*i-1.
-  var ox=fauna.artist.make(root,"Ox",Vector3(.49*s,0.,-.85),1.17,Color("e5dbc6") if i==0 else Color("b9aaa0"))
-  ox.merge({"nap":0.,"stride":.24*i,"walk":0.})
+  var ox=fauna.artist.make(root,"Ox",Vector3(.49*s,0.,-.85),1.17,Color("f6f1db") if i==0 else Color("e8e6da"))
+  ox.merge({"nap":0.,"stride":.24*i,"walk":0.,"bells":[]})
+  _harness(b,ox,s)
   oxen.append(ox)
   var line=[]
   b.rod(Vector3.ZERO,Z,.009,DARK,-1.,6)
   var rope=b.flush(root)
   line.append(rope)
-  for j in 3:
+  for j in LEAD_LINKS+1:
    var segment=MeshInstance3D.new()
    segment.mesh=rope.mesh
    root.add_child(segment)
@@ -63,71 +65,156 @@ func build(g,parent:Node3D)->Node3D:
  animate(0.,0.,true)
  return root
 
+# Trim the plank faces with tapered streaks rather than a single flat tint.
+func _grain(b,at,tangent,along,half,span,col,seed):
+ for i in 4:
+  var p=at+tangent*half*.72*sin(i*1.66+seed)+along*span*.55*sin(seed+3.*i)
+  var run=along*span*(.24+.19*cos(i*.9+seed))
+  var width=tangent*half*(.046+.035*sin(seed*2.+i))
+  b.face(p-run,p-width,p+run,p+width,col.darkened(.21) if i%2 else col.lightened(.14))
+
+func _post(s,p,t):
+ return p+Vector3(s*(.028*t+.086*t*t),.51*t,.018*t*sin(p.z*5.))
+
 func _timber(b):
- # Deck boards, transverse bearers and through axle.
+ # Worn planks with end grain and square iron nail heads at the bearers.
  for j in 11:
-  b.box(Vector3((j-5)*.12,.852,1.53),Vector3(.116,.076,2.12),TEAK.lerp(CANE,.17+.16*sin(j*7.)))
+  var p=Vector3((j-5)*.12,.852,1.53)
+  var wood=TEAK.lerp(CANE,.16+.14*sin(j*7.))
+  b.box(p,Vector3(.116,.076,2.12),wood)
+  _grain(b,p+U*.0386,X,Z,.058,1.06,wood,j*.84)
+  for z in [.59,1.52,2.47]:
+   b.box(Vector3(p.x,.891,z),Vector3(.013,.004,.015),IRON)
  for z in [.59,1.52,2.47]:
-  b.box(Vector3(0.,.767,z),Vector3(1.41,.106,.115),TEAK)
- b.rod(Vector3(-.98,RADIUS,1.52),Vector3(.98,RADIUS,1.52),.059,IRON)
+  b.box(Vector3(0.,.767,z),Vector3(1.39,.106,.115),TEAK.darkened(.16))
+ b.rod(Vector3(-.94,RADIUS,1.52),Vector3(.94,RADIUS,1.52),.074,DARK,-1.,12)
  for s in [-1.,1.]:
   b.box(Vector3(.452*s,.704,1.53),Vector3(.091,.105,2.1),DARK)
-  b.box(Vector3(.636*s,.852,1.53),Vector3(.068,.096,2.14),GREEN)
-  b.box(Vector3(.673*s,.856,1.53),Vector3(.006,.014,2.1),BRASS)
+  b.box(Vector3(.636*s,.843,1.53),Vector3(.068,.115,2.14),TEAK.darkened(.12))
+  _grain(b,Vector3(.671*s,.843,1.53),U,Z,.057,1.06,TEAK,s)
+  # Gunwales flare out above the sacks. Keep the inside faces of the
+  # wheels clear of the staves and the full outside run open for lifting.
+  var rails=[]
   for j in 5:
-   var p=Vector3(.625*s,.83,.545+j*.488)
-   b.rod(p,p+U*.52,.035,CANE,.026)
-   b.rod(p,p+U*.085,.04,IRON)
-   b.rod(p+U*.487,p+U*.522,.029,RED)
+   var p=Vector3(.605*s,.83,.545+j*.488)
+   var wood=TEAK.lerp(CANE,.17+.09*cos(j*3.08))
    for k in 3:
-    var knot=p+U*(.404+k*.017)
-    b.rod(knot,knot+U*.015,.057,COIR,-1.,9)
-  for y in [1.036,1.25]:
-   b.rod(Vector3(.606*s,y,.48),Vector3(.606*s,y,2.59),.031,TEAK)
-  # Flat cane slats at the back, with two iron corner straps.
-  b.box(Vector3(.51*s,1.072,2.591),Vector3(.046,.416,.013),IRON)
+    b.rod(_post(s,p,k/3.),_post(s,p,(k+1)/3.),.032-.003*k,wood,.029-.003*k,7)
+   b.rod(p,p+U*.073,.039,IRON)
+   b.rod(_post(s,p,1.),_post(s,p,1.11+.06*sin(j*1.91)),.023,wood,.017,7)
+   for k in 2:
+    var t=.38+.48*k
+    var joint=_post(s,p,t)
+    var at=joint-X*s*.029
+    if j:
+     b.rod(rails[k],at,.021,TEAK.lerp(CANE,.2),.019,7)
+     rails[k]=at
+    else:rails.append(at)
+    # Two narrow coir turns and a diagonal cinch.
+    for h in [-1.,1.]:
+     b.rod(joint-X*s*.012+U*h*.014,joint-X*s*.012+U*h*.023,.044,COIR,-1.,8)
+    b.rod(joint+X*s*.029+Z*.017-U*.019,joint+X*s*.029-Z*.017+U*.019,.006,COIR)
+  b.box(Vector3(.51*s,1.072,2.591),Vector3(.042,.416,.013),IRON)
   for y in [.928,1.19]:
-   b.rod(Vector3(.51*s,y,2.59),Vector3(.51*s,y,2.607),.014,BRASS)
- for i in 3:b.box(Vector3(0.,.949+i*.12,2.55),Vector3(1.224,.109,.062),TEAK.lightened(.046*i))
- # The central tongue goes under the seat and rises between the animals.
- b.rod(Vector3(0.,.735,1.5),YOKE-U*.053,.068,TEAK,.052,10)
- b.rod(YOKE-X*.939,YOKE+X*.939,.066,CANE,-1.,12)
+   b.rod(Vector3(.51*s,y,2.59),Vector3(.51*s,y,2.607),.012,BRASS)
+ for i in 3:
+  var p=Vector3(0.,.949+i*.12,2.55)
+  var wood=TEAK.lightened(.034*i)
+  b.box(p,Vector3(1.224,.109,.062),wood)
+  _grain(b,p+Z*.032,U,X,.054,.61,wood,3.41*i)
+ # Two dark draw poles run between the pair. They separate to pass
+ # either side of the seat support before meeting the axle.
+ for s in [-1.,1.]:
+  var shoulder=Vector3(.086*s,.868,.324)
+  var end=YOKE+X*s*.086-U*.094
+  b.rod(Vector3(.43*s,.701,1.52),shoulder,.059,DARK,.047,9)
+  b.rod(shoulder,end-Z*.14,.047,DARK,.041,9)
+  b.rod(shoulder+X*s*.046,end-Z*.14+X*s*.04,.005,TEAK,.003,5)
+  for t in [.06,.51,.91]:
+   var p=shoulder.lerp(end,t)
+   b.rod(p-Z*.022,p+Z*.022,.05,IRON)
+ b.rod(YOKE-X*.948,YOKE+X*.948,.07,TEAK,-1.,10)
  for s in [-1.,1.]:
   var p=YOKE+X*s*.49
-  b.rod(p-X*.16,p+X*.16,.087,RED,-1.,12)
+  # Dark worn leather pads rest over the neck, forward of the hump.
+  b.rod(p-X*.157,p+X*.157,.083,Color("72422c"),-1.,12)
   for h in [-1.,1.]:
    var pin=p+X*h*.209
-   b.rod(pin+U*.103,pin-U*.449,.023,TEAK,.017)
+   b.rod(pin+U*.109,pin-U*.449,.025,DARK,.017)
    b.rod(pin-U*.445,pin-U*.413,.024,COIR)
-   b.rod(pin-U*.43,p-U*.498,.015,DARK)
-   b.rod(pin+U*.077,pin+U*.112,.027,BRASS)
-  for k in 4:
-   b.ring(YOKE+X*(s*(.011+.017*k))-U*.02,U,Z,.091,.011,COIR,10)
-  b.rod(YOKE+X*s*.875,YOKE+X*s*.93,.07,GREEN)
+   b.rod(pin-U*.43,p-U*.498,.014,DARK)
+   b.rod(pin+U*.077,pin+U*.112,.027,TEAK)
+   for k in 3:
+    var tie=pin+X*(h*(.027+.012*k))
+    b.rod(tie-X*.005,tie+X*.005,.077,COIR,-1.,10)
+  for k in 5:
+   var at=YOKE+X*(s*(.04+.019*k))-U*.032
+   b.ring(at,U*1.20,Z,.092,.011,COIR,9)
+  b.rod(YOKE+X*s*.905,YOKE+X*s*.946,.073,IRON)
   b.ring(YOKE+X*s*.801+U*.08,X,U,.035,.009,IRON,10)
  b.flush(root).name="Teak dray and neck yoke"
 
+# A continuous iron tyre shrunk onto eight joined wooden felloes. All
+# section vertices are shared geometrically, avoiding a segmented saw edge.
 func _wheel(b,s):
- # A broad iron tyre receives the load. Painted felloes meet twelve
- # wooden spokes and a turned hub with a retaining pin on the outer face.
- for j in 36:
-  var frame=Basis(X,(j+.5)*TAU/36.)
-  var radial=frame.y
-  b.box(radial*.616,Vector3(.086,.079,.112),TEAK.lightened(.043*(int(j/3)%2)),frame)
-  b.box(radial*.659,Vector3(.096,.018,.117),IRON,frame)
-  b.box(radial*.615+X*s*.044,Vector3(.007,.017,.111),BRASS,frame)
-  if j%3==0:
-   b.box(radial*.344,Vector3(.046,.49,.05),CANE,frame)
-   b.box(radial*.153,Vector3(.059,.048,.063),RED,frame)
-   b.rod(radial*.615+X*s*.042,radial*.615+X*s*.056,.014,DARK,-1.,6)
- b.rod(-X*s*.122,X*s*.122,.119,GREEN,.106,16)
- b.rod(X*s*.097,X*s*.126,.111,IRON,-1.,16)
- b.rod(X*s*.125,X*s*.152,.086,RED,.068,16)
- b.rod(X*s*.152,X*s*.176,.044,BRASS,-1.,12)
- b.rod(X*s*.165-U*.062,X*s*.165+U*.064,.009,IRON)
+ var section=[[.569,-.034],[.58,-.049],[.647,-.049],[.653,-.056],[RADIUS,-.053],
+  [RADIUS,.053],[.653,.056],[.647,.049],[.58,.049],[.569,.034]]
+ for j in 48:
+  var a=Basis(X,j*TAU/48.).y
+  var d=Basis(X,(j+1)*TAU/48.).y
+  var wood=TEAK.lerp(CANE,.12+.1*sin(floorf(j/6.)*3.7))
+  for k in section.size():
+   var lo=section[k]
+   var hi=section[(k+1)%section.size()]
+   var tint=IRON.lightened(.09 if k==4 else .01) if k in [2,3,4,5,6] else wood
+   if k in [0,8]:tint=wood.lightened(.12)
+   b.face(a*lo[0]+X*lo[1],d*lo[0]+X*lo[1],d*hi[0]+X*hi[1],a*hi[0]+X*hi[1],tint)
+  if j%6==0:
+   var basis=Basis(X,j*TAU/48.)
+   var joint=a*.615+X*s*.05
+   b.box(joint,Vector3(.006,.064,.077),IRON,basis)
+   for side in [-1.,1.]:
+    var nail=joint+basis.z*side*.023
+    b.rod(nail,nail+X*s*.009,.008,BRASS,-1.,6)
+ # Tapered spokes, a deep turned nave and the through pin.
+ for j in 16:
+  var frame=Basis(X,(j+.5)*TAU/16.)
+  var ray=frame.y
+  var wood=TEAK.lerp(CANE,.22+.16*sin(j*7.))
+  b.rod(ray*.105,ray*.585,.036,wood,.023,6)
+  b.rod(ray*.503,ray*.582,.023,wood,.034,6)
+  b.rod(ray*.114,ray*.18,.043,wood,.034,6)
+ b.rod(-X*s*.132,X*s*.048,.108,TEAK,.137,16)
+ b.rod(X*s*.048,X*s*.138,.137,TEAK,.088,16)
+ b.rod(X*s*.041,X*s*.066,.14,IRON,.136,16)
+ b.rod(X*s*.119,X*s*.139,.101,IRON,.091,16)
+ b.rod(X*s*.139,X*s*.173,.057,DARK,-1.,12)
+ b.rod(X*s*.162-U*.071,X*s*.162+U*.071,.011,IRON)
  var wheel=b.flush(root,Vector3(.814*s,RADIUS,1.52))
  wheel.name="Wheel"
  wheels.append(wheel)
+
+func _harness(b,ox,s):
+ # The eye and the rein use the very same point on the moving cheek.
+ var eye=Vector3(.11*s,-.098,-.209)
+ ox.halter=eye
+ b.ring(eye,U,Z,.029,.005,BRASS,12)
+ b.rod(Vector3(.125*s,.006,-.038),eye,.011,Color("90412d"))
+ b.rod(eye,Vector3(.096*s,-.102,-.261),.012,Color("783521"))
+ b.rod(Vector3(.125*s,.006,-.038),Vector3(.089*s,.088,.008),.009,DARK)
+ b.flush(ox.head).name="Halter"
+ # A pair of small brass bells hang on each neck strap. Their short
+ # leather loops are fixed under the sides of the collar.
+ for h in [-1.,1.]:
+  var p=Vector3(.108*h,-.127,-.3065)
+  b.rod(Vector3.ZERO,-U*.055,.008,DARK)
+  b.rod(-U*.051,-U*.078,.019,BRASS,.031,10)
+  b.rod(-U*.078,-U*.097,.031,Color("bf8034"),.039,10)
+  b.rod(-U*.097,-U*.104,.04,BRASS,-1.,10)
+  b.rod(-U*.104,-U*.116,.011,IRON,-1.,6)
+  var bell=b.flush(ox.neck,p)
+  bell.name="Neck bell"
+  ox.bells.append(bell)
 
 func _harvest(b):
  # Compressed jute sacks have a gathered shoulder, tied mouth, stitched
@@ -228,11 +315,17 @@ func _drive(dt):
   # Lead each line through the outside eye of the yoke to the moving
   # halter. The hanging part gains slack while the team is resting.
   var eye=YOKE+Vector3(.801*side,.08,0.)
-  var cheek=root.to_local(oxen[i].head.to_global(Vector3(.111*side,-.085,-.188)))
+  var cheek=root.to_local(oxen[i].head.to_global(oxen[i].halter))
   var palm=root.to_local(m.hands[i].to_global(Work.PALM))
-  var mid=palm.lerp(eye,.48)+X*(side*.076)-U*(.064+.072*(1.-pace))
-  var points=[palm,mid,eye,cheek+Vector3(.15*side,.02,.15),cheek]
-  for j in 4:
+  var slack=1.-pace
+  var bow=X*side*(.048+.021*slack)-U*(.034+.055*slack)
+  var points=[palm]
+  for j in range(1,LEAD_LINKS+1):
+   var u=float(j)/LEAD_LINKS
+   points.append(palm.lerp(eye,u)+bow*4.*u*(1.-u))
+  points.append(eye.lerp(cheek,.56)+Vector3(.05*side,-.024-.022*slack,0.))
+  points.append(cheek)
+  for j in reins[i].size():
    var axis=points[j+1]-points[j]
    var basis=Basis(Quaternion(Z,axis.normalized())).scaled_local(Vector3(1.,1.,axis.length()))
    reins[i][j].transform=Transform3D(basis,points[j])
@@ -248,6 +341,7 @@ func _ox(r,t,step):
  r.head.rotation=Vector3(-.421+.067*pace*sin(phase*2.),.044*sin(t*1.73),.038*sin(t*1.21))
  r.jaw.rotation.x=-.058*(1.-pace)*(1.+sin(5.3*t))
  for i in 2:
+  r.bells[i].rotation.x=-r.neck.rotation.x+.25*pace*sin(phase*2.+.61*i)+.032*sin(t*1.9)
   r.eyes[i].scale.y=maxf(.04,smoothstep(.01,.115,absf(fposmod(t,4.13)-2.)))
   r.ears[i].rotation.y=.5*sin(t*19.)*smoothstep(.85,1.,sin(t*2.37+i*1.96))
  Tail.pose(village,r,t,0.)

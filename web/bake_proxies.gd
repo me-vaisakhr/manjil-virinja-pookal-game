@@ -23,7 +23,7 @@ func original_mesh(mesh:ArrayMesh)->ArrayMesh:
  mesh.set_meta("source_triangles",triangles)
  return mesh
 
-func reduce_mesh(mesh:ArrayMesh,cell:float,cargo:Array,front:bool)->ArrayMesh:
+func reduce_mesh(mesh:ArrayMesh,cell:float,cargo:Array,front:bool,wheel:bool)->ArrayMesh:
  var a=mesh.surface_get_arrays(0)
  var points:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
  var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
@@ -44,6 +44,18 @@ func reduce_mesh(mesh:ArrayMesh,cell:float,cargo:Array,front:bool)->ArrayMesh:
  for i in points.size():
   var fine=front and points[i].z>2.61
   var key=Vector3i((points[i]/(.012 if fine else cell)).round())
+  if wheel:
+   # Both cars have a raised ivory sidewall just millimetres above the
+   # rubber. Cartesian welding turns it into spikes. Reduce the lathed
+   # profile in axle coordinates and keep the two layers separate.
+   var p=points[i]
+   var radius=Vector2(p.y,p.z).length()
+   var angle=atan2(p.z,p.y)
+   var sector=posmod(floori(angle*32./TAU+.5001),32)
+   var snapped_angle=sector*TAU/32.
+   key=Vector3i(roundi(p.x/.018),roundi(radius/.012),sector+(32 if colors[i].r>.5 else 0))
+   points[i]=Vector3(p.x,radius*cos(snapped_angle),radius*sin(snapped_angle))
+   normals[i]=normals[i].rotated(Vector3.RIGHT,snapped_angle-angle)
   var anchor:int=(trim if fine else cells).get_or_add(key,i)
   positions[i]=anchor
   var c=colors[i]
@@ -111,7 +123,8 @@ func bake(model:String,output:String)->bool:
   var cargo=Freight.TIES.get(model,[]) if row[0]=="Body" and row[1]=="paint" else []
   if cargo and cargo[0]!=mesh.surface_get_array_index_len(0):return false
   var front=model in Freight.TIES and row[0]=="Body"
-  var reduced=reduce_mesh(mesh,cell_size(model,row[0],row[1]),cargo,front)
+  var wheel=model in ["taxi","saloon"] and row[0].begins_with("Wheel")
+  var reduced=reduce_mesh(mesh,cell_size(model,row[0],row[1]),cargo,front,wheel)
   if reduced.get_surface_count()!=1:return false
   # Stable subresource names keep identical builds byte-for-byte cacheable.
   reduced.resource_scene_unique_id="mesh_%04d"%parts.size()

@@ -760,6 +760,7 @@ func _verge_aim(p:Vector3,aim:Vector3,direction:float,riding):
  return aim
 
 func _step_local(w,m,root,dt):
+  if root.has_meta(&"road_injury"):return
   m.erase("field_inspection")
   if m.has("errand_prop"):m.errand_prop.hide()
   if not w.has("plan"):FootJobs.setup(self,w,get("mins"))

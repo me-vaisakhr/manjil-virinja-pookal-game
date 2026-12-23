@@ -14,6 +14,7 @@ const SIDEBAR=364.
 const MAX_ZOOM=32.
 const Calendar=preload("res://village_calendar.gd")
 const CART_NAME="Bullock cart"
+const POLICE_NAME="Kadavu Police Station"
 const TAGS={"Kadavu":"Village centre","Kallumala":"Hill Produce","Puthenchantha":"Market Hall","Kayalpuram":"Coir Society","Elamkulam":"Rice Mill","Vettukad":"Estate Office","Kurisumukku":"Parish Stores","Mukkavala":"Town Hall"}
 var g
 var body:Font
@@ -87,7 +88,7 @@ func centre_on(i):
 func choose(p,name0):
  pin=p.clamp(-EXTENT,EXTENT)
  # Walk to the work site even when its pin has moved to fit the map.
- if g.show_map and name0 in [g.sand.sites.PICKUP_NAME,g.sand.sites.SITE_NAME,CART_NAME,Calendar.NAME]:g.stalls.guided=name0
+ if g.show_map and name0 in [g.sand.sites.PICKUP_NAME,g.sand.sites.SITE_NAME,CART_NAME,POLICE_NAME,Calendar.NAME]:g.stalls.guided=name0
  if name0!=pin_name or not g.stalls.tracking or g.show_map:navigator.priority=navigator.context(g)
  pin_name=name0
  navigator.refresh(self,true)
@@ -373,6 +374,7 @@ func panel(h):
   if pin_name==Calendar.NAME:
    var next=Calendar.next(g.day,g.mins)
    desc=Calendar.label(next)+"   ·   "+Calendar.date(next.day)+"   "+Calendar.stamp(next.start)
+  if pin_name==POLICE_NAME:desc="West road   ·   Duty desk   ·   "+measure(planar(g.pos).distance_to(pin))
   if pin_name==CART_NAME:desc="West Bazaar   ·   6 am – 6 pm   ·   "+measure(planar(g.pos).distance_to(pin))
   h.line_text(x,bottom-153.,desc,15,h.mint)
   h.box(a,Color("416359") if a.has_point(mouse) else Color("28463d"),8)
@@ -707,8 +709,8 @@ func service_pin(point,caption,symbol):
    places.push_front([hit,point,caption])
    var focus=pin==point or hit.has_point(get_local_mouse_position())
    if radius>0.:draw_line(anchor,pt,Color("827050"),1.,true)
-   if focus or zoom>=6.:place(point,caption,1,focus,pt if symbol in ["cart","pandal"] else Vector2.INF)
-   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","ferry":"12655c","garage":"465460","shovel":"205d56","masonry":"973f29","cart":"804118","pandal":"ad4526"}[symbol]
+   if focus or zoom>=6.:place(point,caption,1,focus,pt if symbol in ["cart","pandal","police"] else Vector2.INF)
+   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","ferry":"12655c","garage":"465460","shovel":"205d56","masonry":"973f29","cart":"804118","police":"183658","pandal":"ad4526"}[symbol]
    draw_circle(pt,12.,SPICE if focus else CREAM,true,-1.,true)
    draw_circle(pt,10.5,Color(ink),true,-1.,true)
    var lines=[]
@@ -721,6 +723,7 @@ func service_pin(point,caption,symbol):
     "ferry":lines=[[-7,1,-4,4,4,4,7,1],[-6,0,6,0],[-3,0,-3,-4,3,-4,3,0],[-5,-4,5,-4],[-6,6,-3,5,0,6,3,5,6,6]]
     "boat":lines=[[-7,1,7,1,4,5,-4,5,-7,1],[0,1,0,-6,5,-2,0,-2]]
     "pandal":lines=[[-6,5,-6,-1,0,-4,6,-1,6,5],[-7,-1,7,-1],[0,-4,0,-7,4,-6,0,-5]]
+    "police":lines=[[-6,-4,0,-6,6,-4,5,2,0,7,-5,2,-6,-4],[-2,-1,2,-1],[0,-3,0,2]]
     "cart":
      draw_arc(pt+Vector2(-2.,3.),3.1,0.,TAU,16,CREAM,1.6,true)
      lines=[[-7,-5,-5,0,3,0,5,-5,-7,-5],[3,0,7,0]]
@@ -734,6 +737,8 @@ func service_pin(point,caption,symbol):
    return
 
 func service_pins():
+ service_pin(planar(preload("res://police_station.gd").ENTRY),POLICE_NAME,"police")
+ service_pin(planar(preload("res://market_haul.gd").VISIT),CART_NAME,"cart")
  for item in [["Market","Grocery","shop"],["Rajan","Chayakada","tea"],["Home","Home","home"],["School","School","school"],["Post office","Post office","post"]]:
   service_pin(planar(g.markers[item[0]]),item[1],item[2])
  service_pin(planar(g.cafe.stall.point),g.cafe.stall.NAME,"tea")
@@ -744,7 +749,6 @@ func service_pins():
   service_pin(planar(g.bazaar.sites.market.point),"West Bazaar","shop")
  else:
   service_pin(planar(Calendar.ENTRY),Calendar.NAME,"pandal")
-  service_pin(planar(preload("res://market_haul.gd").VISIT),CART_NAME,"cart")
   for id in g.bazaar.sites:
    service_pin(planar(g.bazaar.sites[id].point),g.bazaar.ROW[id][0],"garage" if id=="repair" else "shop")
  for i in g.shuttle.entries.size():

@@ -133,6 +133,10 @@ func update_jeep_hold(dt):
  if jeep.freeze:jeep.freeze=false
 
 func motor_tick(dt,move,braking,wet):
+ if jeep.has_meta(&"walker_brake"):
+  braking=true
+  move.y=0.
+  if jeep.linear_velocity.length_squared()<.04:jeep.remove_meta(&"walker_brake")
  var velocity=jeep.linear_velocity.dot(jeep.global_basis.z)
  car_velocity=velocity
  var v=absf(velocity)
@@ -190,8 +194,14 @@ func motor_tick(dt,move,braking,wet):
  if absf(velocity)<.1 and absf(move.y)>.01:
   predicted=jeep.position+jeep.basis.z*signf(move.y)*.016
  var yaw=course+jeep.angular_velocity.y*dt
- if not JeepGuard.passage(self,jeep,"jeep",predicted,yaw,jeep.position,course,.065):
-  if "damage" in self:
+ var detail={}
+ if not JeepGuard.passage(self,jeep,"jeep",predicted,yaw,jeep.position,course,.065,detail):
+  if get("incidents"):
+   detail.velocity=jeep.linear_velocity
+   detail.spin=jeep.angular_velocity.y
+   get("incidents").committed(self,"jeep","jeep",jeep_art,detail.reason,detail)
+   if detail.get("walker_hit",false):return
+  elif "damage" in self:
    var reason=JeepGuard.obstacle(self,jeep,JeepGuard.flat(predicted),JeepGuard.axis(yaw),JeepGuard.SMALL.jeep,JeepGuard.flat(jeep.position),JeepGuard.axis(course),.065)
    get("damage").hit(self,"jeep","jeep",jeep_art,velocity,car_steer,reason)
   jeep.linear_velocity=UP*jeep.linear_velocity.y

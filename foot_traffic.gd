@@ -13,7 +13,7 @@ func _add(rows,m,mobile:bool,child:bool=false,standing:bool=false):
  if not is_instance_valid(root) or seen.has(root) or root.is_queued_for_deletion():return
  if not root.is_visible_in_tree() or root.global_position.distance_squared_to(eye)>RANGE_SQ:return
  seen[root]=true
- var row={"root":root,"mobile":mobile,"child":child}
+ var row={"root":root,"model":m,"mobile":mobile,"child":child}
  # Finish a sidestep if somebody was already standing at the target.
  # Keep seats, tools and hand contacts at their exact scripted marks.
  if standing and not mobile:row.standing=true
@@ -56,6 +56,9 @@ func collect(g)->Array:
  if cast:
   for m in cast:
    if m:seen[m.root]=true
+ var incidents=g.get("incidents")
+ if incidents and incidents.station.officer and incidents.station.phase not in ["driving","returning"]:
+  _add(rows,incidents.station.constable,false)
  var homes=g.get("households")
  if homes and homes.get("visible"):
   for a in homes.visible:_resident(rows,a)

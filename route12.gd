@@ -92,9 +92,9 @@ func build(g):
    if delta.x!=0:tangents.append(Vector2(1.,g.road_z(n.y,centre.x+.5)-g.road_z(n.y,centre.x-.5))*signf(delta.x))
    else:tangents.append(Vector2(g.road_x(n.x,centre.y+.5)-g.road_x(n.x,centre.y-.5),1.)*signf(delta.y))
   var angle=tangents[0].angle_to(tangents[1])
-  # The inside turn starts closer to the crown. Long wheelbase coaches
-  # need at least eight metres of rear-axle radius through the junction.
-  var width=.36 if angle<0. else 1.66
+  # Leave the opposing lane clear while the coach waits to turn. Its
+  # mirrors extend 1.48 m either side of the rear axle's centre line.
+  var width=1.52 if angle<0. else 1.66
   var cut=(9.05-width*signf(angle))*tan(absf(angle)*.5)
   cuts.append(Vector2(cut/tangents[0].length(),cut/tangents[1].length()))
   widths.append(width)

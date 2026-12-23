@@ -123,25 +123,6 @@ func spawn(g,s):
   c.hub=c.front.position
  animate(g,c,0.,0.,.016)
 
-# Check the opposing stream before leaving the approach lane. Once a
-# rider has committed, normal braking and the swept hull still apply.
-func _turn_speed(g,c,me):
- for turn in c.turns:
-  var remaining=fposmod(turn.d-c.d,c.path.get_baked_length())
-  if remaining>16. or remaining<.4:continue
-  for other in g.traffic_brain.neighbours(me,96.):
-   if other.person:continue # The ordinary scan tests walkers along the actual arc.
-   var relative=other.p-turn.centre
-   var lateral=relative.cross(turn.forward)
-   if lateral>0. or lateral< -3.6-other.h.x:continue
-   var along=relative.dot(turn.forward)
-   if along< -5.-other.h.y:continue
-   var dir=Vector2(-other.x.y,other.x.x)*(-1. if other.body==g.bus else 1.)
-   var closing=maxf(0.,-dir.dot(turn.forward)*other.speed)
-   if along<other.h.y+6.+5.6*closing:
-    return sqrt(5.*maxf(0.,remaining-2.))
- return INF
-
 func tick(g,dt,wet):
  if not active:return
  if not queue.is_empty() and (not OS.has_feature("web") or Time.get_ticks_msec()>=next_paint):
@@ -153,25 +134,15 @@ func tick(g,dt,wet):
    next_paint=Time.get_ticks_msec()+200
  var b=g.traffic_brain
  for c in b.commuters:
-  var me=b.by_body.get(c.body)
-  if not me:continue
-  c.next_scan-=dt
-  if c.next_scan<=0.:
-   c.near=b.neighbours(me,26.)
-   b.scan(g,c,me,Vector2(-me.x.y,me.x.x),16.)
-   c.turn_speed=_turn_speed(g,c,me)
-   c.next_scan=rng.randf_range(.08,.12)
-  var target=minf(c.target*(.84 if wet else 1.),minf(c.turn_speed,c.curve))
-  if c.headway<INF:
-   var gap=maxf(0.,c.headway-c.reserve)
-   target=minf(target,minf(1.72*gap,sqrt(c.hazard*c.hazard+5.65*gap)))
+  if not b.by_body.has(c.body):continue
+  var target=b.limit(g,c,c.target*(.84 if wet else 1.),dt)
   c.vel=move_toward(c.vel,target,dt*(4. if target<c.vel else (1.12 if c.model=="bike" else 2.25)))
   var old=c.body.basis.z
   # advance() resets speed on contact. A clear first step from rest
   # can be smaller than a millimetre at 60 Hz, so keep its velocity.
   var moved=b.advance(g,c,c.vel*dt)
   c.collider.global_transform=c.body.global_transform
-  var bend=old.signed_angle_to(c.body.basis.z,UP)/maxf(.01,moved)
+  var bend=old.signed_angle_to(c.body.basis.z,UP)/moved if absf(moved)>.0001 else 0.
   c.elapsed+=dt
   var dist=c.body.position.distance_squared_to(g.actor.position)
   c.art.visible=dist<150.*150.
@@ -199,7 +170,7 @@ func animate(g,c,moved,bend,dt):
   c.front.rotation.x=c.spin
   c.rear.rotation.x=c.spin
   g.pose(c.m,dt,c.vel,1)
-  pedal(c)
+  pedal(c,g)
   for j in 2:g.reach_hand(c.m,j,c.fork.to_global(Vector3(-.324 if j==0 else .324,.287,.132)))
   g.finish_clothes(c.m)
  else:
@@ -210,7 +181,7 @@ func animate(g,c,moved,bend,dt):
   c.rear.rotation.x=c.spin
   c.front.basis=turn*Basis(Vector3.RIGHT,c.spin)
   Rider.place(g,c.m,c.art,c.model,1.,c.vel,c.angle,0.,dt,1.,1.-smoothstep(.1,1.6,c.vel))
-func pedal(c):
+func pedal(c,g):
  var hero=c.m
  var bicycle=c.art
  var fork=c.fork
@@ -219,6 +190,8 @@ func pedal(c):
  var platforms=c.platforms
  hero.root.global_transform=bicycle.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,0,.168))
  hero.body.rotation=Vector3(-.462-.24*absf(sin(fork.rotation.y)),fork.rotation.y*.6,0.)
+ hero.head.rotation.x=0.
+ if "inertia" in g:g.inertia.rider_pose(bicycle,hero,true)
  var walk_back=1.-smoothstep(.05,.95,c.vel)
  hero.body.position=UP*1.006-hero.body.basis*(UP*.79)+Vector3(0.,-.276,-.174)*walk_back
  for k in 2:

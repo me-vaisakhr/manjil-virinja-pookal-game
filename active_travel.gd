@@ -149,7 +149,12 @@ func rolling(v,dt,pedal,brake,grade,grip,corner,road):
 
 func bike_clear(g,origin,course,grade,led=false):
  var previous=g.bicycle.position if led else g.actor.position
- if not Separation.passage(g,g.bicycle,"bike",origin,course,previous,g.heading):return false
+ var contact={}
+ if not Separation.passage(g,g.bicycle,"bike",origin,course,previous,g.heading,.035,contact):
+  if not led and g.get("incidents"):
+   contact.velocity=-g.bicycle.basis.z*g.speed
+   g.incidents.committed(g,"bike","bike",g.bicycle.get_node("Bike"),contact.reason,contact)
+  return false
  var turn=Basis(U,course)
  var fore=-turn.z
  var frame=turn*Basis(R,grade)
@@ -161,16 +166,25 @@ func bike_clear(g,origin,course,grade,led=false):
  if not world.intersect_shape(query,1).is_empty():
   # Allow recovery if a traffic body has already pulled into a wheel.
   query.transform=Transform3D(frame,previous+frame.y*.495)
-  if world.intersect_shape(query,1).is_empty():return false
+  if world.intersect_shape(query,1).is_empty():
+   if not led and g.get("incidents"):g.incidents.small_wall(g,"bike",g.bicycle.get_node("Bike"),-g.bicycle.basis.z*g.speed,origin,frame,query.shape,g.actor)
+   return false
  for i in range(1,g.cast.size()):
   var person=g.cast[i].root
   if not person.visible or person.position.distance_squared_to(origin)>3.:continue
   var delta=turn.transposed()*(person.position-origin)
   if absf(delta.x)<.45 and absf(delta.z)<1.115 and absf(delta.y)<1.:
-   if origin.distance_squared_to(person.position)<previous.distance_squared_to(person.position):return false
+   if origin.distance_squared_to(person.position)<previous.distance_squared_to(person.position):
+    if not led and g.get("incidents"):g.incidents.committed(g,"bike","bike",g.bicycle.get_node("Bike"),"Pedestrian",{"other":person,"velocity":-g.bicycle.basis.z*g.speed})
+    return false
  return true
 
 func ride(g,dt,move,braking):
+ var frame=g.bicycle.get_node("Bike")
+ if frame.has_meta(&"walker_brake"):
+  braking=true
+  move.y=0.
+  if absf(g.speed)<.05:frame.remove_meta(&"walker_brake")
  var start=g.actor.position
  var forward=Vector3(-sin(g.heading),0,-cos(g.heading))
  var half=forward*(AXLES*.5)
@@ -179,7 +193,9 @@ func ride(g,dt,move,braking):
  var grade=atan2(fy-ry,AXLES)
  var road=g.road_distance(start.x,start.z)<2.96
  var mu=(.69 if road else .55)*(1.-.35*clampf(g.weather_amount,0.,1.))
- var grip=9.81*mu*cos(grade)
+ var rear_drop=g.wheels[0].get_meta(&"tyre_drop",0.)
+ var front_drop=g.wheels[1].get_meta(&"tyre_drop",0.)
+ var grip=9.81*mu*cos(grade)*(1.-.32*(smoothstep(0.,.025,front_drop)+smoothstep(0.,.025,rear_drop)))
  var v=g.speed
  var prev=g.heading
  var held=move.y<-.1 and not braking
@@ -207,7 +223,8 @@ func ride(g,dt,move,braking):
  var mid=Basis(U,prev+turn*.5)
  var step=-mid.z*distance+(forward+Basis(U,course).z)*(-AXLES*.5)
  if absf(distance)>.000001 and not bike_clear(g,start+step*cos(grade),course,grade):
-  next=0.
+  next=v*frame.get_meta(&"walker_retained",0.)
+  if frame.has_meta(&"walker_retained"):frame.remove_meta(&"walker_retained")
   course=prev
   step=Vector3.ZERO
   if g.left<.01:g.message("Path blocked. Hold S to walk back.",1.5)
@@ -230,8 +247,8 @@ func ride(g,dt,move,braking):
  # the 20T freewheel clicks past the chain and the 48T crank stays still.
  var actual=(g.actor.position-start).dot(-mid.z)/maxf(.74,cos(grade))
  if absf(actual)>.00001:g.heading=course
- g.spoke_angle=fposmod(g.spoke_angle-actual/RADIUS,TAU)
- front_spin=fposmod(front_spin-actual/(RADIUS*cos(g.bike_angle)),TAU)
+ g.spoke_angle=fposmod(g.spoke_angle-actual/(RADIUS-rear_drop),TAU)
+ front_spin=fposmod(front_spin-actual/((RADIUS-front_drop)*cos(g.bike_angle)),TAU)
  if request or actual<0.:g.crank=fposmod(g.crank-actual/RADIUS*20./48.,TAU)
  walking=move_toward(walking,1. if push or g.speed<0 else 0.,dt*5.5)
  stride=fposmod(stride-minf(actual,0.)*TAU/.83,TAU)

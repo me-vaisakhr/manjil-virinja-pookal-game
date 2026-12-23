@@ -365,6 +365,10 @@ func motor(m,dt,axis,brake):
  return wheel_force*m.throttle*(1.-smoothstep(.94,1.,band))*m.clutch*(1.-smoothstep(0.,.133,m.shift))
 
 func integrate(g,m,dt,move,brake):
+ if m.art.has_meta(&"walker_brake"):
+  brake=true
+  move.y=0.
+  if absf(m.speed)<.05:m.art.remove_meta(&"walker_brake")
  var spec=m.spec
  var v=m.speed
  var loss=g.damage.loss(m.kind) if "damage" in g else 0.
@@ -374,7 +378,11 @@ func integrate(g,m,dt,move,brake):
   drive=0.
  var road=g.road_distance(m.art.position.x,m.art.position.z)<2.97
  var mu=(.76 if road else .565)*(1.-.34*clampf(g.weather_amount,0.,1.))
- var grip=9.81*mu*cos(m.grade)*(1.-.14*loss)
+ var front_drop=m.front.get_meta(&"tyre_drop",0.)
+ var rear_drop=m.rear.get_meta(&"tyre_drop",0.)
+ var front_loss=smoothstep(0.,.16,front_drop/m.hub.y)
+ var rear_loss=smoothstep(0.,.16,rear_drop/m.tail.y)
+ var grip=9.81*mu*cos(m.grade)*(1.-.14*loss)*(1.-.38*front_loss-.27*rear_loss)
  var sign_turn=signf(-move.x)
  var steering=minf(.49,atan(grip*m.base*.84/maxf(1.,v*v)))
  m.steer=move_toward(m.steer,sign_turn*steering,dt*1.29)
@@ -401,7 +409,7 @@ func integrate(g,m,dt,move,brake):
   engine_brake=compression*m.clutch*(spec.ratios[m.gear-1]/spec.ratios[0])*(.6+1.3*m.rpm/spec.limit)
  var rear_brake=minf(braking*(1.-front_share)+engine_brake,limit*rear)
  var rolling=(.016 if road else .052)*9.81*cos(m.grade)
- var resistance=rolling+.61*spec.drag_area*v*v/spec.mass
+ var resistance=rolling+.61*spec.drag_area*v*v/spec.mass+.48*(front_loss+rear_loss)
  var next=move_toward(v+(powered-downhill)*dt,0.,dt*(resistance+front_brake+rear_brake))
  if air:next=v-dt*.61*spec.drag_area*v*absf(v)/spec.mass
  if move.y<-.1 and not brake and v<.06:m.reverse+=dt
@@ -423,7 +431,8 @@ func integrate(g,m,dt,move,brake):
  var course=wrapf(m.yaw+turn,-PI,PI)
  var p=m.art.position+forward*delta*cos(m.grade)+(Basis(U,course).z-Basis(U,m.yaw).z)*m.base*.5
  if absf(delta)>.000001 and not passage(g,m,p,course):
-  next=0.
+  next=v*m.art.get_meta(&"walker_retained",0.)
+  if m.art.has_meta(&"walker_retained"):m.art.remove_meta(&"walker_retained")
   delta=0.
   if g.left<=.1:g.message("Path blocked. Hold S to walk back.",1.5)
  else:
@@ -432,9 +441,11 @@ func integrate(g,m,dt,move,brake):
  var target=-atan(centripetal/9.81)*smoothstep(.42,2.6,absf(next))
  m.lean=lerpf(m.lean,clampf(target,-.476,.476),1.-exp(-dt*6.75))
  m.accel=lerpf(m.accel,clampf((next-v)/dt,-7.,4.),1.-exp(-dt*11.))
- m.spin=fposmod(m.spin+delta*(1.+m.slip)/m.tail.y,TAU)
- m.spin_front=fposmod(m.spin_front+delta/(m.hub.y*cos(m.steer)),TAU)
+ m.spin=fposmod(m.spin+delta*(1.+m.slip)/(m.tail.y-rear_drop),TAU)
+ m.spin_front=fposmod(m.spin_front+delta/((m.hub.y-front_drop)*cos(m.steer)),TAU)
  m.speed=next
+
+func axis_to_motion(m):return Basis(U,m.yaw).z*m.speed
 
 func passage(g,m,p,course,restoring=false):
  if not restoring:
@@ -443,8 +454,12 @@ func passage(g,m,p,course,restoring=false):
   var half=Separation.SMALL[m.kind]
   var old=Separation.flat(m.art.position)
   var last=Separation.axis(m.yaw)
-  if not Separation.passage(g,m.art,m.kind,p,course,m.art.position,m.yaw):
-   if "damage" in g:g.damage.hit(g,m.kind,m.kind,m.art,m.speed,m.steer,Separation.obstacle(g,m.art,centre,axis,half,old,last))
+  var contact={}
+  if not Separation.passage(g,m.art,m.kind,p,course,m.art.position,m.yaw,.035,contact):
+   if g.get("incidents"):
+    contact.velocity=axis_to_motion(m)
+    g.incidents.committed(g,m.kind,m.kind,m.art,contact.reason,contact)
+   elif "damage" in g:g.damage.hit(g,m.kind,m.kind,m.art,m.speed,m.steer,Separation.obstacle(g,m.art,centre,axis,half,old,last))
    return false
   if "fauna" in g and g.fauna.blocks(centre,axis,half,old,last):return false
  var axes=Basis(U,course)
@@ -459,7 +474,8 @@ func passage(g,m,p,course,restoring=false):
  p.y=(a+b)*.5
  if not clear(g,m,m.body,p,slope.y*.892,slope):
   if not restoring and "damage" in g and absf(m.speed)>2.35 and not clear(g,m,m.body,p,slope.y*.892,slope,1|2|4):
-   g.damage.hit(g,m.kind,m.kind,m.art,m.speed,m.steer,"Obstacle")
+   if g.get("incidents"):g.incidents.small_wall(g,m.kind,m.art,axis_to_motion(m),p,slope,m.body,m.blocker)
+   else:g.damage.hit(g,m.kind,m.kind,m.art,m.speed,m.steer,"Obstacle")
   return false
  # Villagers are animated models without physics bodies.
  for i in range(1,g.cast.size()):
@@ -468,7 +484,9 @@ func passage(g,m,p,course,restoring=false):
   var local=axes.transposed()*(r.position-p)
   if absf(local.x)<.543 and absf(local.z)<m.spec.reach+.244 and absf(local.y)<1.14:
    # A walker moving into our side should not trap a rider trying to retreat.
-   if p.distance_squared_to(r.position)<m.art.position.distance_squared_to(r.position):return false
+   if p.distance_squared_to(r.position)<m.art.position.distance_squared_to(r.position):
+    if g.get("incidents"):g.incidents.committed(g,m.kind,m.kind,m.art,"Pedestrian",{"other":r,"velocity":axis_to_motion(m)})
+    return false
  return true
 
 func align_chassis(g,m,dt=0.):
@@ -497,9 +515,11 @@ func align_chassis(g,m,dt=0.):
   dive=m.front_comp
   squat=m.rear_comp
  m.grade=atan2(fy-ry,hub.z-m.tail.z)
- var rake=atan2(fy-ry-dive+squat,hub.z-m.tail.z)
+ var front_drop=m.front.get_meta(&"tyre_drop",0.)
+ var rear_drop=m.rear.get_meta(&"tyre_drop",0.)
+ var rake=atan2(fy-ry-dive+squat-front_drop+rear_drop,hub.z-m.tail.z)
  var basis=yaw*Basis(X,-rake)*Basis(Z,m.lean)
- var y0=ry-squat-m.tail.z*sin(rake)
+ var y0=ry-squat-rear_drop-m.tail.z*sin(rake)
  if not m.has("spring"):m.spring=preload("res://sprung_mass.gd").new()
  var base_height=ry-m.tail.z*sin(m.grade)
  var lift=m.spring.step(dt,base_height,.074,2.06)-base_height
@@ -516,7 +536,7 @@ func align_chassis(g,m,dt=0.):
  for front_axle in [true,false]:
   var wheel=m.front if front_axle else m.rear
   var home=hub if front_axle else m.tail
-  var radial=m.hub.y if front_axle else m.tail.y
+  var radial=m.hub.y-front_drop if front_axle else m.tail.y-rear_drop
   var camber=normal.dot(wheel.global_basis.x)
   var projected=radial*sqrt(maxf(.1,1.-camber*camber))+.003
   var h=(origin+basis*home-ground).dot(normal)

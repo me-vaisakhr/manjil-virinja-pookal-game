@@ -96,6 +96,7 @@ func stop_jeep(g,dt):
    blocked=true
    break
  if blocked:
+  if g.get("incidents") and g.incidents.jeep_walker(g,current,last,next,axis):return
   j.linear_velocity=UP*j.linear_velocity.y
   j.angular_velocity.y=0.
   j.engine_force=0.

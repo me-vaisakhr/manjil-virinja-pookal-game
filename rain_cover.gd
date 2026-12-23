@@ -106,6 +106,10 @@ func collect(g):
  if g.mode=="ride" and g.ride:vehicle(g.ride.art,observer)
  vehicle(g.bus_art,observer)
  vehicle(g.jeep_art,observer)
+ if g.get("incidents") and g.incidents.station.art:
+  vehicle(g.incidents.station.art,observer)
+  var roof=g.incidents.station.entry+Vector3(0.,1.6,3.1)
+  if observer.distance_squared_to(roof)<900.:add_box(Transform3D.IDENTITY,roof,Vector3(4.55,1.72,3.78))
  courtyard_roofs(g,observer)
  if g.get("events"):g.events.site.add_roofs(self)
  # The connected classrooms and their open veranda share a single tiled roof.

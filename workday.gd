@@ -226,7 +226,9 @@ func draw(h):
  h.box(Rect2(29,147,416,137),h.ink,14)
  fit(h,49,174,target.who,17,h.gold,261)
  h.line_text(316,174,"M   Map    5   Stop",15,h.mint)
- fit(h,49,204,info.current,18,h.white,374)
+ var condition=g.incidents.recovery.status(g,target.node)
+ var now="%s · %dh to recover"%[condition.severity,condition.hours] if condition.hours>0 else info.current
+ fit(h,49,204,now,18,h.white,374)
  var m=info.get("remaining",0.)
  var distance_text="%.1f km"%(m*.001) if m>=1000. else ("%d m"%ceili(m) if m>4. else "Here")
  var site=info.get("place","")

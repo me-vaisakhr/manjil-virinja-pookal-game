@@ -32,6 +32,7 @@ var voice=Sound.new()
 var door_request=false
 var slot=""
 var hold_timer=0.
+var camera_lead=0.
 var last_warning=""
 var entry=0.
 var door
@@ -257,6 +258,7 @@ func begin(k,c,quick):
  blocker.global_transform=body.global_transform
  parked=0.
  hold_timer=0.
+ camera_lead=0.
  door_request=false
  open=false
  entry=.34
@@ -655,13 +657,18 @@ func step(dt,move,brake):
    last_warning=contact.blocked
    g.message(last_warning+"   ·   Steer clear or back away",1.4)
    hold_timer=2.
-  if "damage" in g:g.damage.hit(g,slot,key,art,approach,dyn.steer,contact.blocked)
+  if g.get("incidents"):
+   g.incidents.committed(g,slot,key,art,contact.blocked,contact.impact)
+   if contact.blocked=="Pedestrian" and not contact.impact.get("walker_hit",false):dyn.impact()
+  elif "damage" in g:g.damage.hit(g,slot,key,art,approach,dyn.steer,contact.blocked)
  hold_timer=maxf(0.,hold_timer-dt)
  if car:car.vel=absf(dyn.speed)
  else:g.bus_speed=absf(dyn.speed)
  blocker.global_transform=body.global_transform
  g.actor.position=art.to_global(driver.seat)
  g.speed=dyn.speed
+ # A sudden stop should not snap the chase camera a metre backwards.
+ camera_lead=lerpf(camera_lead,clampf(dyn.speed*.078,-.65,1.22),1.-exp(-dt*8.))
  sync_lights()
  if g.gaze_return<=0.:g.yaw=lerp_angle(g.yaw,heading()+PI,1.-exp(-dt*5.1))
 
@@ -675,7 +682,7 @@ func camera(dt):
   g.cam.position=eyes
   g.cam.look_at(eyes+f)
   return
- var pivot=body.global_position+U*height+art.global_basis.z*clampf(dyn.speed*.078,-.65,1.22)
+ var pivot=body.global_position+U*height+art.global_basis.z*camera_lead
  var length=(4.9 if coach else (3.47 if dyn.mass>3000. else 1.8))+g.dist
  if g.sight.drive(g,pivot,f,length,dt,contact.chassis_length*.55+.4):
   g.cam.position=art.to_global(driver.eye)

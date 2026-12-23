@@ -131,7 +131,7 @@ func _blocked(g,advance):
  return false
 
 func roll(g,dt):
- if stopped:
+ if stopped or (cart.has_meta("brake_until") and g.game_time<cart.get_meta("brake_until")):
   art.animate(dt,0.,true)
   return
  var left=(SHOP if to_shop else STORE)-distance

@@ -209,6 +209,7 @@ static func hold(g,w,dt):
 
 static func pace(g,w):
  var task=w.plan[w.index+1]
+ if w.m.has("recovery_pace"):return w.speed*w.m.recovery_pace
  if w.m.profile.child and not g.raining and (task.act=="play" or w.plan[w.index].act=="play"):return 2.58
  return w.speed*(1.26 if w.get("shade") and w.shade.visible else 1.)
 

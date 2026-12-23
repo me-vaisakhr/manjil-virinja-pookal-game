@@ -33,6 +33,7 @@ var chatter=preload("res://chatter.gd").new()
 var paper=preload("res://newspaper.gd").new()
 var catches=preload("res://catches.gd").new()
 var fruit=0
+var incidents=preload("res://road_incidents.gd").new()
 var damage=preload("res://damage.gd").new()
 var bodywork=preload("res://bodywork.gd").new()
 var fauna=preload("res://fauna.gd").new()
@@ -270,6 +271,7 @@ func _ready():
  exhaust.setup(self)
  loan.setup(self)
  damage.setup(self)
+ incidents.setup(self)
  bodywork.setup(self)
  if startup_progress.is_valid():await startup_progress.call("Filling the paddy fields",.78)
  fauna.setup(self)
@@ -547,6 +549,7 @@ func _physics_process(dt):
  if viewer!=null or frozen or show_map or help or dialogue!="" or cafe.menu.active:
   if not jeep.freeze:jeep.freeze=true
   return
+ incidents.people.clear_pose()
  weather_reaction.clear_pose()
  last_visual_frame=frame
  # Coalesce at most two 60 Hz crowd steps during frame catch-up.
@@ -610,7 +613,7 @@ func _physics_process(dt):
   walk_people(crowd_dt)
  update_life(dt)
  if mode!="foot" or not board.is_empty():oars_and_pedals.pushing=0.
- if sand.busy():
+ if sand.busy() or (mode=="foot" and incidents.people.active(actor)):
   speed=0.
   actor.velocity=Vector3.ZERO
  elif well.busy:well.step(self,dt)
@@ -628,6 +631,7 @@ func _physics_process(dt):
  elif mode=="jeep":
   var locked=passengers.locked("jeep") or not board.is_empty() or absf(jeep_art.get_node("FrontR").rotation.y)>.01 or absf(jeep_art.get_node("FrontL").rotation.y)>.01
   motor_tick(dt,Vector2.ZERO if locked else move,locked or Input.is_key_pressed(KEY_SPACE),raining)
+  incidents.jeep_contacts(self)
   presence.stop_jeep(self,dt)
   if locked:
    jeep.engine_force=0.
@@ -775,6 +779,7 @@ func _physics_process(dt):
   presence.resolve(self,dt if test else visual_dt)
   post.rounds.after_space()
   post.visitors.after_space()
+ incidents.tick(self,dt)
  river_life.view(self,dt,Input.is_key_pressed(KEY_CTRL))
  if not board.is_empty():vehicle_camera(dt)
  chaya.camera(self,dt)
@@ -799,11 +804,13 @@ func on_foot(dt,move,running):
  if switches.homes.motion:input=switches.homes.approach(self,dt,input)
  if stamina<=3.:catching_breath=true
  if stamina>=17. or not running:catching_breath=false
- var fast=running and stamina>3 and not catching_breath and move.length()>.1
+ var recovery=incidents.recovery.player(self)
+ var fast=running and (swimming.wet or recovery.sprint) and stamina>3 and not catching_breath and move.length()>.1
  var p=actor.position
  var in_paddy=monsoon.paddy(self,p)
  var size_factor=clampf(hero.profile.height/178.,.65,1.)
  var pace=(RUN_PACE if fast else WALK_PACE)*size_factor*(lerpf(.85,.58,farm_level/.096) if in_paddy else 1.0)
+ if not swimming.wet:pace*=recovery.pace
  pace=swimming.pace(self,pace,fast)
  if not swimming.wet and not input.is_zero_approx():
   pace=lerpf(minf(pace,.91*size_factor),pace,verandas.pace(p,input))
@@ -1091,6 +1098,7 @@ func update_prompt():
   active="Push bicycle"
   prompt="Park bicycle   ·   W/S Walk   ·   A/D Turn   ·   X Release"
   return
+ if incidents.prompt(self):return
  if shuttle.prompt(self):return
  if well.busy or village_dog.petting or catches.busy() or swimming.wet or swimming.air>0.:
   active=""
@@ -1301,6 +1309,8 @@ func finished(msg):
  save_game()
 
 func interact():
+ if incidents.people.active(actor):return
+ if active=="Road incident":incidents.use(self);return
  if bedtime.active:bedtime.finish(self);return
  if arrival.active:arrival.cancel(self);return
  if switches.homes.motion:return
@@ -1791,7 +1801,9 @@ func _unhandled_input(e):
    if key in [KEY_E,KEY_X]:interact()
    if key not in [KEY_V,KEY_C,KEY_R]:return
   if swimming.air>0. and key!=KEY_R:return
+  if mode=="foot" and incidents.people.active(actor):return
   if key==KEY_SPACE and swimming.jump(self):return
+  if key==KEY_U and mode=="bike" and absf(speed)<.15 and damage.repair(self,"bike"):save_game();return
   if key==KEY_X and mode=="foot" and active=="Bicycle" and not traffic_brain.rescue.busy():
    oars_and_pedals.take_grip(self)
    update_prompt()
@@ -1958,6 +1970,7 @@ func save_game(path=SAVE):
  out["fleet_engines"]=loan.snapshot()
  out["boots"]=bodywork.snapshot()
  out["damage"]=damage.snapshot()
+ out["incidents"]=incidents.snapshot()
  out["paddy"]=paddy.snapshot()
  out["fruit"]=fruit
  out["gates"]=gates.snapshot()
@@ -2045,6 +2058,7 @@ func load_game(path=SAVE):
  groves.restore(d.get("orchard",{}))
  bodywork.restore(d.get("boots",{}))
  damage.restore(d.get("damage",{}))
+ incidents.restore(d.get("incidents",{}))
  paddy.restore(d.get("paddy",{}))
  yaw=d.get("yaw",.62)
  muted=d.get("mute",false)

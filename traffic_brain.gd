@@ -221,6 +221,9 @@ func observe(g,player,rider,solo=false):
  add(g.bus,Vector2(e.x,maxf(e.z,e.y)),g.bus_speed,0.,false,g.bus.has_meta("borrowed"),"bus")
  Geometry.add_doors(g.bus,g.bus_art,by_body.get(g.bus))
  if solo:return
+ if g.get("incidents") and g.incidents.station.jeep:
+  var station=g.incidents.station
+  add(station.jeep,Vector2(.91,1.83),station.speed,0.,false,true,"police")
  rescue.observe(self)
  for c in g.traffic:
   if not c.body.visible:continue
@@ -230,7 +233,10 @@ func observe(g,player,rider,solo=false):
  var jeep=add(g.jeep,Vector2(.91,1.83),g.jeep.linear_velocity.length(),0.,false,true,"jeep")
  Geometry.add_doors(g.jeep,g.jeep_art,jeep)
  add(g.bicycle,Vector2(.37,.99),0.,0.,false,true,"bicycle")
- for m in g.riding.machines:add(m.art,Vector2(.40,m.spec.reach+.03),0.,0.,false,true,m.kind)
+ for m in g.riding.machines:
+  var mounted=m.get("state","park")=="ride"
+  add(m.art,Vector2(.40,m.spec.reach+.03),absf(m.speed) if mounted else 0.,0.,false,true,m.kind)
+  if mounted:rider=true
  for w in g.walker:add(w.m.root,Vector2.ONE*WALKER_RADIUS,0.,0.,true,false,w.who)
  # The old cast includes people outside the regular walker list. The
  # vehicle holds its own boarding animation, so do not see a seated or
@@ -478,6 +484,15 @@ func scan(g,c,me:Hull,dir:Vector2,range0:float):
  if c.reason=="junction":c.reserve=.41
 
 func limit(g,c,target:float,dt:float)->float:
+ # Keep moving after the initial stop so an injured driver's cautious
+ # return to service does not barricade a shared lane for several days.
+ if c.has("recovery_pace"):target*=c.recovery_pace
+ if c.get("accident_until",0.)>0.:
+  if g.game_time<c.accident_until:return 0.
+  # An injured commuter can resume only after recovering. Limp on a
+  # punctured wheel until the transient vehicle is serviced off screen.
+  if c.has("art") and c.art.has_meta(&"flat_tyre"):target=minf(target,3.4)
+  else:c.accident_until=0.
  if c.get("clearing",false):return 0.
  if not c.has("plan"):reset(c)
  if c.recorded>=0. and absf(c.recorded-c.d)>.05:reset(c)
@@ -531,9 +546,24 @@ func limit(g,c,target:float,dt:float)->float:
     if try_pass(g,c,me,sign0):
      scan(g,c,me,dir,range0)
      if c.headway==INF:wanted=minf(target,2.3)
- if c.vel<.15 and wanted<.16:
+ # A short retreat may end behind another vehicle. Count that wait as
+ # stopped time too, so a mutual hold can be renegotiated once room opens.
+ if c.give_way:
+  var lead=by_body.get(c.give_way)
+  # The free distance behind is a ceiling. Stop backing up as soon
+  # as the other driver is moving through the gap.
+  if not lead or lead.speed>.45:c.rollback=0.
+  if c.rollback<=0.:
+   if lead and me.p.distance_to(lead.p)<19. and c.sees==c.give_way:
+    wanted=0.
+   # Having backed into a lay-by, wait for another gap in the main lane.
+   # A driver already partway across must still be allowed to clear it.
+   elif c.has("bay") and flat(point(c,c.d)).distance_to(me.p)>me.h.x+1.9 and not jobs._can_rejoin(g,c):
+    wanted=0.
+   else:c.give_way=null
+ if absf(c.vel)<.15 and wanted<.16:
   c.pause+=dt
-  if c.sees==g.bicycle and c.pause>.95 and rescue.request(g,self,c):return 0.
+  if c.sees==g.bicycle and c.pause>.95 and not c.has("turns") and rescue.request(g,self,c):return 0.
   if not c.has("pickup") and c.pause>2. and c.sees and c.retry<=0. and not c.resolve_for and c.reason!="junction":
    negotiate(g,c,me)
   if not c.has("bay") and c.resolve_for!=null and c.pause>1.65 and c.retry<=0. and c.reason!="junction":
@@ -543,10 +573,6 @@ func limit(g,c,target:float,dt:float)->float:
   if c.vel>.5:
    c.pause=0.
    if not c.resolve_for:c.backed=false
- if c.give_way and c.rollback<=0.:
-  var lead=by_body.get(c.give_way)
-  if lead and me.p.distance_to(lead.p)<19. and c.sees==c.give_way:return 0.
-  c.give_way=null
  if not c.has("bay") and c.backed and c.resolve_for!=null and c.plan.is_empty() and c.rollback<=0.:
   if c.retry<=0.:
    c.retry=1.2
@@ -563,6 +589,13 @@ func limit(g,c,target:float,dt:float)->float:
  return wanted
 
 func advance(g,c,travel:float)->float:
+ if c.get("walker_brake",false):
+  # limit() requests zero. Let normal service braking consume the remaining
+  # speed as the pedestrian moves away, still sweeping every other obstacle.
+  if absf(c.vel)<.02 or g.game_time>=c.accident_until:c.erase("walker_brake")
+ if not c.has("walker_brake") and c.get("accident_until",0.)>0. and g.game_time<c.accident_until:
+  c.vel=0.
+  return 0.
  if c.get("clearing",false):return 0.
  var me=by_body.get(c.body)
  if not me:return 0.
@@ -581,7 +614,10 @@ func advance(g,c,travel:float)->float:
   var hit=conflict(me,next,c.near,.023,true)
   if hit:
    decisions.stops+=1
-   c.vel=0.
+   var yielding_hit=false
+   if absf(c.vel)>1. and g.get("incidents"):
+    yielding_hit=g.incidents.traffic_contact(g,c,me,hit,dd)==true
+   if not yielding_hit:c.vel=0.
    c.next_scan=0.
    c.reason=hit.role
    if dd<0.:c.rollback=0.
@@ -611,31 +647,38 @@ func advance(g,c,travel:float)->float:
     g.passed[i]+=1
  return moved
 
+func driver_for(g,body):
+ if body==g.bus:return coach
+ for c in g.traffic:
+  if c.body==body:return c
+ return null
+
+func committed(_c):
+ return false
+
 # Resolve two drivers facing one another without asking either to jump
 # lanes or reverse through a follower. A long bus takes precedence over a
 # more manoeuvrable vehicle. If the preferred driver has no retreat, the
 # other one offers to move back as soon as the rear corridor is clear.
 func negotiate(g,c,me):
- var other=null
- if c.sees==g.bus:other=coach
- else:
-  for candidate in g.traffic:
-   if c.sees==candidate.body:
-    other=candidate
-    break
- if c.has("pickup"):return
+ if c.has("pickup") or committed(c):return
+ var other=driver_for(g,c.sees)
  if not other or other.get("sees")!=c.body or other.get("pause",0.)<1.4 or other.get("give_way"):return
- if other.get("borrowed",false) or c.give_way or c.rollback>0. or not c.plan.is_empty():return
+ if other.get("borrowed",false) or c.rollback>0. or not c.plan.is_empty():return
  var counterpart=by_body.get(other.body)
  if not counterpart:return
  var second=me.r>counterpart.r or (me.r==counterpart.r and c.body.get_instance_id()>other.body.get_instance_id())
- if second and c.pause<3.3:return
+ var yielding_turn=committed(other)
+ if second and not yielding_turn and c.pause<3.3:return
  var available=0.
- for i in 21:
-  var retreat=pose(c,c.d-(i+1)*.43)
-  if conflict(me,retreat,c.near,.08):break
-  available+=.43
- if available<1.2:
+ # In a standing queue even a small adjustment can clear a turning
+ # handlebar. Only reverse into space that is still free behind us.
+ var stride=.12 if yielding_turn else .43
+ for i in (15 if yielding_turn else 21):
+  var retreat=pose(c,c.d-(i+1)*stride)
+  if conflict(me,retreat,c.near,.08,true):break
+  available+=stride
+ if available<(.12 if yielding_turn else 1.2):
   c.retry=1.3
   return
  c.give_way=other.body

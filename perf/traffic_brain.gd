@@ -1,11 +1,12 @@
-extends "res://original_traffic_brain.gd"
+extends "res://shared_traffic_brain.gd"
 
 # Keep the per-step sweep in advance(). Spread the more costly forward
 # planning passes for distant traffic without delaying scans near the player.
 var mobile_phase=0
 func scan(g,c,me:Hull,dir:Vector2,range0:float):
  super.scan(g,c,me,dir,range0)
- if not (g.distance_lod.web or g.distance_lod.phone or g.distance_lod.safe):return
+ var lod=g.get("distance_lod")
+ if not lod or not (lod.web or lod.phone or lod.safe):return
  if c.get("coach",false) or c==g.ride or c==g.hailed or c.has("bay") or c.next_scan<=0.:return
  if c.body.position.distance_squared_to(g.actor.position)<54.*54.:return
  if c.first_scan:

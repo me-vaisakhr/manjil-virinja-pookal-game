@@ -68,6 +68,7 @@ func _shield(g,m,t,effort):
 
 func _react(g,m,free_hand,player=false,speed=0.):
  if not m or not is_instance_valid(m.root) or not m.has("head"):return
+ if m.root.has_meta(&"road_injury"):return
  if not player and (not m.root.is_visible_in_tree() or m.root.global_position.distance_squared_to(g.actor.position)>REACH*REACH):return
  var id=m.root.get_instance_id()
  if seen.has(id):return
