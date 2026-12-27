@@ -2,9 +2,11 @@ extends RefCounted
 # Pair of hinged, folding leaves. The second half folds back against
 # the first, keeping the whole swing in the narrow band inside the wall.
 const Craft=preload("res://craft.gd")
+const Finish=preload("res://building_finish.gd")
 const U=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK
+const APPROACH=3.3
 var by_cell={}
 var all=[]
 var moving=[]
@@ -18,30 +20,46 @@ func _model(g,style,inner):
  var picket=[Color("617362"),Color("b07d45"),Color("bc7040"),Color("595751")][style]
  var wood=style in [1,2]
  var brass=Color("b89853")
+ var start=b.vertices.size()
  for x in [.022,.978]:
   b.box(Vector3(x,.53,0.),Vector3(.045,.91,.055),frame)
+ Finish.mark(b,start,Finish.TEAK if wood else Finish.IRON)
+ start=b.vertices.size()
  for y in [.13,.89]:
   b.box(Vector3(.5,y,0.),Vector3(.965,.066,.059),frame)
+ Finish.mark(b,start,Finish.RAIL if wood else Finish.IRON)
+ # Group the pickets separately from their brass caps and fixings.
+ start=b.vertices.size()
  for j in 5:
   var x=.124+.188*j
   var h=.818+.104*sin((x+float(inner))*PI*.5)
   if wood:
    b.box(Vector3(x,h*.5+.098,0.),Vector3(.147,h,.028),picket*(.86+.04*j))
-   for y in [.132,.89]:b.box(Vector3(x,y,.032),Vector3(.025,.015,.009),brass)
   else:
    b.box(Vector3(x,.53,0.),Vector3(.028,.82,.023),picket)
-   b.box(Vector3(x,.942,0.),Vector3(.055,.062,.033),brass,Basis(Z,PI/4))
    b.box(Vector3(x,.53,0.),Vector3(.10,.07,.038),frame,Basis(Z,PI/4))
-   b.box(Vector3(x,.53,0.),Vector3(.05,.035,.048),brass,Basis(Z,PI/4))
+ Finish.mark(b,start,Finish.TEAK if wood else Finish.IRON)
  for y in [.205,.812]:
   b.rod(U*(y-.053),U*(y+.053),.035,frame,.035,8)
+  start=b.vertices.size()
   b.box(Vector3(.095,y,0.),Vector3(.192,.041,.066),frame)
+  Finish.mark(b,start,Finish.IRON)
+ start=b.vertices.size()
+ for j in 5:
+  var x=.124+.188*j
+  if wood:
+   for y in [.132,.89]:b.box(Vector3(x,y,.032),Vector3(.025,.015,.009),brass)
+  else:
+   b.box(Vector3(x,.942,0.),Vector3(.055,.062,.033),brass,Basis(Z,PI/4))
+   b.box(Vector3(x,.53,0.),Vector3(.05,.035,.048),brass,Basis(Z,PI/4))
  if inner:
   for s in [-1.,1.]:
    var p=Vector3(.885,.54,.053*s)
    b.box(p,Vector3(.041,.173,.026),brass)
    for y in [-.075,.075]:b.box(p+U*y,Vector3(.042,.034,.092),brass)
+ Finish.mark(b,start,Finish.BRASS)
  var sample=b.flush(g)
+ sample.mesh.surface_set_material(0,g.architecture)
  parts[id]=sample.mesh
  sample.free()
  return parts[id]
@@ -98,8 +116,8 @@ func setup(g):
     row.panels.append(panel)
   _pose(row)
   all.append(row)
-  for x in range(floori((centre.x-2.5)/8.),floori((centre.x+2.5)/8.)+1):
-   for z in range(floori((centre.z-2.5)/8.),floori((centre.z+2.5)/8.)+1):
+  for x in range(floori((centre.x-APPROACH)/8.),floori((centre.x+APPROACH)/8.)+1):
+   for z in range(floori((centre.z-APPROACH)/8.),floori((centre.z+APPROACH)/8.)+1):
     var cell=Vector2i(x,z)
     if not by_cell.has(cell):by_cell[cell]=[]
     by_cell[cell].append(row)
@@ -112,7 +130,12 @@ func near(g):
  for row in _at(g.pos):
   var d=g.pos-row.plot.gate
   var depth=d.dot(row.plot.front)
-  if absf(d.y)>1.6 or absf(d.dot(row.plot.right))>row.plot.half-.055:continue
+  if absf(d.y)>1.6:continue
+  var side=absf(d.dot(row.plot.right))
+  # Approaching along the wall, the post blocks a straight walk towards
+  # the steps. Offer the latch from beside either post on the street.
+  if not row.open and depth>=0. and depth<=2. and side<=APPROACH:return row
+  if side>row.plot.half-.055:continue
   if depth>=-1.08 and depth<=1.39:return row
  return null
 
@@ -147,6 +170,8 @@ func use(g):
   return
  row.auto_close=false
  row.open=not row.open
+ if row.open and (g.pos-row.plot.gate).dot(row.plot.front)>=0.:
+  g.message("Follow the centre steps to the front door.",3.5)
  if not moving.has(row):moving.append(row)
  g.sound(279.,.13,.62,.10)
  prompt(g)

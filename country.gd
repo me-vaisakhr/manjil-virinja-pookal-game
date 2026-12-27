@@ -1,9 +1,13 @@
 extends Node3D
 const VECUP=Vector3.UP
 var monsoon=preload("res://monsoon.gd").new()
+const PlantWind=preload("res://plant_wind.gd")
+var gust_tile=PlantWind.tile()
 var grass_shader:ShaderMaterial
 var ground_shader:ShaderMaterial
+var bund_shader:ShaderMaterial
 var plaster:Material
+var architecture:ShaderMaterial
 var floor_forms:StaticBody3D
 var floodbeds=[]
 var door_pivot:Node3D
@@ -106,8 +110,27 @@ func current_at(p:Vector3)->Vector3:
  var speed0=river_speed*smoothstep(.035,.365,minf(u,1.-u))
  return Vector3(far_x-near_x,0.,1.)*speed0*(1.-smoothstep(CHANNEL_LIMIT-6.,CHANNEL_LIMIT,absf(p.z)))
 
+# Gerstner components shared by floating objects and the river shader.
+# Horizontal wave vector (rad/m), angular frequency (rad/s), height (m).
+# Long enough to resolve on the coarsest channel panels. The phases use
+# the village clock so a pause doesn't move the water past the boats.
+const SWELL_A=Vector4(.46,.77,2.96,.021)
+const SWELL_B=Vector4(-1.12,.61,3.54,.013)
+const SWELL_C=Vector4(.24,1.72,4.12,.007)
+const CHOP=.72
+
 func wave_height(p:Vector3,t:float)->float:
- return -.225+sin(p.x*2.+p.z*.88-t*2.)*.034+sin(p.z*3.1-p.x*1.24-t*2.8)*.021
+ # Undo the horizontal displacement once. Maximum slope is below .05,
+ # so the remaining height error at displaced vertices is submillimetre.
+ var a=SWELL_A.x*p.x+SWELL_A.y*p.z-SWELL_A.z*t
+ var b=SWELL_B.x*p.x+SWELL_B.y*p.z-SWELL_B.z*t
+ var c=SWELL_C.x*p.x+SWELL_C.y*p.z-SWELL_C.z*t
+ var offset=CHOP*(SWELL_A.w*cos(a)*Vector2(SWELL_A.x,SWELL_A.y).normalized()
+  +SWELL_B.w*cos(b)*Vector2(SWELL_B.x,SWELL_B.y).normalized()
+  +SWELL_C.w*cos(c)*Vector2(SWELL_C.x,SWELL_C.y).normalized())
+ return -.225+SWELL_A.w*sin(a-SWELL_A.x*offset.x-SWELL_A.y*offset.y) \
+  +SWELL_B.w*sin(b-SWELL_B.x*offset.x-SWELL_B.y*offset.y) \
+  +SWELL_C.w*sin(c-SWELL_C.x*offset.x-SWELL_C.y*offset.y)
 
 func reach_offset(z:float)->float:
  for port in PORTS:
@@ -424,17 +447,7 @@ func make_plaster(code):
 
 func install_textures():
  # World-space detail remains at the same scale whatever the size of a wall.
- var common="""float hash21(vec2 p){
- vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
- q+=dot(q,q.yzx+33.33);
- return fract((q.x+q.y)*q.z);
- }
- float grain(vec2 p){
- vec2 f=fract(p);f=f*f*(3.0-2.0*f);
- vec2 i=floor(p);
- return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);
- }
- """
+ var common=preload("res://ground_noise.gdshaderinc").code
  var prefix="""shader_type spatial;
  render_mode cull_disabled;
  varying vec3 world;
@@ -459,162 +472,39 @@ func install_textures():
  ROUGHNESS=.84-storm*.28;
  if(!FRONT_FACING){NORMAL=-NORMAL;}
  }"""
+ architecture=preload("res://building_finish.gd").material()
  plaster=make_plaster(prefix+common+static_vertex+surface)
  grass_shader=ShaderMaterial.new()
  grass_shader.shader=Shader.new()
- grass_shader.shader.code=prefix+common+"""uniform vec2 breeze;
- void vertex(){
- world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
- base_n=normalize(mat3(MODEL_MATRIX)*NORMAL);
- float amount=COLOR.g>COLOR.r*.92 && COLOR.g>COLOR.b*1.17 ? 1.0:0.;
- float sway=sin(clock_s*1.75+world.x*.46+world.z*.27)+.3*sin(clock_s*3.4+world.z*1.44);
- float strength=(smoothstep(.0,.5,VERTEX.y)*.036+smoothstep(3.,10.,VERTEX.y)*.24);
- VERTEX.xz+=breeze*amount*(.76+.53*sway)*strength;
- }void fragment(){
+ grass_shader.shader.code=prefix+common+PlantWind.FIELD+PlantWind.CROPS+"""void fragment(){
  float tint=grain(world.xz*.69);
- ALBEDO=COLOR.rgb*(.58+.49*tint);
- BACKLIGHT=COLOR.rgb*.28;
- ROUGHNESS=.75;
+ ALBEDO=COLOR.rgb*(.69+.44*tint);
+ BACKLIGHT=ALBEDO*vec3(.36,.37,.2);
+ ROUGHNESS=.78;
  if(!FRONT_FACING){NORMAL=-NORMAL;}
  }"""
+ grass_shader.set_shader_parameter("gust_tile",gust_tile)
  ground_shader=ShaderMaterial.new()
- ground_shader.shader=Shader.new()
- ground_shader.shader.code=prefix+common+static_vertex+"""
- uniform sampler2D paths : filter_linear,repeat_disable;
- uniform float deck_y;
- uniform float channel_x;
- uniform float deck_half;
- uniform float standing_water=0.;
- uniform sampler2D hollows : filter_linear,repeat_enable;
- uniform vec3 step_a=vec3(0.,0.,-4.);
- uniform vec3 step_b=vec3(0.,0.,-4.);
- uniform vec3 step_c=vec3(0.,0.,-4.);
- uniform vec3 step_d=vec3(0.,0.,-4.);
- float track_ring(vec2 p,vec3 event0){
-  float age=clock_s-event0.z;
-  float d=length(p-event0.xy)-age*1.1;
-  return (1.-smoothstep(.02,.094,abs(d)))*(1.-smoothstep(.04,.92,age));
- }
- uniform sampler2D routes : filter_linear,repeat_disable;
- float distance_to_roads(float p, float s, float band){
-  float u=(s+1024.25)/2048.;
-  vec4 d=abs(vec4(p)-texture(routes,vec2(u,band)));
-  return min(min(d.x,d.y),min(d.z,d.w));
- }
- void fragment(){
- vec2 uv=world.xz;
- float x=uv.x;float z=uv.y;
- vec2 spine=vec2(texture(routes,vec2((z+1024.25)/2048.,.5)).r,texture(routes,vec2((x+1024.25)/2048.,.5)).g);
- vec2 village=abs(uv-spine);
- float ns=min(village.x,distance_to_roads(x,z,1./6.));
- float ew=min(village.y,distance_to_roads(z,x,5./6.));
- float d=min(ns,ew)-1.7*(1.-smoothstep(5.5,11.,max(ns,ew)))*smoothstep(58.,97.,length(uv));
- // Swept areas for coaches and goods lorries turning off the highway.
- vec2 bay=abs(vec2(x+6.,abs(z)-60.5))-vec2(8.1,11.1);
- vec2 bayEW=abs(vec2(abs(x-10.5)-66.2,z+5.))-vec2(11.7,8.1);
- float turning=min(length(max(bay,vec2(0.))),length(max(bayEW,vec2(0.))));
- float center=d;
- d=min(d,turning);
- float cloud=grain(uv*.5);
- float dirt=grain(uv*4.4);
- float detail=grain(uv*32.);
- float grainy=hash21(floor(uv*131.));
- float grit=dirt*.39+detail*.35+grainy*.26;
- float verge=d+.43*(dirt-.5)+.57*(cloud-.5)+.12*grainy;
- float path=abs(z-(12.+.58*sin(x*.62)))+max(0.,max(3.-x,x-21.));
- path=min(path,abs(z-(23.+.48*sin(x*.45)))+max(0.,max(-8.-x,x-20.)));
- path=min(path,abs(z-(5.+.33*sin(x)))+max(0.,max(-7.-x,x)));
- path=min(path,abs(z-1.)+max(0.,max(2.-x,x-20.)));
- path=min(path,abs(x-(43.+.72*sin(z*.5)))+max(0.,max(-23.-z,z+11.)));
- path=min(path,abs(z+36.)+max(0.,max(-8.-x,x)));
- path=min(path,abs(z+4.)+max(0.,max(2.-x,x-11.)));
- float grass=smoothstep(4.04,5.34,verge)*smoothstep(.48,1.66,path+.6*(dirt-.5)+.38*detail);
- verge=min(verge,min(length(vec2(max(0.,888.-abs(x)),max(0.,ew-8.))),length(vec2(max(0.,948.-abs(z)),max(0.,ns-8.)))));
- float asphalt=1.-smoothstep(3.30,3.64,verge);
- float patchwork=grain(uv*.086+cloud*.52);
- float moisture=smoothstep(.27,.76,patchwork*.74+cloud*.26);
- vec3 meadow=mix(vec3(.205,.265,.054),vec3(.036,.143,.046),moisture);
- meadow*=.76+.38*cloud+.18*dirt;
- float speck=smoothstep(.72,.9,detail)*smoothstep(.48,.78,dirt);
- meadow=mix(meadow,vec3(.52,.36,.085),speck*.38);
- vec3 soil=mix(vec3(.20,.060,.024),vec3(.54,.255,.106),dirt);
- soil=mix(soil,vec3(.39,.16,.067),.32+.28*patchwork);
- float fringe=(cloud-.5)*.22+(detail-.5)*.24;
- grass=smoothstep(.04,.96,grass+fringe);
- float track=texture(paths,uv/2048.0+vec2(.5)).r;
- grass*=1.-smoothstep(.18,.85,track+fringe);
- vec3 ground=mix(soil,meadow,grass);
- ground=mix(ground,vec3(.32,.29,.087),grass*(1.-grass)*1.38);
- // Weathered bitumen with broad repairs, pale stone chips and a
- // broken, dusty edge. Fade fine grains before they shimmer at distance.
- float distance0=length(VERTEX);
- float near0=1.-smoothstep(4.,19.,distance0);
- float wear=texture(hollows,uv/67.).r;
- float patchiness=texture(hollows,vec2(x*.8+z*.6,z*.8-x*.6)/143.+vec2(.37,.19)).r;
- vec3 road=mix(vec3(.081,.079,.077),vec3(.178,.171,.157),.5*cloud+.5*patchiness);
- road*=.81+.36*wear-.12*smoothstep(.58,.62,patchiness+.11*(dirt-.5));
- road+=vec3(.096,.086,.072)*smoothstep(.69,.89,grainy)*near0*detail;
- road=mix(road,soil,.32*smoothstep(2.74,3.59,verge)*dirt);
- // Faded roadside aggregate, tyre tracks and a broken centre line outside Kadavu.
- float tracks=1.-smoothstep(.12,.43,abs(abs(center-1.63)-.78));
- road*=1.-tracks*.17;
- float side=ns;
- float way=side<.1?z:x;
- float stripe=(1.-smoothstep(.045,.09,center))*step(.6,fract(way/7.3))*smoothstep(115.,148.,length(uv));
- road=mix(road,vec3(.72,.62,.43),stripe*(.32+.38*grit));
- // The bridge has a sealed centre, concrete margins and two steel
- // expansion joints. The riverbed below it uses a separate material.
- float end_gap=deck_half-abs(x-channel_x);
- float margin=0.;
- if(end_gap>=-.64 && ew<3.86 && world.y>deck_y-.15){
-  asphalt=1.;
-  grass=0.;
-  margin=smoothstep(3.19,3.235,ew+.035*(dirt-.5));
-  vec3 kerb=vec3(.32,.305,.263)*(.75+.33*dirt+.16*cloud);
-  kerb*=1.-.26*smoothstep(3.4,3.72,ew);
-  road=mix(road,kerb,margin);
-  float joint=abs(end_gap-.20);
-  road*=1.-.39*(1.-smoothstep(.011,.038,joint));
-  road+=vec3(.060)*(1.-smoothstep(.015,.027,abs(joint-.06)));
- }
- vec3 base=mix(ground,road,asphalt)*(.76+.43*mix(grit,.62*dirt+.19,asphalt*(1.-near0)));
- float puddle=0.;
- float rings=0.;
- float fres=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
- if(standing_water>.015 && grass<.97){
-  float hollow=.68*wear+.32*patchiness+.043*(dirt-.5)+.021*(detail-.5)*near0;
-  float pool0=standing_water*smoothstep(.814-.24*standing_water,.925-.24*standing_water,hollow);
-  puddle=pool0*(1.-grass)*(1.-margin)*smoothstep(.86,.99,base_n.y);
-  vec2 cell=uv*1.9+vec2(patchiness,wear);
-  float age=fract(clock_s*2.1+hash21(floor(cell)));
-  float drops=abs(length(fract(cell)-.5)-.46*age);
-  rings=storm*(1.-age)*(1.-smoothstep(.0,.056,drops));
-  rings+=track_ring(uv,step_a)+track_ring(uv,step_b)+track_ring(uv,step_c)+track_ring(uv,step_d);
- }
- // Damp stone retains its grain. Only low spots have a continuous
- // film of water, and falling rain breaks up even those reflections.
- float wet=clamp(.55*standing_water+.45*storm,0.,1.);
- float film=puddle*clamp(1.-.21*rings,0.,1.);
- float distant=smoothstep(8.,40.,distance0);
- float aggregate=.65+.13*(grit-.5)+.072*(cloud-.5);
- vec3 damp=base*(1.-.24*wet)+vec3(.019,.024,.032)*asphalt*wet*(.42+fres);
- vec3 sky=mix(vec3(.065,.093,.101),vec3(.245,.302,.343),fres);
- float reflectance=(.34+.36*fres)*(1.-.72*distant);
- ALBEDO=mix(damp,sky,film*reflectance)+vec3(.146,.17,.18)*rings*puddle;
- // Keep low-angle sunlight off soil and meadow, including when the
- // shower has just ended. Give exposed water its own softer highlight.
- float sheen=asphalt*(1.-margin);
- ROUGHNESS=mix(mix(.97,mix(.91,aggregate,sheen),wet),.41+.064*storm+.12*distant,film);
- SPECULAR=mix(.044+.074*sheen+wet*(.025+.045*sheen),.245-.07*distant,film);
- }"""
+ ground_shader.shader=preload("res://ground_surface.gdshader")
+ bund_shader=ShaderMaterial.new()
+ bund_shader.shader=preload("res://bund.gdshader")
+ # One set of mip chains for the whole village, including streamed chunks.
+ var gravel=ImageTexture.create_from_image(preload("res://art/gravel.res"))
+ var depth=ImageTexture.create_from_image(preload("res://art/gravel_depth.res"))
+ var thatch=ImageTexture.create_from_image(preload("res://art/thatch.res"))
+ for mat in [ground_shader,bund_shader]:
+  mat.set_shader_parameter("gravel",gravel)
+  mat.set_shader_parameter("gravel_depth",depth)
+  mat.set_shader_parameter("thatch",thatch)
+ ground_shader.set_shader_parameter("road_wear",ImageTexture.create_from_image(preload("res://art/road_wear.res")))
 
  # Sample the same five longitudinal and transverse splines as NPCs at
- # 50 cm spacing. The texture stores world coordinates, not paint colours.
+ # 50 cm spacing. The central row also holds both surveyed shorelines.
  var lookup=Image.create(4096,3,false,Image.FORMAT_RGBAF)
  for i in 4096:
   var a=i*.5-1024.
   lookup.set_pixel(i,0,Color(road_x(0,a),road_x(1,a),road_x(3,a),road_x(4,a)))
-  lookup.set_pixel(i,1,Color(road(a),path_z(a),0.,1.))
+  lookup.set_pixel(i,1,Color(road(a),path_z(a),bank_at(a,true),bank_at(a,false)))
   lookup.set_pixel(i,2,Color(road_z(0,a),road_z(1,a),road_z(3,a),road_z(4,a)))
  ground_shader.set_shader_parameter("routes",ImageTexture.create_from_image(lookup))
  ground_shader.set_shader_parameter("hollows",ImageTexture.create_from_image(monsoon.hollows_image()))
@@ -630,6 +520,12 @@ func add_rolling_ground(progress=Callable()):
  survey=preload("res://survey.gd").new()
  await survey.build(self,progress)
 
+func bind_waves(mat:ShaderMaterial):
+ mat.set_shader_parameter("swell_a",SWELL_A)
+ mat.set_shader_parameter("swell_b",SWELL_B)
+ mat.set_shader_parameter("swell_c",SWELL_C)
+ mat.set_shader_parameter("chop",CHOP)
+
 func make_water():
  var sh=preload("res://river_surface.gdshader")
  var mat=ShaderMaterial.new()
@@ -641,6 +537,11 @@ func make_water():
  noise.seed=733
  var tile=noise.get_seamless_image(256,256,false,false,.25)
  tile.generate_mipmaps()
+ bind_waves(mat)
+ mat.set_shader_parameter("bridge",Vector4(CHANNEL_X,SPANS[2],DECK-.39,DECK_HALF))
+ mat.set_shader_parameter("outer_spans",Vector4(SPANS[0],SPANS[1],SPANS[3],SPANS[4]))
+ mat.set_shader_parameter("half_road",3.85)
+ mat.set_shader_parameter("facets",ImageTexture.create_from_image(preload("res://art/ripples.res")))
  mat.set_shader_parameter("currents",ImageTexture.create_from_image(tile))
  return mat
 

@@ -77,7 +77,9 @@ func _clothes(m):
  b.egg(U*.222+F*.139,Vector3(.144,.012,.114),Color("927142"),16,5)
  b.egg(U*.261+F*.175,Vector3(.031,.021,.009),RED,10,4)
  _seal(b,U*.262+F*.185,.24)
- b.flush(m.head).name="Postman's cap"
+ var cap=b.flush(m.head)
+ cap.name="Postman's cap"
+ preload("res://portrait.gd").fit(m.head,cap)
  var pocket=Vector3(.101,1.184,-.136)
  var plane=Basis(U,-.47)
  b.box(pocket,Vector3(.102,.098,.016),Color("a8875d"),plane)

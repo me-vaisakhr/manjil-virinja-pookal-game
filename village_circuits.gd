@@ -1,7 +1,7 @@
 extends RefCounted
 # Each service uses a continuous circuit. The sampled stops on a straight
 # section belong to the same lane as the centre of the opposing return.
-static func circuit(world,idx:int,coach=false):
+static func circuit(world,idx:int,coach=false,outer_trip=false):
  var path=Curve3D.new()
  path.bake_interval=.34
  var turns=[]
@@ -10,6 +10,11 @@ static func circuit(world,idx:int,coach=false):
  var bay=2.7
  var high=65. if east else 49.
  var low=-44. if east else -49.
+ # The market and east-bank riders continue past the bridge and bazaar.
+ # Keep the original routes for service starts and the school shuttle.
+ if outer_trip and east:
+  high=150.
+  low=-150.
  var start=[-34.,58.,-49.,48.][idx]
  var sign0=1 if idx%2==0 else -1
  var h=.034 if coach else .49

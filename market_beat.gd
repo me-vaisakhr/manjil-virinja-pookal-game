@@ -11,6 +11,7 @@ const PAY=8
 const TIP=2
 var safety=preload("res://market_safety.gd").new()
 var haul=Haul.new()
+var lift=preload("res://cart_lift.gd").new()
 var people=Crew.new()
 var purse
 var working=false
@@ -76,14 +77,23 @@ func _sleep():
 
 func tick(g,dt):
  if dt<=0.:return
- var near=g.actor.position.distance_squared_to(Vector3(-53.,0.,0.))<pow(53. if working else 43.,2.)
+ # Keep the shift alive along the whole road circuit, including the
+ # opposite riverbank. Cull outside the village with hysteresis.
+ var margin=34. if working else 25.
+ var p=g.actor.position
+ var near=absf(p.x)<68.+margin and absf(p.z)<52.+margin
  if not near or g.mins<360. or g.mins>=1080.:
-  if working:_sleep()
-  return
+  # Finish an occupied trip at the next usable shoulder, even if the
+  # market closes while the cart is halfway across the bridge.
+  if g.mode=="cart":lift.closing=true
+  else:
+   if working:_sleep()
+   return
  if not working or shift!=g.day:_wake(g)
  people.porter.on_round=false
  elapsed+=dt
  haul.roll(g,dt)
+ if g.mode=="cart":lift.tick(g,haul,dt)
  if phase=="rounds":
   if safety.tick(g,dt,people.officer,people.porter,haul.cart):
    _pause(g,people.officer,g.actor.position,dt,"warn")
@@ -289,10 +299,14 @@ func _target(g):
  if g.bazaar.nearby(p)!="":return ""
  if officer<1.58:return "officer"
  if porter<1.54 and phase=="rounds" and haul.lift==0.:return "porter"
- if p.distance_to(haul.art.driver.root.global_position)<2.19:return "driver"
+ var cabin=haul.cart.to_local(p)
+ if absf(cabin.x)<2.32 and cabin.z>-.76 and cabin.z<3.65 and absf(cabin.y)<1.1:return "driver"
  return ""
 
 func prompt(g):
+ if g.mode=="cart":
+  lift.prompt(g)
+  return true
  var target=_target(g)
  if target=="":return false
  g.active="Market beat"
@@ -305,6 +319,7 @@ func prompt(g):
  return true
 
 func use(g):
+ if g.mode=="cart":lift.use(g);return
  match _target(g):
   "purse":
    g.menu("The driver's pay   ·   Rs %d\nA cloth pouch fell from the bullock cart."%PAY,
@@ -322,10 +337,16 @@ func use(g):
     g.menu("Constable   ·   "+line,[["Leave",g.stay]])
   "porter":g.menu("Market porter   ·   I take the paddy off here, then meet the cart at the roadside stand.",[["Leave",g.stay]])
   "driver":
-   var line="I bring paddy from the roadside stand until six."
+   var line="I bring paddy by the bridge, school and south road until six."
+   if haul.journey>=0. and haul.next_stop<haul.route.stops.size():
+    line="Next stop, "+str(haul.route.stops[haul.next_stop][1])+". Then back to the bazaar."
    if owed:line="I've told the constable about my pay."
    elif g.social.recalled(CARTER,"helped",g.day):line="I haven't forgotten how you helped me."
-   g.menu("Cart driver   ·   "+line,[["Leave",g.stay]])
+   var choices=[["Leave",g.stay]]
+   if not owed and phase=="rounds":
+    choices.push_front(["Ask for a lift   ·   Free",lift.board.bind(g,haul)])
+   elif not owed:line="Give me a moment to sort out the missing pay."
+   g.menu("Cart driver   ·   "+line,choices)
 
 func _return_pay(g):
  if not _available():return

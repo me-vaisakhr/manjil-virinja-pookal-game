@@ -32,27 +32,52 @@ func pace(p,v):
 static func height(index):
  return 0. if index<0 else (TOP if index>=3 else RISE*(index+1))
 
-# A stance holds through one tread. The moving foot clears both edges
-# before descending onto the centre of the next tread, also in reverse.
-static func contact(r,p,facing,size,i,motion=1.):
+# The tread index fixes the support foot. Both the pitch and position
+# functions use the same spatial phase, including on a rotated flight.
+# Positive pitch raises the toes. On descent lead with the toes instead.
+static func pitch(r,p,facing,i,motion=1.):
+ var q=(p-r.start).dot(r.inside)/RUN
+ var k=floori(q)
+ if posmod(k,2)==i:return 0.
+ var u=q-k
+ var bend=0.
+ if facing.dot(r.inside)>0.:
+  bend=-.30*smoothstep(0.,.115,u)*(1.-smoothstep(.115,.31,u))
+  bend+=.255*smoothstep(.20,.49,u)*(1.-smoothstep(.49,.97,u))
+ else:
+  bend=.16*smoothstep(.57,.84,u)*(1.-smoothstep(.84,1.,u))
+  bend-=.36*smoothstep(.014,.31,u)*(1.-smoothstep(.31,.73,u))
+ return bend*clampf(motion,0.,1.)
+
+# The foot crosses two risers per swing. Clear the first lip before
+# travelling and wait until the heel is safely over the next one to land.
+# Reversing direction follows the same path from the higher step down.
+static func contact(r,p,facing,size,i,motion=1.,sole=.061,angle=0.):
  var d=p-r.start
- var dist=d.dot(r.inside)
- var cross0=d.dot(r.side)
- var q=dist/RUN
- var phase=fposmod(q+float(i),2.)
- var prev=roundi(q-phase)
- var t=smoothstep(1.04,1.93,phase)
- var a=height(prev)
- var b=height(prev+2)
- var y=lerpf(a,b,smoothstep(1.015,1.58,phase))
- var arc=sin(PI*clampf((phase-1.)/.98,0.,1.))
- var lift=.092*arc+.034*sin(PI*t)
- var right=(2.*i-1.)*signf(facing.dot(r.inside))
- var along=RUN*(float(prev)+.5+2.*t)
- # When a climb pauses, lower the swinging foot onto the occupied step.
- if motion<1. and phase>1.:
-  along=lerpf(RUN*(floorf(q)+.5),along,motion)
-  y=lerpf(height(floori(q)),y,motion)
-  lift*=motion
- var heel=r.start+r.inside*along+r.side*(cross0+right*.108*size)-facing*.051*size
- return heel+U*(y+lift+.061*size)
+ var q=d.dot(r.inside)/RUN
+ var k=floori(q)
+ var centre=height(k)
+ var along=RUN*(k+.5)
+ var y=centre
+ var width=.108
+ if posmod(k,2)!=i and motion>0.:
+  var u=q-k
+  var w=clampf(motion,0.,1.)
+  var t=smoothstep(.141,.917,u)
+  var a=height(k-1)
+  var b=height(k+1)
+  var rise=lerpf(a,centre,smoothstep(.005,.192,u))
+  rise+=(b-centre)*smoothstep(.195,.50,u)
+  var arc=sin(PI*u)
+  # During a pause lift from the low tread before closing the stance.
+  # Keep the upper foot high until the whole sole clears the upper edge.
+  var v=smoothstep(.76,1.,w) if rise<centre else smoothstep(0.,.24,w)
+  y=lerpf(centre,rise,v)+(.055+.016*size)*arc*arc*w
+  along+=RUN*(2.*t-1.)*smoothstep(.24,.76,w)
+  width+=.014*arc*arc*w
+ var side=(2.*i-1.)*signf(facing.dot(r.inside))
+ var lateral=d.dot(r.side)+side*width*size
+ # Project the rotated sole centre back to the ankle pivot. The neutral
+ # values preserve the original contact API for unpitched sandals.
+ var pivot=.051*cos(angle)+.035*sin(angle)
+ return r.start+r.inside*along+r.side*lateral-facing*(pivot*size)+U*(y+sole*size)

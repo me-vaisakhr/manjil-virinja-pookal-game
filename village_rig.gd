@@ -23,6 +23,15 @@ static func clone(g,source):
  var nodes={}
  _index(source.root,root,nodes)
  var m=_copy(source,nodes)
+ # duplicate(0) intentionally skips scripts. Reconnect the late pose
+ # sampler to the copied joints before the first frame of a new family
+ # member or pupil. Mesh and bind resources remain shared and immutable.
+ if m.has("anatomy"):
+  var rig=m.anatomy.rig
+  rig.set_script(source.anatomy.rig.get_script())
+  rig.limbs=m.anatomy.chains
+  rig.process_priority=source.anatomy.rig.process_priority
+  rig.solve(true)
  if m.has_wrap:
   m.wrap.mesh=m.wrap.mesh.duplicate()
   m.wrap.mesh.surface_set_material(0,m.wrap.mesh.surface_get_material(0).duplicate())

@@ -40,7 +40,7 @@ func yield_distance(g,c,me:Hull,dir:Vector2,distance:float):
    if side>0. or side< -turn.radius-2.5-other.h.x:continue
    var along=rel.dot(turn.forward)
    if along< -5.-other.h.y:continue
-   var heading=Vector2(-other.x.y,other.x.x)*(-1. if other.role=="bus" else 1.)
+   var heading=Vector2(-other.x.y,other.x.x)*(-1. if other.role in ["bus","cart"] else 1.)
    var closing=maxf(0.,-heading.dot(turn.forward)*other.speed)
    if along<other.h.y+turn.radius+3.3+5.6*closing:
     stop=minf(stop,maxf(0.,remaining-1.65))

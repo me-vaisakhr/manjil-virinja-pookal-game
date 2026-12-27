@@ -217,12 +217,12 @@ func animate(g,a):
  h.root.position=a.world
  h.root.rotation=Vector3(0.,a.yaw,0.)
  if a.sand_action=="dump":h.sand_heap=.56*pow(mini(Shift.ROUNDS,stock/2+1)/float(Shift.ROUNDS),1./3.)
- if a.sand_action=="dredge" and not g.swimming.wet:
+ if a.sand_action=="dredge":
   var water_beat=floori(2.*a.sand_t)
   if a.get("splash",-1)!=water_beat and fmod(2.*a.sand_t,1.)>.2:
    a.splash=water_beat
    var p=a.world+X*.67
-   g.water_mat.set_shader_parameter("blade_in" if a.sand_role==0 else "blade_out",Vector3(p.x,p.z,g.water_clock))
+   g.disturbance.disturb(g,p,-X,.13)
    g.contacts.emit(g,"splash",p,-16.)
  else:a.erase("splash")
  Motion.pose(g,h,a.sand_action,a.sand_t,clock)

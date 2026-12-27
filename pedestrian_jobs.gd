@@ -284,6 +284,7 @@ static func gesture(w,act,t,remaining,g=null):
  var pulse=sin(t*2.4)
  if act=="look":
   m.head.rotation.y=sin(t*1.23)*.43*u
+  preload("res://sun_watch.gd").request(g,w,t,remaining)
   return
  if act=="inspect":
   var bend=u*(.24+.08*pulse)
@@ -409,6 +410,22 @@ static func prop(w,act,weight):
  m.errand_prop.visible=true
  m.errand_prop.scale=Vector3.ONE*smoothstep(.05,.45,weight)*(.49 if news else 1.)
 
+# Use the very same verge, riverbank and gate checks for an early arc
+# and the last-resort sidestep. The route controller still checks traffic.
+static func _safe_step(g,w,step):
+ if w.west and step.z>5.6 and step.z<16.1:
+  if step.x>g.road(step.z)-3.29:return false
+  if step.distance_squared_to(Vector3(g.road(11.)-3.95,0.,11.))<.46*.46:return false
+  if absf(step.x+4.43)<.45 and absf(step.z-8.6)<1.26:return false
+ if step.x>g.bank_at(step.z,true)-.6 and step.x<g.bank_at(step.z,false)+.6:return false
+ var cell=Vector2i(floori(step.x*.125),floori(step.z*.125))
+ var grid=g.walls.get_meta("district_grid",{})
+ for b in grid.get(cell,[]):
+  var d=(Vector2(step.x,step.z)-b[0]).abs()-b[1]
+  if maxf(d.x,d.y)<.31:
+   return false
+ return step.distance_squared_to(g.actor.position)>.69
+
 # Steer around a slower neighbour without moving onto a road, shoving
 # another villager out of a shop queue or stepping through a gatepost.
 static func pass_neighbour(g,w,next):
@@ -417,7 +434,22 @@ static func pass_neighbour(g,w,next):
  for other in g.walker:
   if other.m.root==root:continue
   var q=other.m.root.position
-  if next.distance_squared_to(q)>.76*.76 or next.distance_squared_to(q)>=p.distance_squared_to(q):continue
+  var distance=p.distance_squared_to(q)
+  if distance>3.15*3.15 or next.distance_squared_to(q)>=distance:continue
+  if next.distance_squared_to(q)>.76*.76:
+   # Reciprocal traffic shares the width. Begin the bend while there is
+   # still time for two strides, rather than shuffling at shoulder contact.
+   if absf(p.y-q.y)>.32 or not other.m.root.visible or other.get("working",false) or other.get("abode",false):continue
+   var forward=(next-p).normalized()
+   if forward.dot(other.m.root.basis.z.normalized())<.87:continue
+   var normal=Vector3(forward.z,0.,-forward.x)
+   var cross_track=(q-p).dot(normal)
+   if absf(cross_track)>=1.19:continue
+   if cross_track>.04:normal=-normal
+   var arc=.65*(1.-smoothstep(.42,1.19,absf(cross_track)))*(1.-smoothstep(1.61,3.15,sqrt(distance)))
+   var bend=p+(forward+normal*arc).normalized()*p.distance_to(next)
+   if g.road_distance(bend.x,bend.z)>=3.12 and _safe_step(g,w,bend):next=bend
+   continue
   # On a narrow pavement, the following walker waits in line. Turning
   # sideways here can trap the leader between a bicycle and a follower.
   if w.west and other.get("west",false) and not other.abode and not other.working:
@@ -434,20 +466,7 @@ static func pass_neighbour(g,w,next):
   for dir in [side,-side]:
    var step=p+dir*h
    if step.distance_squared_to(q)<p.distance_squared_to(q) or g.road_distance(step.x,step.z)<3.07:continue
-   if w.west and step.z>5.6 and step.z<16.1:
-    if step.x>g.road(step.z)-3.29:continue
-    if step.distance_squared_to(Vector3(g.road(11.)-3.95,0.,11.))<.46*.46:continue
-    if absf(step.x+4.43)<.45 and absf(step.z-8.6)<1.26:continue
-   if step.x>g.bank_at(step.z,true)-.6 and step.x<g.bank_at(step.z,false)+.6:continue
-   var cell=Vector2i(floori(step.x*.125),floori(step.z*.125))
-   var safe=true
-   var grid=g.walls.get_meta("district_grid",{})
-   for b in grid.get(cell,[]):
-    var d=(Vector2(step.x,step.z)-b[0]).abs()-b[1]
-    if maxf(d.x,d.y)<.31:
-     safe=false
-     break
-   if safe and step.distance_squared_to(g.actor.position)>.69:return step
+   if _safe_step(g,w,step):return step
   w.delay=.25
   return p
  return next

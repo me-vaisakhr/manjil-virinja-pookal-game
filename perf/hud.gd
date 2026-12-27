@@ -73,6 +73,24 @@ func _draw():
   studio_open=g.wardrobe!=null
   var panel=g.distance_lod.panel
   if panel and panel.hasOwnProperty("studio"):panel.studio(studio_open)
+ if g and g.ready_to_play and g.incidents.custody_time>=0.:
+  labels.clear()
+  sharp=false
+  if typography:typography.clear()
+  custody()
+  previous=""
+  if touch:phone_ui.paint(JSON.stringify([size.x,size.y,labels,"","","custody",null,safe_x]))
+  return
+ if g and g.ready_to_play and g.cinema.active:
+  labels.clear()
+  sharp=false
+  if typography:typography.clear()
+  if touch:
+   var shot_frame=JSON.stringify([size.x,size.y,labels,"","","cinema",null,safe_x])
+   if shot_frame!=previous:phone_ui.paint(shot_frame)
+   previous=shot_frame
+  else:super._draw()
+  return
  if g and g.ready_to_play and g.school.playing:
   labels.clear()
   sharp=not touch and typography!=null
@@ -84,6 +102,7 @@ func _draw():
    sharp=false
   if touch:
    var sport="football" if g.school.pitch.field=="Football" else "cricket"
+   if g.school.watching:sport="spectator"
    var frame_match=JSON.stringify([size.x,size.y,labels,"","",sport,null,safe_x])
    if previous!=frame_match:phone_ui.paint(frame_match)
    previous=frame_match
@@ -136,6 +155,10 @@ func _draw():
  var menu=null
  if ready:
   state=g.mode if g.board.is_empty() else "boarding"
+  if g.inspection.active:state="inspection"
+  elif g.show_map:state="map"
+  elif g.dialogue!="":state="dialogue"
+  if state=="cart":state="ride"
   if state=="foot" and g.swimming.wet and g.swimming.blend>.47:state="swim"
  if ready and g.cafe.menu.active:
   var slate=g.cafe.menu
@@ -175,18 +198,18 @@ func _table_actions(c,state):
  return "Esc  Leave"
 
 func line_text(x,y,text,sz=20,c=white,font=null,center=false):
- if not touch:
+ if not touch or g.inspection.active:
   # The compiled HUD predates the underwater camera.
   if g.swimming.wet and "Strong stroke" in str(text):text="WASD  Swim    Shift  Strong stroke    Ctrl  Look underwater"
   if sharp:desktop_label(x,y,text,sz,c,"middle" if center else "start")
   else:super.line_text(x,y,text,sz,c,font,center)
   return
- if center and sz==16 and str(text).ends_with(" m") and y<=219:
-  x=marker_x(x,y-41)
+ if center and sz==23 and str(text).ends_with(" m") and y<=231:
+  x=marker_x(x,y-54)
  labels.append([roundi(x),roundi(y),str(text),roundi(sz),c.to_html(),center])
 
 func hot_action(mid,w,h):
- if not touch or g.mode not in ["foot","fish","bike","boat","ferry","sit","jeep","drive","bus","ride"] or g.dialogue!="":
+ if not touch or g.mode not in ["foot","fish","bike","boat","ferry","sit","jeep","drive","bus","ride","cart"] or g.dialogue!="":
   super.hot_action(mid,w,h)
   return
  if not g.board.is_empty():
@@ -223,8 +246,8 @@ func diamond(p,r,col):
 func box(rect,color=panel,rad=15):
  if touch and safe_x and (rect.position==Vector2(29,27) or rect.position==Vector2(29,147) or rect.position==Vector2(182,108)):
   rect.position.x+=safe_x
- if touch and rect.size==Vector2(68,30) and rad==10:
-  rect.position.x=marker_x(rect.position.x+34,rect.position.y-19)-34
+ if touch and rect.size==Vector2(100,41) and rad==12:
+  rect.position.x=marker_x(rect.position.x+50,rect.position.y-25)-50
  super.box(rect,color,rad)
 
 func boarding_notice():

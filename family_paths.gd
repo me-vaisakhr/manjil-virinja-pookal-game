@@ -298,7 +298,7 @@ func route(g,h,kind:String,slot:int,platform=null)->Dictionary:
  var forward=f.forward
  var edge=f.center+forward*(3.195 if regional else 3.4)+U*(.595 if regional else .35)
  points.append(edge)
- var bottom=f.center+forward*(minf(gate.plot.d-.1,4.85) if regional else 4.34)
+ var bottom=f.step_foot if regional else f.center+forward*4.34
  points.append(_point(g,_flat(bottom)))
  points.append(_point(g,_flat(gate.plot.gate)))
  for v in trail:

@@ -18,7 +18,9 @@ var duration=.94
 var vault=false
 var takeoff=Vector3.ZERO
 var through_water=0.
+var kicking=false
 var plunge=0.
+var entry_velocity=Vector3.ZERO
 
 func on_bridge(g,p):
  return absf(p.y-g.DECK)<.22 and g.crossing_at(p.x,p.z)
@@ -101,16 +103,13 @@ func fly(g,dt):
  g.speed=0.
  if a.position.y<=LEVEL+.085 or air<=0.:
   air=0.
+  var impact_velocity=a.velocity
   after_move(g,old)
   if wet:
    plunge=ENTRY_TIME
+   g.disturbance.plunge(g,a.position,impact_velocity)
    a.velocity=g.current_at(a.position)
-   var point=Vector3(a.position.x,LEVEL,a.position.z)
-   for i in 40:
-    var dir=Vector3(sin(i*2.4),0.,cos(i*2.4))
-    var lift=2.6+1.31*sin(i*.76)
-    var fx=g.damage.effects
-    fx.spawn(fx.DROP,point,dir*(1.1+.49*cos(i*1.42))+Vector3.UP*lift,lift*.204,.09)
+   entry_velocity=(impact_velocity-a.velocity)*Vector3(.62,0.,.62)
 
 func airborne(m):
  var t=1.-air/duration
@@ -119,25 +118,30 @@ func airborne(m):
  var tuck=smoothstep(.09,.27,t)*(1.-smoothstep(.38,.78,t))
  var spread=smoothstep(.18,.49,t)*(1.-smoothstep(.53,.87,t))
  var entry=smoothstep(.62,.94,t)
- var lean=-.32*crouch-.12*drive-.34*tuck+.05*spread
+ var lean=-.58*crouch-.27*drive-.48*tuck+.17*spread+.045*entry
  # Rotate about the hips. Over the rail the leading knee comes to the
  # chest, the other heel follows, then both feet extend for entry.
- m.body.rotation=Vector3(lean,.14*(drive-tuck),-.072*tuck)
- m.body.position=Vector3.UP*(.79-.128*crouch)-m.body.basis*(Vector3.UP*.79)
+ m.body.rotation=Vector3(lean,.26*(drive-tuck),-.14*tuck)
+ # Counterbalance the chest during the push. As the knees fold, move
+ # the pelvis back while the feet keep their original ground contact.
+ var press=.161+.68*crouch
+ var shift=.19*crouch
+ var rise=.061+sqrt(maxf(0.,pow(.71*cos(press),2.)-shift*shift))
+ m.body.position=Vector3(0.,rise,shift)-m.body.basis*(Vector3.UP*.79)
  m.head.rotation=Vector3(-.12-lean*.58,0.,.045*tuck)
  m.grounded=[null,null]
  m.gait=0.
  for j in 2:
   var side=2.*j-1.
   var lead=1. if j==0 else 0.
-  var knee_lift=(1.12+.35*lead if vault else .62+.23*lead)*tuck
-  var thigh=.61*crouch+knee_lift+(.67*lead-.22)*drive+.15*spread
-  var bend=1.22*crouch+(.96+.53*(1.-lead))*tuck+.35*drive+.14*spread
+  var knee_lift=(1.09+.53*lead if vault else .84+.43*lead)*tuck
+  var thigh=press+atan2(shift,rise-.061)+knee_lift+(.86*lead-.38)*drive+.14*spread-.161*entry
+  var bend=2.*press+(.87+.62*(1.-lead))*tuck+.39*drive+.17*spread-.322*entry
   m.legs[j].rotation=Vector3(thigh-lean,0.,side*(.09*tuck-.065*entry))
   m.knees[j].rotation=Vector3(-bend,0.,0.)
-  m.feet[j].rotation=Vector3(.61*crouch-.43*entry-.34*tuck,0.,0.)
-  var swing=-.51*crouch+(.82+.65*side)*drive+.22*tuck-.28*spread
-  m.arms[j].rotation=Vector3(swing-lean,side*.14*tuck,side*(.14+.24*drive+.74*spread-.055*entry))
+  m.feet[j].rotation=Vector3(press-atan2(shift,rise-.061)-.82*entry-.38*tuck,0.,0.)
+  var swing=-.95*crouch+(1.08+.89*side)*drive+.31*tuck-.23*spread
+  m.arms[j].rotation=Vector3(swing-lean,side*.23*tuck,side*(.14+.15*drive+1.34*spread-.055*entry))
   m.fore[j].rotation=Vector3(.27+.63*drive+.35*tuck-.17*entry,0.,0.)
   m.hands[j].rotation=Vector3.ZERO
 
@@ -145,7 +149,9 @@ func airborne(m):
 func clear():
  air=0.
  plunge=0.
+ entry_velocity=Vector3.ZERO
  through_water=0.
+ kicking=false
  wet=false
  entered=false
  blend=0.
@@ -171,9 +177,18 @@ func pace(g,normal,fast):
  var strong=1.65 if fast else 1.19
  return lerpf(lerpf(normal,.83,weight),strong,blend)
 
-func before_move(g):
+func before_move(g,dt):
  if not wet:return
  var a=g.actor
+ # Continue a short way into the water. The current carries the body
+ # once the relative entry velocity has been dissipated by drag.
+ if plunge>0.:
+  var elapsed=ENTRY_TIME-plunge
+  plunge=maxf(0.,plunge-dt)
+  if blend>.85:
+   var carry=exp(-7.8*(elapsed+dt*.5))
+   var relative=g.current_at(a.position)+entry_velocity*carry
+   a.velocity=relative.lerp(a.velocity,smoothstep(.17,.48,elapsed))
  # Push past the moored canoe along the tangent, never through its hull.
  var here=g.canoe.to_local(a.position)
  if absf(here.z)<3.45 and absf(here.x)<1.43:
@@ -214,29 +229,42 @@ func entry_lift():
 func animate(g,dt):
  if air>0.:
   airborne(g.hero)
-  if g.hero.has_wrap:g.finish_clothes(g.hero)
+  g.finish_clothes(g.hero)
   return
  var surface=g.wave_height(g.actor.position,g.water_clock)-LEVEL if wet else 0.
  var elapsed=ENTRY_TIME-plunge
+ if wet:surface+=g.disturbance.height_at(g.actor.position)*.36
  var settle=smoothstep(.02,.23,elapsed)
  if plunge>0. and wet:
   # The swimmer collision origin moves to depth immediately. Carry the
   # visible body down from first foot contact, then buoy it up to tread.
   airborne(g.hero)
   g.hero.body.position.y+=entry_lift()
- strokes.pose(g,dt,blend*settle,null,through_water,surface-.21*sin(PI*elapsed/ENTRY_TIME))
- plunge=maxf(0.,plunge-dt)
+ var effort=through_water*smoothstep(.20,.50,elapsed)
+ strokes.pose(g,dt,blend*settle,null,effort,surface-(.205+.145*smoothstep(2.,4.,entry_velocity.length()))*sin(PI*elapsed/ENTRY_TIME))
+ # One pressure pulse per foot on the propulsive part of the kick.
+ # Submerged feet push water without throwing spray into the air.
+ var kick=wet and plunge<=0. and blend>.7 and strokes.pace>.5 and strokes.phase>.63 and strokes.phase<.83
+ if strokes.crawl>.5:kick=wet and blend>.7 and fposmod(strokes.phase*6.,1.)<.45
+ if kick and not kicking:
+  for i in 2:
+   if strokes.crawl>.5 and i!=floori(strokes.phase*6.)%2:continue
+   var shoe=g.hero.feet[i].global_position
+   g.disturbance.disturb(g,shoe,g.hero.root.global_basis.z*1.45,.13,shoe.y>LEVEL-.12)
+ kicking=kick
  if not wet:return
  var p=g.actor.position
  step_time-=dt
  if strokes.splash and not entered:
   for i in 2:
+   if strokes.impact_arm>=0 and i!=strokes.impact_arm:continue
    var pt=strokes.palms[i]
-   g.water_mat.set_shader_parameter("blade_in" if i==0 else "blade_out",Vector3(pt.x,pt.z,g.water_clock))
+   var sweep=g.hero.root.global_basis*Vector3(1.5*(2.*i-1.),0.,1.32)
+   g.disturbance.disturb(g,pt,sweep,.14+.09*strokes.pace)
   g.contacts.emit(g,"pull",p,-10.)
  elif entered or (blend<.55 and g.speed>.13 and step_time<0.):
   var foot=p+g.hero.root.global_basis.x*(.15 if pulse%2==0 else -.15)
-  g.water_mat.set_shader_parameter("blade_in" if pulse%2==0 else "blade_out",Vector3(foot.x,foot.z,g.water_clock))
+  if plunge<=0.:g.disturbance.disturb(g,foot,g.actor.velocity,.14)
   if entered:g.contacts.emit(g,"splash",p,-9.)
   pulse+=1
   step_time=.54

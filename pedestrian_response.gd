@@ -24,7 +24,7 @@ func _id(node):
 func active(node):
  if reactions.is_empty():return false
  var r=reactions.get(_id(node))
- return r!=null and r.kind in ["hit","help"]
+ return r!=null and r.kind in ["hit","help","transfer"]
 
 func helper()->bool:
  var r=reactions.get(_id(avatar))
@@ -85,6 +85,9 @@ func hit(g,node,velocity:Vector3,speed:float,normal=Vector3.ZERO,mass=1.)->bool:
  if not r:return false
  r.speed=speed
  if speed<FALL:return true
+ # A driver needs time to brake, dismount and reach the patient. This
+ # window is in play seconds, independent of fast village clock rates.
+ if r.m.root!=avatar:r.end=lerpf(11.,15.5,smoothstep(FALL,12.,speed))
  r.launch=r.at
  r.carry=minf(20.,speed*1.08*mass/(mass+.07))
  r.scale_y=maxf(.55,r.m.root.global_basis.y.length())
@@ -143,7 +146,11 @@ func _carry(g,r):
 
 func startle(g,node,source:Vector3)->bool:
  if not is_instance_valid(node) or not node.is_inside_tree():return false
- return _begin(g,node,"witness",node.global_position-source,1.85)!=null
+ var r=_begin(g,node,"witness",node.global_position-source,1.85)
+ if not r:return false
+ r.near=1.-smoothstep(3.5,6.8,node.global_position.distance_to(source))
+ preload("res://nuance.gd").feel(r.m,"fear",r.end,.93)
+ return true
 
 func can_help(node)->bool:
  var r=reactions.get(_id(node))
@@ -214,7 +221,11 @@ func _witness(r,look):
  var side=signf(look) if absf(look)>.01 else 1.
  # Recoil away from the sound. Counter-rotate the legs about their hip
  # sockets to keep the scheduled foot contact intact.
- if m.get("work_count",0)==0:
+ var occupied=(m.get("work_count",0)>0 or m.get("holding_cup",false)
+  or (m.has("umbrella") and m.umbrella.node.visible)
+  or (m.has("market_parcel") and m.market_parcel.visible)
+  or (m.has("errand_prop") and is_instance_valid(m.errand_prop) and m.errand_prop.visible))
+ if not occupied:
   var rest=m.body.transform
   var tilt=Basis(X,.13*cos(look)*flinch)*Basis(Z,-.17*sin(look)*flinch)
   var offset=rest*(U*.79)
@@ -223,11 +234,32 @@ func _witness(r,look):
    _joint(leg,m.body.transform.affine_inverse()*rest*leg.transform,1.)
  # Keep the working hand on its task.
  _turn(m.head,Vector3(.16*flinch-.07,clampf(look,-1.05,1.05),side*.06),turn)
- var hand=0 if side>0 or (m.has("umbrella") and m.umbrella.node.visible) else 1
- if m.get("work_count",0)==0 and not m.get("holding_cup",false):
-  var spread=-1. if hand==0 else 1.
-  _turn(m.arms[hand],Vector3(.41,0.,.58*spread),flinch)
-  _turn(m.fore[hand],Vector3(1.52,0.,-.32*spread),flinch)
+ if not occupied:
+  # The near-side palm rises first. The second arm guards the chin.
+  # Let a distant sound retain just the original, small one-hand reflex.
+  for i in 2:
+   var s=i*2.-1.
+   var leading=s==-side
+   var age=t if leading else t-.061
+   var guard=smoothstep(0.,.238,age)*(1.-smoothstep(.44,1.13,age))*r.near
+   var small=flinch*(1.-r.near) if leading else 0.
+   if small>0.:
+    _turn(m.arms[i],Vector3(.41,0.,.58*s),small)
+    _turn(m.fore[i],Vector3(1.52,0.,-.32*s),small)
+   if guard<=0.:continue
+   _turn(m.arms[i],Vector3(1.61 if leading else 1.22,0.,.19*s),guard)
+   _turn(m.fore[i],Vector3(1.14 if leading else 1.8,0.,-.44*s),guard)
+   var h=m.hands[i]
+   # Rotate the back of the hand towards the face, fingers up.
+   var palm=Basis(Z*s,-U,X*s)
+   var target=m.fore[i].global_basis.orthonormalized().transposed()*m.body.global_basis.orthonormalized()*palm
+   _joint(h,Transform3D(target,h.position),guard)
+   if h is MeshInstance3D and h.mesh and h.mesh.get_blend_shape_count()==2:
+    for j in 2:
+     var old=h.get_blend_shape_value(j)
+     var value=lerpf(old,.92 if j==0 else 0.,guard)
+     h.set_blend_shape_value(j,value)
+     faces.append([h,j,old,value])
  _expression(m,.84*flinch,.59*turn,turn)
 
 func _pose(g,r,look):
@@ -240,6 +272,7 @@ func _pose(g,r,look):
   _show(m.umbrella.node,false)
   _show(m.hands[1],true)
  for prop in m.get("work_props",[]):_show(prop,false)
+ if m.has("market_parcel"):_show(m.market_parcel,false)
  if m.has("errand_prop"):_show(m.errand_prop,false)
  var aid=r.kind=="help"
  var fall=not aid and r.speed>=FALL
@@ -255,29 +288,42 @@ func _pose(g,r,look):
  if fall:
   var arc=minf(t,r.flight)
   var drop=(.5*GRAVITY*arc-r.up)*arc/r.scale_y
-  sit=clampf(drop/.605,0.,1.)*smoothstep(.34,1.16,left)
+  sit=clampf(drop/.605,0.,1.)*smoothstep(.20,1.26,left)
   lift_y=maxf(0.,-drop)
-  down=smoothstep(.56*r.flight,r.flight+.24,t)*smoothstep(.92,1.65,left)
+  down=smoothstep(.56*r.flight,r.flight+.24,t)*smoothstep(1.22,2.16,left)
+ # A conscious patient rolls up to rest on one arm while waiting. Do
+ # not make a face-down fall swivel through the ground, or move a
+ # patient against a wall. Blend back into the existing push to stand.
+ var seated=0.
+ if fall and m.root!=avatar and not prone and r.room:
+  seated=smoothstep(1.65,3.35,t)*smoothstep(.92,1.96,left)
+  down*=1.-seated
  var low=smoothstep(.06,.58,t)*smoothstep(.10,.61,left) if aid else 0.
+ # Roll onto an elbow, draw one foot underneath, then move the chest
+ # over the planted knee before straightening. Recover the head last.
+ var push=smoothstep(.26,1.08,left)*(1.-smoothstep(1.24,1.89,left)) if fall else 0.
  var rise=sin(PI*sit) if fall and left<1.3 else 0.
  var step=sin(PI*smoothstep(.06,.88,t)) if not fall and not aid else 0.
  var back=.09*shock+.11*step+.44*sit+.13*down+.13*low
  var height=.763+lift_y-(0. if fall else .129*shock)-.078*step-.605*sit-.34*low
  # Pelvis clears the ground as the shoulders absorb the last of the roll.
  height=maxf(.158,height)+.028*down
- var lean=(-.13 if fall else .24)*shock-.34*step-.89*low-.59*rise+.25*sit
+ # Make room for the supporting wrist as the chest leaves the ground.
+ if prone and left<2.16:height+=.019*sin(PI*down)
+ var lean=(-.13 if fall else .24)*shock-.34*step-.89*low-.72*rise+.25*sit-.52*push
  lean+=(1.13 if r.get("room",true) else .12)*down+.017*sin(t*3.5)*down
+ lean-=(.42+.033*sin(t*2.45))*seated
  if r.has("brace"):
   back*=r.brace
   lean*=r.brace
  if prone:
-  lean=-lean-.43*rise
+  lean=-lean-1.5*rise-1.2*push
   back=-back
  var basis=facing*Basis(X,lean)
  var hip=facing*Vector3(0.,height,back)
  _joint(m.body,Transform3D(basis,hip-basis*U*.79),weight)
- _turn(m.head,Vector3(-.34*shock+(.31 if prone else -.26)*down+.22*low,.12*sin(2.*t),.095*down),weight)
- _expression(m,minf(1.,shock+.45*down),.77*shock+.23*down,weight)
+ _turn(m.head,Vector3(-.34*shock-.21*rise-.19*push+(.31 if prone else -.26)*down+.22*low-.24*seated,.12*sin(2.*t),.095*down-.14*seated),weight)
+ _expression(m,minf(1.,shock+.45*down+.34*seated),.77*shock+.23*down+.18*seated,weight)
  for i in 2:
   var side=i*2.-1.
   # Solve a pair of equal length leg segments in the sagittal plane.
@@ -286,14 +332,18 @@ func _pose(g,r,look):
   var lift=.113*step if i==1 else 0.
   var heel=.245*step if i==1 else 0.
   heel+=.095*side*(down+low)
+  heel+=side*(.13*push+.072*rise)
   var reach=Vector2(height-.08-lift,back-heel)
   var bend=acos(clampf(reach.length()/.71,0.,1.))
   var theta=atan2(reach.y,reach.x)
   if prone:
    # Legs trail the moving hips and extend behind the body. Limit knee
    # flexion by ground clearance as the torso comes onto the forearms.
-   bend=.114*sit
-   theta=-acos(clampf((height-.095)/(.71*cos(bend)),0.,1.))
+   var tuck=smoothstep(.58 if i==0 else .87,1.54,t)*smoothstep(.37,1.,left)*(1.-down)
+   bend=lerpf(.114*sit,bend,tuck)
+   theta=lerpf(-acos(clampf((height-.095)/(.71*cos(.114*sit)),0.,1.)),theta,tuck)
+   # An interpolated joint angle alone would drive the ankle underground.
+   bend=maxf(bend,acos(clampf((height-.078)/(.71*maxf(.01,cos(theta))),0.,1.)))
   _turn(m.legs[i],Vector3(theta+bend-lean,0.,0.),weight)
   _turn(m.knees[i],Vector3(-2.*bend,0.,0.),weight)
   _turn(m.feet[i],Vector3(bend-theta+(-1.15 if prone else 1.15)*down,.15*side,0.),weight)
@@ -308,6 +358,14 @@ func _pose(g,r,look):
    # Raise the hands before hitting the ground, then brace asymmetrically.
    arm=lerpf(arm,.91-.08*side-lean,down)
    elbow=lerpf(elbow,.84+.11*side,down)
+  if fall:
+   arm+=.48*rise+(.78 if i==1 else -.32)*push
+   elbow+=.24*rise+.22*push
+   if prone:elbow+=.47*push+.21*rise
+   if seated>0.:
+    arm=lerpf(arm,.51 if i==1 else -.14,seated)
+    elbow=lerpf(elbow,1.82 if i==1 else .12,seated)
+    spread=lerpf(spread,.09 if i==1 else .17,seated)
   _turn(m.arms[i],Vector3(arm,0.,side*spread),weight)
   _turn(m.fore[i],Vector3(elbow,0.,-side*(.12+.38*down)),weight)
   _turn(m.hands[i],Vector3(.27*sit-.43*low,0.,0.),weight)
@@ -331,6 +389,7 @@ func _pose(g,r,look):
 func _release(id,r):
  if r.kind!="witness" and is_instance_valid(r.m.root):
   r.m.root.remove_meta(&"road_injury")
+  r.m.root.remove_meta(&"road_patient_seated")
   r.m.grounded=[null,null]
  reactions.erase(id)
 
@@ -344,6 +403,11 @@ func tick(g,dt):
    _release(id,r)
    continue
   r.age+=maxf(0.,dt)
+  if r.kind=="transfer":
+   if r.m.has("umbrella") and r.m.umbrella.node.visible:
+    _show(r.m.umbrella.node,false)
+    _show(r.m.hands[1],true)
+   continue
   if r.kind=="hit" and r.has("flight"):_carry(g,r)
   if r.kind in ["hit","rejoin"] and node!=avatar:
    # Time-based schedules keep advancing. Once ambulatory, walk back

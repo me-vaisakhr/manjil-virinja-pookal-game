@@ -6,6 +6,7 @@ const F=Vector3.BACK
 const X=Vector3.RIGHT
 const Path=preload("res://stepin.gd")
 const Craft=preload("res://craft.gd")
+const HandForm=preload("res://hand_form.gd")
 const SEAT={"bullet":Vector3(0,.800,-.247),"scooter":Vector3(0,.772,-.153)}
 const GRIP={"bullet":Vector3(.330,1.055,.275),"scooter":Vector3(.267,.993,.384)}
 const PEG={"bullet":Vector3(.244,.294,-.020),"scooter":Vector3(.132,.234,.190)}
@@ -96,7 +97,7 @@ static func _cycle_drape(m):
  var cloth=PlaneMesh.new()
  cloth.orientation=PlaneMesh.FACE_Z
  cloth.subdivide_width=95
- cloth.subdivide_depth=19
+ cloth.subdivide_depth=23
  var mat=ShaderMaterial.new()
  mat.shader=preload("res://cycling_mundu.gdshader")
  var dye:Color=p.shirt if m.tunic else p.cloth
@@ -132,8 +133,13 @@ static func cycle_wrap(m,enabled):
  drape.position=m.root.to_local(m.hips.global_position)
  var mat:ShaderMaterial=drape.material_override
  mat.set_shader_parameter(&"belt",m.body.basis)
- mat.set_shader_parameter(&"knee_l",drape.to_local(m.knees[0].global_position))
- mat.set_shader_parameter(&"knee_r",drape.to_local(m.knees[1].global_position))
+ var left=drape.to_local(m.knees[0].global_position)
+ var right=drape.to_local(m.knees[1].global_position)
+ mat.set_shader_parameter(&"knee_l",left)
+ mat.set_shader_parameter(&"knee_r",right)
+ # Normalize about one ordinary pedal stroke. Stopping holds the
+ # fabric still, and walking the bike cannot overstretch the fold.
+ mat.set_shader_parameter(&"lift",clampf((right.y-left.y)/.125,-1.,1.))
 
 static func _prepare(m):
  if m.has("gripping"):return
@@ -144,59 +150,89 @@ static func _prepare(m):
  var skin=m.profile.skin
  for i in 2:
   var s=1.-2.*i
-  # Fingers curl around the rubber. Palm, knuckles and thumb move together
-  # with the bar from first grip to release, independently of the elbow.
-  b.egg(BAR_WRIST,Vector3(.037,.033,.035),skin,12,7)
-  b.egg(Vector3(0,.032,-.014),Vector3(.045,.02,.047),skin,14,9)
-  for k in [2,3]:
-   var prev=Vector3(s*(k-1.5)*.019,.029,.007)
-   for q in [Vector3(0,.025,.022),Vector3(0,.004,.031),Vector3(0,-.017,.024),Vector3(0,-.026,.008)]:
-    var at=q+X*prev.x
-    b.rod(prev,at,.0103,skin,.0093,8)
-    b.egg(at,Vector3.ONE*.0101,skin,8,5)
-    prev=at
-  b.rod(Vector3(-s*.028,.033,-.035),Vector3(-s*.043,.003,-.026),.016,skin,.013,9)
-  b.rod(Vector3(-s*.043,.003,-.026),Vector3(-s*.033,-.022,-.009),.013,skin,.011,9)
+  var knuckles=[]
+  for k in 4:
+   var at=Vector3(s*(k-1.5)*.019,.033,.012-.002*absf(k-1.))
+   knuckles.append(at)
+   if k<2:continue
+   # The shorter little finger lands earlier around the rubber.
+   var curl=2.72 if k==2 else 2.36
+   var width=.0103 if k==2 else .0091
+   var points=[at]
+   for n in 4:
+    var angle=lerpf(.94,curl,n/3.)
+    points.append(X*at.x+(U*cos(angle)+F*sin(angle))*(.020+width*(1.1-n*.08)))
+   HandForm.digit(b,points,skin,width,U*cos(curl)+F*sin(curl))
+  HandForm.palm(b,BAR_WRIST,knuckles,skin,U,.020)
+  HandForm.digit(b,[Vector3(-s*.016,.032,-.044),Vector3(-s*.033,.02,-.035),
+   Vector3(-s*.043,-.001,-.033),Vector3(-s*.042,-.018,-.027),
+   Vector3(-s*.033,-.026,-.016)],skin,.014,-U,true)
   var hand=b.flush(m.fore[i])
   hand.name="Fingers"
   m.gripping.append(hand)
-  # Index and middle fingers articulate over the cable lever, while
-  # ring finger, little finger and thumb stay wrapped around the rubber.
-  for section in 2:
-   for offset in [-.0095,.0095]:
-    var start=Vector3(offset,0,0)
-    var end=start+F*.038
-    b.rod(start,end,.0102,skin,.0097,8)
-    b.egg(end,Vector3.ONE*.0102,skin,8,5)
-    if section==1:
-     b.rod(end,end+Vector3(0,-.014,.008),.0095,skin,.008,8)
-   b.flush(hand).name="IndexBase" if section==0 else "IndexTip"
+  for k in 2:
+   var chain=Node3D.new()
+   chain.name="Index" if k==0 else "Middle"
+   hand.add_child(chain)
+   lever_finger(chain,skin,k)
   m.folds.append(_tuck(b,m.legs[i],m))
 
+# Shared with the auto clutch. Build each finger once, then articulate
+# the three phalanges against a separate contact along the live lever.
+static func lever_finger(parent,skin,k:int):
+ var b=Craft.new()
+ b.anatomical=true
+ var width=[.0102,.0106,.0098,.0088][k]
+ var chain=[]
+ for j in 2:
+  var r=width*(1.-.07*j)
+  b.rod(Vector3.ZERO,F*.038,r,skin,r*.9,10)
+  b.egg(F*.038,Vector3.ONE*r,skin,10,6)
+  chain.append(b.flush(parent))
+ HandForm.digit(b,[Vector3.ZERO,F*.009,F*.019],skin,width*.91,U)
+ chain.append(b.flush(parent))
+ var tip=Node3D.new()
+ parent.add_child(tip)
+ chain.append(tip)
+ return chain
+
+static func lever_pose(chain,start:Vector3,pad:Vector3,tip:Vector3,k:int,hold=1.):
+ var span=pad-start
+ var bow=Vector3(0.,span.z,-span.y).normalized()
+ var length0=[.037,.039,.037,.033][k]
+ var joint=start+span*.54+bow*sqrt(maxf(.000032,length0*length0-span.length_squared()*.25))
+ # Follow the rubber's convex surface when the hand leaves the lever.
+ # A free two-link solve would push the knuckle far out over the bar.
+ if hold<1.:joint=Vector3(start.x,.012,.031).lerp(joint,hold)
+ var points=[start,joint,pad,tip]
+ for j in 3:
+  var delta=points[j+1]-points[j]
+  var basis=Basis(X,-atan2(delta.y,delta.z)).scaled_local(Vector3(1.,1.,delta.length()/(.019 if j==2 else .038)))
+  chain[j].transform=Transform3D(basis,points[j])
+ chain[3].position=tip
+
 static func _fingers(hand,i,s,controls,grasp):
- var start=Vector3(-s*.019,.029,.009)
- var end=Vector3(start.x,-.017,.024)
+ var p=Vector3.ZERO
+ var q=Vector3.ZERO
+ var hold=0.
  if controls:
   var lever=controls.bars[i]
-  # Trace the lever's curved section under the fingers in palm space.
   var a=Vector3(.291*s,1.025,.372) if controls.big else Vector3(.212*s,.980,.455)
   var b=Vector3(.384*s,1.016,.323) if controls.big else Vector3(.313*s,.974,.439)
   var pivot=lever.position+lever.get_parent().position
-  var p=hand.to_local(lever.to_global(a-pivot))
-  var q=hand.to_local(lever.to_global(b-pivot))
-  var at=p.lerp(q,clampf((start.x-p.x)/(q.x-p.x),0.,1.) if absf(q.x-p.x)>.001 else .5)
-  var hold=1. if i==0 else 1.-smoothstep(.04,.31,-controls.roll.y)
-  end=end.lerp(at+Vector3(0,-.006,.014),hold*grasp)
- var delta=end-start
- var bow=Vector3(0,delta.z,-delta.y).normalized()
- var mid=start.lerp(end,.52)+bow*sqrt(maxf(.000065,.039*.039-delta.length_squared()*.25))
- var local=start
- for j in 2:
-  var dest=mid if j==0 else end
-  var d=dest-local
-  var basis=Basis(X,-atan2(d.y,d.z)).scaled_local(Vector3(1.,1.,d.length()/.038))
-  hand.get_child(j).transform=Transform3D(basis,local)
-  local=dest
+  p=hand.to_local(lever.to_global(a-pivot))
+  q=hand.to_local(lever.to_global(b-pivot))
+  hold=grasp*(1. if i==0 else 1.-smoothstep(.04,.31,-controls.roll.y))
+ for k in 2:
+  var x=s*(k-1.5)*.019
+  var start=Vector3(x,.033,.010+.002*k)
+  var pad=Vector3(x,-.010,.029)
+  var tip=Vector3(x,-.028,.010-.003*k)
+  if hold>0.:
+   var at=p.lerp(q,(x-p.x)/(q.x-p.x) if absf(q.x-p.x)>.001 else .5)
+   pad=pad.lerp(at+F*(.015 if controls.big else .014),hold)
+   tip=tip.lerp(at+Vector3(0,-.016,.007),hold)
+  lever_pose(hand.get_child(k).get_children(),start,pad,tip,k,hold)
 
 static func _align(bone,v:Vector3,length0:float,size:float):
  var axis=Basis(Quaternion(Vector3.DOWN,v.normalized()))

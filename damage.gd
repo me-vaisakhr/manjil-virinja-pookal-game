@@ -355,7 +355,7 @@ func _burn(g,slot,key,art,running,dt):
  elif key in ["bus","privatebus"]:at.y=1.63;at.z=3.48
  effects.engine(art.to_global(at),d.wear,flame,dt)
 
-func tick(g,dt):
+func tick(g,dt,publish=true):
  cooldown=maxf(0.,cooldown-dt)
  effects.light.hide()
  var loan=g.loan
@@ -408,7 +408,7 @@ func tick(g,dt):
   for slot in records:
    var d=records[slot]
    if d.fire>0.:d.fire=maxf(0.,d.fire-dt*(1.+2.*g.weather_amount))
- effects.tick(g,dt)
+ effects.tick(g,dt,publish)
 
 func draw(h):
  var g=h.g

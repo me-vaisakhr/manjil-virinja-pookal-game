@@ -77,7 +77,96 @@ static func _pass(p,old,goal,at,gap,pace,moving):
  var normal=(away*gap+side*pace).normalized()
  return at+normal*gap
 
-func _step(g,row,last,dt,r):
+# Plan against this frame's *routes*, before the serial collision pass.
+# Facing neighbours each make half the room. A stationary player need not
+# move. A stable side avoids the back-and-forth dance of two late dodges.
+func _intentions(g,rows):
+ var field={}
+ if g.mode=="foot" and g.board.is_empty():
+  var player=g.actor.position
+  var origin=Geometry.flat(player)
+  field[Vector2i((origin/4.).floor())]=[[origin,Vector2.ZERO,player.y]]
+ for row in rows:
+  if not row.mobile or row.has("target") or row.get("on_task",false) or not row.has("model"):continue
+  var root=row.root
+  var pos=root.global_position
+  if pos.distance_squared_to(g.actor.position)>22.*22.:continue
+  var last=tracks.get(root.get_instance_id())
+  if not last or row.model.get("lap_mix",0.)>.01 or root.has_meta(&"road_injury"):continue
+  var goal=Geometry.flat(pos)
+  var step=goal-last.plan
+  if step.length_squared()<.0000001 or step.length_squared()>.09:continue
+  var cell=Vector2i((goal/4.).floor())
+  var run=[goal,step.normalized(),pos.y]
+  if not field.has(cell):field[cell]=[]
+  field[cell].append(run)
+  row.path_run=run
+ return field
+
+func _margin(field,run,last,dt):
+ var cell=Vector2i((run[0]/4.).floor())
+ var fwd=run[1]
+ var side=Vector2(fwd.y,-fwd.x)
+ var wish=0.
+ for x in range(cell.x-1,cell.x+2):
+  for z in range(cell.y-1,cell.y+2):
+   var others=field.get(Vector2i(x,z))
+   if not others:continue
+   for other in others:
+    if absf(other[2]-run[2])>.34:continue
+    var player=other[1]==Vector2.ZERO
+    if not player and fwd.dot(other[1])>-.85:continue
+    var diff=other[0]-run[0]
+    var ahead=diff.dot(fwd)
+    if ahead<-.32 or ahead>3.91:continue
+    var gap=diff.dot(side)
+    var amount=(1.04 if player else 1.32)-absf(gap)
+    if amount<=0.:continue
+    var weight=1.-smoothstep(.58,3.04 if player else 3.91,ahead)
+    var candidate=amount*weight*(1. if player else .5)
+    if absf(candidate)>absf(wish):wish=-candidate if gap>.035 else candidate
+ var previous=last.get("offset",Vector2.ZERO)
+ var rate=1.34 if wish!=0. else .72
+ return previous.move_toward(side*wish,rate*dt)
+
+# Gait was sampled at the schedule mark. Replant at the resolved mark,
+# carrying the previous support point into this step. The upper body can
+# turn into the bend without taking an already planted sole with it.
+static func _follow(g,row,last,result,old,dt):
+ if not row.mobile or not row.has("model") or not row.model.has("footwork"):return
+ var m=row.model
+ var foot=m.footwork
+ if not row.get("path_run") or not foot.ready or not foot.walking:return
+ if Geometry.flat(foot.pos).distance_squared_to(result.plan)>.00001:return
+ if not g.has_method("plant") or not m.has("body") or not m.has("head"):return
+ var d=result.offset-last.get("offset",Vector2.ZERO)
+ if d.length_squared()>.012:return
+ var delta=Vector3(d.x,0.,d.y)
+ var heading=-m.root.global_basis.z.normalized()
+ var turn=Geometry.flat(heading).angle_to(result.at-old) if result.at.distance_squared_to(old)>.000001 else 0.
+ var yaw=lerpf(last.get("turn",0.),clampf(-turn,-.49,.49),1.-exp(-10.*dt))
+ result.turn=yaw
+ var targets=[m.feet[0].global_transform,m.feet[1].global_transform]
+ var hip=m.body.transform*m.hips.position
+ var rot=Basis(Vector3.UP,yaw)
+ m.body.transform=Transform3D(rot,hip-rot*hip)*m.body.transform
+ # Stride blends a creeping walker's neck back to its gait angle only
+ # partially. Scale the counterturn by that blend to avoid accumulation.
+ m.head.rotation.y-=yaw*.46*smoothstep(0.,1.,m.get("stride",0.))
+ result.held=[false,false]
+ for i in 2:
+  var ankle=targets[i]
+  if m.grounded[i]!=null:
+   result.held[i]=true
+   if last.has("held") and last.held[i]:
+    ankle.origin-=delta
+    m.grounded[i]-=delta
+    foot.soles[i]-=delta
+  g.plant(m,i,ankle.origin,-ankle.basis.z)
+  m.feet[i].global_basis=ankle.basis
+ if m.get("has_wrap",false):g.finish_clothes(m)
+
+func _step(g,row,last,dt,r,field):
  var target=row.get("target",row.root.global_position)
  var goal=Geometry.flat(target)
  var old=goal
@@ -86,7 +175,10 @@ func _step(g,row,last,dt,r):
   old=last.at
   pace=clampf(last.plan.distance_to(goal)+dt*.9,1.55*dt,4.9*dt)
  var travelling=row.mobile and (not last or last.plan.distance_squared_to(goal)>.0000001)
- var p=old.move_toward(goal,pace)
+ var offset=Vector2.ZERO
+ if row.has("path_run") and last:
+  offset=_margin(field,row.path_run,last,dt)
+ var p=old.move_toward(goal+offset,pace)
  var near=_near(g,p,target.y)
  for iteration in 3:
   var before=p
@@ -107,7 +199,16 @@ func _step(g,row,last,dt,r):
    if hit.size() and hit[0]<1.:
     p=old.lerp(p,hit[0])
  if row.has("target") or not p.is_equal_approx(goal):row.root.global_position=Vector3(p.x,target.y,p.y)
- return {"plan":goal,"at":p}
+ var result={"plan":goal,"at":p}
+ if last and (offset!=Vector2.ZERO or last.has("offset")):
+  # Record actual progress only. A blocked lane cannot accrue a hidden
+  # offset that would suddenly be applied on the other side of a wall.
+  offset=(p-goal).limit_length(offset.length())
+  result.offset=offset
+  _follow(g,row,last,result,old,dt)
+  if offset==Vector2.ZERO and absf(result.get("turn",0.))<.002:result.erase("offset")
+ row.erase("path_run")
+ return result
 
 # These actors use the original cast for rendering but follow their own
 # destination controllers. Only steer them while they are on foot.
@@ -148,10 +249,11 @@ func resolve(g,rows,dt):
  # priority, depositing the resolved point before solving the next person.
  for row in rows:
   if not row.mobile and not row.get("standing",false):_mark(row.root.global_position,.245 if row.child else .31)
+ var field=_intentions(g,rows)
  for row in (rows if regular.is_empty() else regular+rows):
   if not row.mobile and not row.get("standing",false):continue
   var radius=.245 if row.child else .31
   var id=row.root.get_instance_id()
-  next[id]=_step(g,row,tracks.get(id),dt,radius)
+  next[id]=_step(g,row,tracks.get(id),dt,radius,field)
   _mark(row.root.global_position,radius)
  tracks=next

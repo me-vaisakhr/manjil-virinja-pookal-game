@@ -55,7 +55,7 @@ func tick(g,dt):
    Poses._stand(g,m,Vector3(-.4*(reach-lift),0.,0.),weight)
    m.head.rotation.x=.18*lift
    var cup=a.subject.cup
-   var near=m.head.to_global(Vector3(.025,.044,-.219))
+   var near=m.head.get_node("Portrait").to_global(Vector3(.025,.044,-.219))
    var basis=m.root.global_basis.orthonormalized()*Basis(X,.82*lift)
    cup.global_transform=Transform3D(basis,a.target.lerp(near-basis*U*.104,lift))
    g.grasp(m,1,cup.global_position+basis*Vector3(.051,.062,0.),reach)
@@ -73,12 +73,7 @@ func tick(g,dt):
 func _kneel(g,m,a,t,weight):
  var axis=m.root.global_basis.orthonormalized()
  var f=-axis.z
- m.body.rotation=Vector3(-weight*1.18,0.,.05*weight)
- m.body.position=U*(.78-.374*weight)+Vector3.BACK*.106*weight-m.body.basis*m.hips.position
- m.head.rotation.x=.28*weight
- for i in 2:
-  var s=2.*i-1.
-  g.plant(m,i,m.root.to_global(Vector3(.142*s,.078,-.081*s)),f+axis.x*.09*s)
+ preload("res://action_pose.gd").kneel(g,m,t,weight)
  var ground=m.root.global_position+f*.67
  if a.kind=="flowers":
   var sweep=sin((t-.54)*10.)*.167

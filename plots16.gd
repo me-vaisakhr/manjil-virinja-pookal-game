@@ -1,4 +1,5 @@
 extends RefCounted
+const Finish=preload("res://building_finish.gd")
 # Everything is built in metres. Local +Z faces the road. The compound and
 # the camera/vehicle collision bodies share the same open gate dimensions.
 const Craft=preload("res://craft.gd")
@@ -225,21 +226,18 @@ func wall(a,b,style):
   var next=ground(a+x*((j+1.)/count))
   var length=along.dot(next-previous)
   if style in [0,3]:
+   var start_face=c.vertices.size()
    rail(previous-U*.24,next-U*.24,.109,height+.24,shade*rng.randf_range(.91,1.04))
+   # Interpolate the splash line over the actual slope of the compound.
+   Finish.mark(c,start_face,Finish.LATERITE if style==0 else Finish.LIME,previous.y)
+   for i in range(start_face,c.vertices.size()):
+    var u=along.dot(c.vertices[i]-previous)/length
+    c.axis[i].y=lerpf(previous.y,next.y,u)
+    # Three hand-cut blocks per span. Keep continuous joints without
+    # floating strips on top of the wall or z fighting at a distance.
+    if style==0:c.bend[i]=Vector2(3.*(j+u),0.)
    rail(previous+U*height,next+U*height,.133,.065,TEAK if style==0 else CLAY)
    rail(previous+U*.02,next+U*.02,.118,.145,CLAY*.77)
-   if style==0:
-    # Stagger the joints in the dressed laterite courses.
-    for row in 3:
-     var p=previous+U*(.17+row*.245)
-     var q=next+U*(.17+row*.245)
-     var seam=TEAK*.83
-     for n in [-1.,1.]:
-      var off=normal*n*.111
-      c.face(p+off,q+off,q+off+U*.013,p+off+U*.013,seam)
-      for k in 3:
-       var pt=p.lerp(q,(k+.18+.52*(row%2))/3.)+off
-       c.face(pt,pt+along*.013,pt+along*.013+U*.246,pt+U*.246,seam)
   elif style==1:
    # Bamboo uprights with split rails lashed at the top and bottom.
    for i in 8:
@@ -265,7 +263,10 @@ func wall(a,b,style):
      c.face(t-offset,u-offset,u+z-offset,t+z-offset,dye*.79)
    rail(previous+U*.855,next+U*.855,.042,.064,TEAK)
   if j>0:
-   if style in [0,3]:c.box(previous+U*.432,Vector3(.25,1.07,.25),shade*.9)
+   if style in [0,3]:
+    var pier=c.vertices.size()
+    c.box(previous+U*.432,Vector3(.25,1.07,.25),shade*.9)
+    Finish.mark(c,pier,Finish.PLINTH,previous.y)
    else:
     c.box(previous+U*.447,Vector3(.106,1.271,.112),TEAK)
     for y in [.263,.807]:
@@ -299,11 +300,13 @@ func compound(a,angle,style,w,d,back,central=false):
   wall(gate+across*w,gate+across*opening,style)
   var p=ground(gate+across*opening)
   if not low:
+   var pier=c.vertices.size()
    c.box(p+U*.535,Vector3(.345,1.509,.345),LIME)
    c.box(p+U*.167,Vector3(.388,.405,.388),CLAY)
    c.box(p+U*1.222,Vector3(.384,.064,.384),TEAK)
    c.box(p+U*1.296,Vector3(.427,.093,.427),CLAY)
    c.box(p+U*1.361,Vector3(.337,.066,.337),CLAY*1.16)
+   Finish.mark(c,pier,Finish.PLINTH,p.y)
    c.box(p+U*.998+front*.179,Vector3(.154,.091,.154)*right.abs()+U*.091+front.abs()*.024,TEAK)
   else:
    c.rod(p-U*.226,p+U*1.347,.097,TEAK,.078,7)
@@ -313,13 +316,16 @@ func compound(a,angle,style,w,d,back,central=false):
   for end in [far,gate]:
    var corner=ground(end+across*w)
    var wide=.172 if low else .302
+   var corner_start=c.vertices.size()
    c.box(corner+U*.446,Vector3(wide,1.26,wide),TEAK if low else CLAY)
    c.box(corner+U*1.083,Vector3(wide+.056,.054,wide+.056),OLA if low else LIME)
+   if not low:Finish.mark(c,corner_start,Finish.PLINTH,corner.y)
  var model=c.flush(root)
  model.name="Compound"
  # Slender rails already have individual timber and lime vertex colours.
  # Avoid projecting a wall texture across their tiny faces on WebGL.
- if world.plaster is StandardMaterial3D:
+ if not low:model.material_override=world.architecture
+ elif world.plaster is StandardMaterial3D:
   c.material.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
  else:model.material_override=world.plaster
  model.visibility_range_end=121. if not central else 152.

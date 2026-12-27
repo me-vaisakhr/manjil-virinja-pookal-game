@@ -1,6 +1,7 @@
 extends RefCounted
 # A puncture belongs to one wheel pivot, never to a shared fleet mesh.
 # Drop is measured from the undamaged hub centre in metres.
+const VehicleFinish=preload("res://vehicle_finish.gd")
 const CASING=preload("res://wheel_damage.gdshader")
 const DURATION=.58
 const CORNERS=["Wheel0R","Wheel0L","Wheel1R","Wheel1L"]
@@ -113,6 +114,13 @@ static func _wheel(art,label):
  var amount=radius*PROFILE.get(key,.154)
  var material=ShaderMaterial.new()
  material.shader=CASING
+ var finish=tyre.get_surface_override_material(0)
+ if not finish:finish=tyre.mesh.surface_get_material(0)
+ if finish is ShaderMaterial:
+  for field in ["grain","grain_rough","rubber_wear","axle","road_grime","grime_frame"]:
+   var value=finish.get_shader_parameter(field)
+   if value!=null:material.set_shader_parameter(field,value)
+ VehicleFinish.track(material)
  material.set_shader_parameter("radius",radius)
  var original=tyre.material_override
  tyre.material_override=material
@@ -160,6 +168,7 @@ static func release(item):
  item.erase("tyre")
 
 static func _restore(t):
+ VehicleFinish.untrack(t.skin)
  if is_instance_valid(t.wheel):_set_drop(t,0.)
  if is_instance_valid(t.physical):t.physical.wheel_friction_slip=t.grip
  if is_instance_valid(t.tyre) and t.tyre.material_override==t.skin:

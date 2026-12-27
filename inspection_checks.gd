@@ -45,7 +45,7 @@ static func run(g):
  for k in g.stalls.GOODS:
   if k not in lens.Services:g.stock[k]=1
  var items=lens.available(g)
- g.check(items.size()==21 and not items.has("shave"),"Only tangible goods appear in the bag")
+ g.check(items.size()==23 and not items.has("shave"),"Only tangible goods appear in the bag")
  lens.open(g,"shoes")
  for k in items:
   g.check(lens._display(g,k) and lens.key==k and is_finite(lens.cam.size) and lens.cam.size>0. and lens.port.own_world_3d,"Inspectable 3D model for "+k)

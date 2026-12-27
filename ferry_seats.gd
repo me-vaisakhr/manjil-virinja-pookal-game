@@ -136,7 +136,7 @@ static func shore(g,r,dt):
    var watch=smoothstep(.6,1.47,gesture)-smoothstep(3.2,4.13,gesture)
    if watch>0.:
     m.head.rotation.y=lerp_angle(m.head.rotation.y,.51*sin(gesture*2.2),watch*.31)
-    g.grasp(m,0,m.head.to_global(Vector3(-.086,.191,-.188)),watch)
+    g.grasp(m,0,m.head.get_node("Portrait").to_global(Vector3(-.086,.191,-.188)),watch)
     m.hands[0].rotation.z=watch*1.16
  g.finish_clothes(m)
 

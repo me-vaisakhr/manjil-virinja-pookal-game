@@ -44,8 +44,17 @@ var route=preload("res://atlas_route.gd").new()
 
 var navigator=preload("res://road_navigation.gd").new()
 
+func _cart_point():
+ var beat=g.market_beat
+ if beat.working:return planar(beat.haul.cart.global_position)
+ return planar(preload("res://market_haul.gd").VISIT)
+
 func _process(dt):
- if g and g.ready_to_play and not g.test:navigator.tick(self,dt)
+ if not g or not g.ready_to_play or g.test:return
+ if pin_name==CART_NAME and pin.distance_squared_to(_cart_point())>.64:
+  pin=_cart_point()
+  queue_redraw()
+ navigator.tick(self,dt)
 
 func setup(h):
  g=h.g
@@ -206,70 +215,201 @@ func handle(h,e):
 var preview_roads=[]
 var preview_origin=Vector2.INF
 
-func _preview_line(h,origin,a,b,colour,width):
+func _preview_line(h,origin,a,b,colour,width,radius):
  var delta=b-a
  var span=delta.length()
  if span<.01:return
  var dir=delta/span
  var along=-a.dot(dir)
  var perpendicular=a.cross(dir)
- if absf(perpendicular)>36.:return
- var reach=sqrt(maxf(0.,1296.-perpendicular*perpendicular))
+ if absf(perpendicular)>radius:return
+ var reach=sqrt(maxf(0.,radius*radius-perpendicular*perpendicular))
  var lo=maxf(0.,along-reach)
  var hi=minf(span,along+reach)
  if hi>lo:h.draw_line(origin+a+dir*lo,origin+a+dir*hi,colour,width,true)
 
-# Arrow is relative to the current view even when panning inside the cab.
-# It remains separate from jobs, so a sightseeing pin never cancels an errand.
+# The active view faces up. Keep the disc even when no destination is set.
+var radar_centre=Vector2.INF
+var radar_radius=0.
+
+func nearby(a):
+ return a.stars>0 and planar(a.officer).distance_to(planar(g.pos))<=maxf(80.,a.radius+22.)
+
+func _patrol_icon(h,pt,mounted):
+ var ink=Color("152524")
+ if mounted:
+  h.draw_rect(Rect2(pt-Vector2(10,8),Vector2(20,16)),ink)
+  h.draw_rect(Rect2(pt-Vector2(8,6),Vector2(16,12)),CREAM)
+  h.draw_rect(Rect2(pt-Vector2(7,5),Vector2(7,5)),Color("3078db"))
+  h.draw_rect(Rect2(pt-Vector2(0,5),Vector2(7,5)),Color("dc4026"))
+  h.draw_rect(Rect2(pt-Vector2(5,-2),Vector2(10,3)),ink)
+ else:
+  h.draw_circle(pt,8.,ink)
+  h.draw_circle(pt,6.5,CREAM)
+  h.draw_circle(pt,5.,Color("e44229"))
+
+func _radar(h,origin,radius,a):
+ radar_centre=origin
+ radar_radius=radius
+ var here=planar(g.pos)
+ var driving=g.mode in ["jeep","drive","moto","ride","bus"]
+ var close=nearby(a)
+ var extent=74. if driving else 46.
+ var rel=(planar(a.officer)-here).rotated(g.yaw)
+ if close:extent=clampf(rel.length()*1.31,23.,90.)
+ var scale0=radius/extent
+ h.draw_circle(origin+Vector2(0,4),radius+13.,Color("050f1244"),true,-1.,true)
+ h.draw_circle(origin,radius+9.,Color("0d2522f5"),true,-1.,true)
+ h.draw_arc(origin,radius+8.,0.,TAU,112,Color("ffe1a486"),2.,true)
+ h.draw_circle(origin,radius,Color("24493d"))
+ h.draw_arc(origin,radius+2.,0.,TAU,64,Color("ff8869") if close else Color("a2bb9b"),2.,true)
+ # Reuse world samples until we have moved more than twelve metres.
+ if preview_origin.distance_squared_to(here)>144.:
+  preview_origin=here
+  _neighbourhood(here)
+  preview_roads.clear()
+  for axis in 2:
+   for road_id in 5:
+    var t=here[axis]
+    if route._sample(g,axis,road_id,t).distance_to(here)>139.:continue
+    var road=PackedVector2Array()
+    for j in range(-12,13):road.append(route._sample(g,axis,road_id,t+j*9.))
+    preview_roads.append(road)
+ _landmarks(h,origin,here,radius,scale0)
+ for road in preview_roads:
+  for i in range(1,road.size()):
+   _preview_line(h,origin,(road[i-1]-here).rotated(g.yaw)*scale0,(road[i]-here).rotated(g.yaw)*scale0,Color("92aa95"),clampf(6.*scale0,8.,18.),radius-2.)
+ _service_pins(h,origin,here,radius,scale0)
+ if navigator.visible_hint:
+  var goal=(navigator.destination-here).rotated(g.yaw)*scale0
+  var last=route.route.size()-1
+  if last<1 or navigator.arrived:
+   _preview_line(h,origin,Vector2.ZERO,goal,SPICE,5.,radius)
+  else:
+   var first=maxi(0,navigator.segment-8)
+   var stop=mini(last,navigator.segment+32)
+   var prev=(route.route[first]-here).rotated(g.yaw)*scale0
+   for i in range(first+1,stop+1):
+    var next=(route.route[i]-here).rotated(g.yaw)*scale0
+    _preview_line(h,origin,prev,next,HIGHLIGHT if i>navigator.segment else Color("79948a"),6.,radius)
+    prev=next
+   if stop==last:_preview_line(h,origin,prev,goal,SPICE,5.,radius)
+   if not navigator.on_road:
+    _preview_line(h,origin,Vector2.ZERO,(route.route[navigator.segment]-here).rotated(g.yaw)*scale0,SPICE,5.,radius)
+  if goal.length()<radius-4.:h.draw_circle(origin+goal,8.,SPICE)
+  if not navigator.arrived:arrow(h,origin+navigator.heading.rotated(g.yaw)*(radius-10.),navigator.heading.rotated(g.yaw),11.,SPICE)
+ var north=Vector2.UP.rotated(g.yaw)
+ var compass=origin+north*(radius-5.)
+ if north.y<.87 or not h.compact():
+  h.draw_circle(compass,17.,Color("112823"),true,-1.,true)
+  h.line_text(compass.x,compass.y+7.,"N",20,CREAM,h.body,true)
+ h.draw_colored_polygon(PackedVector2Array([origin,origin+Vector2(-.36,-.52)*radius,origin+Vector2(0,-.64)*radius,origin+Vector2(.36,-.52)*radius]),Color("adfff035"))
+ if close:
+  # Separate very close targets from the player arrow. The caption gives
+  # the real distance even when the symbols need a few pixels of padding.
+  var dir=rel.normalized() if not rel.is_zero_approx() else Vector2.UP
+  var pos=dir*clampf(rel.length()*scale0,33.,radius-14.)
+  var jeep=(planar(a.jeep)-here).rotated(g.yaw)*scale0
+  if not a.mounted and jeep.length()<radius-9. and jeep.length()>34. and jeep.distance_to(pos)>19.:
+   _patrol_icon(h,origin+jeep,true)
+  _patrol_icon(h,origin+pos,a.mounted)
+ h.draw_circle(origin,20.,Color("092823dc"),true,-1.,true)
+ arrow(h,origin,Vector2.UP,16.,CREAM)
+ arrow(h,origin,Vector2.UP,10.,HIGHLIGHT)
+
+var radar_label=Rect2()
+var local_houses=[]
+var local_river=[]
+
+# Cache nearby world geometry alongside the road samples. The river follows
+# the same bank survey as the full map and the houses use their real plots.
+func _neighbourhood(here):
+ local_houses.clear()
+ local_river.clear()
+ for i in g.house_sites.size():
+  var at=planar(g.house_sites[i])
+  if at.distance_squared_to(here)<112.*112.:
+   local_houses.append([at,g.house_radii[i]*.74])
+ for s in g.bazaar.sites.values():
+  if planar(s.base).distance_squared_to(here)<112.*112.:
+   local_houses.append([planar(s.base),Vector2(1.94,1.72)])
+ for j in range(-15,16):
+  var z=here.y+j*7.
+  var l=g.bank_at(z,true)
+  var r=g.bank_at(z,false)
+  if here.x>minf(l,r)-110. and here.x<maxf(l,r)+110.:
+   local_river.append([Vector2((l+r)*.5,z),absf(l-r)])
+
+func _landmarks(h,origin,here,radius,k):
+ var rot=Transform2D(g.yaw,Vector2.ZERO)
+ for i in range(1,local_river.size()):
+  var row=local_river[i]
+  var p=(rot*(row[0]-here))*k
+  var prev=(rot*(local_river[i-1][0]-here))*k
+  # Narrow strips stop cleanly at the circular edge even in close pursuit.
+  var width=row[1]*k
+  var pieces=clampi(ceili(width/6.),1,40)
+  for j in pieces:
+   var shift=rot.x*width*((j+.5)/pieces-.5)
+   _preview_line(h,origin,prev+shift,p+shift,Color("327681"),width/pieces+.8,radius-2.)
+ for lot in local_houses:
+  var p=(rot*(lot[0]-here))*k
+  var half=lot[1]*k
+  if p.length()+half.length()>radius-3.:continue
+  var x=rot.x*half.x
+  var y=rot.y*half.y
+  h.draw_colored_polygon(PackedVector2Array([origin+p-x-y,origin+p+x-y,origin+p+x+y,origin+p-x+y]),Color("527361"))
+  h.draw_line(origin+p-x*.8,origin+p+x*.8,Color("71917a"),1.6,true)
+
+func _service_pins(h,origin,here,radius,k):
+ for row in [[g.health.DOOR,true],[preload("res://police_station.gd").ENTRY,false]]:
+  var d=(planar(row[0])-here).rotated(g.yaw)*k
+  if d.length()>radius-18. or d.length()<36.:continue
+  var at=origin+d
+  h.draw_circle(at,15.,Color("142723"),true,-1.,true)
+  h.draw_circle(at,12.5,Color("ae493d") if row[1] else Color("31619b"),true,-1.,true)
+  if row[1]:
+   for v in [Vector2.RIGHT,Vector2.UP]:h.draw_line(at-v*8.,at+v*8.,CREAM,4.2,true)
+  else:
+   h.draw_polyline(PackedVector2Array([at+Vector2(-6,-5),at+Vector2(0,-8),at+Vector2(6,-5),at+Vector2(5,3),at+Vector2(0,8),at+Vector2(-5,3),at+Vector2(-6,-5)]),CREAM,2.4,true)
+
+func minimap(h,a):
+ var touch=h.get("touch")
+ var tall=h.size.y>h.size.x
+ var radius=clampf(minf(h.size.x*.10,h.size.y*.119),96.,148.)
+ var left=38.+float(h.get("safe_x") if touch else 0.)
+ var bottom=h.size.y-50.
+ if touch:
+  # Leave the thumbstick and the pedal area clear on landscape devices.
+  bottom=h.size.y-511.
+  radius=clampf((bottom-203.)*.5,77.,106.)
+ elif (not h.compact() and g.mode in ["drive","moto","jeep"]) or (g.mode in ["drive","moto","jeep"] and g.loan.detail>0):
+  bottom-=152.
+ var origin=Vector2(left+radius,bottom-radius)
+ _radar(h,origin,radius,a)
+ var chase=nearby(a)
+ var label="Map" if touch else "M   Map"
+ if chase:label=("Jeep" if a.mounted else "Officer")+"   "+measure(planar(a.officer).distance_to(planar(g.pos)))
+ var pt=26 if tall or touch else 21
+ var width=maxf(112.,h.body.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x+48.)
+ radar_label=Rect2(origin.x-width*.5,bottom-13.,width,pt+23.)
+ h.box(radar_label.grow(2.),Color("ea885c") if chase else Color("849d86"),22)
+ h.box(radar_label,Color("4a241f") if chase else Color("0d2522"),21)
+ h.line_text(origin.x,radar_label.get_center().y+pt*.35,label,pt,h.white,h.body,true)
+
 func guidance(h):
+ var a=g.incidents.alert()
+ minimap(h,a)
  if not navigator.visible_hint:return
  var mid=h.size.x*.5
  var compact=h.size.x<1270.
  var width=268. if compact else 336.
  var left=mid-width*.5
- var x=left+98.
- var space=width-109.
+ var x=left+69.
+ var space=width-84.
  h.box(Rect2(left,22,width,90),h.panel,16)
- var here=planar(g.pos)
- var origin=Vector2(left+47,67)
+ arrow(h,Vector2(left+34,67),navigator.heading.rotated(g.yaw),22.,SPICE)
  var driving=g.mode in ["jeep","drive","moto"]
- var scale0=.57 if driving else 1.08
- h.draw_circle(origin,39,Color("294c42"))
- # The background roads are cached in world coordinates. Panning only
- # rotates a few short polylines, without rebuilding the routing graph.
- if preview_origin.distance_squared_to(here)>144.:
-  preview_origin=here
-  preview_roads.clear()
-  for axis in 2:
-   for road_id in 5:
-    var t=here[axis]
-    if route._sample(g,axis,road_id,t).distance_to(here)>108.:continue
-    var road=PackedVector2Array()
-    for j in range(-10,11):road.append(route._sample(g,axis,road_id,t+j*9.))
-    preview_roads.append(road)
- for road in preview_roads:
-  for i in range(1,road.size()):
-   _preview_line(h,origin,(road[i-1]-here).rotated(g.yaw)*scale0,(road[i]-here).rotated(g.yaw)*scale0,Color("587067"),5.)
- var goal=(navigator.destination-here).rotated(g.yaw)*scale0
- var last=route.route.size()-1
- if last<1 or navigator.arrived:
-  _preview_line(h,origin,Vector2.ZERO,goal,SPICE,3.)
- else:
-  var first=maxi(0,navigator.segment-8)
-  var stop=mini(last,navigator.segment+32)
-  var prev=(route.route[first]-here).rotated(g.yaw)*scale0
-  for i in range(first+1,stop+1):
-   var next=(route.route[i]-here).rotated(g.yaw)*scale0
-   _preview_line(h,origin,prev,next,HIGHLIGHT if i>navigator.segment else Color("79948a"),4.)
-   prev=next
-  if stop==last:_preview_line(h,origin,prev,goal,SPICE,3.)
-  if not navigator.on_road:
-   _preview_line(h,origin,Vector2.ZERO,(route.route[navigator.segment]-here).rotated(g.yaw)*scale0,SPICE,3.)
- if goal.length()<34.:h.draw_circle(origin+goal,5.,SPICE)
- h.draw_circle(origin,10.,FOREST)
- arrow(h,origin,Vector2.UP,8.,CREAM)
- var direction=navigator.heading.rotated(g.yaw)
- if not navigator.arrived:arrow(h,origin+direction*31.,direction,6.,SPICE)
  var pace=9. if driving else (4. if g.mode=="bike" else 1.55)
  var seconds=ceili(navigator.remaining/pace)
  var eta=("%d min"%ceili(seconds/60.)) if seconds>=60 else ("%d s"%seconds)
@@ -299,7 +439,7 @@ func panel(h):
   captured=Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
   Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
   clip.show()
-  if preset==1:centre_on(1)
+  if preset==1 or nearby(g.incidents.alert()):centre_on(1)
   navigator.refresh(self,true)
   queue_redraw()
  if map_size!=size:
@@ -315,7 +455,13 @@ func panel(h):
  h.draw_rect(Rect2(Vector2.ZERO,h.size),Color("081e1bdc"))
  h.box(Rect2(pad-Vector2(6.,6.),Vector2(width0+SIDEBAR+12.,height0+12.)),h.ink,11)
  h.draw_rect(sidebar,h.ink)
- h.line_text(x,y+40.,"KERALA   /   ROAD MAP   /   1984",14,h.gold)
+ var alert=g.incidents.alert()
+ var header="KERALA   /   ROAD MAP"
+ if alert.stars>0:
+  header=alert.phase.to_upper()+"   /   "+("JEEP" if alert.mounted else "OFFICER")+"   "+measure(planar(g.pos).distance_to(planar(alert.officer)))
+ elif alert.fee>0:
+  header="ACCIDENTS   /   ₹ %d TOTAL DUE"%alert.fee
+ h.line_text(x,y+40.,header,14,h.gold)
  h.line_text(x,y+84.,Settlements.BUS_LINE if transit else "Kadavu",22 if transit else 38,h.white,h.title)
  var close=close_box()
  h.box(close,Color("416359") if close.has_point(mouse) else Color("28463d"),10)
@@ -375,7 +521,7 @@ func panel(h):
    var next=Calendar.next(g.day,g.mins)
    desc=Calendar.label(next)+"   ·   "+Calendar.date(next.day)+"   "+Calendar.stamp(next.start)
   if pin_name==POLICE_NAME:desc="West road   ·   Duty desk   ·   "+measure(planar(g.pos).distance_to(pin))
-  if pin_name==CART_NAME:desc="West Bazaar   ·   6 am – 6 pm   ·   "+measure(planar(g.pos).distance_to(pin))
+  if pin_name==CART_NAME:desc=("Village route" if g.market_beat.working else "West Bazaar")+"   ·   6 am – 6 pm   ·   "+measure(planar(g.pos).distance_to(pin))
   h.line_text(x,bottom-153.,desc,15,h.mint)
   h.box(a,Color("416359") if a.has_point(mouse) else Color("28463d"),8)
   h.line_text(a.get_center().x,a.get_center().y+5.,"Clear",15,h.white,null,true)
@@ -669,6 +815,18 @@ func landmarks():
   draw_colored_polygon(PackedVector2Array([pin_pt,q+Vector2(8.,2.),q-Vector2(8.,-2.)]),BRICK)
   draw_circle(q,9.,BRICK)
   draw_circle(q,4.,CREAM)
+ var alert=g.incidents.alert()
+ if alert.stars>0:
+  var cop=paper(planar(alert.officer))
+  var delta=cop-here
+  if nearby(alert):
+   draw_dashed_line(cop,here,Color("b6372a"),2.6,6.,true,true)
+   if delta.length()<26.:
+    cop=here+(delta.normalized() if delta.length_squared()>.01 else Vector2.UP)*26.
+  if not alert.mounted:
+   var jeep=paper(planar(alert.jeep))
+   if jeep.distance_to(here)>24. and jeep.distance_to(cop)>21.:_patrol_icon(self,jeep,true)
+  _patrol_icon(self,cop,alert.mounted)
  draw_circle(here,16.5,CREAM)
  draw_circle(here,14.5,FOREST)
  arrow(self,here,heading(),11.,HIGHLIGHT)
@@ -709,8 +867,8 @@ func service_pin(point,caption,symbol):
    places.push_front([hit,point,caption])
    var focus=pin==point or hit.has_point(get_local_mouse_position())
    if radius>0.:draw_line(anchor,pt,Color("827050"),1.,true)
-   if focus or zoom>=6.:place(point,caption,1,focus,pt if symbol in ["cart","pandal","police"] else Vector2.INF)
-   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","ferry":"12655c","garage":"465460","shovel":"205d56","masonry":"973f29","cart":"804118","police":"183658","pandal":"ad4526"}[symbol]
+   if focus or zoom>=6.:place(point,caption,1,focus,pt if symbol in ["cart","pandal","police","hospital","accident"] else Vector2.INF)
+   var ink={"tea":"934024","shop":"216345","home":"814465","school":"544a88","post":"b53922","boat":"175777","ferry":"12655c","garage":"465460","shovel":"205d56","masonry":"973f29","cart":"804118","hospital":"187757","accident":"ba3729","police":"183658","pandal":"ad4526"}[symbol]
    draw_circle(pt,12.,SPICE if focus else CREAM,true,-1.,true)
    draw_circle(pt,10.5,Color(ink),true,-1.,true)
    var lines=[]
@@ -723,6 +881,8 @@ func service_pin(point,caption,symbol):
     "ferry":lines=[[-7,1,-4,4,4,4,7,1],[-6,0,6,0],[-3,0,-3,-4,3,-4,3,0],[-5,-4,5,-4],[-6,6,-3,5,0,6,3,5,6,6]]
     "boat":lines=[[-7,1,7,1,4,5,-4,5,-7,1],[0,1,0,-6,5,-2,0,-2]]
     "pandal":lines=[[-6,5,-6,-1,0,-4,6,-1,6,5],[-7,-1,7,-1],[0,-4,0,-7,4,-6,0,-5]]
+    "hospital":lines=[[-5,0,5,0],[0,-5,0,5]]
+    "accident":lines=[[0,-6,0,1],[0,4,0,6]]
     "police":lines=[[-6,-4,0,-6,6,-4,5,2,0,7,-5,2,-6,-4],[-2,-1,2,-1],[0,-3,0,2]]
     "cart":
      draw_arc(pt+Vector2(-2.,3.),3.1,0.,TAU,16,CREAM,1.6,true)
@@ -737,8 +897,16 @@ func service_pin(point,caption,symbol):
    return
 
 func service_pins():
+ var a=g.incidents.alert()
+ if a.stars>0:
+  var centre0=paper(planar(a.officer))
+  var radius=a.radius*ratio()
+  draw_circle(centre0,radius,Color("bf402317"))
+  draw_arc(centre0,radius,0.,TAU,72,Color("b43327b0"),2.,true)
+  service_pin(planar(a.report),"Reported crash","accident")
+ service_pin(planar(g.health.DOOR),"Kadavu Hospital","hospital")
  service_pin(planar(preload("res://police_station.gd").ENTRY),POLICE_NAME,"police")
- service_pin(planar(preload("res://market_haul.gd").VISIT),CART_NAME,"cart")
+ service_pin(_cart_point(),CART_NAME,"cart")
  for item in [["Market","Grocery","shop"],["Rajan","Chayakada","tea"],["Home","Home","home"],["School","School","school"],["Post office","Post office","post"]]:
   service_pin(planar(g.markers[item[0]]),item[1],item[2])
  service_pin(planar(g.cafe.stall.point),g.cafe.stall.NAME,"tea")

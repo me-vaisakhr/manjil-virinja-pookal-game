@@ -81,23 +81,15 @@ func _star(parent,p,r,colour,turn=0.):
  stars.append([obj,turn])
  var shape=Craft.new()
  shape.material=lit.material
- var ring=[]
- for i in 10:
-  var u=TAU*i/10
-  ring.append((X*sin(u)+Y*cos(u))*r*(1. if i%2==0 else .405))
+ # Faceted paper lanterns with stitched brass rims and a hanging fringe.
+ shape.rod(-Y*r*.65,Y*r*.03,r*.36,colour,r*.69,8)
+ shape.rod(Y*r*.03,Y*r*.68,r*.69,colour.lerp(Color("fff1ad"),.28),r*.35,8)
  for side in [-1,1]:
-  var center=Z*r*.31*side
-  for i in 10:
-   var a=ring[i]
-   var c=ring[(i+1)%10]
-   var hue=colour.lerp(Color("ffe79a"),.36 if i%2 else .06)
-   shape.face(center,a,c,c,hue)
-   shape.rod(a,c,r*.013,Color("f49633"),-1,4)
-   for j in 4:
-    var t=(j+1)*.155
-    var q=center.lerp(a.lerp(c,.22 if i%2==0 else .78),t)+Z*.005*side
-    shape.egg(q,Vector3.ONE*r*(.036-.004*j),Color("fffbd9"),5,3)
-  shape.egg(center,Vector3.ONE*r*.113,Color("fffde5"),7,4)
+  shape.rod(Y*r*.65*side,Y*r*.72*side,r*.37,Color("ac6728"),-1,8)
+ shape.rod(Y*r*.72,Y*r,r*.022,TEAK,-1,4)
+ for i in 6:
+  var base=Y*(-.67*r)+X.rotated(Y,i*TAU/6)*r*.25
+  shape.rod(base,base-Y*r*(.41+.07*(i%2)),r*.044,Color("ffc576"),r*.019,4)
  var star=shape.flush(obj)
  star.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  glow.append([p,r*1.95,colour])
@@ -185,7 +177,7 @@ func _garden(parent):
   for j in range(3):_palm(parent,side*(.9+j*4.),-11.-rng.randf()*2.8,.83+rng.randf_range(.0,.5))
  _batch(parent)
 
-func build(g,church,temple,mosque,marker):
+func build(g,church,temple,mosque):
  rng.seed=1225
  lit.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
  haze.shader=Shader.new()
@@ -241,12 +233,7 @@ func build(g,church,temple,mosque,marker):
   light(church,Vector3(4.6*side,5.94,8.3),10.6,2.85,"ffe7b9")
   light(church,Vector3(5.*side,10.65,6.9),5.8,1.74,"ffdd9f")
  _batch(church)
- b.rod(Vector3.ZERO,Y*2.64,.044,TEAK)
- b.box(Y*1.33,Vector3(1.45,.47,.094),Color("154133"))
- _star(marker,Y*2.16,.49,Color("ff6e37"))
- g.text3(marker,Y*1.33+Z*.055,"CAROL   ·   F6",.0036)
- _batch(marker)
- # Stars hang just outside the eaves at family homes and at the tea shop.
+ # Keep all decorations above the doorway, clear of the footpath.
  for i in g.VILLAGE_PLAN.size():
   var data=g.VILLAGE_PLAN[i]
   if data.size()>4 and data[4] not in ["CHAYA","HOME"]:continue
@@ -254,6 +241,10 @@ func build(g,church,temple,mosque,marker):
   g.add_child(node)
   node.position=Vector3(data[0],g.height_at(data[0],data[1]),data[1])
   node.rotation.y=data[2]*PI*.5
+  if data.size()>4 and data[4]=="CHAYA":
+   b.box(Vector3(0.,3.31,4.1),Vector3(4.26,.51,.055),Color("155046"))
+   for side in [-1,1]:b.box(Vector3(0.,3.31+side*.234,4.137),Vector3(4.24,.025,.016),Color("ecac57"))
+   g.text3(node,Vector3(0.,3.31,4.14),"HAPPY NEW YEAR",.0071,0.,Color("ffdf90"))
   var star=_star(node,Vector3(2.56,2.48,4.),.494,PALETTE[rng.randi_range(0,5)])
   b.rod(Vector3(2.56,2.83,4.),Vector3(2.56,3.22,3.3),.014,TEAK)
   _string(Vector3(-4.,3.24,3.96),Vector3(4.,3.24,3.96),.28,26,2)

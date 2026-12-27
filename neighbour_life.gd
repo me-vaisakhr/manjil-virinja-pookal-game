@@ -92,7 +92,11 @@ func _find(g,k):
  for i in 2:
   var a=pair[i]
   var other=pair[1-i]
-  a.exchange={"who":other.who,"point":other.m.head.global_position,"task":a.task,"seconds":LENGTH,"speaking":false,"mood":topic.tone[i]}
+  # Read relationship history once. An unfinished exchange can never
+  # award familiarity, even when either speaker leaves the loaded area.
+  var close=other.family==a.family or g.social.affinity(a.id,other.id)>0
+  var elder=other.m.profile.age>=60 and other.m.profile.age-a.m.profile.age>=18
+  a.exchange={"close":close,"elder":elder,"second":i==1,"who":other.who,"point":other.m.head.global_position,"task":a.task,"seconds":LENGTH,"speaking":false,"mood":topic.tone[i]}
 
 func _lines(g,k,a,b):
  var bond=g.social.affinity(a.id,b.id)
@@ -120,7 +124,7 @@ func _lines(g,k,a,b):
   "play":
    if (a.seed+g.day)%4==0:
     topic.kind="disagreement"
-    topic.tone=["wary","worried"]
+    topic.tone=["anger","worried"]
     return ["My turn! You’ve had the ball for ages.","I only just got it back!"]
    return ["Can you catch this one?","Try the other hand this time!"]
   "home":

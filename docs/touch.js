@@ -1,4 +1,41 @@
 (() => {
+  // Godot subscribes to keyup on the canvas. Focus can move to a button
+  // before release, and macOS can swallow keyup during a Command shortcut.
+  // Install this on desktop as well as on touch-enabled laptops.
+  const movingKeys = new Map();
+  function releaseKeys() {
+    for (const [code, press] of movingKeys) {
+      movingKeys.delete(code);
+      press.target.dispatchEvent(new KeyboardEvent('keyup', {
+        code, key:press.key, bubbles:true, cancelable:true
+      }));
+    }
+  }
+  window.addEventListener('keydown', event => {
+    if (event.key==='Meta' || event.metaKey) {releaseKeys();return;}
+    if (event.target.id!=='canvas' || !/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(event.code)) return;
+    // A held key may start repeating again when focus returns. Wait for
+    // a fresh press after a reset instead of reviving cancelled movement.
+    if (event.repeat && !movingKeys.has(event.code)) {
+      event.stopImmediatePropagation();
+      return;
+    }
+    movingKeys.set(event.code, {key:event.key,target:event.target});
+  },true);
+  window.addEventListener('keyup', event => {
+    const press=movingKeys.get(event.code);
+    if (!press) return;
+    movingKeys.delete(event.code);
+    if (press.target!==event.target) press.target.dispatchEvent(new KeyboardEvent('keyup',{
+      code:event.code,key:press.key,bubbles:true,cancelable:true
+    }));
+  },true);
+  window.addEventListener('blur',event=>{
+    if (event.target===window || event.target.id==='canvas') releaseKeys();
+  },true);
+  for (const type of ['pagehide','kadavu-reset']) window.addEventListener(type,releaseKeys,true);
+  document.addEventListener('visibilitychange',releaseKeys);
+
   let canvas;
   const option = new URL(location.href).searchParams.get('touch');
   if (option === '0' || (!navigator.maxTouchPoints && option !== '1')) return;
@@ -28,7 +65,7 @@
     ['X','Door'],['T','Gear'],['L','Lights'],['U','Repair'],['B','Horn'],
     ['8','Mirrors'],['C','Zoom'],['J','Down'],['K','Up'],['Y','Garage'],
     ['H','Help'],['N','Sound'],['G','Route'],['R','Rescue'],['Enter','OK'],
-    ['F6','Christmas & village visits'],['F7','School & games'],['F8','Village calendar']
+    ['F4','HUD detail'],['F6','New Year & village visits'],['F7','School & games'],['F8','Village calendar'],['F10','Director camera']
   ];
   panel.innerHTML = keys.map(([code,label]) =>
     '<button data-key="'+code+'">'+(label||code)+'</button>').join('');
@@ -39,15 +76,25 @@
   function mode(value) {
     if (pad.dataset.mode===value) return;
     pad.dataset.mode=value;
+    const overlay=value==='inspection' || value==='map' || value==='dialogue';
+    // Menus handle their own taps and drags. Keep the pad
+    // forwarding pointer gestures but clear the play controls above it.
+    for (const child of [stick, pad.querySelector('.actions'), pad.querySelector('.hint')])
+      child.style.display=overlay?'none':'';
+    if (overlay) reset();
     const motor=value==='drive' || value==='jeep' || value==='moto';
-    movement=motor?'Drive':value==='boat'?'Paddle':value==='bike'?'Pedal':'Move';
+    movement=value==='cinema'?'Orbit':motor?'Drive':value==='boat'?'Paddle':value==='bike'?'Pedal':'Move';
     pad.classList.toggle('driving', movement!=='Move');
     knob.textContent=movement;
     const football=value==='football', cricket=value==='cricket';
-    pad.querySelector('.use').lastChild.textContent=football?'Kick':cricket?'Swing':'Use';
+    pad.querySelector('.use').lastChild.textContent=value==='cinema'?'Grade':value==='spectator'?'Join':football?'Kick':cricket?'Swing':'Use';
     knob.textContent=cricket?'Aim':movement;
-    jumpLabel.textContent=football?'Pass':cricket?'Run':value==='swim'?'Look':movement==='Move'?'Jump':'Brake';
+    jumpLabel.textContent=value==='cinema'?'Pan':football?'Pass':cricket?'Run':value==='swim'?'Look':movement==='Move'?'Jump':'Brake';
     ignition.textContent=motor?'Ignition':'Bag';
+    panel.querySelector('[data-key="C"]').textContent=value==='cinema'?'Lens':'Zoom';
+    panel.querySelector('[data-key="B"]').textContent=value==='cinema'?'Frame':'Horn';
+    panel.querySelector('[data-key="H"]').textContent=value==='cinema'?'Guide':'Help';
+    panel.querySelector('[data-key="F10"]').textContent=value==='cinema'?'Exit director':'Director camera';
   }
   function key(k, down) {
     if (held.has(k) === down) return;
@@ -105,7 +152,8 @@
       looking=id;
     } else return;
     active.set(id,p);
-    pad.setPointerCapture(id);
+    try {pad.setPointerCapture(id);}
+    catch {release(id);}
   });
   pad.addEventListener('pointermove', e => {
     e.stopPropagation();
@@ -142,6 +190,9 @@
   function reset() {for(const id of active.keys()) release(id);menu(false);}
   for (const type of ['pointerup','pointercancel','lostpointercapture'])
     pad.addEventListener(type,e=>release(e.pointerId,type==='pointerup'));
+  // A cancelled capture can redirect the end of a gesture outside the pad.
+  for (const type of ['pointerup','pointercancel'])
+    window.addEventListener(type,e=>release(e.pointerId,type==='pointerup'),true);
   pad.addEventListener('contextmenu',e=>e.preventDefault());
   for (const event of ['blur','pagehide','orientationchange','kadavu-reset']) window.addEventListener(event,reset);
   document.addEventListener('visibilitychange',reset);

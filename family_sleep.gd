@@ -107,7 +107,7 @@ static func pose(g,m,dt,t,frame,mark,pillow,k,side,u,waking,arrival_yaw):
   m.hands[i].rotation.x=.86*brace*(1.-reach)
  if stretch>0.:
   # Cover a yawn with one palm as the opposite arm stretches.
-  g.grasp(m,0,m.head.to_global(Vector3(-.043,.078,-.165)),stretch)
+  g.grasp(m,0,m.head.get_node("Portrait").to_global(Vector3(-.043,.078,-.165)),stretch)
  var blink=smoothstep(.77,.96,u)
  if waking:blink=smoothstep(.89,.98,u)+.75*(smoothstep(.77,.81,u)-smoothstep(.81,.85,u))
  Portrait.animate(m,blink,Vector2(0.,-.54*brace),.13*stretch,.46*stretch,.31*stretch)

@@ -33,6 +33,8 @@ func play(g,kind):
  if s.focus!=kind:go(g,Pitch.KIT+Vector3.BACK*.86)
  assert(g.active=="Campus" and s.focus==kind,g.prompt)
  press(g,KEY_E)
+ assert(g.actions.size()==3 and g.actions[1][0].begins_with("Join"))
+ g.choose(1)
  assert(s.playing and s.pitch.field==kind and g.actions.is_empty())
 
 func corridor(g,points):

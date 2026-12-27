@@ -15,7 +15,7 @@ const LIST={
  "bottom":["Mundu · tucked","Mundu","Checked lungi","Sari","Trousers","Plain lungi","Salwar","Churidar","Shorts","Skirt"],
  "pattern":["Plain cotton","Pinstripes","Handloom checks","Broad stripes","Microdots"],
  "border":["Double line","Fine edge","Wide band","Untrimmed"],
- "wrist":["None","Leather watch","Gold bangles","Thread"],
+ "wrist":["None","Leather watch","Gold bangles","Thread","Navy watch","Rose watch"],
  "footwear":["Chappals","Leather sandals","Bare feet","Lace-up shoes"],
  "habit":["Varied","Nod","Listening tilt","Shoulder ease","Turn wrist","Open palm"],
  "intensity":["Subtle","Natural","Expressive"],

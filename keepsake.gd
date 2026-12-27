@@ -11,12 +11,20 @@ const POLISH=Color("46291c")
 const GOLD=Color("edac45")
 const RED=Color("ac3322")
 
+const WATCHES=["watch","watch_navy","watch_rose"]
+# Strap, metal, porcelain, hands and the polished bezel.
+static func finish(wrist):
+ match wrist:
+  4:return [Color("193453"),Color("aabcce"),Color("162e4e"),Color("e8f6fc"),Color("e8f3fe")]
+  5:return [Color("bc6b32"),Color("cb765f"),Color("ffdfbb"),Color("643024"),Color("ffd0a9")]
+  _:return [Color("824327"),Color("c59550"),Color("fff2cf"),Color("35261e"),Color("ffe5a3")]
+
 func build(key:String,minutes:float)->Node3D:
- if key not in ["shoes","chappal","sandal","band","bracelet","watch"]:return null
+ if key not in ["shoes","chappal","sandal","band","bracelet"] and key not in WATCHES:return null
  var root=Node3D.new()
  root.name="Keepsake_"+key
  match key:
-  "watch":_watch(root,minutes)
+  "watch","watch_navy","watch_rose":_watch(root,minutes,[1,4,5][WATCHES.find(key)])
   "bracelet","band":_bangles(root,key=="band")
   _:_shoe(root,key)
  return root
@@ -245,15 +253,16 @@ func _bangles(n,braid):
      b.egg(center+dir*r+Z*.05,Vector3.ONE*.026,Color("b94928") if j%4==0 else Color("246d5b"),10,6)
  b.flush(n).name="Thread" if braid else "Bangles"
 
-func _watch(n:Node3D,minutes:float):
+func _watch(n:Node3D,minutes:float,wrist=1):
  var b=Craft.new()
  b.anatomical=true
- var ink=Color("35261e")
- var metal=Color("c59550")
- var gilt=Color("ffe5a3")
- var hide=Color("824327")
- var edge=Color("4a2519")
- var stitches=Color("deb47d")
+ var palette=finish(wrist)
+ var ink=palette[3]
+ var metal=palette[1]
+ var gilt=palette[4]
+ var hide=palette[0]
+ var edge=hide.darkened(.39)
+ var stitches=hide.lightened(.54)
  # Rolled leather edges, contrasting lining and individual saddle stitches.
  for side in [-1.,1.]:
   var length=.55 if side>0. else .635
@@ -276,26 +285,28 @@ func _watch(n:Node3D,minutes:float):
   else:
    b.box(q-Y*.14,Vector3(.429,.078,.091),edge)
    b.box(q-Y*.14+Z*.044,Vector3(.404,.057,.01),hide)
- b.flush(n)
+ b.flush(n).name="Leather"
  b.material=b.material.duplicate()
  b.material.roughness=.32
  b.material.metallic=.46
  # Two pairs of lugs and the buckle.
  for k in [-1.,1.]:
   b.rod(Vector3(k*.22,.925,-.017),Vector3(k*.22,1.047,-.017),.02,metal,-1,16)
+ b.rod(Vector3(-.22,1.047,-.017),Vector3(.22,1.047,-.017),.02,gilt,-1,18)
+ b.rod(Vector3(0,.929,.014),Vector3(0,1.055,.006),.019,metal,-1,16)
+ b.flush(n).name="Buckle"
+ for k in [-1.,1.]:
   for side in [-1.,1.]:
    var p=Vector3(.22*k,.448*side,-.012)
    b.rod(Vector3(.24*k,.303*side,.01),p,.055,metal,.028,20)
    b.rod(p,p+X*k*.032,.014,ink,-1,16)
- b.rod(Vector3(-.22,1.047,-.017),Vector3(.22,1.047,-.017),.02,gilt,-1,18)
- b.rod(Vector3(0,.929,.014),Vector3(0,1.055,.006),.019,metal,-1,16)
  # Recessed caseback, stepped brass bezel and fluted crown.
  b.rod(-Z*.119,-Z*.092,.348,Color("b1a389"),.394,72)
  b.rod(-Z*.092,-Z*.066,.414,metal,.438,80)
  b.rod(-Z*.066,Z*.07,.438,metal,.438,80)
  b.rod(Z*.07,Z*.099,.438,metal,.412,80)
  b.rod(Z*.099,Z*.112,.412,gilt,.393,80)
- b.rod(Z*.112,Z*.116,.393,Color("896031"),.38,80)
+ b.rod(Z*.112,Z*.116,.393,metal.darkened(.34),.38,80)
  b.rod(X*.426,X*.489,.049,metal,-1,32)
  for j in 24:
   var rim=Y.rotated(X,j*TAU/24.)*.048
@@ -304,7 +315,7 @@ func _watch(n:Node3D,minutes:float):
  b.material=b.material.duplicate()
  b.material.metallic=.04
  b.material.roughness=.71
- b.rod(Z*.115,Z*.118,.376,Color("fff2cf"),-1,80)
+ b.rod(Z*.115,Z*.118,.376,palette[2],-1,80)
  for j in 60:
   var heavy=j%5==0
   var frame=Basis(Z,-TAU*j/60.)

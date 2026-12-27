@@ -9,7 +9,8 @@ const Z=Vector3.BACK
 const HOURS=12.
 const HARVEST=HOURS*60.
 const LABELS=["Stubble","Seedlings","Tillering","Heading","Ripening","Ripe rice"]
-const COLOURS=["7a6838","699b32","417d26","758f29","99932e","ae9936"]
+const HEIGHTS=[.143,.265,.53,.677,.725,.742]
+const COLOURS=["b69851","90bc43","548d30","789a31","a09937","bd9231"]
 # A free strip on the south edge of each northern bed belongs to the
 # original three-row job and Leela's own nursery, respectively.
 const VILLAGE=[Rect2(5.59,2.49,6.42,6.28),Rect2(13.29,2.49,6.42,7.34),
@@ -59,35 +60,75 @@ func _pond(g,r):
  g.col_mesh(faces)
  var mud=r.grow(-Beds.TOE+.005)
  b.box(Vector3(c.x,-.013,c.y),Vector3(mud.size.x,.039,mud.size.y),Color("735232"))
- b.flush(g).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var bund=b.flush(g)
+ bund.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ bund.material_override=g.bund_shader
  g.water(c.x,c.y,r.size.x,r.size.y,g.farm_level)
+
+# Pointed leaves and grain clusters need only one triangle at the tip.
+# Preserve the two-sided winding used by Craft without a collapsed quad.
+func _tip(b,a:Vector3,c:Vector3,tip:Vector3,col:Color):
+ var k=b.vertices.size()
+ var n=(c-a).cross(tip-a).normalized()
+ for v in [a,c,tip]:
+  b.vertices.append(v)
+  b.normals.append(n)
+  b.colors.append(col)
+ b.colors[k+2]=col.lightened(.11)
+ b.indices.append(k)
+ b.indices.append(k+2)
+ b.indices.append(k+1)
+
+# Two tillers carry the heads at different heights. As the grain fills,
+# the stem bends and its branches hang down either side of the rachis.
+func _panicle(b,h,stage,j,tint):
+ var weight=(stage-3)*.5
+ var grain=Color(["c4d85b","dfbf68","dfa84b"][stage-3])
+ var d=X if j==0 else Vector3(-.67,0.,.742)
+ var across=d.cross(U)
+ var root=d*.018
+ var neck=d*(.06+.046*weight)+U*h*(.99-.103*j)
+ b.face(root-across*.009,root+across*.009,neck+across*.008,neck-across*.008,tint)
+ var bow=neck+d*(.043+.028*weight)+U*(.091-.09*weight)
+ var end=bow+d*(.062-.027*weight)+U*(.045-.18*weight)
+ var side=across*(.013+.007*weight)
+ b.face(neck-side*.39,neck+side*.39,bow+side,bow-side,grain)
+ _tip(b,bow-side,bow+side,end,grain)
+ for i in (5-j):
+  var t=.18+.165*i
+  var p=neck.lerp(bow,2.*t) if t<.5 else bow.lerp(end,2.*t-1.)
+  var s=1. if i%2==0 else -1.
+  var reach=across*s*(.042-.004*i)+d*.025-U*(.018+.042*weight+.004*i)
+  var edge=(d*.008+U*.011)*s
+  _tip(b,p-edge,p+edge,p+reach,grain.darkened(.045*i+.045*j))
 
 func _rice(stage):
  var b=Craft.new()
  var tint=Color(COLOURS[stage])
- var h=[.143,.265,.53,.677,.725,.742][stage]
- for i in (4 if stage<2 else 6):
+ var h=HEIGHTS[stage]
+ var sparse=PackedInt32Array()
+ # Lower blades splay outward and curve below the upright flag leaves.
+ # The cut clump keeps its blunt, straw-coloured ends above the flood.
+ var count=[4,5,8,5,5,5][stage]
+ for i in count:
   var d=Vector3(cos(i*2.4),0,sin(i*2.4))
-  var l=d.cross(U)*(.012 if stage<2 else .014)
+  var side=d.cross(U)*(.012 if stage<2 else .017)
   var root=d*(.016+.005*(i%3))
-  var top=h*(.81+.19*cos(i*1.7))
-  var shoulder=root+d*h*.135+U*top*.77
-  var tip=shoulder+d*h*(.27+.09*(i%2))+U*top*(.18-.17*(i%3))
-  b.face(root-l,root+l,shoulder+l,shoulder-l,tint*(.47+.07*i))
-  if stage>0:b.face(shoulder-l,shoulder+l,tip,tip,tint*(.79+.03*i))
+  var age=(i*3%count)/float(count)
+  var bend=root+h*(d*(.105+.16*age)+U*(.77-.205*age))
+  var tip=bend+h*(d*(.15+.248*age)+U*(.31-.49*age))
+  if stage==0:bend=root+(U+d*.15)*h*(1.-age*.41)
+  var col=tint.darkened(age*.28)
+  b.face(root-side*.52,root+side*.52,bend+side,bend-side,col)
+  for k in [4,3]:b.colors[b.colors.size()-k]=col.darkened(.52)
+  if stage>0:_tip(b,bend-side,bend+side,tip,col)
+  if i==2:sparse=b.indices.duplicate()
  if stage>=3:
-  # Green panicles become heavy and bow progressively towards the path.
-  var grain=Color("c2d553") if stage==3 else Color("d6b85b")
-  var peak=U*h*1.07+X*.044
-  var toe=peak+X*.093-U*(stage-3)*.068
-  b.face(-Z*.011,Z*.011,peak+Z*.01,peak-Z*.01,tint)
-  b.face(peak-Z*.012,peak+Z*.012,toe+Z*.022,toe-Z*.022,grain)
-  for j in 3:
-   var p=peak.lerp(toe,.26+j*.32)
-   var tip=p-U*(.055+.009*j)+Z*((j%2)*.054-.026)
-   b.face(p-X*.017,p+X*.017,tip,tip,grain*(.93-.084*j))
- # Built-in mesh LOD keeps the same rooted clumps but drops half the
- # blades and the individual awns at distance, without extra draw calls.
+  var first=b.indices.size()
+  _panicle(b,h,stage,0,tint)
+  # Retain the whole arch at distance but omit its individual awns.
+  sparse.append_array(b.indices.slice(first,first+15))
+  _panicle(b,h,stage,1,tint)
  var data=[]
  data.resize(Mesh.ARRAY_MAX)
  data[Mesh.ARRAY_VERTEX]=b.vertices
@@ -95,10 +136,7 @@ func _rice(stage):
  data[Mesh.ARRAY_COLOR]=b.colors
  data[Mesh.ARRAY_INDEX]=b.indices
  var lod={}
- if stage>=2:
-  var sparse=b.indices.slice(0,36)
-  if stage>=3:sparse.append_array(b.indices.slice(72,84))
-  lod[.042]=sparse
+ if stage>=2:lod[.042]=sparse
  var result=ArrayMesh.new()
  result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lod)
  return result
@@ -116,6 +154,7 @@ func _strip(g,r,start):
  var obj=MultiMeshInstance3D.new()
  var mm=MultiMesh.new()
  mm.transform_format=MultiMesh.TRANSFORM_3D
+ mm.use_colors=true
  mm.mesh=crops[0]
  var nx=maxi(2,roundi(r.size.x/.39))
  var nz=maxi(2,roundi(r.size.y/.39))
@@ -127,6 +166,11 @@ func _strip(g,r,start):
      r.size.y*((z+.5)/nz-.5)+rng.randf_range(-.035,.035))
    var rot=Basis(U,rng.randf_range(-PI,PI)).scaled(Vector3.ONE*rng.randf_range(.83,1.13))
    mm.set_instance_transform(x*nz+z,Transform3D(rot,p))
+   # Neighbours mature together in patches. Reuse the seeded positions
+   # so crop colours never move a row or change the random sequence.
+   var patch=sin((c.x+p.x)*2.03+(c.y+p.z)*1.17)*.5+.5
+   var shade=.89+.1*patch
+   mm.set_instance_color(x*nz+z,Color(shade,.99-.11*patch,shade*.95))
  obj.multimesh=mm
  obj.material_override=g.grass_shader
  obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -152,7 +196,7 @@ func _show(row):
  # of leaf and grain shape. Its root remains at ground level.
  if stage>0:
   var h=.19+.55*smoothstep(-.09,.71,f)
-  row.node.scale.y=h/[1.,.265,.53,.677,.725,.742][stage]
+  row.node.scale.y=h/HEIGHTS[stage]
  else:row.node.scale.y=1.
 
 func _refresh():

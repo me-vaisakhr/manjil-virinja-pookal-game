@@ -62,7 +62,7 @@ static func build(parent):
   p.y+=.047*(1.-smoothstep(.20,.31,p.z))
   c.egg(p,Vector3(.015,.009,.018),Color("af2106").lerp(Color("ff9a24"),rng.randf()),6,3)
  c.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- c.flush(parent,BASE)
+ var coals=c.flush(parent,BASE)
  var fire=MeshInstance3D.new()
  parent.add_child(fire)
  fire.position=BASE+U*.049+F*.228
@@ -73,6 +73,7 @@ static func build(parent):
  mat.shader=preload("res://wood_fire.gdshader")
  quad.material=mat
  fire.mesh=quad
+ coals.reparent(fire,true)
  fire.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  for side in [-1,1]:
   var layer=MeshInstance3D.new()

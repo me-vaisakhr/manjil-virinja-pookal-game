@@ -18,15 +18,15 @@ const JADE=Color("197265")
 const PINE=Color("16483f")
 const CELADON=Color("7db99a")
 
-static func temple(parent:Node3D):
+static func temple(parent:Node3D,finish:Material):
  var w=Workshop.new()
  w.courtyard(parent)
- w.finish(parent)
+ w.finish(parent,finish)
 
-static func mosque(parent:Node3D):
+static func mosque(parent:Node3D,finish:Material):
  var w=Workshop.new()
  w.palli(parent)
- w.finish(parent)
+ w.finish(parent,finish)
 
 class Workshop:
  var b=Craft.new()
@@ -43,11 +43,12 @@ class Workshop:
   gold.material.metallic=.39
   glow.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 
- func finish(parent):
+ func finish(parent,surface:Material=null):
   for pair in [[b,152.,"Structure"],[d,54.,"Joinery"],[gold,80.,"Metalwork"],[glow,86.,"Lamplight"]]:
    var builder=pair[0]
    if builder.vertices.is_empty():continue
    var part=builder.flush(parent)
+   if builder==b:part.material_override=surface
    part.name=pair[2]
    part.visibility_range_end=pair[1]
    if builder==glow or builder==d:part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -183,24 +184,16 @@ void fragment(){
   else:b.rod(p+Vector3(-tx,h,0),p+Vector3(tx,h,0),.097,c.lightened(.18),.097,8)
 
  func pitch(a,e,j,k,c):
-  b.face(a,e,k,j,c)
+  preload("res://tiled_roof.gd").pitch(b,a,e,j,k,c)
   b.rod(a,j,.085,c.lightened(.13),.079,7)
   var n=ceili(a.distance_to(e)/.245)
   for i in n:
-   var f=i/float(n)
-   var u=a.lerp(e,f)
-   var v=j.lerp(k,f)
-   var lip=(e-a).normalized()*.068
-   var col=c*rng.randf_range(.82,1.24)
-   d.face(u-lip,u+U*.054,v+U*.044,v-lip*.52,col)
-   d.face(u+U*.054,u+lip,v+lip*.52,v+U*.044,col.darkened(.12))
-   if i%2==0:d.box(u-U*.196-(v-u).normalized()*.04,Vector3(.112,.124,.105),TEAK)
-  var rows=ceili(((a+e)-(j+k)).length()/.58)
-  for i in range(1,rows):
-   var f=i/float(rows)
-   var l=a.lerp(j,f)+U*.023
-   var r=e.lerp(k,f)+U*.023
-   d.face(l,r,r-U*.032,l-U*.032,c.darkened(.32))
+   rng.randf() # Retain the private workshop stream for the copper roof.
+   if i%2==0:
+    var f=i/float(n)
+    var u=a.lerp(e,f)
+    var v=j.lerp(k,f)
+    d.box(u-U*.196-(v-u).normalized()*.04,Vector3(.112,.124,.105),TEAK)
 
  func gable(p,w,h,wood,trim,base):
   var top=p+U*h

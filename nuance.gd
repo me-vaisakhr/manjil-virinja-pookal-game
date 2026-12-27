@@ -2,6 +2,8 @@ extends RefCounted
 
 # Independent clocks per person. These streams must never advance the world's
 # RNG (traffic and weather) or fall into sync when a crowd spawns together.
+const SocialPose=preload("res://social_pose.gd")
+const Acting=preload("res://face_performance.gd")
 const Portrait=preload("res://portrait.gd")
 const Hair=preload("res://hair14.gd")
 const Tailor=preload("res://tailor.gd")
@@ -30,6 +32,7 @@ static func _start(p):
   "change_in":rng.randf_range(.85,4.9),"load":0.,"toward":rng.randf_range(-.74,.74),
   "next":rng.randf_range(1.4,5.8),"event":0,"side":1.,"elapsed":5.,"duration":1.,
   "contact":false,"affect":0.,"speaking":false,"mouth":0.,"beat":0.,
+  "expression":{},"tracking":Vector2.ZERO,"track_wait":0.,
   "syllable":.16,"volume":0.,"words":0,"idle":0.,"motion":0.,"rest":[]
  }
 
@@ -58,6 +61,7 @@ static func _blink(s,dt:float,age:float)->float:
  if s.blink_in<=0.:
   s.blink_age=-s.blink_in
   s.blink_span=s.rng.randf_range(.158,.213)+.036*age
+  s.blink_span+=.035*s.expression.get("peace",0.)+.043*s.expression.get("sorrow",0.)
   s.double=not s.double and s.rng.randf()<.105
   s.blink_in=s.blink_span+s.rng.randf_range(.082,.165) if s.double else s.rng.randf_range(2.35,6.25)
  if s.blink_age>=s.blink_span:return 0.
@@ -96,27 +100,51 @@ static func _attention(s,dt:float,contact:bool,rate:float):
  if s.delay<=0.:s.follow=s.follow.lerp(s.focus,1.-exp(-6.6*rate*dt))
  s.eyes=s.eyes.lerp(s.focus+s.fix-s.follow*.49,1.-exp(-37.*dt))
 
-static func _speech(s,dt:float,speaking:bool,rate:float):
- if speaking and not s.speaking:
-  s.beat=0.
-  s.words=0
- s.speaking=speaking
- var sound=0.
- if speaking:
-  s.beat-=dt
-  if s.beat<=0.:
-   # Stressed syllables and short pauses between groups of sounds.
-   s.words+=1
-   var pause=s.words>=3 and (s.words>=7 or s.rng.randf()<.26)
-   s.syllable=s.rng.randf_range(.125,.248)/rate
-   s.beat+=s.syllable
-   s.volume=s.rng.randf_range(.41,.98)
-   if pause:
-    s.words=0
-    s.volume=0.
-  var f=1.-s.beat/s.syllable
-  sound=s.volume*(smoothstep(.0,.32,f)-smoothstep(.44,1.,f))
- s.mouth=lerpf(s.mouth,sound,1.-exp(-32.*dt))
+# Queue a temporary, interruptible reaction without touching save data.
+# Repeated input extends the cue rather than restarting the transition.
+static func feel(m,mood:String,seconds:float=1.75,strength:float=1.):
+ if not m:return
+ if seconds<=0. or strength<=0. or mood=="neutral":
+  m.erase("face_cue")
+  return
+ if not Acting.TONE.has(mood):return
+ # Let surprise read before the next natural blink. A blink already
+ # in progress still completes, and held cues never reset this delay.
+ if mood in ["wonder","fear"] and m.has("nuance") and (not m.has("face_cue") or m.face_cue.mood!=mood):
+  m.nuance.blink_in=maxf(m.nuance.blink_in,minf(.61,seconds))
+ m.face_cue={"mood":mood,"left":seconds,"strength":clampf(strength,0.,1.)}
+
+# For a world-space mark, the pupils jump first and refixate as the
+# neck catches up. Game.attend owns commanded head turns. Only a free
+# idle rig without an external neck controller needs our follow motion.
+static func _gaze(m,s,dt,family):
+ var look=s.eyes
+ var follow=Vector2.ZERO
+ if m.has("gaze_target"):
+  m.gaze_ttl=maxf(0.,m.gaze_ttl-dt)
+  if m.gaze_ttl>0.:
+   var face=m.head.get_node("Portrait")
+   var target=face.to_local(m.gaze_target)-Vector3(0.,Portrait.EYE_Y,-.142)
+   if target.z<-.025:
+    var yaw=atan2(target.x,-target.z)
+    var pitch=atan2(target.y,Vector2(target.x,target.z).length())
+    var actual=Vector2(clampf(yaw/.52,-1.,1.),clampf(pitch/.31,-1.,1.))
+    var weight=clampf(m.gaze_weight,0.,1.)
+    look=look.lerp(actual,.94*weight)
+    if not m.has("gaze_delay"):
+     if not s.has("mark") or s.mark.distance_to(actual)>.54:
+      s.mark=actual
+      s.track_wait=.09
+     s.track_wait-=dt
+     follow=actual*weight if s.track_wait<=0. else s.tracking
+  else:
+   m.erase("gaze_target")
+   m.erase("gaze_delay")
+ if not m.has("gaze_target"):s.erase("mark")
+ s.tracking=s.tracking.lerp(follow,1.-exp(-8.4*dt))
+ if family:
+  look=look.lerp(family.look,family.focus)+family.glance
+ return look
 
 static func _gesture(s,dt:float,rate:float,manner:int,habit:int=0,intensity:int=1)->float:
  s.next-=dt
@@ -161,8 +189,11 @@ static func _standing(m,s,p,dt:float,rate:float,gain:float,gesture:float):
  for leg in m.legs:_offset(s,leg,counter*leg.transform)
  var nod=gesture if s.event==0 else 0.
  var tilt=gesture*s.side if s.event==1 else 0.
- var pitch=CHIN[a]+.126*s.follow.y-.67*lean-.096*nod+.017*s.mouth
- var yaw=-.27*s.follow.x-.46*turn+.013*s.bias
+ var aim=s.follow
+ if m.has("gaze_target"):aim*=.08
+ aim+=s.tracking
+ var pitch=CHIN[a]+.126*aim.y-.67*lean-.096*nod+.017*s.mouth
+ var yaw=-.27*aim.x-.46*turn+.013*s.bias
  var cant=-.74*roll+.068*tilt+.018*s.bias
  _rotate(s,m.head,Vector3(pitch,yaw,cant)*w)
  for i in 2:
@@ -196,18 +227,41 @@ static func tick(_g,m,dt:float,engaged=false,talking=false,free_idle=false):
  if s.breath>=TAU:
   s.breath-=TAU
   s.inhale=s.rng.randf_range(3.35,4.75)
+ # The family controller runs after the job pose. Consume its last
+ # request once, so a task, conversation and cue never advance separate
+ # copies of the face in the same frame.
+ var family=m.get("family_reaction")
+ if family and family.get("ready",false):
+  family.ready=false
+  if family.exchange:talking=family.speaking
+  if family.bite>.6:talking=false
+  engaged=engaged or family.focus>.0
+ else:family=null
  _attention(s,dt,engaged or talking,rate)
- _speech(s,dt,talking,rate)
+ Acting.speech(s,dt,talking,rate)
  var gesture=_gesture(s,dt,rate,p.manner,p.get("habit",0),p.get("intensity",1))*gain
  var blink=_blink(s,dt,age)
  var smile=SMILE[p.expression]+s.affect*REPLY[p.expression]*(.93+.07*sin(s.breath))
  var brow=BROW[p.expression]+.14*s.affect+.17*s.mouth-.085*blink
  if s.event==0 or s.event==1:brow+=.23*gesture
- Portrait.animate(m,blink,s.eyes,clampf(smile,0.,1.),s.mouth,clampf(brow,-1.,1.))
+ var look=_gaze(m,s,dt,family)
+ var tone=Acting.tone(m,s,Vector3(smile,brow,0.),dt,family)
+ Portrait.animate(m,blink,look,clampf(tone.x,0.,1.),clampf(tone.z,.0,1.),clampf(tone.y,-1.,1.),s.expression)
  var stride=clampf(m.get("stride",0.),0.,1.)
  var motion=stride*lerpf(.48,1.,clampf(m.get("gait",0.),0.,1.))
  s.motion=lerpf(s.motion,motion,1.-exp(-9.*dt))
  Tailor.animate(m,s.time,s.motion)
+ var shade=m.get("sun_watch",0.)
+ if shade>0.:m.erase("sun_watch")
+ if m.has("street_exchange"):
+  SocialPose.conversation(_g,m,s)
+  free_idle=false
+ elif m.has("passing_ack") and not m.get("ride_active",false):
+  SocialPose.passing(_g,m,s)
+  free_idle=false
+ elif shade>0. and free_idle and not engaged and not talking and stride<.04 and SocialPose.available(m):
+  preload("res://sun_watch.gd").apply(_g,m,s,shade)
+  free_idle=false
  if not free_idle or m.get("ride_active",false) or m.get("lap_mix",0.)>.01:
   s.idle=0.
   Hair.animate(m,s.time,s.motion)

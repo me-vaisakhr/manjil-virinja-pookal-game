@@ -1,4 +1,5 @@
 extends RefCounted
+const Finish=preload("res://building_finish.gd")
 
 # The classroom seats, walking waypoints and furniture use the same anchors.
 const Craft=preload("res://craft.gd")
@@ -119,7 +120,7 @@ func build(g):
  for i in ROOMS.size():
   var cx=center_x(i)
   _front(g,root,frame,cx,i)
-  _rear(g,frame,detail,cx)
+  _rear(g,frame,cx)
   _board(root,frame,detail,cx,i)
   for j in [0,1,4,5]:
    # Neighbours share a single wide wooden bench and desk.
@@ -134,7 +135,7 @@ func build(g):
  _roof(g,frame,Vector3(-30.,3.583,-48.65),40.8,9.9,2.14)
  _staff(g,root,frame,detail)
  var shell=frame.flush(root)
- shell.material_override=g.plaster
+ shell.material_override=g.architecture
  shell.visibility_range_end=122.
  var supplies=detail.flush(root)
  supplies.material_override=g.plaster
@@ -163,9 +164,9 @@ static func _floor(g,c,left:float,right:float,north:float,south:float,faces_nort
 
 static func _paint(c,base:Vector3,w:float,d:float):
  c.box(base+U*.07,Vector3(w,.14,d),RED*.64)
- c.box(base+U*.54,Vector3(w,.80,d),SKIRT)
+ Finish.wash(c,base+U*.54,Vector3(w,.80,d),SKIRT,Basis.IDENTITY,FLOOR)
  c.box(base+U*.97,Vector3(w,.06,d),PAPER)
- c.box(base+U*2.04,Vector3(w,2.08,d),WALL)
+ Finish.wash(c,base+U*2.04,Vector3(w,2.08,d),WALL,Basis.IDENTITY,FLOOR)
 
 # Open barred windows with painted timber shutters. A clear central passage
 # lines up with the end of the footpath and runs right up to the board.
@@ -175,19 +176,21 @@ static func _front(g,root,c,cx,i):
   var p=base+X*(side*2.49)
   g.solid(p.x,p.z,3.02,.19,3.06,FLOOR)
   c.box(p+U*.07,Vector3(3.,.14,.2),RED*.64)
-  c.box(p+U*.54,Vector3(3.,.80,.2),SKIRT)
+  Finish.wash(c,p+U*.54,Vector3(3.,.80,.2),SKIRT,Basis.IDENTITY,FLOOR)
   c.box(p+U*.97,Vector3(3.,.06,.2),PAPER)
-  c.box(p+U*2.665,Vector3(3.,.83,.2),WALL)
+  Finish.wash(c,p+U*2.665,Vector3(3.,.83,.2),WALL,Basis.IDENTITY,FLOOR)
   for edge in [-1.,1.]:
-   c.box(p+U*1.625+X*(1.255*edge),Vector3(.49,1.25,.2),WALL)
+   Finish.wash(c,p+U*1.625+X*(1.255*edge),Vector3(.49,1.25,.2),WALL,Basis.IDENTITY,FLOOR)
    c.box(p+U*1.625+X*(1.01*edge),Vector3(.09,1.32,.26),TEAK)
    c.box(p+U*1.625+X*(1.238*edge)+Z*.135,Vector3(.36,1.15,.05),SKIRT*.81)
    for y in [1.23,2.02]:
-    c.box(p+U*y+X*(1.238*edge)+Z*.175,Vector3(.37,.07,.04),SKIRT)
+    Finish.wash(c,p+U*y+X*(1.238*edge)+Z*.175,Vector3(.37,.07,.04),SKIRT,Basis.IDENTITY,FLOOR)
+  var bars=c.vertices.size()
   for k in range(-4,5):c.box(p+U*1.625+X*(.204*k),Vector3(.033,1.25,.033),IRON)
+  Finish.mark(c,bars,Finish.IRON,FLOOR)
   for y in [1.0,2.25]:c.box(p+U*y,Vector3(2.22,.096,.33),WOOD)
   c.box(base+U*1.115+X*(side*.96),Vector3(.13,2.23,.28),TEAK)
- c.box(base+U*2.665,Vector3(2.03,.83,.20),WALL)
+ Finish.wash(c,base+U*2.665,Vector3(2.03,.83,.20),WALL,Basis.IDENTITY,FLOOR)
  c.box(base+U*2.23,Vector3(2.22,.14,.29),TEAK)
  g.solid(cx,-46.4,2.02,.25,.9,FLOOR+2.16)
  c.box(base+U*2.55+Z*.14,Vector3(1.72,.42,.083),TEAK)
@@ -195,7 +198,7 @@ static func _front(g,root,c,cx,i):
  _sign(root,base+U*2.55+Z*.217,"STD   "+ROOMS[i],1.44,.0052,PAPER)
 
 # Two high windows beside each blackboard let light in from the maidan.
-static func _rear(g,c,detail,cx):
+static func _rear(g,c,cx):
  var wall=Vector3(cx,FLOOR,-52.9)
  _paint(c,wall,4.92,.2)
  g.solid(cx,wall.z,8.,.2,3.08,FLOOR)
@@ -203,14 +206,16 @@ static func _rear(g,c,detail,cx):
   var p=wall+X*3.08*side
   _paint(c,wall+X*3.85*side,.3,.2)
   c.box(p+U*.07,Vector3(1.24,.14,.2),RED*.64)
-  c.box(p+U*.54,Vector3(1.24,.8,.2),SKIRT)
+  Finish.wash(c,p+U*.54,Vector3(1.24,.8,.2),SKIRT,Basis.IDENTITY,FLOOR)
   c.box(p+U*.97,Vector3(1.24,.06,.2),PAPER)
-  c.box(p+U*1.245,Vector3(1.24,.49,.2),WALL)
-  c.box(p+U*2.84,Vector3(1.24,.48,.2),WALL)
+  Finish.wash(c,p+U*1.245,Vector3(1.24,.49,.2),WALL,Basis.IDENTITY,FLOOR)
+  Finish.wash(c,p+U*2.84,Vector3(1.24,.48,.2),WALL,Basis.IDENTITY,FLOOR)
   for end in [-1.,1.]:
    c.box(p+U*2.045+X*.588*end,Vector3(.072,1.13,.26),TEAK)
    c.box(p+U*(2.045+.555*end),Vector3(1.37,.092,.32),WOOD)
-  for k in range(-2,3):detail.box(p+U*2.045+X*k*.195,Vector3(.036,1.11,.036),IRON)
+  var bars=c.vertices.size()
+  for k in range(-2,3):c.box(p+U*2.045+X*k*.195,Vector3(.036,1.11,.036),IRON)
+  Finish.mark(c,bars,Finish.IRON,FLOOR)
   c.box(p+U*2.726-Z*.22,Vector3(1.55,.065,.49),TILE,Basis(X,-.26))
 
 func _board(root,c,detail,cx,i):
@@ -322,7 +327,7 @@ func _veranda(g,root,c,detail):
  for x in [-49.82,-42.,-34.,-26.,-18.,-10.18]:
   var foot=Vector3(x,FLOOR,beam.z)
   g.solid(x,foot.z,.38,.38,3.,FLOOR)
-  c.box(foot+U*.226,Vector3(.395,.452,.395),WALL)
+  Finish.wash(c,foot+U*.226,Vector3(.395,.452,.395),WALL,Basis.IDENTITY,FLOOR)
   c.box(foot+U*.056,Vector3(.417,.112,.417),RED)
   c.box(foot+U*.48,Vector3(.345,.078,.345),TEAK)
   c.box(foot+U*1.632,Vector3(.205,2.25,.205),SKIRT*.77)
@@ -358,47 +363,14 @@ func _veranda(g,root,c,detail):
  pull=metal.flush(bell_head,-U*.19)
  pull.name="Clapper and pull cord"
 
-# Mangalore tile roof. Offset rows overlap at the eaves. The hip ends
-# share the same strip builder, with a single vertex at each ridge tip.
+# Keep the underside and the solid roof at the original height.
 static func _roof(g,c,mid:Vector3,width:float,depth:float,rise:float):
  c.box(mid-U*.067,Vector3(width,.143,depth),TEAK)
  g.solid(mid.x,mid.z,width,depth,.143,mid.y-.143)
  var beams=roundi(width/1.48)
  for i in beams:
   c.box(mid+X*((i+.5)*width/beams-width*.5)-U*.168,Vector3(.12,.106,depth-.015),WOOD)
- var ridge=mid+U*rise
- var west=ridge-X*(width-depth)*.5
- var east=ridge+X*(width-depth)*.5
- var nw=mid-X*width*.5-Z*depth*.5
- var ne=mid+X*width*.5-Z*depth*.5
- var sw=mid-X*width*.5+Z*depth*.5
- var se=mid+X*width*.5+Z*depth*.5
- _tile(c,sw,se,west,east)
- _tile(c,ne,nw,east,west)
- _tile(c,nw,sw,west,west)
- _tile(c,se,ne,east,east)
- for pair in [[nw,west],[sw,west],[ne,east],[se,east],[west,east]]:
-  c.rod(pair[0],pair[1],.114,TILE*1.11,-1,7)
-
-static func _tile(c,a,b,top_left,top_right):
- var n=roundi(a.distance_to(b)/.235)
- var step=(b-a)/n
- var cap=(top_right-top_left)/n
- for i in n:
-  var left=a+step*i
-  var right=left+step
-  var high=top_left+cap*i
-  var high_r=high+cap
-  var shade=TILE*(.91+.03*((i*i+3*i)%9))
-  var m=(left+right)*.5+U*.045
-  var tip=(high+high_r)*.5+U*.045
-  c.face(left,m,tip,high,shade)
-  c.face(m,right,high_r,tip,shade*.91)
- for k in range(1,15):
-  var p=k/15.
-  var near=a.lerp(top_left,p)+U*.05
-  var far=b.lerp(top_right,p)+U*.05
-  c.face(near,far,far+U*.018,near+U*.018,RED*.83)
+ preload("res://tiled_roof.gd").hip(c,mid+U*.04,width*.5,depth*.5,(width-depth)*.5,rise-.04,TILE)
 
 # The staff room opens on the opposite side of the quadrangle. It shares
 # the wing's finish and geometry batches, including the little staff desks.
@@ -412,7 +384,7 @@ func _staff(g,root,c,detail):
   var wall=staff_door()+X*side*4.75
   g.solid(wall.x,wall.z,7.5,.2,3.08,FLOOR)
   _paint(c,staff_door()+X*side*2.14,2.28,.2)
-  for i in 2:_staff_window(c,detail,wall+X*side*(2.61*i-.165))
+  for i in 2:_staff_window(c,wall+X*side*(2.61*i-.165))
   c.box(staff_door()+U*1.135+X*side,Vector3(.135,2.27,.26),TEAK)
   # Doors open inward against each jamb.
   var panel=staff_door()+X*side*.99+Z*.555+U*1.11
@@ -423,7 +395,7 @@ func _staff(g,root,c,detail):
   detail.egg(panel-X*side*.114+Z*.358,Vector3(.052,.054,.044),BRASS,7,4)
   g.solid(panel.x,panel.z,.125,1.,2.2,FLOOR)
  var lintel=staff_door()+U*2.665
- c.box(lintel,Vector3(2.,.83,.2),WALL)
+ Finish.wash(c,lintel,Vector3(2.,.83,.2),WALL,Basis.IDENTITY,FLOOR)
  c.box(lintel-U*.4,Vector3(2.2,.13,.26),TEAK)
  g.solid(STAFF_X,lintel.z,2.,.23,.89,FLOOR+2.19)
  c.box(lintel-Z*.164,Vector3(3.15,.56,.122),WOOD)
@@ -464,17 +436,19 @@ func _staff(g,root,c,detail):
  duty.mount(root,board-Z*.084,PI,Vector2(2.56,1.26),"Staff room")
  duty.lesson("ഡ്യൂട്ടി\n09.10    Assembly\n12.30    Lunch\n15.30    Games")
 
-static func _staff_window(c,d,p:Vector3):
+static func _staff_window(c,p:Vector3):
  c.box(p+U*.07,Vector3(2.61,.14,.2),RED*.64)
- c.box(p+U*.54,Vector3(2.61,.8,.2),SKIRT)
+ Finish.wash(c,p+U*.54,Vector3(2.61,.8,.2),SKIRT,Basis.IDENTITY,FLOOR)
  c.box(p+U*.97,Vector3(2.61,.06,.2),PAPER)
- c.box(p+U*2.675,Vector3(2.61,.81,.2),WALL)
+ Finish.wash(c,p+U*2.675,Vector3(2.61,.81,.2),WALL,Basis.IDENTITY,FLOOR)
  for side in [-1.,1.]:
-  c.box(p+U*1.635+X*side*1.1,Vector3(.41,1.27,.2),WALL)
+  Finish.wash(c,p+U*1.635+X*side*1.1,Vector3(.41,1.27,.2),WALL,Basis.IDENTITY,FLOOR)
   c.box(p+U*1.635+X*side*.9,Vector3(.09,1.27,.26),TEAK)
   c.box(p+U*(1.635+side*.635),Vector3(1.964,.097,.316),WOOD)
   c.box(p+U*1.635+X*side*1.102-Z*.143,Vector3(.297,1.152,.068),SKIRT*.88)
- for k in range(-4,5):d.box(p+U*1.635+X*.18*k,Vector3(.031,1.27,.031),IRON)
+ var bars=c.vertices.size()
+ for k in range(-4,5):c.box(p+U*1.635+X*.18*k,Vector3(.031,1.27,.031),IRON)
+ Finish.mark(c,bars,Finish.IRON,FLOOR)
 
 static func _teacher_desk(g,d,at:Vector3,i:int):
  var desk=at+U*.64+Z*.51

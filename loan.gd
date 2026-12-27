@@ -56,7 +56,7 @@ func on_loan(node):
 func choose(key0):
  if key0 in COACHES:return null
  for c in g.traffic:
-  if c.model==key0 and not c.has("sand_run") and not c.get("clearing",false) and not c.body.has_meta("clearing"):return c
+  if c.model==key0 and not c.get("hospital_run",false) and not c.has("sand_run") and not c.get("clearing",false) and not c.body.has_meta("clearing"):return c
  return null
 
 func title_for(k):

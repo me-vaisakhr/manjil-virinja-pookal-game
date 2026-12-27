@@ -1,6 +1,7 @@
 extends RefCounted
 # Chaya adi at the outside counter. Distances in metres, servings in ml.
 const Craft=preload("res://craft.gd")
+const HandForm=preload("res://hand_form.gd")
 const U=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK
@@ -54,6 +55,35 @@ func setup(g):
  for i in 2:cups[i].node.position=rest[i]
  board.visible=false
 
+# The glass and steel tumbler have different diameters. Keep each finger's
+# reach in metres, then bend the joints around the actual outside wall.
+static func glass_hand(b,i:int,skin:Color,wrist:Vector3):
+ var s=2.*i-1.
+ var wall=RAD[i]+.002
+ var knuckles=[]
+ for j in 4:
+  var pad=[.0095,.0099,.0092,.0081][j]
+  var height=[.079,.059,.040,.022][j]
+  var reach=[.068,.074,.068,.055][j]
+  var start=[.11,.21,.14,-.04][j]
+  var contact=wall+pad
+  var base=Vector3(s*(wall+.016),height,-contact*sin(start))
+  knuckles.append(base)
+  var points=[base]
+  var outward=Vector3.ZERO
+  for t in [.44,.76,1.]:
+   var a=start+t*reach/contact
+   outward=Vector3(s*cos(a),0.,-sin(a))
+   # Press the pads against the wall while the index rises towards the rim.
+   var y=height+[.005,.002,.001,.003][j]*t
+   points.append(outward*(contact+.002-.003*t)+U*y)
+  HandForm.digit(b,points,skin,pad,outward)
+ HandForm.palm(b,wrist,knuckles,skin,X*s,.019)
+ # The thumb comes around the near side and braces above the middle finger.
+ var thumb=[Vector3(s*(wall+.012),.061,.029),Vector3(s*.026,.075,wall+.006),
+  Vector3(s*.003,.081,wall+.013),Vector3(-s*.019,.079,wall+.006)]
+ HandForm.digit(b,thumb,skin,.0135,Vector3(-.5*s,.25,.87),true)
+
 func vessel(i,skin,parent=null):
  var n=Node3D.new()
  if parent:parent.add_child(n)
@@ -96,18 +126,7 @@ func vessel(i,skin,parent=null):
  var wrist=Vector3(s*(r+.018),.053,.049)
  b=Craft.new()
  b.anatomical=true
- b.egg(Vector3(s*(r+.02),.051,.027),Vector3(.019,.039,.035),skin,14,9)
- for j in 4:
-  var a=Vector3(s*(r+.018),.026+j*.016,.019)
-  for k in 5:
-   var p=Vector3(s*(r+.010)*cos(.42*k),a.y+.0008,-(r+.01)*sin(.42*k))
-   b.rod(a,p,.0092,skin,.0086,8)
-   b.egg(p,Vector3.ONE*.0087,skin,8,5)
-   a=p
-  b.egg(a+Vector3(0,.001,-.007),Vector3(.007,.005,.002),skin.lightened(.24),8,5)
- var tip=Vector3(-s*.013,.079,r+.013)
- b.rod(wrist,tip,.015,skin,.010,10)
- b.egg(tip,Vector3.ONE*.010,skin)
+ glass_hand(b,i,skin,wrist)
  var grip=b.flush(n)
  var liquid=MeshInstance3D.new()
  n.add_child(liquid)

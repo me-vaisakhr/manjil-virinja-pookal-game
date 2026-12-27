@@ -8,6 +8,10 @@ var station=preload("res://police_station.gd").new()
 var people=preload("res://pedestrian_response.gd").new()
 var cases=preload("res://road_cases.gd").new()
 var recovery=preload("res://road_recovery.gd").new()
+var aid=preload("res://road_aid.gd").new()
+var warrant=preload("res://road_warrant.gd").new()
+var custody_time=-1.
+var caption=""
 var last={}
 var cooldown={}
 var debris={}
@@ -17,13 +21,17 @@ var startled={}
 var clock=0.
 
 func setup(g):station.setup(g)
+func alert():return warrant.alert(self)
+func cinematic(g,dt):warrant.cinematic(g,self,dt)
 func snapshot():
  var state=cases.snapshot()
  state.recovery=recovery.snapshot()
+ state.grace=warrant.grace
  return state
 
 func restore(data):
  cases.restore(data)
+ if data is Dictionary and typeof(data.get('grace')) in [TYPE_INT,TYPE_FLOAT]:warrant.grace=clampf(data.grace,0.,60.)
  recovery.restore(data.get("recovery") if data is Dictionary else null)
 func prompt(g):return cases.prompt(g,self)
 func use(g):cases.use(g,self)
@@ -86,6 +94,19 @@ static func pedestrian_loss(closing:float,mass_tonnes:float)->float:
 func committed(g,slot,key,art,reason,raw):
  if reason in ["River bank","Steep ground","Flooded field","District edge","Animal","Dog","Chicken","Pedestrian courtyard",""]:return
  var node=raw.get("other")
+ # A sustained contact is one impulse. Repeated sweep samples must not
+ # turn a person into a stationary wall while the driver is braking.
+ if reason=="Pedestrian" and is_instance_valid(node) and people.active(node):
+  raw.walker_hit=true
+  if raw.has("chassis"):raw.chassis.walker_brake=true
+  elif key=="jeep":g.jeep.set_meta(&"walker_brake",true)
+  elif key in ["scooter","bullet","bike"]:
+   # The two-wheel integrator reads the old speed on a blocked sweep.
+   # Consume a service-braking step here as it cannot integrate freely.
+   var v=raw.velocity.length()
+   art.set_meta(&"walker_retained",maxf(0.,1.-5.65*art.get_physics_process_delta_time()/maxf(.01,v)))
+   art.set_meta(&"walker_brake",true)
+  return
  var motion=raw.velocity
  motion.y=0.
  if motion.length_squared()<.12:return
@@ -99,7 +120,9 @@ func committed(g,slot,key,art,reason,raw):
  rel.y=0.
  var hit=Contact.record(key,art,world,rel,Contact.paint(other.art if other else null))
  if hit.speed<.28 and (walker or hit.slide<3.2):return
- if not _accept(art,node,reason):return
+ # The pre-physics sweep sees the vehicle body, while the solver may
+ # return a separate collider for that same vehicle. Share one impulse.
+ if not _accept(art,other.node if other else node,reason):return
  last={"slot":slot,"reason":reason,"point":hit.point,"speed":hit.speed,"slide":hit.slide}
  if walker:
   var mass=raw.chassis.mass*.001 if raw.has("chassis") else _mass(key)
@@ -150,7 +173,7 @@ func committed(g,slot,key,art,reason,raw):
   recovery.hit_vehicle(g,art,hit.speed)
  if last.speed>=3. and (cart or other or reason in ["Building","Bus stop","Jetty sign","Bridge rail","Police station"]):
   var kind="Cart damage" if cart else ("Vehicle damage" if other else "Property damage")
-  var occupied=other!=null and (other.car!=null or (node==station.jeep and station.phase!="station"))
+  var occupied=other!=null and (other.car!=null or (other.node==station.jeep and station.phase!="station"))
   cases.open(g,self,kind,pos,last.speed,null,art,true,occupied,other.art if other else null)
 
 # Along the contact normal, delta-v = (1+restitution) * closing speed
@@ -201,7 +224,7 @@ func jeep_walker(g,p,u,q,v):
  for group in [g.cast,g.presence.rows]:
   for row in group:
    var node=row.root
-   if node==g.hero.root or not node.is_visible_in_tree() or row.get("ride_active",false):continue
+   if node==g.hero.root or node.has_meta(&"road_patient_seated") or not node.is_visible_in_tree() or row.get("ride_active",false):continue
    if node.global_position.distance_squared_to(g.jeep.position)>14.:continue
    if Hull.blocks(q,v,Vector2(.905,1.92),Hull.flat(node.global_position),Vector2.RIGHT,Vector2(.33,.33),p,u,.05):
     var touch={"velocity":g.jeep.linear_velocity,"other":node}
@@ -231,6 +254,7 @@ func traffic_contact(g,c,me,hit,step):
  var world=Contact.plane(me.p,me.x,me.h,hit.p,hit.x,hit.h)
  if hit.person:
   if hit.role in ["dog","hen"] or -motion.dot(world.normal)<.8:return
+  if people.active(hit.body) and c.get("walker_brake",false):return true
   if not _accept(unit.art,hit.body,"Pedestrian"):return
   var closing=-motion.dot(world.normal)
   var mass=_mass(unit.key)
@@ -289,6 +313,7 @@ func tick(g,dt):
  if g.mode!="jeep":velocity=Vector3.ZERO
  station.tick(g,dt)
  cases.tick(g,self,dt)
+ warrant.tick(g,self,dt)
  nearby-=dt
  if nearby<=0.:
   nearby=.13
@@ -301,5 +326,6 @@ func tick(g,dt):
     g.damage.clear_transient(slot)
     debris.erase(slot)
   _near(g)
+ aid.tick(g,self,dt)
  people.tick(g,dt)
  recovery.tick(g,people,dt)

@@ -4,6 +4,7 @@ extends RefCounted
 # controlled here. All inventory changes go through the village save.
 const U=Vector3.UP
 const C=preload("res://craft.gd")
+const Nuance=preload("res://nuance.gd")
 var stage=""
 var timer=0.
 var elapsed=0.
@@ -213,14 +214,10 @@ func cast(g):
 
 func _splash(g):
  var p=g.fish_float.position
- g.water_mat.set_shader_parameter("hook_at",Vector2(p.x,p.z))
  g.fishing_wave=0.
- if stage in ["reel","land"]:
-  var fx=g.damage.effects
-  for i in 12:
-   var a=i*2.4
-   var v=Vector3(cos(a)*.74,1.1+.52*cos(a*1.68),sin(a)*.74)
-   fx.spawn(fx.DROP,Vector3(p.x,-.19,p.z),v,.204*v.y,.052)
+ var tug=stage in ["reel","land"]
+ g.disturbance.disturb(g,p,Vector3.ZERO,.23 if tug else .09)
+ if tug:
   g.contacts.emit(g,"splash",p,-11.)
 
 func _make_rig(g):
@@ -316,6 +313,7 @@ func press(g,key):
   if key!=KEY_E or cooldown>0.:return
   if in_reach():
    stage="scoop"
+   Nuance.feel(g.hero,"joy",SCOOP_TIME+.7,.87)
    grasp_from=g.fowl[bird].body.position
    timer=SCOOP_TIME
    held.clear()
@@ -335,6 +333,7 @@ func press(g,key):
     _lift(g)
     return
    stage="reel"
+   Nuance.feel(g.hero,"resolve",2.45,.87)
    elapsed=0.
    timer=reeling_time
    pulling=true
@@ -343,6 +342,7 @@ func press(g,key):
 
 func _lift(g):
  stage="land"
+ Nuance.feel(g.hero,"joy",LAND_TIME)
  timer=LAND_TIME
  target=g.fish_float.position
  g.fish_float.hide()
@@ -393,11 +393,13 @@ func tick(g,dt):
     g.fish_float.position.y=g.wave_height(afloat,g.water_clock)+.008
     if elapsed-dt<FLIGHT:
      _splash(g)
+     if g.cast_time>0.:Nuance.feel(g.hero,"peace",g.cast_time,.76)
      g.sound(159,.18,1.89,.15)
    if g.cast_time<=0.:
     target=afloat
     stage="bite"
     g.bite=1.56
+    Nuance.feel(g.hero,"wonder",g.bite,.94)
     g.fish_float.position.y=-.46
     _splash(g)
     g.sound(310,.32,2.69)
@@ -541,6 +543,7 @@ func _segment(node,a,b):
  node.transform=Transform3D(Basis(Quaternion(U,delta.normalized())).scaled_local(Vector3(1,delta.length(),1)),a)
 
 func _miss(g,text):
+ Nuance.feel(g.hero,"sorrow",1.48,.72)
  if bird>=0:g.fowl[bird].spooked=1.2
  elif stage!="wait" or elapsed>=FLIGHT:_splash(g)
  stop(g)

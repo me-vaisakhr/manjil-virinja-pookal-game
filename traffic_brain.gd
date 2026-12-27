@@ -2,6 +2,7 @@ extends RefCounted
 # The planner chooses a speed and occasionally a clear passing arc. Movement
 # is separately gated using the current footprint of every machine, including
 # those that have already advanced in this physics tick.
+const Passing=preload("res://passing_lane.gd")
 const Geometry=preload("res://separation.gd")
 const Contact=preload("res://wheel_contact.gd")
 const Circuit=preload("res://village_circuits.gd")
@@ -66,6 +67,7 @@ func setup(g):
 
 func reset(c):
  c.brake_until=0.
+ Passing.profile(c)
  jobs.reset(c)
  c.first_scan=true
  c.plan={}
@@ -85,6 +87,7 @@ func reset(c):
  c.recorded=-1.
 
 func add(body,h:Vector2,v=0.,delta=0.,person=false,controlled=false,role=""):
+ if person and body.has_meta(&"road_patient_seated"):return null
  if not body.visible:return null
  var obj:Hull=hull_cache.get(body)
  if not obj:
@@ -193,7 +196,7 @@ func _observe_walkers(g):
  var used=0
  for i in positions.size():
   var body=presence.people[i]
-  if not is_instance_valid(body) or by_body.has(body):continue
+  if not is_instance_valid(body) or by_body.has(body) or body.has_meta(&"road_patient_seated"):continue
   if used==foot_hulls.size():
    var fresh=Hull.new()
    fresh.person=true
@@ -232,7 +235,7 @@ func observe(g,player,rider,solo=false):
   Geometry.add_doors(c.body,c.art,current)
  var jeep=add(g.jeep,Vector2(.91,1.83),g.jeep.linear_velocity.length(),0.,false,true,"jeep")
  Geometry.add_doors(g.jeep,g.jeep_art,jeep)
- add(g.bicycle,Vector2(.37,.99),0.,0.,false,true,"bicycle")
+ add(g.bicycle,Vector2(.37,.99),absf(g.speed) if g.get("mode")=="bike" else 0.,0.,false,true,"bicycle")
  for m in g.riding.machines:
   var mounted=m.get("state","park")=="ride"
   add(m.art,Vector2(.40,m.spec.reach+.03),absf(m.speed) if mounted else 0.,0.,false,true,m.kind)
@@ -408,7 +411,7 @@ func yield_distance(g,c,me:Hull,dir:Vector2,distance:float):
   var k=(other.p-center).abs()
   # Once the back bumper has cleared the crossing, a stalled bus on
   # the exit must not reserve the junction merely because it is long.
-  var away=Vector2(-other.x.y,other.x.x)*(-1. if other.body==g.bus else 1.)
+  var away=Vector2(-other.x.y,other.x.x)*(-1. if other.body==g.bus or other.role=="cart" else 1.)
   if (other.p-center).dot(away)>other.h.y+3.3:continue
   if k.x<4.05+(other.h.y if other_side else other.h.x) and k.y<4.05+(other.h.x if other_side else other.h.y):
    return maxf(0.,stop)
@@ -464,7 +467,10 @@ func scan(g,c,me:Hull,dir:Vector2,range0:float):
      g.dog_timer=2.8
     if first_hit.controlled or first_hit.role=="player":c.resolve_for=first_hit.body
     if first_hit.person and d<2.05:g.stopped_for_people+=1
-    if first_hit.role!="bus" and first_hit.x.cross(dir)>.85 and first_hit.speed>1.:
+    # The cart's nose points down local -Z. Match a cart travelling
+    # ahead, never one coming towards us across a bend.
+    var along=Passing.forward(first_hit).dot(dir)
+    if first_hit.role!="bus" and along>.85 and first_hit.speed>1.:
      c.hazard=first_hit.speed
      follow=true
   if first_hit and d>local_limit:break
@@ -476,8 +482,12 @@ func scan(g,c,me:Hull,dir:Vector2,range0:float):
   c.hazard=0.
   follow=false
  var buffer=1.66 if c.get("coach",false) else 1.22
- if follow:buffer+=maxf(0.,c.vel)*.64
+ if follow:buffer+=maxf(0.,c.vel)*lerpf(.87,.57,c.get("urgency",.76))
  if first_hit and first_hit.controlled:buffer=3.2
+ if follow and c.reason in Passing.SLOW and c.model!="bike" and not c.get("coach",false):
+  # Keep enough space to pull out after waiting for oncoming traffic.
+  # The speed controller adds another 0.58 seconds of following distance.
+  buffer=maxf(buffer,4.45)
  if first_hit and first_hit.person:buffer=2.07
  c.reserve=buffer
  c.curve=curve_speed
@@ -498,6 +508,8 @@ func limit(g,c,target:float,dt:float)->float:
  if c.recorded>=0. and absf(c.recorded-c.d)>.05:reset(c)
  var me=by_body.get(c.body)
  if not me:return 0.
+ if not c.has("urgency"):Passing.profile(c)
+ target=Passing.pace(c,target,dt)
  var range0=clampf(c.vel*c.vel/5.3+7.5,15.,39.)
  if target<.01:
   c.next_scan=0.
@@ -505,10 +517,12 @@ func limit(g,c,target:float,dt:float)->float:
   return 0.
  c.near=neighbours(me,range0+10.)
  var dir=Vector2(-me.x.y,me.x.x)*(-1 if c.get("coach",false) else 1)
+ if c.plan.has("moving"):Passing.hold_merge(self,c,me,dir)
  c.next_scan-=dt
  c.retry=maxf(0.,c.retry-dt)
  if c.next_scan<=0.:
   scan(g,c,me,dir,range0)
+  if Passing.consider(g,self,c,me,dir,target):scan(g,c,me,dir,range0)
   # Stagger the fleet after spawn. Every driver still scans on their
   # first tick and passes the swept collision test every physics frame.
   if c.first_scan:
@@ -517,6 +531,9 @@ func limit(g,c,target:float,dt:float)->float:
    c.next_scan=minf(.115,dt*(1+scan_slot%slots))
    scan_slot+=1
  var wanted=minf(target,c.curve)
+ # The arc was checked separately from the road bend. Keep braking for
+ # actual conflicts, but don't slow to walking pace for the lateral taper.
+ if c.plan.has("moving"):wanted=c.plan.speed
  if c.headway<INF:
   var available=c.headway-c.reserve
   wanted=minf(wanted,maxf(0.,minf(1.72*available,sqrt(maxf(0.,c.hazard*c.hazard+5.65*available)))))
@@ -571,6 +588,7 @@ func limit(g,c,target:float,dt:float)->float:
    resolve(g,c,me)
  else:
   if c.vel>.5:
+   c.hesitation=0.
    c.pause=0.
    if not c.resolve_for:c.backed=false
  if not c.has("bay") and c.backed and c.resolve_for!=null and c.plan.is_empty() and c.rollback<=0.:
@@ -585,7 +603,16 @@ func limit(g,c,target:float,dt:float)->float:
  if not c.plan.is_empty():
   c.readout="passing"
   wanted=minf(wanted,c.plan.get("speed",3.9))
- else:c.readout="yield" if wanted<.15 else "cruise"
+ else:
+  if c.urgency<.43 and not c.get("coach",false) and c.pause>1. and c.vel<.07 and wanted>.3:
+   # A hesitant launch cannot suppress the next headway scan. Delay once
+   # per queue, then re-arm only after actually driving away.
+   if c.hesitation==0.:c.hesitation=.63-c.urgency
+   if c.hesitation>0.:
+    c.hesitation-=dt
+    if c.hesitation<=0.:c.hesitation=-1.
+    wanted=0.
+  c.readout="yield" if wanted<.15 else "cruise"
  return wanted
 
 func advance(g,c,travel:float)->float:
@@ -726,7 +753,7 @@ func try_pass(g,c,me,verge=0.):
  var forward=Vector2(-me.x.y,me.x.x)*(-1. if c.get("coach",false) else 1.)
  var fixed=[]
  for o:Hull in neighbours0:
-  var heading=Vector2(-o.x.y,o.x.x)*(-1. if o.role=="bus" else 1.)
+  var heading=Vector2(-o.x.y,o.x.x)*(-1. if o.role in ["bus","cart"] else 1.)
   if not o.person and not o.controlled and o.speed>1. and heading.dot(forward)>.82 and (o.p-me.p).dot(forward)>me.h.y+o.h.y+.4:continue
   fixed.append(o)
  # On a bridge a stationary person may be between the kerb and the
@@ -774,7 +801,7 @@ func try_pass(g,c,me,verge=0.):
    if not clear:break
    for other:Hull in neighbours0:
     if other.person or other.speed<.5:continue
-    var f=Vector2(-other.x.y,other.x.x)*(-1. if other.role=="bus" else 1.)
+    var f=Vector2(-other.x.y,other.x.x)*(-1. if other.role in ["bus","cart"] else 1.)
     # The swept hull above still checks following vehicles. Only
     # approaching or crossing traffic can close an empty opposing lane.
     if f.dot(forward)>.72:continue
@@ -802,7 +829,7 @@ func move_coach(g,dt,mixed):
   coach.d=path.get_closest_offset(g.bus.position)
   reset(coach)
  var remaining=fposmod(stops[stop]-coach.d,total)
- rider_at_scan=g.mode in ["bus","ride","drive","boat","jeep"]
+ rider_at_scan=g.mode in ["bus","ride","drive","boat","jeep","cart"]
  actor_at_scan=g.actor.position
  observe(g,actor_at_scan,rider_at_scan,not mixed)
  saved_scan=g.cars_clock if mixed and (not g.test or reuse_in_test) else -1.

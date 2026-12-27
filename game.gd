@@ -1,5 +1,7 @@
 extends "res://transport.gd"
 var check_old_position=false
+var road_grime=preload("res://road_grime.gd").new()
+var reflection_field=preload("res://reflection_field.gd").new()
 var households=preload("res://households.gd").new()
 var shuttle=preload("res://river_shuttle.gd").new()
 var auto_stand=preload("res://auto_stand.gd").new()
@@ -16,6 +18,8 @@ var passengers
 var inertia=preload("res://inertia.gd").new()
 var riding=preload("res://riding.gd").new()
 var exhaust=preload("res://exhaust.gd").new()
+var cinema=preload("res://cinema.gd").new()
+var combustion=preload("res://combustion.gd").new()
 var livery=preload("res://livery.gd").new()
 var loan=preload("res://loan.gd").new()
 var hire_meter=preload("res://hire_meter.gd").new()
@@ -26,17 +30,19 @@ const SAVE="user://monsoon223.json"
 var roadside=preload("res://jeep_support.gd").new()
 var gates=preload("res://courtyard_gates.gd").new()
 var stock={}
-var inspection=preload("res://item_inspection.gd").new()
+var inspection=preload("res://shop_counter.gd").new()
 var bazaar=preload("res://bazaar.gd").new()
 var stalls=preload("res://trading.gd").new()
 var chatter=preload("res://chatter.gd").new()
 var paper=preload("res://newspaper.gd").new()
 var catches=preload("res://catches.gd").new()
 var fruit=0
+var health=preload("res://village_health.gd").new()
 var incidents=preload("res://road_incidents.gd").new()
 var damage=preload("res://damage.gd").new()
 var bodywork=preload("res://bodywork.gd").new()
 var fauna=preload("res://fauna.gd").new()
+var winded=preload("res://sprint_recovery.gd").new()
 var glance=preload("res://watch_glance.gd").new()
 var groves=preload("res://groves.gd").new()
 var paddy=preload("res://paddy.gd").new()
@@ -47,6 +53,7 @@ var waiter=preload("res://waiter.gd").new()
 var hunger=preload("res://hunger.gd").new()
 var journal=preload("res://workday.gd").new()
 var river_visits=preload("res://river_visits.gd").new()
+var disturbance=preload("res://river_disturbance.gd").new()
 var swimming=preload("res://swimming.gd").new()
 var staff_jobs=preload("res://staff_jobs.gd").new()
 var tea_service=preload("res://tea_service.gd").new()
@@ -63,6 +70,7 @@ var atmosphere=preload("res://atmosphere.gd").new()
 var district_life=preload("res://district_life.gd").new()
 var sight=preload("res://sightline.gd").new()
 var presence=preload("res://presence.gd").new()
+var contact_light=preload("res://ground_contacts.gd").new()
 const Air=preload("res://breeze.gd")
 var home_view=false
 const START=Vector3(-3.94,.05,6.45)
@@ -263,6 +271,7 @@ func _ready():
  hud.g=self
  canvas.add_child(hud)
  hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ cinema.setup(self)
  if startup_progress.is_valid():await startup_progress.call("Gathering rain clouds",.75)
  setup_rain()
  setup_sound()
@@ -271,6 +280,8 @@ func _ready():
  exhaust.setup(self)
  loan.setup(self)
  damage.setup(self)
+ combustion.setup(self)
+ road_grime.setup(self)
  incidents.setup(self)
  bodywork.setup(self)
  if startup_progress.is_valid():await startup_progress.call("Filling the paddy fields",.78)
@@ -348,6 +359,7 @@ func _ready():
  playback.setup(self)
  if staging_web:await startup_progress.call("Opening the village",.985)
  feast.setup(self)
+ health.setup(self)
  school.setup(self)
  slates.setup(self)
  households.start(self)
@@ -359,7 +371,9 @@ func _ready():
  if staging_web:await startup_progress.call("Getting traffic ready",.988)
  if not test:road_life.setup(self)
  intro_pending=not test and startup_progress.is_valid() and get_meta(&"route_motion",true)
+ contact_light.setup(self)
  ready_to_play=true
+ preload("res://frame_meter.gd").install(self)
  village_loaded.emit()
  if test:run_checks()
  elif roadside.legacy:roadside.offer(self)
@@ -383,8 +397,8 @@ func setup_rain():
  rain.amount_ratio=0.
  rain.lifetime=1.1
  rain.visibility_aabb=AABB(Vector3(-14,-23,-14),Vector3(28,28,28))
- var drop=BoxMesh.new()
- drop.size=Vector3(.009,.24,.009)
+ var drop=QuadMesh.new()
+ drop.size=Vector2(.009,.24)
  drop.material=rain_cover.material
  rain.draw_pass_1=drop
  var m=ParticleProcessMaterial.new()
@@ -426,7 +440,12 @@ func _prime_weather():
   mesh.position=Vector3(.12,0.,-.22)
  # Avoid a transient spotlight across the entire village at boot. A
  # daytime shower only needs the unshaded lamp and lens variants.
+ rain_cover.prime(self)
+ monsoon.prime(self)
+ disturbance.spray.prime(self)
  for i in 4:await RenderingServer.frame_post_draw
+ monsoon.finish_prime(self)
+ disturbance.spray.batch.visible_instance_count=disturbance.spray.count
  samples.queue_free()
  # The density controls the shower. Restarting the particle processor
  # on each wet transition can block the render thread.
@@ -498,12 +517,49 @@ func clear_old_position(p):
 # the temporary rain pose after the final step, once the camera has settled.
 var rain_pose_elapsed=0.
 func _process(_dt):
- if rain_pose_elapsed<=0.:return
- weather_reaction.tick(self,rain_pose_elapsed)
- rain_pose_elapsed=0.
+ if ready_to_play:
+  atmosphere.air.present(self)
+  combustion.present(self)
+  damage.effects.present(self)
+  if cinema.active:
+   if distance_lod.has_method("select_meshes"):distance_lod.select_meshes(self)
+   return
+ if rain_pose_elapsed>0.:
+  weather_reaction.tick(self,rain_pose_elapsed)
+  rain_pose_elapsed=0.
+  contact_light.update(self)
+ elif ready_to_play and (viewer!=null or bedtime.active or feast.scene_time>=0.):
+  contact_light.clear()
+
+# Keep the key that started a movement paired with its physical release.
+# A key repeat after switching windows must not start a new walk.
+var movement_keys={}
+func _input(e):
+ if not e is InputEventKey or e.echo:return
+ var source=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+ if not e.pressed:
+  movement_keys.erase(source)
+ elif e.keycode==KEY_META:
+  movement_keys.clear()
+ elif not e.meta_pressed and e.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT]:
+  movement_keys[source]=e.keycode
+
+func _moving(key):
+ return Input.is_key_pressed(key) and movement_keys.find_key(key)!=null
+
+func _movement():
+ return Vector2(float(_moving(KEY_D))-float(_moving(KEY_A)),float(_moving(KEY_W))-float(_moving(KEY_S)))
 
 func _physics_process(dt):
  if not ready_to_play or slate_editor:return
+ if inspection.shop!="":
+  inspection.tick(self,dt)
+  hud.queue_redraw()
+  return
+ if cinema.active:
+  cinema.tick(self,dt)
+  hud.queue_redraw()
+  return
  if bedtime.active:
   bedtime.tick(self,dt)
   hud.queue_redraw()
@@ -517,6 +573,10 @@ func _physics_process(dt):
   intro_pending=false
   arrival.begin(self)
   arrival.restore(self)
+ if incidents.custody_time>=0.:
+  incidents.cinematic(self,dt)
+  hud.queue_redraw()
+  return
  if feast.scene_time>=0.:
   # Clergy and visitors follow the village clock, while their feet and
   # the camera use seconds. Keep them in sync at normal speed even if
@@ -590,14 +650,14 @@ func _physics_process(dt):
  if turn!=0:gaze_return=3.5
  yaw+=turn*dt*2.05
  pitch=clampf(pitch+(float(Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_UP)))*dt,-1.22,1.2)
- var move=Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S)))
+ var move=_movement()
  if mode=="foot":move=Vector2.ZERO if school.playing or startup_progress.is_valid() or cafe.locked() or chaya.active or groves.busy() or not paddy.action.is_empty() or not fauna.handling.is_empty() else move.limit_length()
  if arrival.active and (not move.is_zero_approx() or turn!=0.):arrival.cancel(self)
  loan.idle(dt)
  bodywork.tick(self,dt)
  if crowd_step and not loan.coach:move_bus(crowd_dt)
  if crowd_step:
-  traffic_tick(crowd_dt,actor.position,mode in ["bus","jeep","boat","ride","drive"],raining)
+  traffic_tick(crowd_dt,actor.position,mode in ["bus","jeep","boat","ride","drive","cart"],raining)
   auto_stand.tick(self,crowd_dt)
  if draw_step:engine_visuals(visual_dt)
  street_life(dt)
@@ -619,7 +679,7 @@ func _physics_process(dt):
  elif well.busy:well.step(self,dt)
  elif cafe.locked():speed=0.
  elif oars_and_pedals.pushing:oars_and_pedals.push(self,dt,move)
- elif mode=="foot" and board.is_empty():on_foot(dt,move,Input.is_key_pressed(KEY_SHIFT))
+ elif mode=="foot" and board.is_empty():on_foot(dt,move,_moving(KEY_SHIFT))
  elif mode=="ferry":speed=0.
  elif mode=="boat" and (passengers.locked("boat") or not board.is_empty()):
   speed=0.
@@ -650,7 +710,9 @@ func _physics_process(dt):
  if mode in ["drive","jeep","moto"] or atmosphere.lamps.player_unit:atmosphere.lamps.player(self)
  hire_meter.tick(self,dt)
  wading.tick(self,dt)
- if mode!="foot" or not board.is_empty():swimming.clear()
+ if mode!="foot" or not board.is_empty():
+  swimming.clear()
+  winded.reset()
  if crowd_step:inertia.update(self,crowd_dt)
  sync_home()
  pos=actor.position
@@ -689,6 +751,7 @@ func _physics_process(dt):
    StepIn.seated(self,hero,ride.art,ride.seat,RIDE_SCALE[ride.kind],ride.kind,1.)
    inertia.apply_live(ride.art,hero,.81)
    rest_lap(hero)
+ if mode=="cart":market_beat.lift.pose(self,market_beat.haul)
  if catches.busy():catches.pose(self)
  if mode=="boat" and board.is_empty():
   paddle_pose()
@@ -734,10 +797,13 @@ func _physics_process(dt):
   loan.driver.tick(dt,loan.dyn,travel_view and loan.detail==0)
  loan.crew_tick(dt)
  monsoon.tick(self,dt)
- damage.tick(self,dt)
+ combustion.tick(self,dt)
+ damage.tick(self,dt,false)
+ road_grime.tick(self,dt)
  stalls.tick(self,dt)
  chatter.tick(self,dt)
  if draw_step:finish_people(visual_dt)
+ elif hero.has("market_parcel") or flags.has("bundle"):preload("res://market_parcel.gd").delivery(self)
  if draw_step:fauna.animate(self,visual_dt)
  if draw_step:village_dog.animate(self,visual_dt)
  if draw_step:groves.animate(self,visual_dt)
@@ -760,6 +826,7 @@ func _physics_process(dt):
  if rain_cover.residual>0.:
   rain_cover.residual-=dt
   if draw_step:rain_cover.collect(self)
+ rain_cover.tick(self,dt)
  lantern.position=actor.position+UP*2.1
  update_goal()
  update_prompt()
@@ -780,6 +847,7 @@ func _physics_process(dt):
   post.rounds.after_space()
   post.visitors.after_space()
  incidents.tick(self,dt)
+ health.tick(self,dt)
  river_life.view(self,dt,Input.is_key_pressed(KEY_CTRL))
  if not board.is_empty():vehicle_camera(dt)
  chaya.camera(self,dt)
@@ -819,11 +887,14 @@ func on_foot(dt,move,running):
  var flat=actor.velocity
  flat.y=0.
  var stream=current_at(p)*swimming.blend if swimming.wet else Vector3.ZERO
- var v=flat.move_toward(input*pace+stream,dt*24)
+ # Releasing the stick or all directions plants the feet. Do not cancel
+ # a river current, a jump or the short approach to a light switch.
+ var planted=not swimming.wet and input.is_zero_approx() and actor.is_on_floor()
+ var v=Vector3.ZERO if planted else flat.move_toward(input*pace+stream,dt*24)
  v.y=-.64 if actor.is_on_floor() else minf(0.,actor.velocity.y)-dt*18
  actor.velocity=presence.walk(self,v,dt)
  var old=actor.position
- swimming.before_move(self)
+ swimming.before_move(self,dt)
  actor.move_and_slide()
  shuttle.separate(self)
  swimming.after_move(self,old)
@@ -831,6 +902,7 @@ func on_foot(dt,move,running):
  if actor.position.y< -2.5:rescue()
  if not swimming.wet and move.is_zero_approx() and v.length_squared()<.65:actor.velocity=Vector3.ZERO
  speed=Vector2(actor.position.x-old.x,actor.position.z-old.z).length()/maxf(dt,.001)
+ winded.travel(dt,fast,speed/size_factor,stamina)
  var travel=actor.position-old
  if swimming.wet:
   travel-=stream*dt
@@ -938,7 +1010,7 @@ func update_camera(dt):
  var pivot=actor.position+UP*(1.43*hero.profile.height/178. if mode=="foot" else (.547 if mode in ["bus","ride"] else (.67 if mode in ["boat","ferry"] else 1.43)))
  if swimming.wet:pivot.y=lerpf(pivot.y,.27+swimming.entry_lift(),swimming.blend)
  var f=Vector3(-sin(yaw)*cos(pitch),-sin(pitch),-cos(yaw)*cos(pitch))
- var wanted=dist+(5.0 if mode=="bus" else 3.4 if mode in ["jeep","ride"] else (2.4 if mode=="bike" else (-.88 if mode in ["boat","ferry"] else 0.)))
+ var wanted=dist+(5.0 if mode=="bus" else 3.4 if mode in ["jeep","ride","cart"] else (2.4 if mode=="bike" else (-.88 if mode in ["boat","ferry"] else 0.)))
  if commons.seated and mode=="sit":pivot=hero.hips.global_position+UP*.46
  if not board.is_empty():pivot=hero.hips.global_position+UP*.32
  # Slide out over the throwing shoulder so the player and target separate.
@@ -956,13 +1028,14 @@ func update_camera(dt):
  sight.follow(self,pivot,f,wanted,dt)
  if village_dog.petting:village_dog.camera(self)
  if swimming.blend>.05 and view_dist<.64:
-  var eye=hero.head.to_global(Vector3(0.,.15,-.142)*preload("res://portrait.gd").proportions(hero.profile))
+  var eye=hero.head.get_node("Portrait").to_global(Vector3(0.,.15,-.142))
   cam.position=cam.position.lerp(eye,swimming.blend*(1.-smoothstep(.01,.64,view_dist)))
  if swimming.wet and cam.position.y<-.023:
   cam.position.y=-.023
   if view_dist>.61:cam.look_at(pivot)
 
 func update_goal():
+ if mode=="cart":market_beat.lift.goal(self);return
  if mode=="ferry":
   shuttle.goal(self)
   return
@@ -1086,6 +1159,7 @@ func update_goal():
   goal_pos=markers.Home
 
 func update_prompt():
+ if mode=="cart":market_beat.prompt(self);return
  if switches.homes.motion:
   prompt=""
   active=""
@@ -1099,6 +1173,7 @@ func update_prompt():
   prompt="Park bicycle   ·   W/S Walk   ·   A/D Turn   ·   X Release"
   return
  if incidents.prompt(self):return
+ if health.prompt(self):return
  if shuttle.prompt(self):return
  if well.busy or village_dog.petting or catches.busy() or swimming.wet or swimming.air>0.:
   active=""
@@ -1292,6 +1367,7 @@ func menu(text,buttons):
 
 func choose(i):
  if i<0 or i>=actions.size():return
+ if inspection.shop!="":inspection.close(self)
  if actions[i].size()>2 and actions[i][2] is Dictionary and actions[i][2].has("inspect"):
   inspection.open(self,actions[i][2].inspect)
   return
@@ -1310,7 +1386,21 @@ func finished(msg):
 
 func interact():
  if incidents.people.active(actor):return
- if active=="Road incident":incidents.use(self);return
+ if mode=="cart":market_beat.use(self);return
+ if active=="Hospital":health.use(self);return
+ if active=="Road incident":
+  incidents.use(self)
+  if dialogue!="" and incidents.cases.option=="desk" and incidents.station.phase=="station":
+   # Frame the clerk in the open part of the screen while the village
+   # is paused. Normal follow and player visibility resume on exit.
+   var desk=incidents.station.desk
+   var side=hud.desk_side_panel()
+   var offset=-.60*1.52*tan(deg_to_rad(cam.fov)*.5)*hud.size.aspect() if side else 0.
+   hero.root.hide()
+   cam.position=desk+Vector3(0.,1.55,-1.52)
+   cam.look_at(desk+Vector3(offset,1.32 if side else 1.15,0.))
+   cam.reset_physics_interpolation()
+  return
  if bedtime.active:bedtime.finish(self);return
  if arrival.active:arrival.cancel(self);return
  if switches.homes.motion:return
@@ -1405,7 +1495,11 @@ func interact():
   return
  update_prompt()
  if catches.interact(self):return
- if active=="Bazaar":stalls.open(self,bazaar.nearby(pos));return
+ if active=="Bazaar":
+  var shop_id=bazaar.nearby(pos)
+  stalls.open(self,shop_id)
+  if shop_id in stalls.PAGES and bazaar.is_open(shop_id,mins):inspection.browse(self,shop_id)
+  return
  if active=="Closed":return
  if active=="Grove":groves.interact(self);return
  if active=="Paddy":paddy.interact(self);return
@@ -1424,6 +1518,7 @@ func interact():
   return
  if active=="Market" and flags.has("bundle") and not flags.has("delivered"):
   flags.delivered=true
+  if hero.has("market_parcel"):hero.market_parcel.hide()
   cash+=3
   trails.stamp(self,"Village life",3,"Parcel delivered")
   finished("Meena   ·   "+flags.get("parcel_driver","Chacko")+"’s parcel! Here’s ₹3 for bringing it over.")
@@ -1654,7 +1749,7 @@ func sync_home():
    home_view=true
    use_view=false
 
-func apply_appearance(profile):
+func apply_appearance(profile,keep_previous=false):
  var old=hero
  var p=Looks.decode(profile)
  var state=rng.state
@@ -1675,7 +1770,7 @@ func apply_appearance(profile):
  inertia.live_heads.erase(old.head)
  for limb in old.legs:inertia.live_legs.erase(limb)
  old.root.hide()
- old.root.queue_free()
+ if not keep_previous:old.root.queue_free()
  pose(m,.016,m.get("pace",0.))
  finish_clothes(m)
 
@@ -1687,7 +1782,17 @@ func open_studio():
  hud.queue_redraw()
 
 func _unhandled_input(e):
+ if incidents.custody_time>=0.:return
  if not ready_to_play or slate_editor:return
+ if inspection.active:
+  inspection.handle(self,e)
+  return
+ if cinema.active:
+  cinema.handle(self,e)
+  return
+ if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F10:
+  if not cinema.begin(self):message("Director needs a dry, unobstructed walking view.",2.)
+  return
  if arrival.active or bedtime.active:
   var key=e is InputEventKey and e.pressed and not e.echo
   var tap=(e is InputEventScreenTouch or e is InputEventMouseButton) and e.pressed
@@ -1706,9 +1811,6 @@ func _unhandled_input(e):
  if feast.scene_time>=0.:
   if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_E,KEY_SPACE]:
    feast.end_prayer()
-  return
- if inspection.active:
-  inspection.handle(self,e)
   return
  if ready_to_play and cafe.menu.active:
   cafe.menu.handle(self,e)
@@ -1754,7 +1856,7 @@ func _unhandled_input(e):
   else:viewer.control(e)
   hud.queue_redraw()
   return
- if pressed and e.keycode==KEY_Y and mode!="ferry" and dialogue=="" and board.is_empty() and not swimming.wet and wading.depth<=0.:
+ if pressed and e.keycode==KEY_Y and mode not in ["ferry","cart"] and dialogue=="" and board.is_empty() and not swimming.wet and wading.depth<=0.:
   viewer=preload("res://vehicle_view.gd").new()
   add_child(viewer)
   if loan.active:
@@ -1783,6 +1885,7 @@ func _unhandled_input(e):
    if key==KEY_4:choose(3)
    if key==KEY_5:choose(4)
    return
+  if key==KEY_F4:feast.toggle_hud();return
   if key==KEY_F3:distance_lod.show_stats=not distance_lod.show_stats;return
   if key==KEY_H:help=not help;show_map=false;return
   if key==KEY_M:show_map=not show_map;help=false;return
@@ -1791,6 +1894,7 @@ func _unhandled_input(e):
    var w=get_window()
    w.mode=Window.MODE_WINDOWED if w.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
   if frozen or help or show_map:return
+  if mode=="cart" and key not in [KEY_E,KEY_N,KEY_C,KEY_BRACKETRIGHT]:return
   if mode=="ferry" and key not in [KEY_E,KEY_R,KEY_N,KEY_BRACKETRIGHT]:return
   if key==KEY_F9:post.register(self,0);return
   if key==KEY_F8:events.open(self);return
@@ -1838,10 +1942,7 @@ func _unhandled_input(e):
    return
   if key==KEY_Z and mode in ["drive","jeep","ride","bus"] and board.is_empty():loan.toggle_controls();return
   if bodywork.control(self,key):return
-  if key==KEY_Q and active=="Dog" and mode=="foot" and village_dog.available(self):
-   village_dog.begin(self,false)
-   dog_love=6.
-   return
+  if key==KEY_Q and active=="Dog" and mode=="foot" and care_for_dog(false):return
   if key==KEY_Q and commons.talk(self):return
   if mode=="drive":
    if key in [KEY_9,KEY_KP_9] and hire_meter.toggle(self):return
@@ -1941,6 +2042,12 @@ func _unhandled_input(e):
    frozen=false
    show_map=false
    return
+  if e.button_index==MOUSE_BUTTON_LEFT and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED and hud.atlas.radar_centre.is_finite():
+   var point=hud.get_global_transform_with_canvas().affine_inverse()*e.position
+   if point.distance_to(hud.atlas.radar_centre)<=hud.atlas.radar_radius+9. or hud.atlas.radar_label.has_point(point):
+    show_map=true
+    hud.queue_redraw()
+    return
   if e.button_index==MOUSE_BUTTON_WHEEL_UP:dist=maxf(2.25,dist-.5)
   if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:dist=minf(10.0,dist+.5)
   if e.button_index==MOUSE_BUTTON_RIGHT:
@@ -1954,11 +2061,12 @@ func _unhandled_input(e):
 func save_game(path=SAVE):
  if (test and path==SAVE) or not ready_to_play:return
  var saved=actor.position if mode in ["foot","bike","fish","hen"] else START
+ if mode=="cart":saved=market_beat.lift.pickup
  if mode=="ferry":saved=shuttle.safe_landing()
  if cafe.locked():saved=cafe.exit_pos
  if sand.busy():saved=sand.start
  if swimming.wet or swimming.air>0.:saved=swimming.last_dry if swimming.last_dry!=Vector3.ZERO else START
- var out={"rainwater":monsoon.fill,"route12":service_model,"motor":motor.snapshot(),"port":moored,"swing":swing,"level":farm_level,"cash":cash,"x":saved.x,"z":saved.z,"bike_x":bicycle.position.x,"bike_z":bicycle.position.z,"heading":bicycle.rotation.y,"day":day,"mins":mins,"stamina":stamina,"tea":tea,"heat":heat,"jobs":jobs,"flags":flags,"fish":fish,"planted":planted,"yaw":yaw,"mute":muted}
+ var out={"rainwater":monsoon.fill,"road_film":monsoon.film,"roof_water":monsoon.roof_flow,"route12":service_model,"motor":motor.snapshot(),"port":moored,"swing":swing,"level":farm_level,"cash":cash,"x":saved.x,"z":saved.z,"bike_x":bicycle.position.x,"bike_z":bicycle.position.z,"heading":bicycle.rotation.y,"day":day,"mins":mins,"stamina":stamina,"tea":tea,"heat":heat,"jobs":jobs,"flags":flags,"fish":fish,"planted":planted,"yaw":yaw,"mute":muted}
  out["field_notes"]=trails.book
  out["family_day"]=fauna.born
  out["game_volume"]=playback.gain
@@ -1970,7 +2078,9 @@ func save_game(path=SAVE):
  out["fleet_engines"]=loan.snapshot()
  out["boots"]=bodywork.snapshot()
  out["damage"]=damage.snapshot()
+ out["road_grime"]=road_grime.snapshot()
  out["incidents"]=incidents.snapshot()
+ out["health"]=health.snapshot()
  out["paddy"]=paddy.snapshot()
  out["fruit"]=fruit
  out["gates"]=gates.snapshot()
@@ -2049,7 +2159,7 @@ func load_game(path=SAVE):
  heat=float(d.get("heat",0))
  jobs=d.jobs
  flags=d.flags
- monsoon.fill=clampf(float(d.get("rainwater",0.)),0.,1.)
+ monsoon.restore(d)
  switches.sync(self)
  fish=int(d.get("fish",0))
  planted=clampi(int(d.get("planted",0)),0,3)
@@ -2058,7 +2168,9 @@ func load_game(path=SAVE):
  groves.restore(d.get("orchard",{}))
  bodywork.restore(d.get("boots",{}))
  damage.restore(d.get("damage",{}))
+ road_grime.restore(d.get("road_grime",{}),self)
  incidents.restore(d.get("incidents",{}))
+ health.restore(d.get("health",{}))
  paddy.restore(d.get("paddy",{}))
  yaw=d.get("yaw",.62)
  muted=d.get("mute",false)
@@ -2084,6 +2196,8 @@ func load_game(path=SAVE):
  roadside.read_save(self,d,path)
 
 func _notification(what):
+ if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+  movement_keys.clear()
  if what==NOTIFICATION_WM_CLOSE_REQUEST:save_game()
  if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ready_to_play and not test:
   save_game()
@@ -2250,7 +2364,7 @@ func run_checks():
  DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
  next_day()
  check(cash==19 and jobs.is_empty() and planted==0 and day==2,"daily reset")
- mins=956
+ mins=1021.
  update_sky()
  check(raining and rain.emitting,"shower")
  try_here(markers.Rajan)
@@ -2491,15 +2605,17 @@ func local_action():
  save_game()
  return true
 
-func care_for_dog(feed):
- if not village_dog.available(self) or (feed and fish<1):return
+func care_for_dog(feed)->bool:
+ if not village_dog.available(self) or (feed and fish<1):return false
  village_dog.begin(self,feed)
+ preload("res://nuance.gd").feel(hero,"love",village_dog.DURATION,.92)
  dog_love=6.
  if feed:
   fish-=1
   flags["fed"]=true
   trails.stamp(self,"Village life",1,"Fed the dog")
   finished("The dog ate your fish. He’ll walk with you around the village.")
+ return true
 
 func room_for(p):
  for room in rooms:
@@ -2520,7 +2636,7 @@ func sit_down(p):
  mode="sit"
  speed=0
  bench_location=p+R*.81+UP*.14
- actor.position=p+UP*.517+R*.075
+ commons.sit_bench(self,p)
  hero.root.rotation.y=-PI/2
  yaw=-1.15
  message("The road is quiet for a moment. Press E to stand.")
@@ -2556,6 +2672,16 @@ func rescue():
  use_view=false
  in_house=false
  message("Back outside Rajan’s shop. Your errands are safe.")
+
+# The orchard simulation still samples wind at the thrower's position.
+# All rooted plants use the same world field, independent of the camera.
+func update_plant_wind(seconds:float,rain:float):
+ var wind=Air.sample(seconds,Vector3.ZERO,rain)
+ var drift=PlantWind.travel(seconds)
+ for m in [arbor_shader,grass_shader]:
+  m.set_shader_parameter("breeze",Vector2(wind.x,wind.z))
+  m.set_shader_parameter("travel",drift)
+  m.set_shader_parameter("clock_s",seconds)
 
 func update_life(dt):
  var p=actor.position
@@ -2602,42 +2728,34 @@ func update_life(dt):
  river_speed=move_toward(river_speed,.43+.32*weather_amount,dt*.041)
  river_run+=river_speed*dt
  water_mat.set_shader_parameter("river_run",river_run)
- var f=Vector3(-sin(heading),0,-cos(heading))
  boat_blade.visible=true
  if mode!="boat":
-  canoe.position.y=wave_height(canoe.position,water_clock)+.154
+  oars_and_pedals.moored(self,dt)
   boat_blade.transform=stowed_paddle()
   blade_wet=false
-  canoe.rotation.z=.043*sin(game_time*1.47)
- var gust=Air.sample(water_clock,Vector3.ZERO,weather_amount)
- grass_shader.set_shader_parameter("breeze",Vector2(gust.x,gust.z))
+ update_plant_wind(game_time,weather_amount)
+ preload("res://vehicle_finish.gd").update(self)
+ reflection_field.update(self)
+ architecture.set_shader_parameter("storm",weather_amount)
+ architecture.set_shader_parameter("damp",monsoon.fill)
+ architecture.set_shader_parameter("roof_flow",monsoon.roof_flow)
+ architecture.set_shader_parameter("rain_time",water_clock)
  if plaster is StandardMaterial3D:
   plaster.roughness=.84-weather_amount*.28
  else:plaster.set_shader_parameter("storm",weather_amount)
- for m in [grass_shader,ground_shader,water_mat]:
+ for m in [ground_shader,water_mat]:
   m.set_shader_parameter("clock_s",water_clock)
   if m!=water_mat:m.set_shader_parameter("storm",weather_amount)
  river_life.update(self)
+ disturbance.tick(self,dt)
  water_mat.set_shader_parameter("rain",weather_amount)
- # Reuse the single wake emitter. A player paddling always has priority.
- var skiff=canoe.position
- var wake=clampf(absf(speed)/3.,0.,1.) if mode=="boat" else 0.
- if mode!="boat" and shuttle.boat and shuttle.boat.visible and shuttle.phase=="cross":
-  skiff=shuttle.boat.position
-  f=-shuttle.boat.basis.z
-  wake=.65*shuttle.power*smoothstep(0.,4.,minf(shuttle.age,shuttle.channel.duration-shuttle.age))
- elif speed<0.:f=-f
- water_mat.set_shader_parameter("skiff",Vector2(skiff.x,skiff.z))
- water_mat.set_shader_parameter("direction",Vector2(f.x,f.z))
- water_mat.set_shader_parameter("wake",wake)
- water_mat.set_shader_parameter("impact",fishing_wave)
+ water_mat.set_shader_parameter("wake",smoothstep(.25,3.15,absf(disturbance.player.force)))
+ water_mat.set_shader_parameter("ferry_power",smoothstep(.25,3.15,absf(disturbance.ferry.force)))
  for bed in floodbeds:bed.position.y=farm_level
  if not floodbeds.is_empty():
   var mat=floodbeds[0].material_override
   mat.set_shader_parameter("clock_s",water_clock)
   mat.set_shader_parameter("rain",weather_amount)
-  mat.set_shader_parameter("foot",Vector2(p.x,p.z))
-  mat.set_shader_parameter("steps",0.)
  # Patrons turn to talk, raise a glass and return to their work.
  for i in range(1,7):
   var m=cast[i]
@@ -2810,6 +2928,8 @@ func check_village():
  update_life(20)
  try_here(Vector3(6.5,.05,9.6))
  check(planted==1,"field work resumes after water drops")
+ mins=1021.
+ update_sky()
  var walk_count=0
  for w in walker:
   var original=w.m.root.position
@@ -2940,15 +3060,15 @@ func test_places():
  try_here(interiors.Blackboard)
  if dialogue!="":choose(1)
  check(flags.get("math",false),"blackboard interaction")
- mins=951.
+ mins=974.
  update_sky()
  var before=weather_amount
- mins=954.
+ mins=994.33
  update_sky()
  var middle=weather_amount
- mins=959.
+ mins=1021.
  update_sky()
- check(before<.01 and middle>.4 and middle<.6 and weather_amount>.99,"gradual shower onset")
+ check(before<.01 and weather_amount>.4 and absf(middle/weather_amount-.5)<.01,"gradual shower onset")
  fish=1
  village_dog.finish()
  leave_vehicle(yard_dog.position+R*.65)
@@ -3041,8 +3161,7 @@ func stowed_paddle():
  return Transform3D(Basis(R,PI*.5)*Basis(UP,PI*.5),Vector3(.334,.39,.308))
 
 func blade_contact(dt):
- # Keep the last two outward-moving rings fixed to the water after the
- # blade comes out. No ripple or sound for a stroke above the surface.
+ # Use the intersection of the blade with the moving surface.
  var tip=boat_blade.to_global(Vector3.DOWN*1.91)
  var level=wave_height(tip,water_clock)
  var submerged=tip.y<level
@@ -3051,8 +3170,8 @@ func blade_contact(dt):
   var point=tip
   var dir=-boat_blade.global_basis.y
   if absf(dir.y)>.05:point+=dir*((level-tip.y)/dir.y)
-  var key="blade_in" if submerged else "blade_out"
-  water_mat.set_shader_parameter(key,Vector3(point.x,point.z,water_clock))
+  var vector=-canoe.basis.z*(speed-signf(pull)*2.6)+current_at(point)
+  disturbance.disturb(self,point,vector,(.16 if submerged else .1)+.136*absf(pull))
   contacts.emit(self,"pull" if submerged else "splash",point,-8. if submerged else -13.)
   previous_blade=water_clock
  blade_wet=submerged
@@ -3574,7 +3693,7 @@ func boarding_pose(dt):
  if kind=="bus":
   Stairs.place(self,hero,art,a.curb,a.seat,a.factor,t,a.out,dt)
  elif kind=="boat":
-  boat_balance(t,a.side,false)
+  boat_balance(t,a.side,false,dt)
   Crossing.placed(self,hero,art,a.curb,a.seat,a.factor,t,a.out,dt)
   boat_blade.visible=true
   boat_blade.transform=stowed_paddle()
@@ -3621,15 +3740,8 @@ func boarding_pose(dt):
   elif kind=="jeep":
    motor.start()
 
-func boat_balance(t,side,guest):
- # Full weight follows the supporting foot, rather than the offer dialogue.
- var fraction=smoothstep(.493,.742,t)
- var onboard=1. if guest and mode=="boat" else 0.
- if not guest and passengers.chosen and passengers.chosen.kind=="boat":onboard=1.
- var roll=-side*.064*sin(PI*fraction)
- canoe.rotation.z=roll
- canoe.rotation.x=(.009*fraction if guest else 0.)
- canoe.position.y=-.08-.024*maxf(0.,fraction+onboard-1.)
+func boat_balance(t,side,guest,dt):
+ oars_and_pedals.boarding(self,t,side,guest,dt)
 
 func settle_boarding():
  # The fixed-step tests wait through the same transfer as real play.
@@ -3674,6 +3786,23 @@ func attend(m,point,dt,weight=1.):
  var aim=m.body.global_basis.inverse()*(point-m.head.global_position)
  if aim.length()<.03:return
  var head=m.head
+ # Supply a bounded residual eye target after the neck turns. Explicit
+ # work/pose controllers that never call attend retain their own gaze.
+ if weight>.05:
+  # Give the eyes a short lead on acquisition and major direction
+  # changes. Continuous movement of the same speaker keeps tracking.
+  var ray=point-head.global_position
+  var last=m.get("gaze_target",head.global_position)-head.global_position
+  if m.has("face_anim") and last.normalized().dot(ray.normalized())<.95:
+   m.gaze_delay=.088
+  m.gaze_target=point
+  m.gaze_weight=weight
+  m.gaze_ttl=.18
+  m.gaze_delay=maxf(0.,m.get("gaze_delay",0.)-dt)
+  if m.gaze_delay>0.:return
+ else:
+  m.erase("gaze_target")
+  m.erase("gaze_delay")
  var y=clampf(atan2(-aim.x,-aim.z),-.98,.98)
  var pitch0=clampf(atan2(aim.y,Vector2(aim.x,aim.z).length()),-.51,.37)
  var f=1.-exp(-7.6*dt)
@@ -3708,7 +3837,8 @@ func finish_people(dt):
    elif m.lap_mix<.3:attend(m,m.head.global_position-m.root.global_basis.z,dt,0.)
   if not m.root.visible:continue
   var distance=m.root.global_position.distance_to(hero.root.global_position)
-  if m==hero or distance<42.:
+  var detail_dt=preload("res://crowd_lod.gd").detail_step(self,m,dt) if distance<42. or m==hero else 0.
+  if detail_dt>0.:
    var engaged=distance<2.85 and m!=hero and m.get("attention",1.)>.25
    var talking0=m.get("replying",false)
    var free_idle=not groves.busy() and groves.recovery<=0. and not well.busy and not village_dog.petting and paddy.action.is_empty() and not cafe.locked() and mode=="foot" and not tea and hand_anim<=0. and call_gesture<=0. and board.is_empty() if m==hero else (m.get("pedestrian",false) and not raining and distance>1.6)
@@ -3723,7 +3853,9 @@ func finish_people(dt):
     free_idle=false
     engaged=true
     talking0=m.get("chat_speaking",false)
-   if inspecting or m.get("holding_cup",false):free_idle=false
+   # A gait sample resets the stance every tick. Never layer a slower
+   # one-frame idle gesture on top of it between distance samples.
+   if inspecting or m.get("holding_cup",false) or m.get("detail_far",false):free_idle=false
    var point=m.root.global_position
    var exposure=1.
    if inside(point) or room_for(point)!="":exposure=0.
@@ -3731,10 +3863,14 @@ func finish_people(dt):
    elif m.get("ride_active",false):exposure=.33
    var relative=Vector3.ZERO
    if m==hero and mode in ["foot","bike","moto","boat"]:relative=-m.root.global_basis.orthonormalized().z*speed
-   Air.update(m,water_clock,weather_amount,exposure,dt,relative)
-   small_motion(m,dt,engaged,talking0,free_idle)
+   Air.update(m,water_clock,weather_amount,exposure,detail_dt,relative)
+   var bend=winded.amount(self,m,free_idle and not engaged) if m==hero else 0.
+   small_motion(m,detail_dt,engaged,talking0,free_idle and bend<=0.)
+   if m==hero and free_idle and bend<=0.:health.pose(self,m)
+   if bend>0.:winded.brace(self,m,bend)
   umbrellas.apply(self,m,dt)
   finish_clothes(m)
+ if hero.has("market_parcel") or flags.has("bundle"):preload("res://market_parcel.gd").delivery(self)
 
 
 func transport_checks():

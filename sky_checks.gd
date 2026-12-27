@@ -70,7 +70,7 @@ static func run(g):
  g.update_sky()
  g.check(not lamp.jeep_front.visible and not g.beams[0].visible,"flat battery cuts both light spill and lenses")
  g.motor.charge=.72
- g.mins=959.
+ g.mins=1021.
  g.update_sky()
  g.check(g.raining and g.motor.lamps and lamp.auto_on,"heavy rain enables dipped lamps during the day")
  g.mins=940.

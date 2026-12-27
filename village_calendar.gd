@@ -2,7 +2,8 @@ extends RefCounted
 # A village day is the unit of the calendar. The same time selects the same
 # hosts and programme on a new visit, after sleeping or after a clock jump.
 const Date=preload("res://home_time.gd")
-const FIELD=Vector3(-74.,0.,-22.)
+# Flat ground behind the clinic. Keep both guest lanes west of the dispensary.
+const FIELD=Vector3(-80.5,0.,-37.)
 const ENTRY=FIELD+Vector3(0.,.01,5.2)
 const SIGN=Vector3(-3.35,0.,5.8)
 const WATER=Vector3(3.2,0.,5.75)

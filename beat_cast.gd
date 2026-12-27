@@ -59,7 +59,9 @@ func _uniform(m):
  b.egg(brim+F*.048+U*.076,Vector3(.027,.029,.009),BRASS,8,4)
  b.egg(brim+F*.055+U*.077,Vector3(.014,.016,.005),LEATHER,8,4)
  b.box(brim+F*.059+U*.077,Vector3(.009,.021,.005),BRASS)
- b.flush(m.head).name="PeakedCap"
+ var cap=b.flush(m.head)
+ cap.name="PeakedCap"
+ preload("res://portrait.gd").fit(m.head,cap)
  for s in [-1.,1.]:
   var epaulette=Vector3(s*.151,1.358,0.)
   b.box(epaulette,Vector3(.124,.016,.078),Color("95733f"),Basis(F,s*.28))

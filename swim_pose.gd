@@ -15,6 +15,22 @@ const STROKE=[
  Vector3(.361,-.039,-.331),Vector3(.196,-.139,-.165),
  Vector3(-.078,-.157,-.208),Vector3(-.119,-.045,-.457),
  Vector3(-.120,-.028,-.485),Vector3(-.118,-.032,-.486)]
+# Equally spaced phases for the FAST stroke. Upper arm and forearm
+# directions are in the swimmer's heading frame, mirrored on the left.
+# 0 reaches, 2 catches, 4 pushes past the ribs and 6 recovers elbow first.
+# Separate rays retain the exact bone lengths even between key poses.
+const UPPER=[
+ Vector3(.13,-.03,-1.), Vector3(.25,-.09,-1.),
+ Vector3(.61,-.18,-.78), Vector3(.67,-.29,.51),
+ Vector3(.24,.03,.98), Vector3(.34,.47,.86),
+ Vector3(.66,.87,.13), Vector3(.51,.44,-.84)]
+const LOWER=[
+ Vector3(-.19,-.07,-1.), Vector3(-.26,-.4,-.92),
+ Vector3(-.52,-.91,-.13), Vector3(-.63,-.83,-.08),
+ Vector3(-.10,-.53,.89), Vector3(.20,-.62,.72),
+ Vector3(.13,-.82,-.57), Vector3(-.32,-.61,-.77)]
+var crawl=0.
+var impact_arm=-1
 var phase=.0
 var pace=.0
 var splash=false
@@ -30,13 +46,24 @@ func _path(t:float)->Vector3:
   return b.cubic_interpolate(c,a,d,(t-TIMING[i])/(TIMING[i+1]-TIMING[i]))
  return STROKE[0]
 
-# The local -Y axis runs from shoulder to elbow, elbow to wrist, and
-# wrist to fingertips. The palm normal is +X on the left and -X on the right.
-func _along(delta:Vector3,x_hint:Vector3)->Basis:
- var y=-delta.normalized()
- var z=x_hint.cross(y).normalized()
- if z.length_squared()<.5:z=F.cross(y).normalized()
- return Basis(y.cross(z),y,z)
+func _ray(keys:Array,t:float)->Vector3:
+ var k=floori(t)
+ var a:Vector3=keys[k]
+ return a.cubic_interpolate(keys[(k+1)%8],keys[(k+7)%8],keys[(k+2)%8],t-k).normalized()
+
+# Use the outboard direction as the reference for each shoulder. This
+# keeps roll continuous when an arm moves from behind to overhead. The
+# swing never crosses the opposite shoulder or changes the bone length.
+func _reach(ray:Vector3,side:float)->Basis:
+ return Basis(Quaternion(X*side,ray))*Basis(Vector3.BACK,side*PI*.5)
+
+# Blend the swing independently from axial twist. A direct quaternion
+# blend can flip the bend direction near 180 degrees during a wade.
+func _swing(start:Basis,ray:Vector3,w:float,side:float)->Basis:
+ if w>=.99999:return _reach(ray,side)
+ var from=-start.y.normalized()
+ var twist=_reach(from,side).transposed()*start
+ return _reach(from.slerp(ray,w).normalized(),side)*twist.slerp(Basis.IDENTITY,w)
 
 func _arm(g,m,i,w:float,sweep:Vector3,turn:float):
  var s=i*2.-1.
@@ -59,15 +86,37 @@ func _arm(g,m,i,w:float,sweep:Vector3,turn:float):
  var pole=Vector3(s*(.84-.34*scull),-.36,.52)
  var elbow=g.limb_joint(Vector3.ZERO,target,pole,.284,.23)
  var bank=.37*sin(turn-1.26)*pace+.25*cos(turn)*(1.-pace)
- var palm=Y*s+Vector3(.11*sin(turn),0.,s*bank)
- var upper=_along(elbow,X+Y*s*.58)
- var lower=_along(target-elbow,palm)
- var fingers=(target-elbow).normalized().lerp(F,.26+.49*recover*pace)
- var hand=_along(fingers,palm)
+ var upper=elbow.normalized()
+ var lower=(target-elbow).normalized()
+ var hand=lower.lerp(F,.26+.49*recover*pace).normalized()
  var arm=m.arms[i]
- arm.basis=arm.basis.slerp(m.body.basis.inverse()*upper,w)
- m.fore[i].basis=m.fore[i].basis.slerp(upper.inverse()*lower,w)
- m.hands[i].basis=m.hands[i].basis.slerp(lower.inverse()*hand,w)
+ var start=m.body.basis*arm.basis
+ var middle=start*m.fore[i].basis
+ var end=middle*m.hands[i].basis
+ if crawl>.0001:
+  var t=fposmod(phase+.5*(1-i),1.)*8.
+  var mirror=Vector3(s,1.,1.)
+  var u=_ray(UPPER,t)*mirror
+  var l=_ray(LOWER,t)*mirror
+  # The relaxed hand trails the elbow, then points forward for entry.
+  var h=l.lerp(_ray(LOWER,fposmod(t-.39,8.))*mirror,.64).normalized()
+  # Interpolate directions through an outboard arc. Blending Euler
+  # shoulder angles here would reverse at the rear of every stroke.
+  var out=X*s*crawl*(1.-crawl)
+  u=(u+out*1.7).normalized()
+  l=(l+out*.81).normalized()
+  h=(h+out*.81).normalized()
+  upper=upper.slerp(u,crawl).normalized()
+  lower=lower.slerp(l,crawl).normalized()
+  hand=hand.slerp(h,crawl).normalized()
+ # Blend in a common frame before returning each joint to its parent.
+ # During a wade the base pose is still being driven by the walking rig.
+ var a=_swing(start,upper,w,s)
+ var b=_swing(middle,lower,w,s)
+ var wrist=_swing(end,hand,w,s)*Basis(Y,s*bank*w*(1.-crawl))
+ arm.basis=m.body.basis.inverse()*a
+ m.fore[i].basis=a.inverse()*b
+ m.hands[i].basis=b.inverse()*wrist
  palms[i]=m.hands[i].to_global(Vector3.DOWN*.065)
 
 func _kick(m,i,w:float,turn:float):
@@ -85,23 +134,43 @@ func _kick(m,i,w:float,turn:float):
  var thigh=Basis.from_euler(Vector3(hip,-.31*s*whip*pace,flare*s))
  var shin=Basis.from_euler(Vector3(knee,0.,.30*s*room*whip*pace))
  var ankle=Basis.from_euler(Vector3(foot,-s*.51*whip*pace,.06*s))
+ if crawl>.0001:
+  # Six beats per full arm cycle. The heel and toes follow the thigh.
+  var beat=turn*3.+i*PI
+  thigh=thigh.slerp(Basis.from_euler(Vector3(-.066+.208*room*sin(beat),0.,s*.044)),crawl)
+  shin=shin.slerp(Basis(X,-.092-.37*room*maxf(0.,sin(beat+.87))),crawl)
+  ankle=ankle.slerp(Basis(X,-1.14+.107*sin(beat-.77)),crawl)
  m.legs[i].basis=m.legs[i].basis.slerp(thigh,w)
  m.knees[i].basis=m.knees[i].basis.slerp(shin,w)
  m.feet[i].basis=m.feet[i].basis.slerp(ankle,w)
 
 func pose(g,dt:float,blend:float,model=null,water_speed=-1.,heave=0.):
  var m=g.hero if model==null else model
+ impact_arm=-1
  splash=false
  if blend<=.0001:
   phase=0.
   pace=0.
+  crawl=0.
   return
  var scale0=m.root.global_basis.get_scale().y
- var speed=clampf((absf(g.speed) if water_speed<0. else water_speed)/1.46,0.,1.)
+ var effort=absf(g.speed) if water_speed<0. else water_speed
+ var speed=clampf(effort/1.46,0.,1.)
+ # Keep the paired breaststroke at cruising pace. Bring in the crawl
+ # under sustained fast input and release it before finding the bank.
+ var crawl_effort=smoothstep(1.24,1.57,effort)*smoothstep(.73,.99,blend)
+ crawl=move_toward(crawl,crawl_effort,dt*2.21)
  pace=lerpf(pace,smoothstep(.025,.74,speed),1.-exp(-dt*5.2))
  var old=phase
  phase=fposmod(phase+dt*(.54+.31*speed)/sqrt(scale0),1.)
  splash=old<.303 and phase>=.303 and pace>.35 and blend>.55
+ if crawl>.5:
+  # Only the entering hand throws spray. The other arm is pushing
+  # underwater behind the shoulder at that instant.
+  for i in 2:
+   var at=.312+.5*i
+   if old<at and (phase>=at or phase<old):impact_arm=i
+  splash=impact_arm>=0 and blend>.68
  var w=clampf(blend,0.,1.)
  var turn=TAU*phase
  var breath=.5-.5*cos(turn)
@@ -109,9 +178,19 @@ func pose(g,dt:float,blend:float,model=null,water_speed=-1.,heave=0.):
  var bank=lerpf(.046,.015,pace)*sin(turn+.2)
  var chest=Basis.from_euler(Vector3(-lean,.037*(1.-pace)*sin(turn),bank))
  var gaze=Basis.from_euler(Vector3(-.035+pace*(.094*breath-.118),.026*sin(turn),-.37*bank))
- var lens=Vector3(0.,Portrait.EYE_Y,-.142)*Portrait.proportions(m.profile)
+ var lens=Portrait.mount(m.profile)+Vector3(0.,Portrait.EYE_Y,-.142)*Portrait.proportions(m.profile)
  var bob=lerpf(.018*sin(turn*2.),.035*(2.*breath-1.),pace)
- var neck=Vector3(0.,(SURFACE+.23+bob+heave-m.root.global_position.y)/scale0-(gaze*lens).y,-.042-.245*pace)
+ var freeboard=.23+bob
+ if crawl>.0001:
+  # Roll toward the pulling side. Take the breath beside the raised
+  # elbow, then look back down before that hand enters the water.
+  var roll=.49*cos(turn-.70*TAU)
+  var inhale=smoothstep(.41,.625,phase)*(1.-smoothstep(.715,.93,phase))
+  lean=lerpf(lean,1.405-.096*inhale,crawl)
+  chest=Basis(X,-lean)*Basis(Y,-roll)
+  gaze=gaze.slerp(Basis.from_euler(Vector3(-.86+.67*inhale,-1.01*inhale,.18*roll)),crawl)
+  freeboard=lerpf(freeboard,-.031+.157*inhale+.012*cos(2.*turn),crawl)
+ var neck=Vector3(0.,(SURFACE+freeboard+heave-m.root.global_position.y)/scale0-(gaze*lens).y,-.042-.245*pace)
  var old_head=m.head.transform
  # Blend around the neck, avoiding an arc through the surface at entry.
  var anchor=m.body.transform*m.head.position

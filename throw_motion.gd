@@ -32,30 +32,8 @@ static func socket(lob:bool):
 # Two hand silhouettes share the existing wrists, watch, skin and skeleton.
 # Leave the game's everyday hand meshes untouched for walking and driving.
 func _hand_mesh(m,left:bool)->Mesh:
- var b=Craft.new()
- b.anatomical=true
- var skin=m.profile.skin
- var side=1. if left else -1.
- b.egg(Vector3(0,-.029,0),Vector3(.025,.04,.041),skin,13,8)
- b.egg(Vector3(0,-.047,.002),Vector3(.022,.024,.041),skin,12,7)
- for i in 4:
-  var z=(i-1.5)*.019
-  var a=Vector3(0,-.049,z)
-  var kn=Vector3(side*.009,-.082,z)
-  var tip=Vector3(side*.047,-.076,z)
-  if left and i==0:
-   kn=Vector3(0,-.093,z)
-   tip=Vector3(0,-.131,z-.002)
-  elif not left:
-   kn=Vector3(-.013,-.101+.002*i,z)
-   tip=Vector3(-.051,-.103+.003*i,z)
-  b.rod(a,kn,.0115,skin,.0105,8)
-  b.egg(kn,Vector3.ONE*.011,skin,9,5)
-  b.rod(kn,tip,.0105,skin,.009,8)
-  b.egg(tip,Vector3.ONE*.009,skin,9,5)
- var thumb=Vector3(.04,-.056,-.023) if left else Vector3(-.052,-.055,-.045)
- b.rod(Vector3(0,-.018,-.02),thumb,.018,skin,.014,10)
- b.egg(thumb,Vector3.ONE*.014,skin,10,6)
+ var hand=preload("res://hand_form.gd")
+ var b=hand._shape(-1. if left else 1.,m.profile.skin,1.,"point" if left else "stone")
  var tmp=b.flush(m.root)
  var result=tmp.mesh
  tmp.free()

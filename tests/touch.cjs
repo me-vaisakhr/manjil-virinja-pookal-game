@@ -8,7 +8,7 @@ class Element {
   }
   setAttribute(){}
   setPointerCapture(){}
-  contains(el){return el===choice || el===visits || el===calendar}
+  contains(el){return [choice,visits,calendar,director,lens,frame,guide].includes(el)}
   getBoundingClientRect(){return {width:100,left:0,top:0}}
   closest(){return this}
 }
@@ -16,21 +16,46 @@ const win=new Element(),doc=new Element(),pad=new Element(),stick=new Element()
 const ignition=new Element(),jumpLabel=new Element();
 const canvas=new Element(),panel=new Element(),more=new Element(),knob=new Element()
 const calendar=new Element('F8'),visits=new Element('F6'),choice=new Element('2'),use=new Element('E'),jump=new Element('Space')
+const director=new Element('F10'),lens=new Element('C'),frame=new Element('B'),guide=new Element('H')
 panel.hidden=true // Mirrors the initial hidden attribute in the markup
 const log=[]
 canvas.dispatchEvent=e=>log.push(e)
 doc.body={append(){}}
 doc.getElementById=()=>canvas
 doc.createElement=()=>pad
-panel.querySelector=()=>ignition;
+panel.querySelector=s=>({'[data-key="I"]':ignition,'[data-key="C"]':lens,'[data-key="B"]':frame,'[data-key="H"]':guide,'[data-key="F10"]':director})[s];
 use.lastChild=new Element();
-pad.querySelector=s=>({'.use':use,'.jump span':jumpLabel,'#stick':stick,'#more':more,aside:panel})[s]
+const actions=new Element(),hint=new Element()
+pad.querySelector=s=>({'.use':use,'.jump span':jumpLabel,'.actions':actions,'.hint':hint,'#stick':stick,'#more':more,aside:panel})[s]
 stick.querySelector=()=>knob
 win.KadavuGraphics={lost:false}
 class Input {constructor(type,p){Object.assign(this,{type},p)}}
 const env={window:win,document:doc,navigator:{maxTouchPoints:0},location:{href:'https://example.test/'},URL,KeyboardEvent:Input,MouseEvent:Input,PointerEvent:Input}
 vm.runInNewContext(source,env)
 assert(!win.KadavuTouch)
+// On desktop Godot receives events only on its canvas. A fullscreen
+// button, a window switch or a shortcut may take the eventual keyup.
+canvas.id='canvas'
+const press=(code,key,extra={})=>win.listeners.keydown({code,key,target:canvas,...extra})
+const sprint=()=>{press('ShiftLeft','Shift');press('KeyW','W')}
+for (const cause of ['blur','kadavu-reset','pagehide','visibilitychange','command']) {
+  sprint()
+  if (cause==='command') press('MetaLeft','Meta',{metaKey:true})
+  else if (cause==='visibilitychange') doc.emit(cause)
+  else win.emit(cause,0,canvas)
+  assert.deepEqual(log.splice(0).map(e=>[e.type,e.code]),[['keyup','ShiftLeft'],['keyup','KeyW']])
+  let blocked=false
+  press('KeyW','w',{repeat:true,stopImmediatePropagation(){blocked=true}})
+  assert(blocked)
+}
+press('KeyW','w')
+win.listeners.keyup({code:'KeyW',key:'w',target:more})
+assert.deepEqual(log.splice(0).map(e=>[e.type,e.code]),[['keyup','KeyW']])
+press('KeyW','w')
+win.listeners.keyup({code:'KeyW',key:'w',target:canvas})
+win.emit('blur',0,canvas)
+assert.equal(log.length,0)
+console.log('Passed desktop sprint release on blur, reset, shortcuts and redirected keyup')
 env.navigator.maxTouchPoints=5
 vm.runInNewContext(source,env)
 assert(pad.hidden)
@@ -68,7 +93,7 @@ pad.emit('pointerdown',6,choice)
 pad.emit('pointerup',6)
 assert(panel.hidden)
 assert.equal(log.at(-1).code,'Digit2')
-assert.match(panel.innerHTML,/data-key="F6">Christmas & village visits/)
+assert.match(panel.innerHTML,/data-key="F6">New Year & village visits/)
 assert.match(panel.innerHTML,/data-key="F8">Village calendar/)
 pad.emit('pointerdown',18,more)
 pad.emit('pointerdown',19,calendar)
@@ -84,6 +109,14 @@ pad.emit('pointerdown',7,stick,0,50)
 pad.emit('lostpointercapture',7)
 assert.equal(log.findLast(e=>e.code==='KeyA').type,'keyup')
 assert.equal(log.at(-1).type,'keyup')
+pad.emit('pointerdown',8,stick,50,2)
+win.emit('pointerup',8,canvas)
+assert.deepEqual(log.slice(-2).map(e=>[e.type,e.code]),[['keyup','KeyW'],['keyup','ShiftLeft']])
+pad.emit('pointerdown',9,stick,50,2)
+win.KadavuTouch.mode('inspection')
+assert.equal(stick.style.display,'none')
+assert.deepEqual(log.slice(-2).map(e=>[e.type,e.code]),[['keyup','KeyW'],['keyup','ShiftLeft']])
+win.KadavuTouch.mode('foot')
 win.KadavuTouch.stop()
 assert(pad.hidden)
 console.log('Passed desktop, mobile start, movement, sprint, steering, camera, actions, dialogue, interruption and release checks')
@@ -113,8 +146,8 @@ paint('Weed · Heading 62%','Harvest in 5 hours');
 assert.equal(options.children[0],weed);
 assert.equal(weed.children[1].textContent,'Heading 62%');
 assert.equal(info.textContent,'Harvest in 5 hours');
-paint('', 'F6   Christmas & village visits     E   Interact     I   Bag     H   Help');
-assert.equal(info.textContent,'More · Christmas & village visits');
+paint('', 'F6   New Year & village visits     E   Interact     I   Bag     H   Help');
+assert.equal(info.textContent,'More · New Year & village visits');
 for (const [action,code] of [['Weed · Heading 61%','KeyE'],['Q   Hail a passing driver','KeyQ'],['SPACE    Brake','Space'],['4  Umbrella','Digit4']]) {
  paint(action);
  pad.emit('pointerdown',10,options.children[0]);
@@ -176,6 +209,32 @@ paint('');
 assert.equal(ignition.textContent,'Bag');
 assert.equal(jumpLabel.textContent,'Jump');
 assert.equal(knob.textContent,'Move');
+// Phase 17 director controls have independent menu elements, not the
+// ignition button. Ensure entering and exiting never leaves its labels.
+win.KadavuHUD.paint(JSON.stringify([1970,900,[],'','','cinema']));
+assert.equal(knob.textContent,'Orbit');
+assert.equal(jumpLabel.textContent,'Pan');
+assert.equal(use.lastChild.textContent,'Grade');
+assert.equal(lens.textContent,'Lens');
+assert.equal(frame.textContent,'Frame');
+assert.equal(guide.textContent,'Guide');
+assert.equal(director.textContent,'Exit director');
+pad.emit('pointerdown',31,jump);
+pad.emit('pointerup',31);
+assert.deepEqual(log.slice(-2).map(e=>[e.type,e.code]),[['keydown','Space'],['keyup','Space']]);
+pad.emit('pointerdown',32,more);
+pad.emit('pointerdown',33,director);
+pad.emit('pointerup',33);
+assert(panel.hidden);
+assert.deepEqual(log.slice(-2).map(e=>[e.type,e.code]),[['keydown','F10'],['keyup','F10']]);
+paint('');
+assert.equal(ignition.textContent,'Bag');
+assert.equal(lens.textContent,'Zoom');
+assert.equal(frame.textContent,'Horn');
+assert.equal(guide.textContent,'Help');
+assert.equal(director.textContent,'Director camera');
+assert.equal(knob.textContent,'Move');
+console.log('Passed director touch controls, distinct labels, pan and exit');
 win.KadavuHUD.paint(JSON.stringify([1970,900,[],'','','swim']));
 assert.equal(jumpLabel.textContent,'Look');
 pad.emit('pointerdown',12,jump);
@@ -232,3 +291,23 @@ for(const [mode,main,secondary] of [['cricket','Swing','Run'],['football','Kick'
   assert.equal(jumpLabel.textContent,secondary)
 }
 console.log('Passed playground keys and touch label restoration')
+
+// The optional meter receives completed windows from Godot. It must work on
+// both layouts without a second animation loop or a duplicate text layer.
+assert(!win.KadavuMeter);
+for (const touch of [false,true]) {
+  const host=touch?pad:doc.body;
+  const appended=[];
+  host.append=node=>appended.push(node);
+  const page={KadavuTouch:touch};
+  vm.runInNewContext(fs.readFileSync('docs/mobile-hud.js','utf8'),
+    {...env,window:page,location:{href:'https://example.test/?stats=1'}});
+  const meters=appended.filter(node=>node.id==='frame-meter');
+  assert.equal(meters.length,1);
+  const text='48.4 FPS  ·  p95 28.1ms  ·  peak 42.0ms\n3D 65%  ·  112 draws';
+  page.KadavuMeter.paint(text);
+  assert.equal(meters[0].textContent,text);
+  page.KadavuMeter.paint('');
+  assert.equal(meters[0].textContent,'');
+}
+console.log('Passed opt-in desktop and touch frame telemetry')

@@ -210,17 +210,21 @@ func tick(g,people,dt):
    if g.mode!="foot" or g.board or g.hand_anim>0. or g.swimming.wet or g.swimming.air>0.:continue
    if g.switches.homes.motion or g.well.busy or g.cafe.locked() or g.sand.busy() or g.chaya.active:continue
    if g.tea or g.call_gesture>0. or g.fauna.handling or g.paddy.action or g.groves.busy() or g.glance.weight>.01:continue
-  elif m.get("stride",0.)<.05:continue
+   if m.has("umbrella") and m.umbrella.node.visible:continue
   if m.get("ride_active",false) or m.get("work_count",0)>0 or m.get("holding_cup",false) or m.get("lap_mix",0.)>.01:continue
-  if m.has("umbrella") and m.umbrella.node.visible:continue
-  _guard(g,people,m,_condition(g,id).strength)
+  var strength=_condition(g,id).strength
+  # A stopped passenger still favours the sore side. Keep the signal
+  # readable at street distance, fading with the same saved injury.
+  _guard(g,people,m,strength if id==PLAYER else minf(1.,strength*1.65))
 
 # A weighted step and a protective hand over the ribs. Pivot around the
 # pelvis, undo the tilt on both legs and leave the planted feet untouched.
 func _guard(g,p,m,w):
  if w<.01:return
- var step=.5+.5*cos(TAU*m.phase)
- var shift=m.stride*step
+ var step=.5+.5*cos(TAU*m.get("phase",0.))
+ var shift=m.get("stride",0.)*step
+ var canopy=m.umbrella.node if m.has("umbrella") and m.umbrella.node.visible else null
+ var wrist=m.root.to_local(m.hands[1].global_position) if canopy else Vector3.ZERO
  var t=g.game_time
  var rest=m.body.transform
  var tilt=Basis(Vector3.RIGHT,-w*(.15+.059*shift+.009*sin(t*3.1)))*Basis(Vector3.BACK,w*(.046+.063*shift))
@@ -230,13 +234,20 @@ func _guard(g,p,m,w):
  for leg in m.legs:p._joint(leg,m.body.transform.affine_inverse()*rest*leg.transform,1.)
  p._turn(m.head,Vector3(-.15+.036*sin(t*2.6),.12,-.09),w)
  p._expression(m,.25+.18*shift,.12,w)
- var bones=[m.arms[1],m.fore[1],m.hands[1]]
+ # The umbrella shaft is under the rig root. Follow the gripping wrist
+ # through the torso tilt, leaving the other arm free to protect the ribs.
+ var hand=0 if canopy else 1
+ if canopy:
+  var pose=canopy.transform
+  pose.origin+=m.root.to_local(m.hands[1].global_position)-wrist
+  p._joint(canopy,pose,1.)
+ var bones=[m.arms[hand],m.fore[hand],m.hands[hand]]
  var old=[bones[0].transform,bones[1].transform,bones[2].transform]
  # Walking and clothing layers can leave tiny residual scale on the
  # wrist. Grasp interpolates rotations only. The saved transform above
  # restores the authored wrist scale as soon as this overlay clears.
  bones[2].basis=bones[2].basis.orthonormalized()
- g.grasp(m,1,m.body.to_global(Vector3(-.07,1.07+.012*sin(t*3.1),-.218)),smoothstep(0.,.66,w))
+ g.grasp(m,hand,m.body.to_global(Vector3(.07 if canopy else -.07,1.07+.012*sin(t*3.1),-.218)),smoothstep(0.,.66,w))
  for i in 3:p.joints.append([bones[i],old[i],bones[i].transform])
  if m.get("has_wrap",false):
   p.garments.append([m,m.lap_mix,g])

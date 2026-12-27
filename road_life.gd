@@ -58,7 +58,7 @@ func setup(g):
  paint(g,g.jeep_art,"jeep")
  paint(g,g.bicycle.get_node("Bike"),"bike")
  for machine in g.riding.machines:paint(g,machine.art,machine.kind)
- for spec in [["bike",0,43.,4.2,1],["scooter",1,46.,7.6,3],["bullet",2,51.,8.4,6],["bike",3,25.,3.65,7],["taxi",0,58.,7.2,0],["taxi",1,74.,6.4,0]]:
+ for spec in [["bike",0,43.,4.2,1],["scooter",1,46.,5.45,3],["bullet",2,51.,8.4,6],["bike",3,25.,3.65,7],["taxi",0,58.,7.2,0],["taxi",1,74.,6.4,0]]:
   spawn(g,spec)
  active=true
 
@@ -73,6 +73,10 @@ func spawn(g,s):
   var start=c.path.sample_baked(c.d)
   c.path=g.traffic[c.lane].path
   c.d=c.path.get_closest_offset(start)
+ elif c.lane<2:
+  var origin=c.path.sample_baked(c.d)
+  c.path=preload("res://village_circuits.gd").circuit(g,c.lane,false,true)
+  c.d=c.path.get_closest_offset(origin)
  c.turns=c.path.get_meta("turns",[])
  b.reset(c)
  var t=b.pose(c,c.d)

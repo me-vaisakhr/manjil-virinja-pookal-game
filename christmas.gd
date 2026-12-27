@@ -8,9 +8,9 @@ var church
 var temple
 var mosque
 var group
-var crib
-var tree
-var marker
+var celebration=0.
+var festival_day=-1
+var saved_rate=0
 var band=preload("res://christmas_carol.gd").new()
 var prayers=preload("res://kadavu_prayer.gd").new()
 var yard=Yard.new()
@@ -108,10 +108,10 @@ func setup(game):
   var plot=g.holy_sites.plots[i]
   var site
   if i<3:
-   site=_site(["ChristmasCourt","LampCourt","WestCourt"][i],plot.p.x,plot.p.y,plot.angle)
-   if i==0:preload("res://christmas_church.gd").build(site)
-   elif i==1:Shrines.temple(site)
-   else:Shrines.mosque(site)
+   site=_site(["ChurchCourt","LampCourt","WestCourt"][i],plot.p.x,plot.p.y,plot.angle)
+   if i==0:preload("res://christmas_church.gd").build(site,g.architecture)
+   elif i==1:Shrines.temple(site,g.architecture)
+   else:Shrines.mosque(site,g.architecture)
   else:
    site=sites[i%3].duplicate(0)
    g.add_child(site)
@@ -154,16 +154,9 @@ func setup(game):
     _block(site,side*5.26,-.42,.35,9.2,4.)
     _block(site,side*3.57,4.37,4.,.43,4.)
    _block(site,0,-.4,10.45,11.,.32)
- crib=_node(church,"Pulkoodu",Vector3(-5.7,0,9.),.57)
- tree=_node(church,"Tree",Vector3(5.55,0,9.4),-.32)
- preload("res://christmas_crib.gd").build(crib)
- preload("res://christmas_tree.gd").build(tree)
- _block(church,-5.7,9.,4.,3.4,2.)
- _block(church,5.55,9.4,2.75,2.75,3.)
  for side in [-1,1]:
   for z in [8.,15.8,23.6]:_block(church,side*6.98,z,.14,.14,4.)
- marker=_node(g,"Carols",Vector3(-4.72,g.height_at(-4.72,2.65),2.65),1.28)
- yard.build(g,church,temple,mosque,marker)
+ yard.build(g,church,temple,mosque)
  # A residence on the side path for the duty rota.
  for i in sites.size():
   var court=sites[i]
@@ -182,14 +175,11 @@ func setup(game):
      _block(court,post.x,post.z,.34,.34,3.)
    g.collide_top(court.to_global(house),court.global_basis*frame,8.3,6.6)
   _entrance(court,i)
- group=_node(church,"CarolParty",Vector3.ZERO)
- yard.light(group,Vector3(2.,1.86,2.2),4.6,.68,"ffdbb4")
- yard.light(group,Vector3(-.38,2.95,3.5),7.6,2.46,"ffdfb5")
+ group=_node(church,"Courtyard",Vector3.ZERO)
  prayers.setup(g,sites)
  var args=OS.get_cmdline_user_args()
  if not (args.has("--phone") or args.has("--safe-gpu")):
   for i in sites.size():_staff(i,true)
- _audio(group,"carol",Vector3(0,1.55,.35),24.,-5.)
  _audio(church,"church",Vector3(3.,7.,4.),39.,-7.)
  _audio(temple,"temple",Vector3(-1.,2.,4.),24.,-6.)
  _audio(mosque,"mosque",Vector3(4.,.8,4.),22.,-4.)
@@ -197,7 +187,7 @@ func setup(game):
  pose(0.)
 
 # Keep all buildings, prompts and audio active. On phones the actors are
-# built during the approach, before the 72 m prayer / 58 m carol cutoffs.
+# built during the approach, before the prayer cutoff.
 # Saved arrivals and fast travel must also work on the first frame.
 func _staff(i,immediate):
  if not immediate:
@@ -206,26 +196,8 @@ func _staff(i,immediate):
   last_actor_frame=frame
  while prayers.build_next(sites[i],i):
   if not immediate:return
- if i==0:
-  band.setup(g,group,immediate)
-  if band.members.size()<band.FORM.size():return
-  _ground_party()
  staffed[i]=true
 
-func march(t):
- var a=fposmod(t,32.)
- var z=9.2+1.1*(minf(8.,a)-clampf(a-20.,0.,8.))
- group.position=Vector3(0,.015,z)
- # Turn on individual feet. Never spin the whole formation through bystanders.
- for j in band.members.size():
-  var lag=.11*j
-  band.members[j].turn=PI*(smoothstep(18.+lag,19.32+lag,a)+smoothstep(28.+lag,29.32+lag,a))
- band.walking=a<8. or (a>=20. and a<28.)
- var x=fposmod(a+2.,32.)-2.
- band.walk_mix=maxf(1.-smoothstep(3.75,4.25,absf(x-4.)),1.-smoothstep(3.75,4.25,absf(x-24.)))
-
-# Keep the equipped item in the wardrobe. Swap only the two meshes so
-# walking, ankle IK and the prayer camera share the same barefoot state.
 var shoe_owner
 var pair
 var shod=[]
@@ -296,20 +268,19 @@ func pose(t):
   var site=sites[i]
   Courts.update(site,i%3,g.mins,elapsed,g.raining,g.pos)
   var d2=eye.distance_squared_to(site.global_position)
-  # The carol moves up to 18 m beyond the church origin.
   if d2<110.*110. and not staffed.has(i):_staff(i,d2<80.*80.)
   var near=d2<164.*164.
   if near!=site.visible:site.visible=near
- march(t)
- var nearby=eye.distance_squared_to(group.global_position)<58.*58.
- if nearby!=group.visible:group.visible=nearby
- if nearby:
-  band.tick(t)
-  _shadow_pose()
  if church.visible:yard.animate(t)
  prayers.tick(t,sites,elapsed)
 
 func tick(dt):
+ if festival_day>0 and g.day>=festival_day:
+  celebration=11.
+  festival_day=-1
+  g.atmosphere.rate=saved_rate
+  g.left=0.
+ celebration=maxf(0.,celebration-dt)
  pose(clock+dt)
  if g.flags.get("kuri_day",-1)==g.day:prayers.sandalwood(g.hero).show()
  elif g.hero.has("kuri") and is_instance_valid(g.hero.kuri):g.hero.kuri.hide()
@@ -330,7 +301,7 @@ func free_to_visit():
 
 func prompt():
  selected=-1
- if not marker or g.mode!="foot":return
+ if not g or not church or g.mode!="foot":return
  for i in sites.size():
   var local=sites[i].to_local(g.pos)
   if absf(local.x)>6.3 or local.z< -5. or local.z>13.:continue
@@ -340,20 +311,63 @@ func prompt():
   g.prompt=("Offer prayer" if Courts.opened(i%3,g.mins) else "Closed") + "  ·  "+Courts.SITES[i][2]
   return
  if g.active!="":return
- if (g.pos.distance_to(marker.position)<2.1 or g.pos.distance_to(church.position)<25. or g.pos.distance_to(temple.position)<15. or g.pos.distance_to(mosque.position)<15.) and free_to_visit():
+ if (g.pos.distance_to(church.position)<25. or g.pos.distance_to(temple.position)<15. or g.pos.distance_to(mosque.position)<15.) and free_to_visit():
   g.active="Village visit"
-  g.prompt="Christmas carol & village visits"
+  g.prompt="New Year & village visits"
 
 func menu():
  if not free_to_visit():
   g.message("Finish this activity and stand on foot to visit.",3.)
   return
- var tip="Visit the carol after dusk for the star lights."
- if not g.hud.get("touch"):tip+=" Press ] to change the clock speed."
- g.menu("Christmas in Kadavu\n"+tip,[
-  ["Christmas carol",visit.bind(church,22.)],["Pulkoodu & church",visit.bind(church,7.)],
-  ["Temple lamps",visit.bind(temple,12.)],["Mosque courtyard",visit.bind(mosque,10.)],
-  ["Tea shop",visit.bind(null,0.)]])
+ g.menu("New Year in Kadavu\nThe midnight countdown advances the village clock.",[
+  ["Start the countdown",countdown],
+  ["Directions to the hospital",hospital],
+  ["Compact HUD" if g.flags.get("full_hud",false) else "Detailed HUD",toggle_hud],
+  ["Visit the church",visit.bind(church,7.)],["Temple lamps",visit.bind(temple,12.)],
+  ["Mosque courtyard",visit.bind(mosque,10.)],["Tea shop",visit.bind(null,0.)]])
+
+func hospital():
+ g.hud.atlas.choose(Vector2(g.health.DOOR.x,g.health.DOOR.z),"Kadavu Hospital")
+ g.message("Follow the route to the hospital.",3.)
+
+func toggle_hud():
+ g.flags.full_hud=not g.flags.get("full_hud",false)
+ g.message("Detailed HUD" if g.flags.full_hud else "Compact HUD",1.4)
+
+func countdown():
+ if not free_to_visit() or festival_day>0:return
+ saved_rate=g.atmosphere.rate
+ g.atmosphere.rate=0
+ g.mins=maxf(g.mins,1440.-10.*g.atmosphere.STEP)
+ g.update_sky()
+ g.left=0.
+ festival_day=g.day+1
+
+func fireworks(h):
+ if festival_day<=0 and celebration<=0.:return
+ var center=h.size.x*.5
+ var top=maxf(90.,h.size.y*.16)
+ if festival_day>0:
+  var seconds=clampi(ceili((1440.-g.mins)/g.atmosphere.STEP),1,10)
+  h.box(Rect2(center-95.,top,190.,46.),h.ink,19)
+  h.line_text(center,top+31.,"Midnight in  %d"%seconds,22,h.gold,h.title,true)
+  return
+ var t=11.-celebration
+ for i in 12:
+  var age=t-i*.77
+  if age<0. or age>1.68:continue
+  var burst=Vector2(h.size.x*(.14+fposmod(.618*i,.72)),h.size.y*(.18+fposmod(.371*i,.23)))
+  var colour=Yard.PALETTE[(i*5)%6]
+  colour.a=1.-smoothstep(.57,1.67,age)
+  for j in 28:
+   var dir=Vector2.UP.rotated(j*TAU/28.+i)
+   var speed=(.11+.068*fposmod(j*.37,1.))*h.size.y
+   var tail=maxf(0.,age-.075)
+   var start=dir*speed*(1.-exp(-2.5*tail))+Vector2.DOWN*tail*tail*41.
+   var end=dir*speed*(1.-exp(-2.5*age))+Vector2.DOWN*age*age*41.
+   h.draw_line(burst+start,burst+end,colour,2.,true)
+ h.box(Rect2(center-160.,top,320.,52.),h.ink,20)
+ h.line_text(center,top+36.,"Happy New Year!",29,h.gold,h.title,true)
 
 func visit(site,z):
  if not free_to_visit():return
@@ -365,53 +379,8 @@ func visit(site,z):
  g.hero.root.rotation.y=g.yaw
  g.update_camera(1.)
  pose(clock)
- g.message("F6   Village visits    ·    F7   School & games    ·    E   Nearby activities",4.)
+ g.message("F6   New Year & visits    ·    F7   School & games    ·    E   Nearby activities",4.)
 
-# Project feathered contact patches under the dancers. One dynamic batch
-# keeps the feet grounded in the glow from the shadowless paper lanterns.
-var shadows:MultiMeshInstance3D
-var shadow_data=[]
-func _ground_party():
- var shader=Shader.new()
- shader.code="""shader_type spatial;
- render_mode unshaded,cull_disabled,depth_draw_never;
- void fragment(){
-  vec2 d=UV*2.-1.;
-  ALBEDO=vec3(.067,.027,.027);
-  ALPHA=COLOR.a*pow(max(0.,1.-dot(d,d)),2.);
- }"""
- var mat=ShaderMaterial.new()
- mat.shader=shader
- var p=PlaneMesh.new()
- p.size=Vector2(1.,1.)
- p.material=mat
- shadows=MultiMeshInstance3D.new()
- shadows.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
- var mm=MultiMesh.new()
- mm.transform_format=MultiMesh.TRANSFORM_3D
- mm.use_colors=true
- mm.mesh=p
- mm.instance_count=band.members.size()*3
- shadows.multimesh=mm
- group.add_child(shadows)
- for m in band.members:
-  shadow_data.append(m.root)
-  shadow_data.append(m.feet[0])
-  shadow_data.append(m.feet[1])
-
-func _shadow_pose():
- var mm=shadows.multimesh
- var view=group.global_transform.affine_inverse()
- for i in shadow_data.size():
-  var p=view*shadow_data[i].global_position
-  var foot=i%3!=0
-  var a=clampf(1.42-8.*p.y,.12,1.)
-  if foot:p.z+=.048
-  p.y=.018
-  mm.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(.337,1,.54) if foot else Vector3(1.32,1,.91)),p))
-  mm.set_instance_color(i,Color(1,1,1,.57*a if foot else .42))
-
-# A temporary dressed copy keeps the inventory, footwear and player pose intact.
 func draw_scene(h):
  var width=h.size.x
  var height=h.size.y
@@ -511,7 +480,7 @@ func cinematic(dt):
  elif m.prayer==1 and t>=9.:
   var u=smoothstep(9.,11.,t)
   prayers.sandalwood(m).show()
-  point=focus_site.to_local(m.head.to_global(Vector3(0,.118,-.085)))
+  point=focus_site.to_local(m.head.get_node("Portrait").to_global(Vector3(0,.118,-.085)))
   eye=point+Vector3(.22-.13*u,.05,-.78)
   g.cam.fov=31.
  elif m.prayer==1:

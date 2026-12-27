@@ -18,7 +18,7 @@ const PINE=Color("165039")
 const RED=Color("bc2433")
 const LIGHT=Color("ffd976")
 
-static func build(parent:Node3D) -> void:
+static func build(parent:Node3D,surface:Material) -> void:
  var b=Craft.new()
  var trim=Craft.new()
  var fire=Craft.new()
@@ -29,6 +29,7 @@ static func build(parent:Node3D) -> void:
  _festival(trim,fire)
  for group in [[b,"Limewash",135.],[trim,"CarvedTrim",80.],[inside,"Sanctuary",42.],[fire,"StarLanterns",127.]]:
   var mesh=group[0].flush(parent)
+  if group[0]==b:mesh.material_override=surface
   mesh.name=group[1]
   mesh.visibility_range_end=group[2]
   mesh.visibility_range_end_margin=4.
@@ -110,10 +111,10 @@ static func _window(b,t,g,p,right,w,h):
 
 static func _nave(b,t,g):
  b.box(Vector3(0,-.083,-1.13),Vector3(11.55,.258,13.37),PLINTH)
- b.box(Vector3(0,2.79,-7.31),Vector3(11.36,5.6,.28),LIME)
+ preload("res://building_finish.gd").wash(b,Vector3(0,2.79,-7.31),Vector3(11.36,5.6,.28),LIME)
  for side in [-1.,1.]:
   var x=side*5.55
-  b.box(Vector3(x,2.76,-1.12),Vector3(.30,5.52,12.68),LIME)
+  preload("res://building_finish.gd").wash(b,Vector3(x,2.76,-1.12),Vector3(.30,5.52,12.68),LIME)
   b.box(Vector3(x,.32,-1.12),Vector3(.41,.64,12.69),PLINTH)
   b.box(Vector3(x,.688,-1.12),Vector3(.46,.116,12.69),STONE)
   for k in 4:
@@ -125,20 +126,11 @@ static func _nave(b,t,g):
   # Course lines, tile ridges and timber bargeboards on the long roof.
   var peak=Y*8.22
   var eave=Vector3(side*6.38,5.24,0)
-  b.face(peak-Z*7.91,eave-Z*7.91,eave+Z*5.07,peak+Z*5.07,Color("a64c30"))
+  var a=5.07 if side>0. else -7.91
+  var end=-7.91 if side>0. else 5.07
+  preload("res://tiled_roof.gd").pitch(b,eave+Z*a,eave+Z*end,peak+Z*a,peak+Z*end,Color("a64c30"))
   b.face(peak-Z*7.45,eave-Z*7.45,Vector3(0,5.24,-7.45),peak-Z*7.45,LIME)
   b.box(eave-Z*1.42,Vector3(.114,.216,12.99),DARK)
-  for k in 23:
-   var edge=peak.lerp(eave,(k+1)/23.)
-   var upper=peak.lerp(eave,(k+.83)/23.)
-   t.face(edge-Z*7.91+Y*.009,edge+Z*5.05+Y*.009,upper+Z*5.05+Y*.009,upper-Z*7.91+Y*.009,Color("73331f"))
-  for i in 63:
-   var a=Z*(-7.83+.206*i)
-   var ds=Z*.029
-   var line=peak+a
-   var end=eave+a
-   t.face(line-ds,line+Y*.043,end+Y*.043,end-ds,Color("cd7141"))
-   t.face(line+ds,line+Y*.043,end+Y*.043,end+ds,Color("8f3f2b"))
   for k in 5:
    var at=Z*(-6.69+2.34*k)
    _beam(b,peak+at-Y*.102,eave+at-Y*.102,.208,.212,OAK)
@@ -399,22 +391,17 @@ static func _festival(t,g):
  for s in [-1.,1.]:
   var x=4.72*s
   var front=Vector3(x,4.67,5.815)
-  _strand(t,g,Vector3(0,5.362,5.827),front,.58,19,true)
+  _strand(t,g,Vector3(0,5.362,5.827),front,.58,19,false)
   _strand(t,g,Vector3(0,11.39,5.54),Vector3(x,7.98,5.694),.97,22,false)
   for side in [-1.,1.]:
    var foot=X*(x+side*1.164)+Z*5.778
    _strand(t,g,foot+Y*.652,foot+Y*7.86,.0,29,false)
    _strand(t,g,foot+Y*10.52,X*x+Z*4.39+Y*12.965,0.,12,false)
   _strand(t,g,X*(x-1.35)+Y*10.414+Z*5.657,X*(x+1.35)+Y*10.414+Z*5.657,.18,11,false)
-  t.rod(front,front-Y*.51,.016,DARK,-1.,5)
-  _star(t,g,front-Y*.911,.626,Color("fc6452"))
-  _wreath(t,g,Vector3(x,6.04,5.729),.581)
   # Veranda garlands follow the tiled eave back around the sides.
   for j in 3:
    var a=Vector3(6.36*s,5.222,2.737-j*3.508)
    _strand(t,g,a,a-Z*3.508,.514,14,false)
- t.rod(Vector3(0,5.442,5.8),Vector3(0,4.429,5.8),.013,DARK)
- _star(t,g,Vector3(0,4.491,5.836),.913,Color("ffe290"))
  for j in 25:
   var a=PI*j/24.
   _bulb(g,Vector3(0,3.25,5.483)+_v(a)*1.611,.043,LIGHT)

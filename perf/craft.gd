@@ -1,4 +1,4 @@
-extends "res://original_craft.gd"
+extends "res://shared_craft.gd"
 
 # The browser keeps the village's procedural models resident. Share corners
 # on smooth surfaces, but keep separate rim normals for the flat end caps.
@@ -55,8 +55,8 @@ func egg(p:Vector3,s:Vector3,col:Color,count=9,loops=5):
   var angle=(float(j)/loops-.5)*PI
   var centre=p+Vector3.UP*s.y*sin(angle)
   for i in stride:
-   var axis=Vector3(cos(TAU*i/count),0,sin(TAU*i/count))
-   var point=centre+axis*s*cos(angle)
+   var radial=Vector3(cos(TAU*i/count),0,sin(TAU*i/count))
+   var point=centre+radial*s*cos(angle)
    _corner(point,((point-p)/(s*s)).normalized(),col)
    if i==0 or j==0:continue
    var k=base+(j-1)*stride+i-1

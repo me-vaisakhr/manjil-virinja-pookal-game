@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform float radius;
+#include "res://tyre_finish.gdshaderinc"
 uniform float drop;
-varying float flex;
 
 void vertex() {
+ rubber_local=VERTEX;
  // The axle is mesh X. Project world down into its rolling plane so the
  // compressed patch stays on the road as the wheel steers and spins.
  vec3 down = normalize(vec3(0.0,-MODEL_MATRIX[1].y,-MODEL_MATRIX[2].y));
@@ -22,10 +22,4 @@ void vertex() {
  float span = clamp((height-bead)/(shoulder-bead),0.0,1.0);
  float compressed = mix(bead,limit,span);
  VERTEX -= down*max(0.0,height-compressed);
- if (!OUTPUT_IS_SRGB) COLOR.rgb = mix(pow((COLOR.rgb+vec3(0.055))/1.055,vec3(2.4)),COLOR.rgb/12.92,lessThan(COLOR.rgb,vec3(0.04045)));
-}
-void fragment() {
- ALBEDO = COLOR.rgb*(1.0-flex*0.63);
- ROUGHNESS = 0.98;
- SPECULAR = 0.29;
 }

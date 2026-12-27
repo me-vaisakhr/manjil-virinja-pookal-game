@@ -31,6 +31,7 @@ func stop():
  for a in pair:
   a.m.erase("chat_point")
   a.m.erase("chat_speaking")
+  a.m.erase("street_exchange")
   if a.w and a.w.get("chatting",false):
    a.w.erase("chatting")
    if a.w.delay<=.18:a.w.delay=0.
@@ -82,7 +83,11 @@ func encounter(g):
  round_id+=1
  time=0.
  cooldown=g.game_time+17.
- for a in pair:
+ var affinity=g.social.affinity(_id(pair[0]),_id(pair[1]))
+ for j in 2:
+  var a=pair[j]
+  a.m.erase("passing_ack")
+  a.m.street_exchange={"first":j==0,"time":0.,"warmth":clampf(affinity/2.,-1.,1.),"free":a.w!=null}
   if a.w:
    a.w.erase("recognized")
    a.w.next_chat=g.game_time+65.
@@ -108,6 +113,7 @@ func tick(g,dt):
    stop()
    return
   var dest=pair[1-i].m
+  if m.has("street_exchange"):m.street_exchange.time=time
   m.chat_point=dest.head.global_position
   m.chat_speaking=(time>.47 and time<3.12) if i==0 else (time>3.47 and time<6.27)
   if a.w:

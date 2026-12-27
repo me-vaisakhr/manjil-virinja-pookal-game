@@ -22,14 +22,14 @@ func check():
  g.update_life(.016)
  var school=false
  for node in g.get_children():
-  if node is MeshInstance3D and node.material_override==g.plaster and Vector2(node.position.x,node.position.z).distance_to(Vector2(-11,-36))<.1:
+  if node is MeshInstance3D and node.material_override==g.architecture and Vector2(node.position.x,node.position.z).distance_to(Vector2(-11,-36))<.1:
    school=true
  if g.has_method("finish_terrain") and FileAccess.file_exists("res://shared_game.gd"):
   assert(g.plaster is StandardMaterial3D and g.plaster.vertex_color_use_as_albedo)
   assert(g.plaster.albedo_texture.get_width()==256 and not g.plaster.emission_enabled)
  assert(school)
  g.mins=before
- print("PASS school material at 20:04 ",g.plaster.get_class())
+ print("PASS school material at 20:04 ",g.architecture.get_class())
  var line=g.traffic_brain.service12
  assert(f.sites.size()==9 and line.order.size()==27)
  for id in line.posts.size():

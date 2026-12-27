@@ -13,6 +13,7 @@ const ROCKS=["59634e","857b65","455b53","68745c","647768"]
 var rng=RandomNumberGenerator.new()
 var bed:ShaderMaterial
 var reeds=ShaderMaterial.new()
+var lilies=ShaderMaterial.new()
 var patches=[]
 var lens=0.
 var mist:Environment
@@ -59,6 +60,23 @@ func setup(g):
    m.rotation.y=rr(-PI,PI)
    m.scale=Vector3.ONE*rr(.65,1.25)
 
+# Draw a shallow cupped leaf with a slit and a cordate base. Local UVs
+# carry radial veins. All pads stay in one batch, moving with the waves.
+func lily(c,p,r,angle):
+ var base=Color("365929").lerp(Color("688438"),.5+.48*sin(angle*23.))
+ var last=Vector3.ZERO
+ for i in 21:
+  var a=lerpf(.11,TAU-.11,i/20.)
+  var dir=Vector3(cos(a),0.,sin(a))
+  var radial=dir.rotated(U,angle)*r*(1.+.13*dir.x+.04*sin(a*5.+angle))
+  var rim=radial+U*r*(.071+.024*sin(a*6.)+.13*pow(maxf(dir.x,0.),8.))
+  if i>0:
+   c.face(p,p+rim,p+last,p,base)
+   c.bend.resize(c.vertices.size())
+   c.bend[-3]=Vector2(rim.x,rim.z)/r
+   c.bend[-2]=Vector2(last.x,last.z)/r
+  last=rim
+
 func place(m,at):
  m.position=at
  m.name="RiverGarden"
@@ -100,7 +118,11 @@ func shelf(g,west,z0,count):
 func stone(c,p,r):
  var rock=pick(ROCKS)
  rock.a=0.
+ # Worn river stones use the batcher's ellipsoid normals.
+ var smooth=c.anatomical
+ c.anatomical=true
  c.egg(p,Vector3(rr(.74,1.3),rr(.48,.81),rr(.67,1.29))*r,rock,7,4)
+ c.anatomical=smooth
 
 func tuft(c,root,h,family):
  var a=rr(0.,TAU)
@@ -117,22 +139,36 @@ func tuft(c,root,h,family):
 
 func blade(c,p,dir,h,width,reach,col,round_leaf):
  var across=dir.cross(U)
- var left=p-across*.009
- var right=p+across*.009
+ var left=p-across*.005
+ var right=p+across*.005
  var bend=rr(.096,.24)
+ var normal=across.cross(U)
+ # Join adjacent bands with continuous colour and a curved normal.
+ # Alpha stores row 1..5 on the left and 6..10 on the right.
+ var base=col*Color(.73,.51,.32)
+ var bottom=base*.40
  for k in 4:
   var u=(k+1)*.25
-  var axis=p+h*(U*(u-.19*reach*u*u)+dir*(reach*u*u)+Z*(bend*u*u+.042*sin(u*TAU)))
-  var spread=width*([.32,.94,1.,.045][k] if round_leaf else [1.,.81,.56,.016][k])
+  var axis=p+h*(U*(u-.19*reach*u*u)+dir*(reach*u*u)+Z*(bend*u*u+.028*sin(u*TAU)))
+  var spread=width*([.21,.71,.63,.012][k] if round_leaf else [.56,.59,.38,.009][k])
   var edge=(across+dir*(.53*u)+U*.18)*spread
-  var tint=col*(.48+.55*u)
-  # Encode interpolation weights separately to avoid seams at the joints.
-  tint.a=u
+  var tint=base*(.40+.55*u)
   c.face(left,right,axis+edge,axis-edge,tint)
-  var n=c.colors.size()
-  tint.a=u-.25
-  c.colors[n-4]=tint
-  c.colors[n-3]=tint
+  var n=c.colors.size()-4
+  c.normals[n]=normal
+  c.normals[n+1]=normal
+  normal=edge.cross(U*(1.-.38*reach*u)+dir*(2.*reach*u)+Z*(2.*bend*u)).normalized()
+  c.normals[n+2]=normal
+  c.normals[n+3]=normal
+  bottom.a=(k+1)*.1
+  c.colors[n]=bottom
+  bottom.a=(k+6)*.1
+  c.colors[n+1]=bottom
+  tint.a=(k+7)*.1
+  c.colors[n+2]=tint
+  tint.a=(k+2)*.1
+  c.colors[n+3]=tint
+  bottom=tint
   left=axis-edge
   right=axis+edge
 
@@ -145,17 +181,26 @@ func stem(c,p,h):
   blade(c,bud,d,.105,.028,1.15,Color("a3b745"),true)
   if k>=3:c.egg(bud+d*.087+U*.105,Vector3(.027,.037,.035),Color(.99,.81,.38,0.),5,3)
 
+func hull(boat:Node3D)->Vector4:
+ if not boat or not boat.visible:return Vector4.ZERO
+ var axis=boat.basis.z
+ return Vector4(boat.position.x,boat.position.z,axis.x,axis.z)
+
 func update(g):
  var sun=g.atmosphere.sun_axis
  var light=.167+.833*smoothstep(-.12,.33,sun.y)
+ lilies.set_shader_parameter("clock_s",g.water_clock)
  air.set_shader_parameter("clock_s",g.water_clock)
  air.set_shader_parameter("light",light)
  for mat in [bed,reeds]:
   if mat:
+   mat.set_shader_parameter("sun_dir",sun)
    mat.set_shader_parameter("beam",smoothstep(.008,.46,sun.y)*(1.-.92*g.weather_amount))
    mat.set_shader_parameter("clock_s",g.water_clock)
  g.water_mat.set_shader_parameter("sun_dir",sun)
  g.water_mat.set_shader_parameter("light",light)
+ g.water_mat.set_shader_parameter("hull_a",hull(g.canoe))
+ g.water_mat.set_shader_parameter("hull_b",hull(g.shuttle.boat))
  if not g.floodbeds.is_empty():
   var m=g.floodbeds[0].material_override
   m.set_shader_parameter("sun_dir",sun)
@@ -169,12 +214,12 @@ func waterline(g,below):
    if mist==null:
     mist=g.env.duplicate()
     mist.fog_enabled=true
-    mist.fog_light_color=Color("167f83")
+    mist.fog_light_color=Color("326d65")
     mist.fog_sky_affect=1.
     mist.fog_sun_scatter=.13
     mist.fog_density=.163
     mist.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    mist.ambient_light_color=Color("83d7cb")
+    mist.ambient_light_color=Color("a3ccad")
    g.cam.environment=mist
    g.cam.near=.034
   else:

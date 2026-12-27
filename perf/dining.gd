@@ -25,7 +25,12 @@ func _make_hand(skin):
  if prepared.is_empty():return super._make_hand(skin)
  var grip=0 if _drink else (1 if _long else 2)
  if not grips.has(grip) or grips[grip][0]!=skin:
-  # Match Craft's exact vertex colours, including after a wardrobe change.
+  # A glass grip also contains shaded knuckles and nail plates. Rebuild
+  # it once for a changed skin colour instead of flattening every colour.
+  if _drink:
+   var serving=super._make_hand(skin)
+   grips[grip]=[skin,serving.mesh]
+   return serving
   var a=prepared[grip].duplicate()
   var colors:PackedColorArray=a[Mesh.ARRAY_COLOR]
   colors.fill(skin)

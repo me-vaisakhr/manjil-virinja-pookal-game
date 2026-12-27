@@ -43,7 +43,9 @@ func _resident(rows,a):
   standing=true
  elif a.has("event_guest"):
   standing=task not in ["Sharing sadya","Waiting for sadya"]
- _add(rows,a.m,moving,a.get("child",false),standing)
+ var row=_add(rows,a.m,moving,a.get("child",false),standing)
+ # A short trip between work marks has no room for a wide passing arc.
+ if row and (a.has("post_station") or task=="Working"):row.on_task=true
 
 func collect(g)->Array:
  var rows=[]

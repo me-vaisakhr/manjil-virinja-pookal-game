@@ -3,6 +3,8 @@ extends RefCounted
 # The public vallam uses its own landings downstream of the personal canoe.
 # One oarsman and three regulars rotate. Arriving passengers have a full
 # round trip ashore before they need the ferry again.
+const Hull=preload("res://hull_motion.gd")
+var hull=Hull.new()
 const Seats=preload("res://ferry_seats.gd")
 const Fleet=preload("res://fleet.gd")
 const Identity=preload("res://identity.gd")
@@ -327,17 +329,30 @@ func tick(g,dt):
   trips=0
  clock+=dt
  if g.mode=="ferry":boarding_time+=dt
+ var previous=boat.position
+ var heading=boat.rotation.y
  _advance(g,dt)
  var on_water=phase=="cross"
  var rowing=on_water and not delayed
  power=move_toward(power,1. if rowing else 0.,dt*3.)
  stroke=fposmod(stroke+dt*(.5+3.85*power),TAU)
- var weight=1. if on_water else 0.
- if phase=="board":weight=smoothstep(.33,.76,age/DURATION.board)
- if phase=="land":weight=smoothstep(.33,.76,1.-age/DURATION.land)
- boat.position.y=-.08-.024*weight+.35*(.225+g.wave_height(boat.position,g.water_clock))
- boat.rotation.x=.008*weight+.009*sin(clock*2.7)
- boat.rotation.z=.018*sin(clock*1.76)+.043*power*sin(stroke)
+ var aft=1. if on_water else 0.
+ var bow=aft if g.mode=="ferry" else 0.
+ if phase=="board":
+  aft=Hull.transfer(age/DURATION.board)
+  if g.mode=="ferry":bow=Hull.transfer((boarding_time-walk_time)/DURATION.board)
+ elif phase=="land":
+  aft=Hull.transfer(1.-age/DURATION.land)
+  if g.mode=="ferry":bow=aft
+ var crew=Vector3(0. if phase=="closed" else 1.,aft,bow)
+ var edge=(1. if bank else -1.)*(sin(PI*aft)+sin(PI*bow))
+ var turn=angle_difference(heading,boat.rotation.y)/maxf(dt,.0001)
+ var surge=0.
+ if rowing:
+  var velocity=(boat.position-previous)/maxf(dt,.0001)-g.current_at(boat.position)
+  surge=clampf(-boat.basis.z.dot(velocity),-4.,4.)
+ var blade_load=Hull.purchase(stroke/TAU)*power
+ hull.step(g,boat,boat.rotation.y,dt,crew,edge,surge,turn,blade_load,blade_load*680.)
  var near=boat.position.distance_squared_to(g.actor.position)<70.*70.
  boat.visible=near
  var running=near and phase!="closed"

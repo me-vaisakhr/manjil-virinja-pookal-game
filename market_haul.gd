@@ -1,6 +1,6 @@
 extends RefCounted
-# Short haul between the roadside grain stand and the produce row. Distances
-# are metres along two straight runs and two constant-radius end turns.
+# Keep the rack coordinates and the empty return inside the yard. Once the
+# grain is aboard, the team follows the district roads before unloading.
 const Art=preload("res://bullock_cart.gd")
 const Hull=preload("res://separation.gd")
 const Craft=preload("res://craft.gd")
@@ -29,6 +29,13 @@ var stopped=false
 var handled=0
 var lift=0.
 var deliveries=0
+var route=preload("res://cart_route.gd").new()
+var journey=-1.
+var rest=0.
+var next_stop=0
+var animation_dt=0.
+var animation_metres=0.
+
 
 static func pose(s:float)->Transform3D:
  s=fposmod(s,2.*CROSS)
@@ -46,6 +53,7 @@ static func seat(i:int)->Vector3:
  return Vector3(.38,.892,1.205+.452*i)
 
 func build(g):
+ route.build(g)
  court=Node3D.new()
  court.name="Grain delivery"
  g.add_child(court)
@@ -58,6 +66,11 @@ func build(g):
  _box(collider,Vector3(0.,.79,-1.14),Vector3(1.73,1.5,2.69))
  _box(collider,Vector3(0.,.78,1.43),Vector3(1.84,1.44,2.36))
  var b=Craft.new()
+ # Passenger bench on the left, clear of the porter's grain sacks.
+ b.box(Vector3(-.255,1.269,2.01),Vector3(.575,.066,.381),Color("ad673c"))
+ for x in [-.47,-.04]:
+  b.box(Vector3(x,1.064,2.01),Vector3(.074,.35,.29),Color("71402a"))
+ b.flush(cart)
  for stop in [SHOP,STORE]:
   var rack=StaticBody3D.new()
   court.add_child(rack)
@@ -116,13 +129,13 @@ func station()->Vector3:
  return pose(SHOP if to_shop else STORE)*Vector3(1.17,0.,seat(mini(handled,2)).z)
 
 func _blocked(g,advance):
- var t=pose(distance+advance)
+ var t=route.pose(g,journey+advance) if journey>=0. else pose(distance+advance)
  var p=Hull.flat(t.origin)
- var u=Hull.flat(t.basis.x)
+ var u=Hull.flat(t.basis.x).normalized()
  var old=Hull.flat(cart.position)
- var last=Hull.flat(cart.basis.x)
- if Hull.blocks(p,u,HALF,Hull.flat(g.actor.position),Vector2.RIGHT,Vector2(.315,.315),old,last,.12):return true
- for other in g.traffic_brain.neighbours_point(p,8.5):
+ var last=Hull.flat(cart.basis.x).normalized()
+ if g.mode!="cart" and Hull.blocks(p,u,HALF,Hull.flat(g.actor.position),Vector2.RIGHT,Vector2(.315,.315),old,last,.12):return true
+ for other in g.traffic_brain.neighbours_point(p,10.):
   if other.body==cart or other.body==g.actor:continue
   # Our porter works at the side rail. The market shift coordinates his
   # clearance on departure, while other vehicles must still yield to him.
@@ -130,26 +143,67 @@ func _blocked(g,advance):
   if Hull.blocks(p,u,HALF,other.p,other.x,other.h,old,last,.09):return true
  return false
 
+func _animate(g,dt):
+ animation_dt+=dt
+ animation_metres+=dt*speed
+ if animation_dt<.16 and cart.position.distance_squared_to(g.actor.position)>38.*38.:return
+ art.on_road=journey>=0.
+ art.animate(animation_dt,animation_metres/animation_dt,true)
+ animation_dt=0.
+ animation_metres=0.
+
 func roll(g,dt):
- if stopped or (cart.has_meta("brake_until") and g.game_time<cart.get_meta("brake_until")):
-  art.animate(dt,0.,true)
+ if dt<=0.:return
+ if stopped or rest>0. or (cart.has_meta("brake_until") and g.game_time<cart.get_meta("brake_until")):
+  rest=maxf(0.,rest-dt)
+  speed=0.
+  _animate(g,dt)
   return
- var left=(SHOP if to_shop else STORE)-distance
+ var outside=journey>=0.
+ var until=(SHOP if to_shop else STORE)
  var corner=fposmod(distance,CROSS)>LEG
- var cruising=1.01 if corner else 1.42
- var target=minf(cruising,sqrt(2.9*maxf(0.,left)))
+ if outside:
+  until=route.stops[next_stop][0] if next_stop<route.stops.size() else route.length
+  corner=route.turning(journey)
+ var left=maxf(0.,until-(journey if outside else distance))
+ var cruising=1.01 if corner else (1.62 if outside else 1.42)
+ var target=minf(cruising,sqrt(2.9*left))
+ # Ask for the same crossing priority as motor traffic. Keep checking
+ # the swept footprint independently, even once the queue releases us.
+ var brain=g.traffic_brain
+ var me=brain.by_body.get(cart)
+ if outside and me and me.p.distance_squared_to(Vector2(0.,-11.))<625.:
+  var request={"body":cart,"near":brain.neighbours(me,34.)}
+  var gap=brain.yield_distance(g,request,me,-Hull.flat(cart.basis.z).normalized(),36.)
+  if gap<2.:target=minf(target,sqrt(3.1*maxf(0.,gap)))
  var step=move_toward(speed,target,dt*1.65)
  var braking=_blocked(g,minf(left,.14+step*.41))
  if braking:step=maxf(0.,speed-3.2*dt)
  var travel=minf(left,step*dt)
  if braking and travel>0. and _blocked(g,travel):travel=0.
  speed=travel/dt
- distance+=travel
- _place()
- art.animate(dt,speed,true)
- if distance>=(SHOP if to_shop else STORE)-.00001:
+ if outside:
+  journey+=travel
+  cart.transform=route.pose(g,journey)
+  collider.transform=cart.transform
+ else:
+  distance+=travel
+  _place()
+ if me:
+  me.set_pose(cart.global_transform)
+  me.speed=speed
+ _animate(g,dt)
+ if left-travel>.00001:return
+ speed=0.
+ if not outside:
   stopped=true
-  speed=0.
+ elif next_stop<route.stops.size():
+  rest=2.6
+  next_stop+=1
+ else:
+  journey=-1.
+  distance=0.
+  _place()
 
 # Lift one sack clear of the side rail, turn on the spot, lower and release.
 # The porter and the load use one continuous clock and a common grip target.
@@ -198,7 +252,10 @@ func transfer(g,people,dt):
  if handled==3 and to_shop:deliveries+=1
 
 func depart():
- if not to_shop:distance-=2.*CROSS
+ if not to_shop:
+  journey=0.
+  next_stop=0
+  rest=0.
  to_shop=not to_shop
  stopped=false
  handled=0

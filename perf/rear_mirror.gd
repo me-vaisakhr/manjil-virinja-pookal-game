@@ -7,6 +7,8 @@ var previous_cabin=false
 var last_stage=-1
 func _build(g):
  super._build(g)
+ # Camera-local atmospheric overlay is not part of the rear view.
+ for camera in cameras:camera.cull_mask&=~((1<<18)|(1<<17))
  # Use the main camera's scaled rendering path. Native rear views cause
  # a second set of material shaders to compile for two tiny textures.
  if g.distance_lod.get("phone") or g.distance_lod.get("safe"):

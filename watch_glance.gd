@@ -5,7 +5,7 @@ var remaining=0.
 var weight=0.
 
 static func worn(g):
- return g.hero.profile.wrist==1 and is_instance_valid(g.hero.get("watch_hour"))
+ return g.hero.profile.wrist in [1,4,5] and is_instance_valid(g.hero.get("watch_hour"))
 
 static func at_bars(g):
  return g.board.is_empty() and (g.mode in ["jeep","drive"] or (g.mode=="moto" and g.riding.active and g.riding.active.state=="ride"))
@@ -40,7 +40,7 @@ func tick(g,dt):
  var elbow=g.limb_joint(shoulder,wrist,base*Vector3(.68,-1.,-.3),.284*s,.23*s)
  # Turn the dial normal toward the eyes, keeping the strap across the wrist.
  var y=(elbow-wrist).normalized()
- var gaze=(m.head.to_global(Vector3(0,.134,-.09))-wrist).normalized()
+ var gaze=(m.head.get_node("Portrait").to_global(Vector3(0,.134,-.09))-wrist).normalized()
  var z=gaze.cross(y).normalized()
  var bend=Basis(y.cross(z),y,z)
  var idle=m.fore[1].global_basis.orthonormalized()
@@ -52,10 +52,11 @@ func tick(g,dt):
 
 static func face(h,center:Vector2,r:float,mins:float):
  var m=Clock.display_minute(mins)
- var ink=Color("35261e")
- var metal=Color("c59550")
+ var palette=preload("res://keepsake.gd").finish(h.g.hero.profile.wrist)
+ var ink=palette[3]
+ var metal=palette[1]
  h.draw_rect(Rect2(center+Vector2(.92,-.064)*r,Vector2(.17,.128)*r),metal)
- for ring in [[1.,ink],[.972,metal],[.914,Color("ffe5a3")],[.883,Color("896031")],[.853,Color("fff2cf")]]:
+ for ring in [[1.,ink],[.972,metal],[.914,palette[4]],[.883,metal.darkened(.34)],[.853,palette[2]]]:
   h.draw_circle(center,ring[0]*r,ring[1],true,-1.,true)
  for i in 60:
   var axis=Vector2.UP.rotated(TAU*i/60.)
@@ -75,7 +76,7 @@ func draw(h):
  var p=Vector2(h.size.x*.5,h.size.y-.5*184.-50.+22.*(1.-weight))
  h.box(Rect2(p-Vector2(179,92),Vector2(358,184)),h.ink,21)
  var c=p+Vector2(-85,0)
- h.box(Rect2(c-Vector2(32,92),Vector2(64,184)),Color("583623"),8)
+ h.box(Rect2(c-Vector2(32,92),Vector2(64,184)),preload("res://keepsake.gd").finish(h.g.hero.profile.wrist)[0],8)
  for side in [-27,27]:
   for t in range(-90,90,7):h.draw_line(c+Vector2(side,t),c+Vector2(side,t+3),Color("ca9c6b"),1.,true)
  face(h,c,76.,h.g.mins)

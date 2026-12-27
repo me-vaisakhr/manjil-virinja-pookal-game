@@ -52,7 +52,6 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
    b.egg(Vector3.ZERO,Vector3(.09,.071,.088),skirt,18,10)
   elif bottom==8:
    # Tailored school shorts, stitched turn-up, side seam and open knee.
-   b.rod(Vector3(0,-.201,0),Vector3(0,-.355,0),.072,skin,.063,16)
    b.egg(Vector3.ZERO,Vector3(.098,.079,.098),skirt,18,10)
    sew_leg([[0.,.097],[.086,.098],[.171,.094],[.265,.093]],skirt,.001)
    b.rod(Vector3(0,-.241,0),Vector3(0,-.268,0),.095,skirt.darkened(.052),.094,24)
@@ -63,8 +62,10 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
    b.rod(Vector3.ZERO,Vector3(0,-.354,0),.098,skirt,.079,18)
    b.egg(Vector3.ZERO,Vector3(.097,.075,.097),skirt,18,10)
   else:
-   b.rod(Vector3.ZERO,Vector3(0,-.301,0),.092,skirt,.067,18)
-   b.rod(Vector3(0,-.30,0),Vector3(0,-.355,0),.066,skin if folded else skirt,.063,16)
+   # Leave clearance under the wrap when the thigh folds back against
+   # the chest. Preserve the width of the exposed knee on a bicycle.
+   var radius=.072 if preload("res://identity.gd").can_tuck(p) else .092
+   b.rod(Vector3.ZERO,Vector3(0,-.301,0),radius,skirt,.067,18)
   var leg=b.flush(torso,Vector3(j*.104,.79,0))
   m.legs.append(leg)
   if bottom==4:
@@ -89,16 +90,12 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
    sew_leg(folds,skirt,.0019,.007)
    b.rod(Vector3(0,-.315,0),Vector3(0,-.348,0),.042,skin,.036,14)
   else:
-   var knee_colour=skirt if long_form and not preload("res://identity.gd").can_tuck(p) else skin
-   b.egg(Vector3.ZERO,Vector3(.064,.064,.065),knee_colour,14,8)
-   # Continuous rings avoid cracks between slightly tilted calf sections.
-   sew_leg([[0.,.064],[.056,.061],[.123,.066],[.166,.062],[.223,.05],[.303,.04],[.348,.036]],skin,0.)
    if p.get("child",false) and p.footwear==3 and bottom in [8,9]:
     b.rod(Vector3(0,-.177,.009),Vector3(0,-.346,0),.065,Color("ede6d8"),.043,18)
     b.rod(Vector3(0,-.175,.009),Vector3(0,-.207,.007),.066,Color("ede6d8").darkened(.045),.064,18)
     b.rod(Vector3(0,-.187,.009),Vector3(0,-.193,.008),.066,skirt,.066,18)
-  b.egg(Vector3(0,-.336,0),Vector3(.043,.053,.042),skin,12,7)
-  m.knees.append(b.flush(leg,Vector3(0,-.355,0)))
+  if bottom in [4,6,7]:b.egg(Vector3(0,-.336,0),Vector3(.043,.053,.042),skin,12,7)
+  m.knees.append(preload("res://anatomy.gd").pivot(b,leg,Vector3(0,-.355,0)))
   cobble(p,j)
   m.feet.append(b.flush(m.knees.back(),Vector3(0,-.355,0)))
  if pants:
@@ -114,11 +111,15 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
    b.box(Vector3(0,.125,-.175*wide),Vector3(.044,.031,.008),brass)
    b.box(Vector3(0,.125,-.181*wide),Vector3(.031,.019,.006),wood)
  else:
-  b.egg(Vector3.ZERO,Vector3(.185*wide,.093,.114),skirt,18,10)
+  var lining=.89 if preload("res://identity.gd").can_tuck(p) else 1.
+  b.egg(Vector3.ZERO,Vector3(.185*wide,.093,.114)*lining,skirt,18,10)
  m.hips=b.flush(torso,UP*.79)
  m.wrap=make_wrap(m.hips,p.shirt if m.tunic else skirt,long_form,p,wide)
  b.anatomical=false
+ preload("res://anatomy.gd").build(m)
  finish_clothes(m)
+ var budget=get("distance_lod")
+ if budget:preload("res://crowd_lod.gd").install(m,budget)
  cast.append(m)
  return m
 
@@ -146,7 +147,10 @@ func cobble(p,j,empty=false):
  var leather=Color("693f26") if p.footwear==1 else Color("38291f")
  var barefoot=p.footwear==2
  var shoe=p.footwear==3
- if not barefoot:
+ if barefoot:
+  if not empty:preload("res://anatomy.gd").bare_foot(b,p,j)
+  return
+ else:
   b.egg(Vector3(0,-.035,-.051),Vector3(.074,.026,.136),dark,20,9)
   b.egg(Vector3(0,-.029,-.051),Vector3(.0745,.018,.1365),leather,20,9)
  if shoe:
@@ -156,28 +160,7 @@ func cobble(p,j,empty=false):
    var h=Vector3(0,.043+.006*k,-.085+.011*k)
    b.rod(h-R*.029,h+R*.029,.0028,Color("a28160"))
   return
- if not empty:
-  var low=-.022 if barefoot else 0.
-  b.egg(Vector3(0,low,-.022),Vector3(.059,.052 if not barefoot else .039,.092),p.skin,18,10)
-  b.egg(Vector3(0,low-.012,-.093),Vector3(.065,.027,.061),p.skin,16,8)
-  for k in 5:
-   var w=.016-.00135*k
-   var toe=Vector3(j*(-.047+.026*k),low-.018,-.153+.002*k*k)
-   b.egg(toe,Vector3(w,w,.026-.0018*k),p.skin,10,6)
-   b.egg(toe+Vector3(0,w*.81,-.01),Vector3(.6*w,.002,.54*w),p.skin.lightened(.23),9,5)
- if barefoot:return
- if p.footwear==0:
-  for side in [-1,1]:
-   b.rod(Vector3(side*.065,-.018,-.045),Vector3(-.021*j,.038,-.104),.012,wood)
-  b.rod(Vector3(-.021*j,.038,-.104),Vector3(-.03*j,-.023,-.136),.008,wood)
- else:
-  for k in 3:
-   var z0=-.114+.04*k
-   for side in [-1,1]:
-    var mid=Vector3(side*.047,.018+.01*k,z0)
-    b.rod(Vector3(side*.067,-.021,z0),mid,.014,leather)
-    b.rod(mid,Vector3(0,.032+.013*k,z0),.014,leather)
-  b.egg(Vector3(.062*j,.024,-.03),Vector3(.005,.009,.015),brass)
+ preload("res://sandals.gd").make(b,p,j,empty,leather,brass,dark)
 
 func small_motion(m,dt,engaged=false,talking=false,free_idle=false):
  preload("res://nuance.gd").tick(self,m,dt,engaged,talking,free_idle)
@@ -199,11 +182,19 @@ uniform vec3 al;
 uniform vec3 ar;
 uniform vec3 up_dir;
 uniform float seated;
+uniform float floor_pose = 0.;
+uniform float bus_step = 0.;
+uniform float seat_height;
+uniform mat3 lap_frame;
+uniform mat3 waist_basis = mat3(1.);
 uniform bool ankle_length;
 uniform float squat = 0.;
 uniform float gait;
 uniform float cut;
 uniform bool checks;
+uniform bool wrap_cut;
+uniform bool doubled;
+uniform float sweep;
 uniform float loose;
 uniform vec3 breeze;
 varying vec2 loom;
@@ -239,9 +230,16 @@ void vertex() {
  // During running the wrap gathers above the rising shin and spans
  // the front knee without dragging the opposite hem along with it.
  width+=gait*.012*rise;
+ // A folded mundu doubles back on itself. It does not have a skirt's flare.
+ if(wrap_cut){
+  width=.193+.025*smoothstep(-.35,-.04,t)-.030*smoothstep(.07,1.08,t)-.013*hem;
+  width+=.007*gait*rise;
+  ripple*=.62;
+ }
  width*=mix(cut,max(.971,cut),rise);
  float radius=.19-.036*smoothstep(-.21,.27,t)-.028*narrow+.017*hem;
  radius*=mix(cut,1.,rise);
+ if(wrap_cut)radius-=.013*rise+.016*hem;
  radius+=gait*(.009*rise+.006*narrow);
  radius-=.031*seated*smoothstep(.1,.66,t);
  width+=UV2.x;
@@ -335,6 +333,12 @@ void vertex() {
  // on the lap rather than being lifted off the seat.
  float air=loose*smoothstep(.13,1.8,t)*(1.-seated*.86)*(1.-squat*.9);
  float catch0=dot(breeze,right*u+axis*v);
+ if(loose>.9){
+  // The school skirt has more free hem than a straight wrap.
+  float give=smoothstep(.15,1.2,t)*(1.-seated)*(1.-squat);
+  air+=.35*give;
+  p+=give*(right*.014+up_dir*x*.012)*sweep;
+ }
  float flap=air*(.64+.32*catch0+.14*sin(a*4.+3.*t));
  p+=breeze*(flap*.062);
  p+=up_dir*(flap*length(breeze)*.03);
@@ -342,7 +346,7 @@ void vertex() {
  p+=up_dir*max(0.,floor_y-dot(p,up_dir))*tail*(1.-gait*.66);
  // Constrain the cloth at the height of each shin. During a stride the
  // rear heel crosses the old interpolated panel, especially in a breeze.
- if(ankle_length && seated<.05 && squat<.03 && t>.35){
+ if(ankle_length && !wrap_cut && seated<.05 && squat<.03 && t>.35){
   float support=smoothstep(.35,.77,t);
   for(int leg=0;leg<2;leg++){
    vec3 k=leg==0?kl:kr;
@@ -378,27 +382,329 @@ void vertex() {
   float planted=min(al.y,ar.y);
   float local_lift=mix(al.y,ar.y,smoothstep(-.132,.132,p.x))-planted;
   float edge=smoothstep(1.53,1.95,t);
-  float drape_end=planted+.061+.009*abs(u)+min(.085,local_lift*.52);
+  float drape_end=planted+(wrap_cut?.023:.061)+.009*abs(u)+min(.085,local_lift*.52);
   p.y=mix(p.y,drape_end,edge);
   p.z=mix(p.z,min(p.z,back_edge+.018+ripple),edge*gather*back_span);
  }
- VERTEX=p;
+ // Hang the overlapping sheet from the pelvis. Sample *both* legs at
+ // the row's actual height and span the forward knee and trailing calf.
+ // Ease back to the bent-hip solver as the body sits or crouches.
+ if(wrap_cut && seated<.34 && squat<1. && t>0. && (!doubled || gait<1.)){
+  float hang=(1.-smoothstep(0.,.34,seated))*(1.-squat);
+  if(doubled)hang*=1.-gait;
+  float drop=doubled?smoothstep(.16,1.,t):smoothstep(.3,1.9,t);
+  float anchor=min(al.y,ar.y);
+  float leg_y=mix(kl.y,kr.y,side);
+  float lifted=mix(al.y,ar.y,side)-anchor;
+  float knee_y=doubled?mix(min(kl.y,kr.y),leg_y,.33):anchor*.49;
+  // A walking hem follows the planted foot. Pick up a small amount
+  // of cloth near the lifting heel instead of yanking that half up.
+  float walk=1.-smoothstep(.0,.63,gait);
+  float edge_y=anchor+.041+min(.117,lifted*.92);
+  float lift=mix(lifted,abs(al.y-ar.y),smoothstep(.47,.94,-v)*.65);
+  edge_y=mix(edge_y,anchor+.043+min(.096,lift*.59),walk);
+  edge_y+=gait*(.034+.056*abs(al.y-ar.y));
+  float y=knee_y*min(1.,t)+max(0.,(t-1.)/.954)*(edge_y-knee_y);
+  y+=drop*(.007*u+.004*sin(3.*a)+.004*sweep*x);
+  if(doubled){
+   // The returned edge rises into the tuck. Tension fades at each hip.
+   y+=drop*(.009+.008*v+.026*exp(-3.7*(a-.23)*(a-.23)));
+  }
+  vec3 l=mix(vec3(-.104,0.,0.),kl,clamp(y/min(kl.y,-.05),0.,1.));
+  vec3 r=mix(vec3(.104,0.,0.),kr,clamp(y/min(kr.y,-.05),0.,1.));
+  l=mix(l,al,clamp((y-kl.y)/min(al.y-kl.y,-.05),0.,1.));
+  r=mix(r,ar,clamp((y-kr.y)/min(ar.y-kr.y,-.05),0.,1.));
+  float down=clamp(y/min(anchor,-.15),0.,1.);
+  float heel=max(al.z,ar.z);
+  float clear=smoothstep(.0,.53,-v);
+  float wide=max(width,.192-.006*hem)+ripple;
+  if(!doubled)y+=.017*hem*max(0.,v);
+  float bent=min(kl.z,kr.z);
+  vec3 draped=vec3(u*wide+mix(l.x+.104,r.x-.104,side),y,0.);
+  if(walk<1.){
+   float lead=smoothstep(-.092,.092,l.z-r.z);
+   float cover=mix(1.-lead,lead,front);
+   float span=smoothstep(.02,.65,abs(v));
+   float rim=mix(l.z,r.z,mix(side,cover,span));
+   // Bridge the negative space behind a flexing knee. A tensioned
+   // panel from seat to heel cannot curl in against the knee hollow.
+   float seat_span=mix(.045,heel,down);
+   float rear0=max(max(l.z,r.z)+.021,seat_span+.035*sin(down*3.14159));
+   rear0=max(rear0,heel*smoothstep(.02,.79,down));
+   rim=mix(rim,rear0,clear);
+   float gap=mix(.14,.11,smoothstep(.0,.9,t))-.019*hem;
+   gap+=.014*clear+.012*hem;
+   // Round off the knee where the projecting line of the shin changes
+   // direction. The small lift over the ankle leaves the sandal free.
+   gap+=.012*exp(-31.*(t-.76)*(t-.76))+.012*exp(-32.*(t-1.24)*(t-1.24));
+   gap+=.014*smoothstep(.23,.5,abs(l.z-r.z));
+   // Allow the cloth to round over the kneecap and fall toward the foot.
+   float shin_z=mix(bent,min(al.z,ar.z),smoothstep(.77,2.1,t));
+   float bend_front=max(0.,min(l.z,r.z)-shin_z);
+   float drive=smoothstep(.06,.68,t)*smoothstep(.03,.65,v);
+   rim-=drive*max(0.,min(l.z,r.z)-bent)*gait*(1.-smoothstep(.77,1.82,t));
+   // At a run the knee can rise between two rows. Include a rounded
+   // allowance in front of each kneecap before adding the loose edge.
+   if(gait>0. && !doubled){
+    float over=mix(kl.y,kr.y,smoothstep(-.05,.05,kl.z-kr.z));
+    float pad=1.-smoothstep(.063,.219,abs(y-over));
+    float buffer=min(rim,bent-.032);
+    rim=mix(rim,buffer,pad*gait*smoothstep(.03,.56,v));
+   }
+   if(!doubled)rim-=min(bend_front,.068)*smoothstep(.82,1.29,t)*smoothstep(.02,.58,v);
+   draped.z=rim-v*(gap+ripple);
+  }
+  // A slightly taut panel connects the seat to the back of the calf.
+  // Ease into the hem along the shin rather than following the inside
+  // of the knee joint and making a second corner underneath it.
+  if(walk>0.){
+   float calf0=smoothstep(.19,1.,down);
+   float trailing=max(mix(.018,heel,down),max(l.z,r.z)-.019);
+   trailing+=.024*smoothstep(.03,.16,abs(al.y-ar.y))*smoothstep(.41,.85,down);
+   float leading=mix(bent,min(al.z,ar.z),smoothstep(.78,1.97,t));
+   float towards=smoothstep(.035,.895,abs(v));
+   float belly=mix(.0,bent,smoothstep(-.27,.93,t));
+   float edge=mix(trailing,mix(belly,leading,smoothstep(.52,.9,t)),front);
+   float along=mix(l.z,r.z,smoothstep(-.82,.82,x));
+   float local=mix(along,.5*(trailing+belly),.54);
+   float centre=mix(local,edge,towards);
+   float clearance=mix(.134,.088,calf0)+.011*clear;
+   clearance-=.015*front*exp(-7.*(t-.933)*(t-.933));
+   draped.z=mix(draped.z,centre-v*(clearance+ripple),walk);
+   // Leave clearance on the outside edge of the raised heel.
+   float swing=smoothstep(.015,.135,lifted)*hem*walk;
+   draped.z+=.037*swing*smoothstep(.18,.71,-v);
+   draped.x+=.020*swing*u;
+  }
+  draped.x+=sweep*drop*.007;
+  draped.z+=drop*sweep*(.006+.005*cos(a*3.));
+  draped+=breeze*drop*(doubled?.012:.021);
+  p=mix(p,draped,hang*smoothstep(.0,mix(.56-.19*gait,.205,walk),t));
+  axis=normalize(mix(axis,depth,hang*smoothstep(0.,.48,t)));
+ }
+ if(wrap_cut && doubled){
+  float half_sit=4.*seated*(1.-seated);
+  p+=axis*(.037*half_sit*smoothstep(.22,.83,t)*v);
+  p+=right*(.010*half_sit*smoothstep(.22,.83,t)*u);
+  p.z-=gait*.015*v*smoothstep(.16,.72,t);
+ }
+ // On a high bus step the leading kneecap can rise above the belt
+ // in the leaning pelvis frame. Lift the near corner over it. The
+ // other leg and the lowered rear hem keep the ordinary hanging cut.
+ if (bus_step>0. && wrap_cut && t>-.31) {
+  for(int j=0;j<2;j++){
+   vec3 k=j==0?kl:kr;
+   vec3 f=j==0?al:ar;
+   float sign_x=j==0?-1.:1.;
+   float high=smoothstep(-.305,-.166,k.y)*bus_step;
+   float near_side=smoothstep(-.61,.12,u*sign_x);
+   float facing=smoothstep(-.18,.44,v);
+   float lift=high*near_side*smoothstep(-.31,.09,t);
+   float along=smoothstep(-.28,.42,t);
+   float turn0=smoothstep(.39,.81,t);
+   float fall=smoothstep(.78,1.87,t);
+   vec3 cap0=k+vec3(0.,.131*(1.-turn0),-.027-.095*turn0);
+   vec3 over=mix(vec3(p.x,.118,-.177),cap0,along);
+   over=mix(over,vec3(f.x,p.y,min(f.z,k.z+.109)-.109),fall);
+   float extra=lift*(1.-smoothstep(1.32,1.89,t));
+   p.y=mix(p.y,max(p.y,over.y+ripple),extra*facing);
+   p.z=mix(p.z,min(p.z,over.z-ripple),extra*facing);
+   float seam=smoothstep(.57,.98,u*sign_x);
+   p.x+=sign_x*max(0.,.111+sign_x*(k.x-p.x))*seam*extra;
+  }
+ }
  vec3 out_dir=normalize(right*x+axis*z);
+ // Sitting on a bench places the knees well in front of the seat.
+ // Sweep the cloth from the waist, around both kneecaps and down the
+ // shins in the upright player frame, independent of the chest angle.
+ if (wrap_cut && seated>.001 && floor_pose<.345 && squat<1.){
+  vec3 l=lap_frame*kl, r=lap_frame*kr;
+  vec3 fa=lap_frame*al, fb=lap_frame*ar;
+  float side0=smoothstep(-.76,.76,x);
+  vec3 k=mix(l,r,side0);
+  vec3 f=mix(fa,fb,side0);
+  float mid=1.-smoothstep(.0,.82,abs(x));
+  float across= .5+.5*v;
+  float enter=smoothstep(-.26,.74,t);
+  float crown=smoothstep(.52,.94,t);
+  float bend0=smoothstep(.65,1.22,t);
+  float calf0=clamp((t-.975)/.979,0.,1.);
+  float shin0=smoothstep(.95,1.954,t);
+  float rear0=smoothstep(.07,.92,-v);
+  vec3 belt=lap_frame*vec3(x*.206*cut,.118-.112*smoothstep(-.36,.10,t),-v*.163*cut);
+  float leg_width=mix((r.x-l.x)*.5,(fb.x-fa.x)*.5,shin0);
+  float edge0=mix(.104,.076,shin0);
+  float centre0=mix((r.x+l.x)*.5,(fa.x+fb.x)*.5,shin0);
+  float z0=mix(k.z,f.z,shin0);
+  float slack=.017*mid+.005*cos(7.*a);
+  float high=mix(k.y+.132-slack,k.y+.012,bend0);
+  float low=mix(-.099,k.y-.084,crown);
+  vec3 lap_pt=vec3(centre0+u*(leg_width+edge0),mix(low,high,across),z0-v*mix(.100,.079,shin0));
+  lap_pt.z+=.078*v*(1.-crown);
+  lap_pt.y+=.028*sin(3.14159*enter)*across+.004*pleat;
+  lap_pt.y=mix(lap_pt.y,mix(min(fa.y,fb.y),f.y,.31)+.031,calf0);
+  lap_pt.y-=.049*smoothstep(.79,1.016,t)*(doubled?1.:0.);
+  vec3 cloth=mix(belt,lap_pt,mix(enter,smoothstep(-.10,.972,t),rear0));
+  float under=smoothstep(-.14,.584,t)*(1.-smoothstep(.47,.92,t));
+  cloth.z+=.051*rear0*sin(3.14159*enter);
+  cloth.z=mix(cloth.z,.137-.038*smoothstep(.0,.51,t),rear0*under);
+  cloth.y+=.037*sin(3.14159*enter)*across;
+  cloth.y+=.013*front*sin(5.*a+1.7*t)*enter;
+  float sit=seated*(1.-smoothstep(.035,.345,floor_pose))*(1.-squat);
+  vec3 facing=normalize(vec3(x,v*(1.-bend0),-z*(.14+bend0)));
+  vec3 n=normalize(mix(vec3(x,0.,-z),facing,enter));
+  p=mix(p,transpose(lap_frame)*cloth,sit);
+  // The two endpoints both clear the knee, but the interpolation
+  // crosses it as the torso leans into a sit. Bow the front outward
+  // along that short arc, releasing at full extension and at rest.
+  float tension=4.*sit*(1.-sit)*smoothstep(.11,.72,v);
+  tension*=smoothstep(.22,.68,t)*(1.-smoothstep(1.06,1.52,t));
+  p+=transpose(lap_frame)*vec3(0.,.022,-.043)*tension;
+  out_dir=normalize(mix(out_dir,transpose(lap_frame)*n,sit));
+ }
+
+ // A cross-legged lap needs a hanging hem. Use the upright actor frame
+ // here so that turning either shin inward cannot rotate the cloth upward.
+ if (wrap_cut && floor_pose>.0) {
+  float settle=smoothstep(.035,.345,floor_pose);
+  vec3 l=lap_frame*kl, r=lap_frame*kr;
+  vec3 fa=lap_frame*al, fb=lap_frame*ar;
+  float theta=abs(atan(x,z));
+  float flank=sign(x);
+  float part=clamp(x/.758,-1.,1.);
+  vec3 k=mix(l,r,.5+.5*part);
+  float mid=1.-smoothstep(.0,.83,abs(part));
+  float ease=smoothstep(-.37,.04,t);
+  float enter=smoothstep(-.29,.738,t);
+  float crown=smoothstep(.58,.891,t);
+  float roll=smoothstep(.64,1.014,t);
+  float fall=smoothstep(.97,1.954,t);
+  float base=-seat_height+.012;
+  float cross_legs=smoothstep(.28,.89,floor_pose);
+  // Map a continuous front panel onto two rounded knee caps. The rear
+  // of each arc returns behind the thigh before curving around the seat.
+  float phase=clamp((theta-.86)/1.466,0.,1.)*2.57;
+  vec3 radial=vec3(flank*sin(phase),0.,-cos(phase));
+  float radius0=.035+.076*crown-.019*roll;
+  vec3 rim=k+radial*radius0;
+  float hollow=.083*mid+.017*sin(6.*a+2.2*t);
+  float lip=mix(k.y+.112-hollow,k.y-.033-.031*mid,roll);
+  lip+=.009*sin(7.*a+.57)*roll;
+  lip-=.072*roll*smoothstep(1.4,2.52,theta);
+  rim.y=lip;
+  rim.z=mix(rim.z,min(l.z,r.z)-.022-.056*crown,mid*.75);
+  float rear=smoothstep(2.326,3.14,theta);
+  if(theta>2.326){
+   float run=clamp(abs(x)/.728,0.,1.);
+   rim.x*=run;
+   rim.z=mix(.161-.043*roll,rim.z,pow(run,2.45));
+   rim.y=mix(max(base,-.096-.036*roll),lip,smoothstep(.29,1.,run));
+  }
+  // Hold the waistband against the lower torso. Carry the outer sheet
+  // over the knees and let its centre sag between their unequal heights.
+  vec3 waist=lap_frame*vec3(u*mix(.184,.211,ease)*cut,.125-.055*ease,-v*mix(.144,.163,ease)*cut);
+  vec3 laid=mix(waist,rim,enter);
+  float arch=sin(3.14159*enter);
+  laid.y+=arch*(.041+.02*mid)*(1.-rear);
+  laid.z+=arch*.039*rear;
+  laid.x+=.011*u*arch;
+  laid.z-=.032*v*arch;
+  float edge=1.-smoothstep(.856,1.894,theta);
+  if(doubled){
+   float lift=max(0.,max(fa.y,fb.y)+.063-laid.y);
+   laid.y+=lift*edge*cross_legs*(1.-smoothstep(.46,.88,abs(part)));
+  }else{
+   float reach=min(min(fa.z,fb.z)-.231,min(l.z,r.z)-.119);
+   float bow=smoothstep(.69,1.34,t);
+   float fan=1.-smoothstep(.55,1.392,theta);
+   laid.z=mix(laid.z,min(laid.z,reach),bow*fan);
+   laid.y=mix(laid.y,base+.006*abs(u),fall);
+   laid.x*=1.-.018*fall;
+  }
+  float wave=sin(10.*a+1.23*t)+.34*sin(17.*a-4.*t);
+  vec3 n=normalize(mix(vec3(x,0.,-z),radial,enter*(1.-rear)));
+  n=normalize(n+vec3(.129*u,(1.76-2.06*roll)*enter*(1.-rear),0.));
+  laid+=n*(.006*wave+.009*sin(10.*t-5.*abs(part))*edge)*ease;
+  laid.y=max(laid.y,base+.0035*wave);
+  p=mix(p,transpose(lap_frame)*laid,settle);
+  out_dir=normalize(mix(out_dir,transpose(lap_frame)*n,settle));
+ }
+
+ if(wrap_cut){
+  // Fold the turned edge against the actual shirt cross-section.
+  // This band is attached to the waist even during the brief point at
+  // which the pelvis twists independently of the torso.
+  float pin=1.-smoothstep(-.275,.085,t);
+  float facing=smoothstep(-.12,.11,z);
+  float slack=smoothstep(-.34,.065,t);
+  float belt_h=-t*.34;
+  float waist_depth=mix(.155,.168,facing)+.005*slack;
+  vec3 belt_pt=vec3(x*((.201+.009*slack)*cut+UV2.x),belt_h,-v*(waist_depth*cut+UV2.y));
+  vec3 n=normalize(waist_basis*vec3(.81*x,.04,-z));
+  p=mix(p,waist_basis*belt_pt,pin);
+  out_dir=normalize(mix(out_dir,n,pin));
+  // The underside of the turned edge crosses the upper thigh as a
+  // seated player leans forward. Clear the tapered thigh in its own
+  // pose rather than inflating the whole cloth to the widest point.
+  float sit0=smoothstep(.0,.38,max(seated,floor_pose));
+  if(sit0>0. && t<.97){
+   vec3 base=vec3((x>=0.?1.:-1.)*.104,0.,0.);
+   vec3 leg=mix(kl,kr,step(.0,x))-base;
+   float along=clamp(dot(leg,p-base)/max(.0001,dot(leg,leg)),0.,.85);
+   vec3 offset=p-base-leg*along;
+   float dist=length(offset);
+   float safe=.115-.036*along;
+   p+=offset*(max(.0,safe-dist)/max(.0001,dist))*sit0;
+  }
+  // Sheet relief is applied *after* leg clearance, so the free edge
+  // stays on top of the inner panel even where both cover the knee.
+  vec3 fold_normal=normalize(mix(out_dir,right*x+depth*z,transfer*.86));
+  p+=fold_normal*VERTEX.y*(1.-.45*pin);
+  // Long cotton ridges continue below the knot and collapse into softer
+  // creases in the lap. Shadows between the ridges preserve the outline
+  // even on sunlit off-white clothing.
+  float ridge=sin(a*14.+.43*t+.17*sweep);
+  p+=out_dir*(.0041*ridge*smoothstep(-.12,.71,t)*(1.-.38*seated));
+ }
+ VERTEX=p;
  vec3 across=right*z-axis*x;
  NORMAL=normalize(out_dir-across*((.115+.198*rise)*cos(10.*a+h*.86)+(COLOR.b-.5)*1.73));
  gold=COLOR.r;
  shade=COLOR.g*(1.+.045*pleat-.075*pow(abs(sin(5.*a+.47*t)),6.));
+ if(wrap_cut){
+  float yarn=cos(14.*a+.43*t+.17*sweep);
+  float loft=smoothstep(-.18,.4,t);
+  NORMAL=normalize(NORMAL-across*(.21*yarn*loft));
+  shade*=1.-.142*loft*pow(.5+.5*yarn,3.);
+  shade*=1.-.13*(1.-smoothstep(-.18,.18,t));
+  shade*=1.-.17*seated*front*(1.-smoothstep(.0,.77,t));
+ }
 }
 void fragment(){
  vec3 cloth=dye*shade;
+ if (wrap_cut)cloth*=1.-.29*smoothstep(.54,.94,dot(dye,vec3(.2126,.7152,.0722)));
  if(checks){
   vec2 d=abs(fract(loom)-.5);
   vec2 fade=1.-smoothstep(vec2(.08),vec2(.47),fwidth(loom));
   vec2 line=(1.-smoothstep(vec2(.03),vec2(.09),d))*fade;
   vec2 alternating=step(vec2(1.),mod(loom,2.))*fade;
-  cloth=mix(cloth*vec3(1.-.18*(alternating.x+alternating.y)),braid,.43*max(line.x,line.y));
+  vec2 pin=(1.-smoothstep(vec2(.008),vec2(.033),abs(d-.145)))*fade;
+  float crossing=max(line.x,line.y);
+  float thread=max(pin.x,pin.y);
+  cloth*=1.-.20*(alternating.x+alternating.y);
+  cloth=mix(cloth,braid*shade,.67*crossing);
+  cloth+=vec3(.107*thread+.055*line.x*line.y)*shade;
  }
- ALBEDO=mix(cloth,braid,gold*.94);
+ if(wrap_cut){
+  if(doubled && floor_pose>.035){
+   vec3 face=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
+   NORMAL=normalize(mix(NORMAL,face*sign(dot(face,NORMAL)),.38*smoothstep(.035,.345,floor_pose)));
+  }
+  vec2 filament=loom*vec2(31.,10.);
+  vec2 detail=(1.-smoothstep(vec2(.14),vec2(.51),fwidth(filament)))*cos(filament*6.283185);
+  cloth*=1.+.012*(detail.x+detail.y);
+ }
+ ALBEDO=mix(cloth,braid*(wrap_cut?shade:1.),gold*.94);
  ROUGHNESS=.88-.36*gold;
  METALLIC=.12*gold;
 }
@@ -421,6 +727,9 @@ void fragment(){
  var style=profile.bottom
  var tunic=profile.top==6 and style in [4,6,7,8]
  var folded=profile.get("folded",style==0)
+ var sheet=style in [0,1,2,5]
+ mat.set_shader_parameter("wrap_cut",sheet)
+ mat.set_shader_parameter("doubled",sheet and folded)
  var school=style==9
  var sari=style==3
  var end=(1.954 if long_form else (1.202 if school else (1.081 if tunic else 1.014)))
@@ -429,6 +738,8 @@ void fragment(){
  mat.set_shader_parameter("ankle_length",long_form)
  mat.set_shader_parameter("breeze",Vector3.ZERO)
  var stations=[-.368,-.302,-.226,-.135,0.,.16,.32,.51,.72]
+ if sheet:
+  stations=[-.368,-.352,-.321,-.281,-.26,-.239,-.221,-.183,-.124,-.055,.025,.108,.194,.277,.36,.449,.542,.65,.77]
  if long_form:stations.append_array([.85,.937,1.,1.072,1.18,1.25,1.302,1.38,1.45,1.51,1.59,1.66,1.72,1.79])
  elif school:stations.append_array([.85,.937,1.02])
  elif tunic:stations.append(.858)
@@ -438,8 +749,14 @@ void fragment(){
  for k in segments+1:angles.append(-PI+TAU*k/segments)
  if sari:
   for k in range(-22,23):angles.append(k*.017+.006)
- elif not school and not tunic:
-  angles.append_array([.052,.078,.086,.107,.112,.15,.158,.179,.185,.214,.238])
+ elif sheet:
+  # One open sheet. Start below the overlap, go around the back and
+  # end on top at the front. Close samples pick out the turned edge.
+  angles.clear()
+  for k in range(-6,40):angles.append(k*TAU/44.)
+  angles.append_array([.052,.081,.116,.144,.177,.216,.25,.327])
+  for d0 in [.72,.635,.55,.47,.397,.332,.273,.219,.17,.143,.124,.109,.097,.079,.055,.029,.015,.006,0.]:
+   angles.append(TAU+.17-d0)
  angles.sort()
  var divs=angles.size()-1
  var offsets=PackedVector2Array()
@@ -449,11 +766,23 @@ void fragment(){
   var rise0=smoothstep(-.37,.85,t)
   var fan=smoothstep(-.42,end,t)
   for k in divs+1:
-   var a=angles[k]
+   var raw=angles[k]
+   var outer=raw>PI
+   var edge=TAU+.17-raw
+   var a=raw
+   var lift=0.
+   var row=t
+   if sheet:
+    # Both layers share the same grain and tuck point. The outside
+    # edge drifts across the front as the cloth opens below the knot.
+    if outer:a-=TAU
+    var drape=smoothstep(-.25,end,t)
+    a+=(-.098+.262*drape+.028*sin(t*5.))*(1.-smoothstep(.28,1.62,absf(a)))
+    row+=(-.021*sin(a*2.+.33)+.036*exp(-22.*a*a))*(1.-smoothstep(-.22,.27,t))
    var x=sin(a)
    var z=cos(a)
    var marking=[(d>.09 and d<.111) or (d>.014 and d<.055),d>.014 and d<.048,d>.014 and d<.109,false]
-   var band=1. if marking[profile.border] else 0.
+   var band=1. if marking[profile.border] and not (sheet and folded) else 0.
    var relief=0.
    var normal0=0.
    var light=1.
@@ -475,44 +804,74 @@ void fragment(){
    elif school:
     # Box pleats and two narrow pinstripes around a flared hem.
     var phase=cos(a*18.)
-    width0=.086*pow(fan,1.88)-.012*sin(PI*fan)
+    width0=.061*pow(fan,1.88)-.012*sin(PI*fan)
     depth0=.051*fan*fan
-    relief=.013*phase*rise0
+    relief=.017*phase*rise0
     normal0=-sin(a*18.)*.34*rise0
-    light-=.1*(1.-phase)*rise0
+    light-=.15*(1.-phase)*rise0
    elif tunic:
     width0=.016*(1.-rise0)+.031*fan*fan
     depth0=.006+.035*fan
     var slit=smoothstep(.965,.999,absf(x))*smoothstep(.32,.82,t)
     light-=.31*slit
     relief=-.01*slit
-   else:
-    # Narrow vertical kara on the overlapping front edge. Folded fabric
-    # gathers at the top, with the returned edge sweeping up to the knot.
-    var edge=1.-smoothstep(.157,.184,a)
-    var return0=smoothstep(-.052,.123,a)
-    var flap=edge*return0
-    relief=flap*.016
-    normal0=.29*flap-.39*smoothstep(.15,.176,a)*(1.-smoothstep(.18,.211,a))
-    light-=.24*smoothstep(.166,.184,a)*(1.-smoothstep(.184,.227,a))
-    if profile.border!=3:
-     var kara=(a>.111 and a<.158) or (profile.border==0 and a>.077 and a<.087)
-     if profile.border==2:kara=a>.077 and a<.158
-     if kara:band=maxf(band,.93)
+   elif sheet:
+    # Pressed cotton, a rolled waist and a shadow just below its lip.
+    var roll=smoothstep(-.372,-.323,t)*(1.-smoothstep(-.278,-.24,t))
+    var lip=smoothstep(-.267,-.24,t)*(1.-smoothstep(-.24,-.175,t))
+    var press=cos(13.*a+.84*t+.46*sin(7.*a-1.4*t))
+    var crease=pow(.5+.5*press,4.)
+    lift=.010*roll+.005*crease+.002
+    light-=.32*lip+.11*(1.-crease)+.14*(1.-smoothstep(-.37,-.349,t))
+    normal0=-.22*sin(13.*a+.84*t+.46*sin(7.*a-1.4*t))
+    var free=1.-smoothstep(.04,.52,edge)
+    var gap=raw-.17
+    var occlude=smoothstep(-.017,.014,gap)*(1.-smoothstep(.018,.164,gap))
+    if outer:
+     var welt=1.-smoothstep(.013,.084,edge)
+     lift+=free*(.012+.005*rise0)+.009*welt
+     normal0+=.48*welt
+     if edge<.009:
+      lift-=.009
+      light*=.57
+     elif edge<.048:light+=.12
+     if profile.border!=3:
+      var kara=edge>.022 and edge<(.145 if profile.border==2 else .089)
+      if kara or (profile.border==0 and edge>.106 and edge<.129):band=1.
+    else:
+     light*=1.-.52*occlude
+    if d<.021:
+     lift+=.006
+     light*=.89
+    elif d<.041:light*=.66
     if folded:
-     var tie=1.-smoothstep(.01,.26,absf(a-.044))
-     var bunch=1.-smoothstep(.018,.22,absf(t+.217))
-     relief+=tie*bunch*.024+.005*bunch
-     light-=.17*tie*bunch
-     x-=tie*.023*rise0
-     var fold_line=absf(t+.19-.33*absf(x))
-     var ridge=1.-smoothstep(.013,.128,fold_line)
-     relief+=.012*ridge*maxf(0.,z)
-     light-=.086*ridge*maxf(0.,z)
-   points.append(Vector3(x,0.,z))
-   attrs.append(Vector2(a,t))
+     # The lower half is drawn up into the waist. Two bias folds fall
+     # away from the pinched end across the thighs, softer at the hips.
+     var away=absf(a-.038)
+     var across=1.-smoothstep(.69,1.79,away)
+     var pinch=exp(-pow((t+.228)/.163,2.)-pow((a-.025)/.219,2.))
+     lift+=.017*pinch
+     normal0+=.25*pinch*signf(a-.025)
+     var line=t+.25-(.59 if a>.038 else .42)*pow(away,.89)
+     var fold0=exp(-pow(line/.083,2.))+.62*exp(-pow((line-.225)/.108,2.))
+     var valley=exp(-pow((line-.094)/.063,2.))+.59*exp(-pow((line-.35)/.092,2.))
+     var bias=exp(-pow((line-.55)/.115,2.))*across
+     lift+=across*(.013*fold0-.003*valley)+.009*bias
+     light-=.13*bias
+     light+=across*(.12*fold0-.265*valley)
+     normal0+=across*.24*(fold0-valley)*signf(a-.038)
+     # The hem is the fold. The original horizontal kara returns to the waist.
+     if profile.border!=3:
+      if t>=-.321 and t<-.28:band=.84
+   # Turn the inside of the existing rolled edge back into the waist.
+   # The camera sees this opening over the back of a bending player.
+   if sheet and j==0:
+    width0-=.078*wide
+    depth0-=.088*wide
+   points.append(Vector3(x,lift,z))
+   attrs.append(Vector2(a,row))
    offsets.append(Vector2(width0+relief,depth0+relief))
-   bands.append(Color(band,light,.5+normal0*.61,1.))
+   bands.append(Color(band,clampf(light,.16,1.),clampf(.5+normal0*.61,0.,1.),1.))
    if j and k:
     var i=points.size()-1
     var prev=i-divs-1
@@ -533,6 +892,8 @@ void fragment(){
  return wrap
 
 func finish_clothes(m,squat:float=0.):
+ squat=maxf(squat,m.get("work_squat",0.))
+ preload("res://anatomy.gd").sync(m)
  if not m.has_wrap or m.get("cycle_fold",false) or (m.get("ride_active",false) and m.folds[0].visible):
   m.wrap.visible=false
   return
@@ -547,11 +908,28 @@ func finish_clothes(m,squat:float=0.):
  # During an overarm throw the pelvis turns ahead of the ribcage.
  # Cloth vertices are children of the pelvis, unlike the two leg chains.
  var waist=m.hips.basis.transposed()
+ if not m.hips.basis.is_equal_approx(Basis.IDENTITY) or m.get("belt_turn",false):
+  mat.set_shader_parameter(&"waist_basis",waist)
+  m.belt_turn=not waist.is_equal_approx(Basis.IDENTITY)
+ var boarding=m.get("bus_step",0.)
+ if boarding>0. or m.get("step_drape",false):
+  mat.set_shader_parameter(&"bus_step",boarding)
+  m.step_drape=boarding>0.
+ var fold=m.get("floor_pose",0.)
+ if fold>0. or m.get("floor_drape",true):
+  mat.set_shader_parameter(&"floor_pose",fold)
+  m.floor_drape=fold>0.
+  if fold>0.:
+   mat.set_shader_parameter(&"seat_height",(m.body.transform*hip).y)
+ if fold>0. or m.lap_mix>.001:
+  mat.set_shader_parameter(&"lap_frame",m.body.basis*m.hips.basis)
  for i in 2:
   var joint:Transform3D=m.legs[i].transform*m.knees[i].transform
   mat.set_shader_parameter(&"kl" if i==0 else &"kr",waist*(joint.origin-hip))
   mat.set_shader_parameter(&"al" if i==0 else &"ar",waist*(joint*m.feet[i].position-hip))
  mat.set_shader_parameter(&"breeze",m.get("breeze",Vector3.ZERO))
+ if m.profile.bottom in [0,1,2,5,9]:
+  mat.set_shader_parameter(&"sweep",sin(TAU*(m.phase-.12))*m.get("stride",0.))
  mat.set_shader_parameter(&"gait",m.get("gait",0.))
  mat.set_shader_parameter(&"up_dir",waist*(m.body.basis.inverse()*UP))
  mat.set_shader_parameter(&"seated",clampf(m.lap_mix,0.,1.))
@@ -567,7 +945,13 @@ func sample_clip(key,progress):
 func blend_clip(a,b0,t):
  for i in 12:a[i]=lerpf(a[i],b0[i],t)
  return a
+const HandForm=preload("res://hand_form.gd")
 func pose(model,dt,speed,mode=0):
+ if model.has("cabin_brace"):model.erase("cabin_brace")
+ if model.has("floor_pose"):model.erase("floor_pose")
+ if model.has("bus_step"):model.erase("bus_step")
+ if model.has("work_squat"):model.erase("work_squat")
+ HandForm.gait(model,absf(speed),mode)
  if model.get("cycle_fold",false) and mode!=1:
   preload("res://rider.gd").cycle_wrap(model,false)
  preload("res://nuance.gd").clear_pose(model)
@@ -603,6 +987,7 @@ func pose(model,dt,speed,mode=0):
   preload("res://stride.gd").gait(self,model,dt,v)
   return
  if mode!=0:model.stride=0.
+ if model.has("footwork"):preload("res://stride.gd").reset(model)
  model.grounded=[null,null]
  model.gait=0.
  model.pace=0.
@@ -895,6 +1280,9 @@ func plant(m,i,ankle_global:Vector3,forward_global:Vector3):
 
 func grasp(m,i,grip_global:Vector3,influence:float):
  if influence<=.0001:return
+ # Shape the fingers in advance of contact. The outward reach
+ # briefly opens the hand before the fingers close around the target.
+ HandForm.flex(m.hands[i],.53*sin(PI*influence),.81*smoothstep(.47,1.,influence))
  m.hands[i].basis=m.hands[i].basis.slerp(Basis.IDENTITY,influence)
  var axis=m.root.global_basis.orthonormalized()
  var size0=m.root.global_basis.get_scale().x
@@ -945,7 +1333,9 @@ func rest_lap(m, weight:float=1., brace:float=0., support:Vector3=Vector3.ZERO):
   var elbow=limb_joint(arm.global_position,wrist,b0*(Vector3(-1.7,-.4,-1.15) if m.woman and i==0 else Vector3(s*(1.04 if i==0 else .886),-1.,.35)),.284*factor,.23*factor)
   aim_down(arm,elbow-arm.global_position,factor,weight)
   aim_down(fore,wrist-elbow,factor,weight)
+  HandForm.flex(m.hands[i],.18*weight*(1.-use_rail),use_rail*.84)
   var palm=b0*Basis(normal*s,-digits,side*s)
   var relative=fore.global_basis.orthonormalized().inverse()*palm
   m.hands[i].basis=m.hands[i].basis.slerp(relative,weight)
+ if m.has("cabin_brace"):preload("res://cabin_brace.gd").protect(self,m)
 

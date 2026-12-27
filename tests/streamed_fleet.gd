@@ -130,12 +130,23 @@ func exercise_pending(folder,manifest,path):
  if stream.pending!="taxi" or host.requests!=["bus","taxi"]:return false
  if not stage(path,folder.path_join(manifest.taxi[0]),int(manifest.taxi[1])):return false
  host.result="taxi"
+ tick(true,85.)
+ if stream.pending!="taxi" or stream.detail or not FileAccess.file_exists(path):return false
+ if not host.result.is_empty() or stream.staged_at<0:return false
  tick(true)
  if stream.pending or not stream.detail.has("taxi") or FileAccess.file_exists(path):return false
  tick(true,65.)
  if stream.active:return false
  tick(true)
  if not stream.active.has(taxi) or host.requests!=["bus","taxi"]:return false
+ # Holding a staged file during prolonged overload must be bounded.
+ if not stage(path,folder.path_join(manifest.taxi[0]),int(manifest.taxi[1])):return false
+ stream.pending="taxi"
+ host.result="taxi"
+ tick(true,85.)
+ stream.staged_at-=2501
+ tick(true,85.)
+ if stream.pending or stream.staged_at!=-1 or FileAccess.file_exists(path):return false
  for art in [jeep,bus,taxi]:art.free()
  tick()
  return not stream.active and not stream.detail

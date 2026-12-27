@@ -44,6 +44,10 @@ def split(root, source, data, base, entries):
             full = data[base+offset:base+offset+size]
             assert full[:4] == full[-4:] == b'RSRC'
             payload = gzip.compress(full, compresslevel=6, mtime=0)
+            # Use the platform-neutral gzip header on every Python version.
+            # A different OS byte alone would invalidate all 13 model URLs.
+            if payload[9] != 255:
+                payload = payload[:9] + b'\xff' + payload[10:]
             url = 'vehicle-'+proxy.stem+'-'+sha256(payload).hexdigest()[:16]+'.bin'
             (docs/url).write_bytes(payload)
             manifest[proxy.stem] = [url, size]

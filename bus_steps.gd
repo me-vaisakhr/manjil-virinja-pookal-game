@@ -85,6 +85,47 @@ static func _swing(a,b,u):
   foot.y+=.069*sin(PI*u)
  return foot
 
+# The outer pole carries the first load. The free hand takes the opposite
+# jamb, then trades it for the aisle post. On descent the order reverses.
+# A parcel stays tucked under the free arm until the aisle handover.
+static func _second_rail(g,m,art,i,t,out,size,rear):
+ var parcel=m.has("market_parcel") and m.market_parcel.visible
+ var hold=smoothstep(.12 if out else .098,.232 if out else .193,t)
+ if parcel:hold=smoothstep(.315,.407,t)
+ var w=hold*(1.-smoothstep(.46,.537,t))
+ if w<=0.:return
+ var arm=m.arms[i]
+ var fore=m.fore[i]
+ var hand=m.hands[i]
+ var side=2.*i-1.
+ var up=art.global_basis.y.normalized()
+ # Slide between the knuckle-height section and the upper part of the
+ # vertical post as weight moves from the first tread to the second.
+ var slide=1. if parcel else smoothstep(.316,.409,t)
+ var release=sin(PI*slide)
+ var post=Vector3(1.132,1.36+.335*smoothstep(.231,.324,t),-3.742 if rear else 1.498)
+ post=post.lerp(Vector3(.442,1.81,-3.742 if rear else 1.502),slide)
+ # Let go and pass inside the crossbar, rather than moving through it.
+ post.z-=release*.131
+ post.y-=release*.053
+ var bar=art.to_global(post)
+ var toward=(bar-arm.global_position).slide(up).normalized()
+ var digits=(toward*.68+art.global_basis.z*.49+art.global_basis.x*(.43 if out else -.43)).normalized()
+ var across=digits.cross(up).normalized()
+ var basis=Basis(across,-digits,-up)
+ var wrist=bar+across*side*(lerpf(.026,.018,slide)+.021*size)-digits*.061*size
+ # Blend the wrist *position* through the reach. Blending rotations
+ # can flip an elbow when the forearm reaches directly overhead.
+ var offset=wrist-arm.global_position
+ wrist=hand.global_position.lerp(arm.global_position+offset.limit_length(size*.513),w)
+ var pole=m.root.global_basis*Vector3(.54*side,-1.,.53)
+ var elbow=g.limb_joint(arm.global_position,wrist,pole,.284*size,.23*size)
+ g.aim_down(arm,elbow-arm.global_position,size)
+ g.aim_down(fore,wrist-elbow,size)
+ var local=fore.global_basis.orthonormalized().inverse()*basis
+ hand.basis=hand.basis.slerp(local,w)
+ preload("res://hand_form.gd").flex(hand,.22*sin(PI*w)+.2*release,.78*smoothstep(.48,1.,w)*(1.-release))
+
 static func place(g,m,art,entry:Vector3,seat:Vector3,scale0:float,t:float,out:bool,dt:float):
  t=clampf(t,0.,1.)
  var size0=lerpf(1.,scale0,smoothstep(.07,.345,t))
@@ -139,6 +180,13 @@ static func place(g,m,art,entry:Vector3,seat:Vector3,scale0:float,t:float,out:bo
  m.root.global_transform=art.global_transform*Transform3D(basis0.scaled(Vector3.ONE*size0),pivot)
  g.pose(m,dt,0.,2 if sit>.94 else 0)
  var lean=(.173 if out else .352)*climb+.197*crouch+.359*deep+.064*sit
+ # Check the next tread when climbing down. On the way in, lift
+ # the chin towards the open aisle as the shoulders clear the jamb.
+ var watch=smoothstep(.024,.151,t)*(1.-smoothstep(.441,.56,t))
+ if t<.61:
+  m.head.rotation.x=watch*(-.52 if out else lerpf(-.25,.34,smoothstep(.122,.313,t)))
+  m.head.rotation.y=watch*(.16 if out else -.13)
+ if m.has_wrap and watch>0.:m.bus_step=watch
  var roll=-swing*.038
  var breath=.0
  if m.has("rest"):breath=sin(TAU*m.rest)*.013*sit
@@ -173,8 +221,11 @@ static func place(g,m,art,entry:Vector3,seat:Vector3,scale0:float,t:float,out:bo
   # the opposite pole beside the conductor only while it is reachable.
   var outer=i==(0 if out else 1)
   var rear=g.bus_entry(art)<0.
-  var grip=Vector3(1.132,1.384,-4.638 if rear else .601) if outer else Vector3(.442,1.81,-3.742 if rear else 1.502)
-  var w=smoothstep(.118,.193,t)*(1.-smoothstep(.329,.412,t)) if outer else smoothstep(.315,.407,t)*(1.-smoothstep(.46,.537,t))
+  if not outer:
+   if t<.537:_second_rail(g,m,art,i,t,out,size0,rear)
+   continue
+  var grip=Vector3(1.132,1.384,-4.638 if rear else .601)
+  var w=smoothstep(.118,.193,t)*(1.-smoothstep(.329,.412,t))
   if w>.0:
    var hand=art.to_global(grip)
    var dist=m.arms[i].global_position.distance_to(hand)/size0

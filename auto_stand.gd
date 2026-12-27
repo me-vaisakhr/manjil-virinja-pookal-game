@@ -141,6 +141,7 @@ func _move(g,dt):
   if _show(g,r):
    Steps.place(g,m,c.art,c.art.to_local(entry),c.seat,g.RIDE_SCALE.auto,1.,false,dt,"auto",1.)
    g.inertia.apply_live(c.art,m,.7)
+   g.rest_lap(m)
   if not parked or c.body.position.distance_squared_to(WEST)<25.:return
   # A busy lay-by can be skipped. Charge only for an agreed destination.
   if entry.distance_to(g.actor.position)<.81:return

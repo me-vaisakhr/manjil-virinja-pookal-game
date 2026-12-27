@@ -44,17 +44,11 @@ static func finish(kind):
 
 # Choose finishes by application. Painted bus panels, polished hubcaps and
 # exposed utility rims should not all pick up the same broad white highlights.
+const VehicleFinish=preload("res://vehicle_finish.gd")
 static func finish_for(key,label,kind):
- if kind=="paint" and key in ["bus","privatebus","lorry","classic","goods","matador"]:return finish("coach")
- if kind=="alloy" and ("Wheel" in label) and key in ["bus","privatebus","lorry","classic","goods","matador","jeep","auto","pinkauto","scooter"]:
-  if not finishes.has("steel"):
-   var rim=finish("alloy").duplicate()
-   rim.roughness=.825
-   rim.metallic=.638
-   rim.metallic_specular=.345
-   finishes["steel"]=rim
-  return finishes.steel
- return finish(kind)
+ var profile=VehicleFinish.profile(key,label,kind)
+ if profile=="":return finish(kind)
+ return VehicleFinish.material(profile,key,finish("coach" if profile=="coach" else kind))
 
 static func has_model(key):
  var base="res://fleet/"+key
@@ -124,6 +118,10 @@ static func mount(parent,key):
  # The jeep wheels move under the suspension hubs and the roadster pedals
  # move under the cranks after mounting. Keep actual component handles.
  var parts={}
+ var hubs=[]
+ var extent=Vector3.ZERO
+ var front=-INF
+ var rear=INF
  parent.add_child(art)
  for item in read_model(key):
   var group=art.get_node_or_null(item[0])
@@ -138,6 +136,23 @@ static func mount(parent,key):
   if item[1]=="glass":obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   group.add_child(obj)
   parts[item[0]+"/"+item[1]]=obj
+  # Store the live pivots before suspension and steering reparent them.
+  # Exclude spare tyres and rubber trim on other pieces of the body.
+  if item[1]=="tyre" and "Wheel" in item[0]:
+   var size=obj.mesh.get_aabb().size
+   var radius=size.y*.5
+   hubs.append([group,radius,size.x])
+   extent.x=maxf(extent.x,absf(group.position.x)+size.x*.5)
+   extent.y+=group.position.y-radius
+   extent.z=maxf(extent.z,radius)
+   front=maxf(front,group.position.z)
+   rear=minf(rear,group.position.z)
+ if hubs.size()>=2:
+  art.add_to_group(&"road_contacts")
+  art.set_meta(&"contact_hubs",hubs)
+  var width=maxf(.5,extent.x*2.84)
+  var length=(front-rear)*1.25+extent.z*3.3
+  art.set_meta(&"contact_hull",Vector4(width,length,(front+rear)*.5,extent.y/hubs.size()))
  if FileAccess.file_exists("res://vehicle_stream.json") and key not in ["paddle","scooter","bullet"]:
   art.add_to_group("stream_vehicle")
   art.set_meta("stream_key",key)

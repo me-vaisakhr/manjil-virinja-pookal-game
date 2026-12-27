@@ -1,5 +1,6 @@
 extends RefCounted
 # Contact history is independent of the current mesh resolution and livery.
+const Finish=preload("res://vehicle_finish.gd")
 const Lattice=preload("res://soft_body.gd")
 const SKIN=preload("res://crumple.gdshader")
 const SCUFF=preload("res://damage_marks.gdshader")
@@ -55,7 +56,8 @@ static func record(d,key,ends,p:Vector3,contact,v,slide,strength):
  var direct=absf(n.z)>.62
  var frontal=direct and (p.z< -ends.y*.68 if key=="bike" else p.z>ends.x*.68)
  var colour:Color=contact.get("paint",Color.TRANSPARENT)
- var scrape=colour.a*smoothstep(1.,5.5,slide)
+ var scrape=maxf(colour.a,.55)*smoothstep(1.,5.5,slide)
+ if colour.a<.01:colour=Color(.18,.16,.13)
  var radius=clampf(.33+sqrt(strength)*.88+slide*.036,.38,1.42)
  if key in TWO:radius*=.6
  var limit=.13 if key in TWO else (.195 if not direct or key in COACH else .33)
@@ -189,7 +191,9 @@ static func _glass(art,item,c,onset):
   fracture_shader=Shader.new()
   fracture_shader.code=FRACTURE
   fracture_map=_fractures()
- var finish=pane.mesh.surface_get_material(0).duplicate()
+ var original=pane.get_surface_override_material(0)
+ if not original:original=pane.mesh.surface_get_material(0)
+ var finish=original.duplicate()
  var cracks=ShaderMaterial.new()
  cracks.shader=fracture_shader
  cracks.render_priority=1
@@ -200,6 +204,7 @@ static func _glass(art,item,c,onset):
  cracks.set_shader_parameter("split_pane",key in COACH or key in ["lorry","classic","goods"])
  cracks.set_shader_parameter("sides",Vector2(float(c.has("glass_left")),float(c.has("glass_right"))))
  cracks.set_shader_parameter("onset",onset)
+ if finish is ShaderMaterial:Finish.track(finish)
  finish.next_pass=cracks
  pane.material_override=finish
  if onset<1.:item.materials.append(cracks)
@@ -274,11 +279,9 @@ static func bind(art,d,animate,before={}):
    layers[group]=mark
    item.materials.append(mark)
   var skin=material(SKIN,pivot,d,sites,pushes,onset,item)
-  var finish=obj.mesh.surface_get_material(0)
-  if finish is StandardMaterial3D:
-   skin.set_shader_parameter("rough",finish.roughness)
-   skin.set_shader_parameter("metal",finish.metallic)
-   skin.set_shader_parameter("grain",finish.albedo_texture)
+  var finish=obj.get_surface_override_material(0)
+  if not finish:finish=obj.mesh.surface_get_material(0)
+  Finish.damaged(skin,finish)
   skin.set_shader_parameter("lens",kind=="lens")
   skin.set_shader_parameter("lamps",lights)
   skin.set_shader_parameter("socket",socket)
@@ -291,6 +294,7 @@ static func bind(art,d,animate,before={}):
 static func release(item):
  if item.has("rest") and is_instance_valid(item.art):item.art.position=item.rest
  for pair in item.nodes:
+  Finish.untrack(pair[1])
   var obj=pair[0]
   if not is_instance_valid(obj):continue
   if obj.material_override==pair[1]:obj.material_override=null

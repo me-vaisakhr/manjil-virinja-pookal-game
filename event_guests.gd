@@ -1,4 +1,5 @@
 extends RefCounted
+const ActionPose=preload("res://action_pose.gd")
 
 # These households are within walking distance along Kadavu's west bank.
 # A parent who works the morning shift can visit without missing work or
@@ -169,6 +170,8 @@ func _pose(g,r,dt,info,frame,meal_minute,snap):
   var wave=Vector3(-.24,.45+.057*sin(t*5.),-.30)
   g.reach_hand(m,0,m.root.to_global(Vector3(-.287,.245,-.193).lerp(wave,gesture)))
   g.reach_hand(m,1,m.root.to_global(Vector3(.287,.245,-.193)))
+  ActionPose.floor_palm(g,m,0,1.-gesture)
+  ActionPose.floor_palm(g,m,1)
  elif not a.walking and not greeting:
   var events=g.get("events")
   _watch(g,m,info,t,events.clock if events and events.get("clock")!=null else clock)
@@ -180,23 +183,7 @@ func _pose(g,r,dt,info,frame,meal_minute,snap):
  a.last=clock
 
 static func _sit(g,m,fold):
- # Keep shoes planted through the squat. Tuck the ankles in once the
- # hips are low enough for the knees to turn out.
- var lean=-.108*fold-.41*sin(PI*fold)
- Home._fold(m,lean)
- m.body.position.y+=.628*(1.-fold)
- m.lap_mix=fold
- var tuck=smoothstep(.53,1.,fold)
- for i in 2:
-  var s=2.*i-1.
-  var thigh=m.legs[i].basis
-  var calf=m.knees[i].basis
-  var foot=m.feet[i].basis
-  g.plant(m,i,m.root.to_global(Vector3(.124*s,.061,-.039*s)),m.root.global_basis*Vector3(.093*s,0.,-1.))
-  m.legs[i].basis=m.legs[i].basis.slerp(thigh,tuck)
-  m.knees[i].basis=m.knees[i].basis.slerp(calf,tuck)
-  m.feet[i].basis=m.feet[i].basis.slerp(foot,tuck)
-  g.reach_hand(m,i,m.root.to_global(Vector3(s*.287,.245+.455*(1.-fold),-.193)))
+ ActionPose.floor_sit(g,m,fold)
 
 static func _watch(g,m,info,t,clock):
  # Clap on the drumbeat with individual pauses. At a wedding, bring

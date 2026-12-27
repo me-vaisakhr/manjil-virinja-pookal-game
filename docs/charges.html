@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#092322">
+<meta name="referrer" content="no-referrer">
+<title>Accident reports · Kadavu</title>
+<link rel="icon" href="hibiscus.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffce7c;--green:#95e2c7;--cream:#fff5e4;--muted:#bbd3c9;--edge:#375a50}
+body{margin:0;min-height:100vh;color:var(--cream);background:#071d1d;font:500 1rem/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body:before{content:"";position:absolute;inset:0 0 auto;height:400px;background:linear-gradient(0deg,#071d1d,rgba(6,26,25,.36)),linear-gradient(90deg,#071d1d99,transparent),url("river.webp") center 54%/cover;z-index:-1}
+[hidden]{display:none!important}main{width:min(100% - 2rem,45rem);margin:0 auto;padding:clamp(1.25rem,5vh,3rem) 0 max(3rem,env(safe-area-inset-bottom))}
+.brand{display:flex;align-items:center;gap:.7rem;color:var(--gold);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:.875rem;text-shadow:0 1px 6px #071d1d}
+h1,h2,p,dl,dd{margin:0}h1{font:700 clamp(2.4rem,8vw,3.6rem)/1.12 Georgia,serif;margin:.75rem 0 1.4rem;text-shadow:0 2px 10px #071d1d}
+h2{font-size:1.22rem;margin-bottom:.36rem}p{color:var(--muted)}a,button{display:inline-flex;align-items:center;justify-content:center;border-radius:.8rem;padding:.8rem 1.2rem;text-decoration:none;border:1px solid #61887a;color:var(--cream);background:#173b33;font:inherit;font-weight:730;cursor:pointer}
+a:hover,button:hover{filter:brightness(1.12)}:focus-visible,.row:focus-within{outline:3px solid var(--gold);outline-offset:4px}
+#panel{background:#0d2a26;border:1px solid var(--edge);border-radius:1.3rem;box-shadow:0 10px 40px #05151466;overflow:hidden}
+section,form{padding:clamp(1rem,4vw,1.6rem)}
+dl{display:grid;grid-template-columns:repeat(3,1fr);background:#133a32;padding:1.15rem 0;border-bottom:1px solid var(--edge)}
+dl div{padding:0 .25rem;text-align:center}dl div+div{border-left:1px solid var(--edge)}
+dt,small,.detail{font-size:.9rem;color:var(--muted)}dd{font-size:1.45rem;font-weight:750}#due{color:var(--gold)}
+#list{display:grid;gap:.6rem;margin:1.1rem 0}
+.row{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:.85rem;border-radius:.85rem;border:1px solid var(--edge);padding:1rem;background:#153630;cursor:pointer}
+.row:has(:checked){background:#23493b;border-color:var(--gold)}
+input{width:1.36rem;height:1.36rem;accent-color:var(--gold);margin:0;cursor:pointer}
+.row strong{color:var(--gold);font-size:1.1rem}.row b,.row span{display:block}
+#clear,.primary{background:var(--gold);border-color:var(--gold);color:#102824}#clear{width:100%;margin-top:1rem;min-height:3.25rem}
+button:disabled{opacity:.6;cursor:default}
+#result{border-bottom:1px solid var(--edge);background:#14362f}#result h2{color:var(--green)}
+#last{margin-top:.65rem;color:var(--green)}
+footer,.buttons{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:1.1rem}
+footer small{flex:1;min-width:10rem}.buttons{justify-content:flex-start}b{font-weight:730}
+@media(max-width:480px){.row{gap:.6rem;padding:.85rem .65rem}.detail{font-size:.875rem}dt{font-size:.875rem}footer a{width:100%}footer{text-align:center}}
+</style>
+</head>
+<body>
+<main>
+<div class="brand"><img src="hibiscus.svg" alt="" width="36" height="36">Kadavu · Police station</div>
+<h1>Accident reports</h1>
+<div id="panel">
+<section id="notice" role="status"><h2 id="status">Checking this browser’s save…</h2><p id="reason"></p><button id="retry" hidden style="margin-top:1rem">Check again</button></section>
+<dl id="amounts" hidden>
+<div><dt>Wallet</dt><dd id="wallet"></dd></div>
+<div><dt>Paid to date</dt><dd id="paid"></dd></div>
+<div><dt>Still due</dt><dd id="due"></dd></div>
+</dl>
+<section hidden id="result" aria-live="polite" tabindex="-1">
+<h2 id="outcome"></h2><p id="message"></p>
+<div class="buttons"><button id="undo">Undo last change</button><a class="primary" href="./?graphics=safe">Continue game</a></div>
+</section>
+<form hidden id="form">
+<h2>Which charges are duplicates?</h2>
+<p>Close other Kadavu game tabs first. Select only reports for an accident you already paid for. Old saves only show the total paid.</p>
+<p id="last" hidden></p>
+<div id="list"></div>
+<p id="impact" aria-live="polite">Your wallet stays the same. You can undo the last change before playing again.</p>
+<button id="clear" type="submit" disabled>Clear selected charges</button>
+</form>
+</div>
+<footer><small>Changes stay in this browser on this device.</small><a id="back" href="./?graphics=safe">Back to game</a></footer>
+</main>
+<script type="module" src="charges.js"></script>
+</body>
+</html>

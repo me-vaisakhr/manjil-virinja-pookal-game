@@ -1,4 +1,5 @@
 extends RefCounted
+const ActionPose=preload("res://action_pose.gd")
 # All marks are in the house frame. Only final poses lift the pelvis onto
 # furniture. The walking solver always gets a point on the floor.
 const Craft=preload("res://craft.gd")
@@ -27,25 +28,38 @@ static func station(h,slot:int,task:String)->Vector3:
    # Sit at the back corners of the reed mat looking towards the
    # veranda. Keep the cross-hall corridor and both door handles clear.
    return Vector3(side*.96,.35,-1.32)
+  # Leave both rows room for the hem of a full-length mundu and the
+  # opposing banana leaves. The path to the kitchen remains clear.
+  "Eating":return Vector3(side*.475,.35,-1.88 if slot<2 else -.04)
  return Vector3(side*.475,.35,-1.73 if slot<2 else -.21)
 
 # One batched mesh for each kind of prop, shared across homes. The food
 # and books are set out only once their owner has reached the mat.
-static func _leaf(b):
- var p=Vector3(0.,0.,-.537)
- b.box(p,Vector3(.446,.006,.279),LEAF)
+const CUP_SPOT=Vector3(-.289,0.,-.654)
+const LEAF_DEPTH=.749
+const CUP_GRIP=Vector3(-.063,.074,.057)
+
+static func _leaf(b,with_cup=true):
+ var p=Vector3(0.,0.,-.537 if with_cup else -LEAF_DEPTH)
+ var depth=.279 if with_cup else .218
+ b.box(p,Vector3(.446,.006,depth),LEAF)
  b.box(p+U*.004,Vector3(.452,.005,.011),Color("b3c85a"))
  for side in [-1.,1.]:
   for j in range(-3,4):
-   b.box(p+Vector3(.054*j,.004,.07*side),Vector3(.004,.002,.126),LEAF.lightened(.16),Basis(U,.24*side))
+   b.box(p+Vector3(.054*j,.004,depth*.25*side),Vector3(.004,.002,depth*.45),LEAF.lightened(.16),Basis(U,.24*side))
  b.egg(p+U*.028,Vector3(.098,.043,.082),RICE,9,4)
  b.egg(p+U*.056,Vector3(.065,.021,.051),Color("d78c32"),8,3)
  b.egg(p+Vector3(-.151,.02,-.072),Vector3(.046,.029,.038),Color("c95529"),7,3)
- b.egg(p+Vector3(-.071,.02,-.103),Vector3(.052,.027,.028),Color("93ab4d"),7,3)
+ b.egg(p+Vector3(-.071,.02,-.083),Vector3(.052,.027,.028),Color("93ab4d"),7,3)
  b.rod(p+Vector3(.141,.007,.024),p+Vector3(.141,.016,.024),.062,Color("ecc36d"),.066,9)
- var cup=p+X*.289-Z*.078
- b.rod(cup,cup+U*.13,.04,STEEL,.051,9)
- b.rod(cup+U*.13,cup+U*.132,.044,Color("536f71"),.044,9)
+ # Event guests still use one static place setting.
+ if with_cup:_water(b,p-X*.289-Z*.078)
+
+static func _water(b,cup):
+ b.rod(cup,cup+U*.127,.04,Color("88959e"),.05,14)
+ b.rod(cup,cup+U*.011,.041,STEEL,.041,14)
+ b.rod(cup+U*.123,cup+U*.13,.053,Color("e2ecef"),.053,14)
+ b.rod(cup+U*.13,cup+U*.131,.047,Color("536f71"),.047,14)
 
 static func _curry(b):
  b.rod(Vector3.ZERO,U*.137,.104,Rooms.CLAY,.164,12)
@@ -137,7 +151,8 @@ func _piece(g,h,kind,slot):
   var b=Craft.new()
   match kind:
    "Curry":_curry(b)
-   "Leaf":_leaf(b)
+   "Leaf":_leaf(b,false)
+   "Water":_water(b,Vector3.ZERO)
    "Mat":_mat(b)
    "Book":_book(b)
    "Reading the paper","Reading a book":_reading(b,kind=="Reading the paper")
@@ -189,6 +204,10 @@ func props(g,h,meal:bool,sleeping:bool):
    var leaf=_piece(g,h,"Leaf",slot)
    leaf.transform=_frame(h,a)
    leaf.show()
+   var placed=h.home_props.has("Water"+str(slot))
+   var water=_piece(g,h,"Water",slot)
+   if not placed:water.transform=leaf.transform.translated_local(CUP_SPOT)
+   water.show()
   elif layout&(16<<slot):
    var mat=_piece(g,h,"Mat",slot)
    mat.transform=h.frame*Transform3D(Basis.IDENTITY,Vector3(station(h,slot,a.task).x,MAT+.011,-1.13))
@@ -208,25 +227,77 @@ func props(g,h,meal:bool,sleeping:bool):
 static func _fold(m,lean):
  m.body.rotation=Vector3(lean,0.,0.)
  m.body.position=U*.13-m.body.basis*U*.79
- for i in 2:
-  var side=2.*i-1.
-  var thigh=Basis(Quaternion(Vector3.DOWN,Vector3(side*.268,.02,-.232).normalized()))
-  var calf=Basis(Quaternion(Vector3.DOWN,Vector3(-side*.316,-.055,-.062-.125*i).normalized()))
-  m.legs[i].basis=m.body.basis.transposed()*thigh
-  m.knees[i].basis=thigh.transposed()*calf
-  m.feet[i].basis=calf.transposed()*Basis(U,side*1.3)*Basis(X,.15)
+ ActionPose.floor_legs(m,1.)
 
-static func _eat(g,m,t):
+# The rig faces -Z. Local +X is the diner’s anatomical right (index 1).
+static func _rice(t):
+ return Vector3(.036+.018*sin(8.*t),.105,-LEAF_DEPTH+.014*cos(8.*t))
+
+# With the shoulders forward of the knees, a wrist behind the knee would
+# fold the forearm into the upper arm. Support it just over the front edge.
+static func _rest_left(g,m):
+ var frame=m.root.global_basis
+ var arm=m.arms[0]
+ var wrist=m.knees[0].global_position+frame*Vector3(-.044,.137,-.034)
+ var size0=frame.get_scale().x
+ var elbow=g.limb_joint(arm.global_position,wrist,frame*Vector3(-.67,-.38,1.),.284*size0,.23*size0)
+ g.aim_down(arm,elbow-arm.global_position,size0)
+ g.aim_down(m.fore[0],wrist-elbow,size0)
+ m.hands[0].global_basis=frame*Basis(X,.88)*Basis(Vector3.DOWN,PI*.5)
+
+static func _eat(g,m,t,home=false):
  var cycle=fposmod(t*.274,1.)
  var lift=smoothstep(.21,.42,cycle)-smoothstep(.54,.82,cycle)
  m.food_lift=lift
  var glance=smoothstep(.55,.73,cycle)-smoothstep(.78,.99,cycle)
- _fold(m,lerpf(-.686,-.207,maxf(lift,glance)))
+ _fold(m,lerpf(-.865 if home else -.686,-.207,maxf(lift,glance)))
  m.head.rotation=Vector3(-.23+.255*glance,.29*glance*sin(t*.63),0.)
- var food=Vector3(-.046+.025*sin(8.*t),.067,-.522+.018*cos(8.*t))
- var mouth=m.head.to_global(Vector3(-.033,.069,-.163))
- g.reach_hand(m,0,m.root.to_global(food).lerp(mouth,lift))
- g.reach_hand(m,1,m.root.to_global(Vector3(.288,.237,-.204)))
+ var food=_rice(t) if home else Vector3(.046+.025*sin(8.*t),.067,-.522+.018*cos(8.*t))
+ var mouth=m.head.get_node("Portrait").to_global(Vector3(.033,.069,-.163))
+ g.reach_hand(m,1,m.root.to_global(food).lerp(mouth,lift))
+ if home:
+  _rest_left(g,m)
+  preload("res://hand_form.gd").flex(m.hands[1],0.,.53)
+ else:
+  g.reach_hand(m,0,m.root.to_global(Vector3(-.288,.237,-.204)))
+  ActionPose.floor_palm(g,m,0)
+
+# After three mouthfuls, put the rice hand down and drink with the clean
+# left hand. Keep the tumbler in root space, independent of torso pitch.
+func _meal(g,h,a,t):
+ var m=a.m
+ var water=_piece(g,h,"Water",a.slot)
+ var phase=fposmod(t*.274,4.)-3.
+ if phase<0.:
+  water.transform=m.root.transform.translated_local(CUP_SPOT)
+  _eat(g,m,t,true)
+  return
+ var reach=smoothstep(0.,.15,phase)-smoothstep(.9,1.,phase)
+ var up=smoothstep(.15,.45,phase)-smoothstep(.68,.9,phase)
+ var tip=smoothstep(.45,.53,phase)-smoothstep(.61,.68,phase)
+ m.food_lift=up
+ _fold(m,lerpf(-.865,-.012,up))
+ m.head.rotation=Vector3(-.23+.19*up+.238*tip,.184*reach*(1.-up),0.)
+ var lips=m.root.to_local(m.head.get_node("Portrait").to_global(Vector3(-.008,.069,-.164)))
+ var tilt=Basis(X,.733*tip)
+ var contact=lips-tilt*Vector3(0.,.13,.05)
+ var centre=CUP_SPOT.lerp(contact,up)+Vector3(-.107,.08,-.12)*sin(PI*up)
+ water.transform=m.root.transform*Transform3D(tilt,centre)
+ var hand_rest=_rice(t).lerp(Vector3(.288,.237,-.204),up)+U*.177*sin(PI*up)
+ g.reach_hand(m,1,m.root.to_global(hand_rest))
+ ActionPose.floor_palm(g,m,1,up)
+ preload("res://hand_form.gd").flex(m.hands[1],0.,.53*(1.-up))
+ _rest_left(g,m)
+ var wrist=water.to_global(CUP_GRIP)
+ var arm=m.arms[0]
+ var size0=m.root.global_basis.get_scale().x
+ var elbow=g.limb_joint(arm.global_position,wrist,m.root.global_basis*Vector3(-1.,-.72,-.54),.284*size0,.23*size0)
+ g.aim_down(arm,elbow-arm.global_position,size0,reach)
+ g.aim_down(m.fore[0],wrist-elbow,size0,reach)
+ var palm=water.global_basis.orthonormalized()*Basis(X,PI*.5)
+ var hand=m.hands[0]
+ hand.basis=hand.basis.slerp(m.fore[0].global_basis.orthonormalized().inverse()*palm,reach)
+ preload("res://hand_form.gd").flex(hand,.24*sin(PI*reach),.61*reach)
 
 static func _study(g,h,a,t):
  var m=a.m
@@ -260,7 +331,7 @@ func _pastime(g,h,a,dt,t):
   var sip=(smoothstep(.22,.37,phase)-smoothstep(.49,.65,phase))*free
   var tip=(smoothstep(.37,.43,phase)-smoothstep(.44,.49,phase))*free
   m.head.rotation=Vector3(-.091+.214*tip,.147*sin(t*.71)*(1.-sip),0.)
-  var lips=m.root.to_local(m.head.to_global(Vector3(-.016,.069,-.164)))
+  var lips=m.root.to_local(m.head.get_node("Portrait").to_global(Vector3(-.016,.069,-.164)))
   pose.basis=Basis(X,.76*tip)
   pose.origin=Vector3(-.192,.351+.009*cos(t*2.),-.321).lerp(lips-pose.basis*Vector3(0.,.062,.045),sip)
   g.reach_hand(m,0,m.root.to_global(pose.origin-X*.041))
@@ -303,12 +374,15 @@ func pose(g,h,a,dt,clock):
    m.root.position=h.frame*Vector3(a.p.x,.84,-2.342)
    m.head.rotation=Vector3(-.08,.196*sin(t*.74),0.)
    g.rest_lap(m)
+   preload("res://family_recovery.gd").stretch(g,a,clock)
   elif a.task=="Studying":_study(g,h,a,t)
-  elif a.task=="Eating":_eat(g,m,t)
+  elif a.task=="Eating":_meal(g,h,a,t)
   else:
    _fold(m,-.108)
    m.head.rotation=Vector3(-.1,.28*sin(t*.61),0.)
-   for i in 2:g.reach_hand(m,i,m.root.to_global(Vector3((2*i-1)*.287,.245,-.193)))
+   for i in 2:
+    g.reach_hand(m,i,m.root.to_global(Vector3((2*i-1)*.287,.245,-.193)))
+    ActionPose.floor_palm(g,m,i)
   if a.task=="Resting":_pastime(g,h,a,dt,t)
   var talking=a.get("greet",0.)>0.
   Nuance.tick(g,m,dt,talking,talking and (a.task!="Eating" or m.food_lift<.65),false)

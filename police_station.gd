@@ -1,6 +1,7 @@
 extends RefCounted
 # Kadavu station, the duty constable and a separate road-going patrol Jeep.
 # The incident ledger owns cases. This unit owns only the trip and its crew.
+const Finish=preload("res://building_finish.gd")
 const Craft=preload("res://craft.gd")
 const Fleet=preload("res://fleet.gd")
 const Paint=preload("res://enamel.gd")
@@ -52,6 +53,12 @@ var driver_exit=Vector3.ZERO
 var pending=Vector3.INF
 var pass_retry=0.
 var local_call=false
+var pursuit=false
+var tailing=false
+var cruise=0.
+var chase_goal=Vector3.INF
+var plan_due=0.
+var pace=0.
 
 func setup(g):
  if jeep:return
@@ -73,7 +80,8 @@ func setup(g):
  g.rng.state=seed0
 
 func _solid(g,b,p,d,col):
- b.box(p,d,col)
+ if col==WALL:Finish.wash(b,p,d,col,Basis.IDENTITY,0.)
+ else:Finish.board(b,p,d,col)
  g.solid(BASE.x+p.x,p.z,d.x,d.z,d.y,p.y-d.y*.5)
  g.walls.get_child(-1).set_meta("police_station",true)
 
@@ -95,41 +103,37 @@ func _building(g):
  var b=Craft.new()
  for s in [-1.,1.]:
   _solid(g,b,Vector3(s*4.,1.46,.35),Vector3(.19,3.38,5.12),WALL)
-  b.box(Vector3(s*4.,.34,.35),Vector3(.22,1.,5.13),RED.darkened(.16))
+  Finish.wash(b,Vector3(s*4.,.34,.35),Vector3(.22,1.,5.13),RED.darkened(.16),Basis.IDENTITY,0.)
   var x=s*2.48
   # Deep reveals, a projecting sill and timber shutters around real openings.
+  var sill=b.vertices.size()
   _solid(g,b,Vector3(x,.36,-2.15),Vector3(3.04,1.22,.2),WALL)
-  b.box(Vector3(x,.31,-2.15),Vector3(3.05,1.04,.235),RED.darkened(.16))
+  Finish.wash(b,Vector3(x,.31,-2.15),Vector3(3.05,1.04,.235),RED.darkened(.16),Basis.IDENTITY,0.)
+  Finish.reveal(b,sill,Vector3(x,1.64,-2.15),Basis(U,PI),.84)
   for side in [-1.,1.]:
-   b.box(Vector3(x+side*1.178,1.675,-2.15),Vector3(.68,1.41,.20),WALL)
-   b.box(Vector3(x+side*.87,1.675,-2.16),Vector3(.10,1.41,.26),TEAK)
-   b.box(Vector3(x+side*1.195,1.67,-2.29),Vector3(.52,1.30,.06),BLUE)
-   for i in 6:b.box(Vector3(x+side*1.195,1.16+i*.197,-2.329),Vector3(.45,.119,.025),BLUE.lightened(.084))
+   Finish.wash(b,Vector3(x+side*1.178,1.675,-2.15),Vector3(.68,1.41,.20),WALL,Basis.IDENTITY,0.)
+   Finish.board(b,Vector3(x+side*.87,1.675,-2.16),Vector3(.10,1.41,.26),TEAK)
+   Finish.board(b,Vector3(x+side*1.195,1.67,-2.29),Vector3(.52,1.30,.06),BLUE)
+   for i in 6:Finish.board(b,Vector3(x+side*1.195,1.16+i*.197,-2.329),Vector3(.45,.119,.025),BLUE.lightened(.084))
+  var bars=b.vertices.size()
   for i in 9:b.rod(Vector3(x-.736+.184*i,.96,-2.16),Vector3(x-.736+.184*i,2.38,-2.16),.016,BLUE)
-  b.box(Vector3(x,.966,-2.18),Vector3(1.885,.102,.37),TEAK)
+  Finish.mark(b,bars,Finish.IRON,0.,false)
+  Finish.board(b,Vector3(x,.966,-2.18),Vector3(1.885,.102,.37),TEAK)
   for k in [1.,3.88]:
    var leg=X*s*k-Z*3.47
    _solid(g,b,leg+U*1.37,Vector3(.16,3.09,.16),TEAK)
+   var pier=b.vertices.size()
    b.box(leg+U*.21,Vector3(.29,.55,.29),MILK)
    b.box(leg+U*.52,Vector3(.258,.073,.258),RED)
-  b.box(Vector3(s*.969,1.22,-2.15),Vector3(.106,2.52,.261),TEAK)
+   Finish.mark(b,pier,Finish.PLINTH)
+  Finish.board(b,Vector3(s*.969,1.22,-2.15),Vector3(.106,2.52,.261),TEAK)
  _solid(g,b,Vector3(0.,1.46,2.90),Vector3(8.1,3.38,.21),WALL)
- b.box(Vector3(0.,2.72,-2.15),Vector3(8.,.69,.20),WALL)
+ Finish.wash(b,Vector3(0.,2.72,-2.15),Vector3(8.,.69,.20),WALL,Basis.IDENTITY,0.)
  b.box(Vector3(0.,2.95,.22),Vector3(8.78,.16,6.43),TEAK)
  b.box(Vector3(0.,2.83,-3.49),Vector3(8.92,.21,.20),TEAK)
- # Clay tile hip roof, ridge caps and scalloped eaves.
- for s in [-1.,1.]:
-  var ridge=Vector3(0.,4.44,-.16)
-  var eave=Vector3(0.,2.85,-.16+s*3.86)
-  var clay=Color("a74529").darkened(.08 if s<0 else .17)
-  b.face(eave-X*4.65,eave+X*4.65,ridge+X*.84,ridge-X*.84,clay)
-  b.face(ridge+X*.84*s,Vector3(4.65*s,2.85,-4.02),Vector3(4.65*s,2.85,3.70),ridge+X*.84*s,clay.darkened(.08))
-  for i in 51:
-   var x=(i-25)*.18
-   var fraction=minf(1.,(4.65-absf(x))/3.81)
-   b.rod(eave+X*x,eave.lerp(ridge,fraction)+X*x,.057,clay.lightened(.037*(i%3)),-1.,5)
-  for t in [-1.,1.]:b.rod(eave+X*4.65*t,ridge+X*.84*t,.093,clay)
- b.rod(Vector3(-.89,4.46,-.16),Vector3(.89,4.46,-.16),.107,RED)
+ # Keep the 4.44 m ridge. Allow clearance for the 3.15 m wall tops
+ # at the hips so the side wall and ceiling cannot pierce the tiles.
+ preload("res://tiled_roof.gd").hip(b,Vector3(0.,3.,-.16),4.65,3.86,.84,1.44,Color("a74529"))
  # Bilingual enamel fascia and station number.
  b.box(Vector3(0.,2.81,-4.02),Vector3(5.25,.85,.11),BLUE)
  for v in [-.39,.39]:b.box(Vector3(0.,2.81+v,-4.087),Vector3(5.23,.029,.015),GOLD)
@@ -165,7 +169,9 @@ func _building(g):
   var a=g.surface_height(BASE.x+x,0.)+.016
   var h=g.surface_height(BASE.x+x+.67,0.)+.016
   b.face(Vector3(x,a,z),Vector3(x+.67,h,z),Vector3(x+.67,h,2.85),Vector3(x,a,2.85),Color("9b5334"))
- b.flush(base).visibility_range_end=185.
+ var station=b.flush(base)
+ station.material_override=g.architecture
+ station.visibility_range_end=185.
  light=OmniLight3D.new()
  light.position=Vector3(0.,2.15,-2.39)
  light.omni_range=6.
@@ -211,6 +217,7 @@ func _floor(g,p):
 func _state(next):
  phase=next
  elapsed=0.
+ if next not in ["approach","collect","respond","office"]:pace=0.
 
 func dispatch(g,location:Vector3):
  if not jeep:setup(g)
@@ -218,6 +225,9 @@ func dispatch(g,location:Vector3):
   if scene.distance_squared_to(location)>16.:pending=location
   return
  scene=location
+ tailing=false
+ chase_goal=Vector3.INF
+ plan_due=0.
  returning=false
  pending=Vector3.INF
  at_scene=false
@@ -236,8 +246,65 @@ func dispatch(g,location:Vector3):
  waypoints=[entry,WALK,Vector3(-79.,0.,-4.45),driver_exit]
  _state("respond")
 
+func mount_for_pursuit(g,location):
+ # Retrace the route to the actual driver's door. A response on foot from
+ # the station starts without a trail and uses the forecourt instead.
+ scene=location
+ at_scene=false
+ pursuit=true
+ plan_due=0.
+ if local_call:
+  local_call=false
+  _door(g,false)
+  waypoints=[]
+  if officer.position.z> -3.95:waypoints.append_array([entry,WALK])
+  elif officer.position.x< -82.:waypoints.append(WALK)
+  waypoints.append_array([Vector3(-79.,0.,-4.45),driver_exit])
+  _state("respond")
+ else:
+  _return_to_jeep(g)
+
+func _return_to_jeep(g):
+ waypoints=trail.duplicate()
+ waypoints.reverse()
+ # A suspect can walk around the officer. Don't retrace those circles
+ # when the driver door is already within unobstructed walking distance.
+ if waypoints.size()>1 and officer.position.distance_to(driver_exit)<12.:
+  var ray=PhysicsRayQueryParameters3D.create(officer.position+U*.8,driver_exit+U*.8,1|2|4)
+  if g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():waypoints=[driver_exit]
+ _state("collect")
+
+func follow(g,player,velocity,moving):
+ var change=tailing!=moving
+ tailing=moving
+ scene=player
+ var gap=Hull.flat(player-jeep.position).length()
+ var closing=jeep.basis.z.dot(player-jeep.position)
+ if moving:
+  chase_goal=player+velocity.normalized()*clampf(velocity.length()*2.6,14.,29.)
+  cruise=clampf(velocity.dot(jeep.basis.z)+(gap-7.)*.85,0.,13.)
+  if closing<0.:cruise=0.
+ else:
+  chase_goal=player
+  cruise=0.
+ if phase!="driving" or not car.plan.is_empty():return
+ if not moving and gap<11. and speed<.35 and (stall>.65 or change):
+  _door(g,true)
+  _state("exiting")
+  return
+ if plan_due>0. and not change:return
+ var end=car.path.get_point_position(car.path.point_count-1)
+ var left=car.path.get_baked_length()-car.d
+ if not change and left>16. and end.distance_to(chase_goal)<22.:return
+ if not moving and (end.distance_to(player)<13. or car.get("destination",Vector3.INF).distance_to(player)<5.):return
+ if closing<1. and speed>.5:return
+ if not moving and gap<11.:return
+ plan_due=1.65
+ _route(g,false)
+
 func recall(g):
  pending=Vector3.INF
+ tailing=false
  if phase=="station" or returning:return
  returning=true
  at_scene=false
@@ -247,9 +314,7 @@ func recall(g):
   waypoints.append_array([WALK,entry,desk])
   _state("office")
  elif phase in ["scene","approach"]:
-  waypoints=trail.duplicate()
-  waypoints.reverse()
-  _state("collect")
+  _return_to_jeep(g)
  elif phase=="respond":
   waypoints.clear()
   if officer.position.z> -3.:waypoints.append(Vector3(-79.,0.,-4.45))
@@ -277,7 +342,9 @@ func _walk(g,dt):
  if waypoints.is_empty():return true
  var target=_floor(g,waypoints.front())
  var delta=target-officer.position
- var pace=minf(2.12,delta.length()/dt)
+ var desired=4.2 if pursuit or (phase=="collect" and not returning) else 2.12
+ if waypoints.size()==1:desired=minf(desired,sqrt(12.*delta.length()))
+ pace=move_toward(pace,desired,dt*8.)
  if delta.length_squared()>.0001:
   officer.rotation.y=rotate_toward(officer.rotation.y,atan2(-delta.x,-delta.z),dt*6.8)
   officer.position=_floor(g,officer.position.move_toward(target,dt*pace))
@@ -374,22 +441,33 @@ func _route(g,back):
  # Route endpoints stay on a dry verge, short of the actual crash site.
  var origin=Hull.flat(jeep.position)
  var path=Curve3D.new()
- var target=Hull.flat(BAY if back else scene)
+ var target=Hull.flat(BAY if back else (chase_goal if tailing else scene))
+ var on_road=not back and origin.distance_to(Hull.flat(BAY))>1.
+ var forward=Hull.flat(jeep.basis.z).normalized()
  var nav=navigation
  if nav.sites.is_empty():nav._build(g)
  var a=nav._nearest(g,origin)
+ if a<0:a=nav.network.get_closest_point(origin)
  var b=nav._nearest(g,target)
  if b<0:b=nav.network.get_closest_point(target)
+ if tailing and a==b:
+  # The bike may be circling the patrol car. Remain seated and hold the
+  # current line rather than stepping out into a moving vehicle.
+  if phase=="driving":return
+  b=nav.network.get_closest_point(origin+forward*12.)
  var ids=nav.network.get_id_path(a,b)
  var points=PackedVector2Array()
  for id in ids:points.append(nav.sites[id])
- if points.size()<5 and not back:
+ if points.size()<5 and not back and (not tailing or points.size()<2):
+  if phase=="driving" and speed>.5:return
   _door(g,true)
   _state("exiting")
   return
  var end=points.size()-1
  var offset=4.82
- if not back:
+ if tailing and not back:
+  offset=1.69
+ elif not back:
   # A bridge rail or crossing can occupy both verges. Check a few
   # metres beyond the report as well as the approach, including turns.
   var prefer=end
@@ -424,14 +502,25 @@ func _route(g,back):
  _add(g,path,origin)
  if back:
   # Swing round from the shoulder with a continuous heading.
-  var forward=Hull.flat(jeep.basis.z).normalized()
   var right=Vector2(-forward.y,forward.x)
   for j in 9:
    var angle=(j+1)*PI/9.
    _add(g,path,origin+(forward*sin(angle)+right*(1.-cos(angle)))*3.16)
- else:
+ elif not on_road:
   _add(g,path,origin+Vector2.UP*7.8)
- for i in range(1,end+1):
+ else:
+  # Rejoin from our current wheels and heading, not the station ramp.
+  var incoming=points[0].direction_to(points[1])
+  if incoming.dot(forward)<-.55:
+   if phase=="driving" and speed>.5:return
+   var right=Vector2(-forward.y,forward.x)
+   var radius=clampf((absf((origin-points[0]).dot(right))+1.69)*.5,1.7,3.2)
+   for j in range(1,13):
+    var angle=j*PI/12.
+    _add(g,path,origin+(forward*sin(angle)+right*(1.-cos(angle)))*radius)
+  else:
+   _add(g,path,origin+forward*1.45)
+ for i in range(2 if on_road and end>2 else 1,end+1):
   var f=points[i-1].direction_to(points[mini(i+1,end)])
   var width=1.69 if back else lerpf(offset,1.69,smoothstep(0.,3.1,end-i))
   var p=points[i]+Vector2(f.y,-f.x)*width
@@ -449,7 +538,7 @@ func _route(g,back):
   var tangent=(path.get_point_position(i+1)-path.get_point_position(i-1))*.14
   path.set_point_in(i,-tangent)
   path.set_point_out(i,tangent)
- car={"body":jeep,"art":art,"path":path,"vel":0.,"d":0.,"lane":5,"loop":false,"model":"jeep","kind":"jeep","half":HALF}
+ car={"body":jeep,"art":art,"path":path,"vel":speed,"d":0.,"lane":5,"loop":false,"model":"jeep","kind":"jeep","half":HALF,"destination":scene}
  g.traffic_brain.reset(car)
  stall=0.
  _state("returning" if back else "driving")
@@ -459,7 +548,10 @@ func _drive(g,dt):
  var hull=brain.by_body.get(jeep)
  if not hull:hull=brain.add(jeep,HALF,speed,0.,false,true,"police")
  var left=car.path.get_baked_length()-car.d
- var wanted=brain.limit(g,car,minf(12.,sqrt(5.75*left)),dt)
+ var limit=cruise if tailing else 12.
+ if phase=="driving" and not tailing and pursuit:
+  limit=minf(limit,sqrt(maxf(0.,6.*(jeep.position.distance_to(scene)-5.))))
+ var wanted=brain.limit(g,car,minf(limit,sqrt(5.75*left)),dt)
  # A disabled driver can no longer negotiate a retreat. Try the existing
  # clearance-checked passing manoeuvre without forcing a way through.
  pass_retry-=dt
@@ -478,7 +570,7 @@ func _drive(g,dt):
  _ride(g,dt)
  if car.get("accident_until",0.)>0. and car.accident_until>g.game_time:return
  stall=stall+dt if absf(moved)<.002 else 0.
- if left<.02 or (phase=="driving" and stall>4. and jeep.position.distance_to(scene)<15.):
+ if not tailing and (left<.02 or (phase=="driving" and stall>4. and jeep.position.distance_to(scene)<15.)):
   speed=0.
   _door(g,true)
   _state("home_exit" if phase=="returning" else "exiting")
@@ -487,6 +579,7 @@ func tick(g,dt):
  if dt<=0. or not jeep:return
  if g.get("incidents") and g.incidents.people.active(officer):return
  clock+=dt
+ plan_due-=dt
  elapsed+=dt
  var near=officer.position.distance_squared_to(g.actor.position)<80.*80.
  light.visible=near and (g.mins>1060. or g.mins<375.)
@@ -510,9 +603,9 @@ func tick(g,dt):
     at_scene=true
     _state("scene")
   "scene":
-   var delta=(g.actor.position if g.actor.position.distance_to(officer.position)<3. else scene)-officer.position
+   var delta=(g.actor.position if pursuit or g.actor.position.distance_to(officer.position)<3. else scene)-officer.position
    officer.rotation.y=rotate_toward(officer.rotation.y,atan2(-delta.x,-delta.z),dt*4.5)
-   _actor(g,dt,0.,"talk" if elapsed<2.4 else "write")
+   _actor(g,dt,0.,"talk" if pursuit or elapsed<2.4 else "write")
   "office":
    if _walk(g,dt):
     _state("station")

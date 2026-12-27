@@ -83,7 +83,17 @@ func go():
  assert(l.tier==2 and Engine.max_physics_steps_per_frame==1 and Engine.physics_ticks_per_second==24)
  l.select_meshes(g)
  assert(l.full_count>0)
- for i in 12:l.sample(g,19.,6000+1000*i)
+ var auto=l.preferences
+ l.preferences={"mode":"custom","adaptive":false,"distance":105.,"scale":82.}
+ l.web_budget(g,true)
+ l.sample(g,110.,8100)
+ assert(l.tier==0 and Engine.physics_ticks_per_second==30 and Engine.max_physics_steps_per_frame==2)
+ assert(g.cam.far==105. and is_equal_approx(g.get_viewport().scaling_3d_scale,.82))
+ print("PASS Fixed quality restores the physics rate and ignores frame pressure")
+ l.preferences=auto
+ l.sample(g,110.,8200)
+ assert(l.tier==2)
+ for i in 12:l.sample(g,19.,9200+1000*i)
  assert(l.tier==0 and Engine.max_physics_steps_per_frame==2 and Engine.physics_ticks_per_second==30)
  print("PASS Frame budget, overload and recovery")
  g.actor.position=g.jeep_art.to_global(Vector3(-1.8,0.,-.3))

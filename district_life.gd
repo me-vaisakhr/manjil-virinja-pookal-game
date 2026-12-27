@@ -252,7 +252,7 @@ func _scan(g,p):
    var at_end=w.phase>=w.tasks[FootJobs.district_index(w,w.phase)].arrival
    var closing=562. if w.child and g.mins<875. else (1060. if w.child else w.end)
    var late=fposmod(g.mins-closing,1440.)
-   if d2>52.*52. or (at_end and d2>6.*6.) or late>24.:_retire(g,w)
+   if not tracked and (d2>52.*52. or (at_end and d2>6.*6.) or late>24.) and not preload("res://routines.gd").in_view(g,w.m.root):_retire(g,w)
  var here=Vector2i(floori(p.x/144.),floori(p.z/144.))
  for ix in range(here.x-2,here.x+3):
   for iz in range(here.y-2,here.y+3):

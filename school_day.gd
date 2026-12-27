@@ -31,6 +31,7 @@ var subjects=[]
 var slot=""
 var sim
 var playing=false
+var watching=false
 var clock=0.
 var saved_fov=61.
 var saved_rate=0
@@ -329,7 +330,7 @@ func _games(g,dt,snap):
   pitch.select(pitch.field)
  if pitch.field=="Football":sim._wet=g.raining
  var stick=Vector2.ZERO
- if playing:
+ if playing and not watching:
   stick=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
  var old=sim.pos.duplicate()
  if kickoff>0.:kickoff-=dt
@@ -418,6 +419,17 @@ func _walk(i,dt):
  people.show_person(i,w.p,yaw,"run" if pace>2. else "walk",clock,pace,-1)
  return true
 
+# Only one child volunteers, on the explanation beat. Change desks
+# every question without consuming the world's random sequence.
+func _volunteer(room,adult):
+ if actions.states[room].phase!="lesson" or not walkers[adult].queue.is_empty():return -1
+ if visitor.room==room and visitor.teacher_pose!="":return -1
+ var turn=floori((clock+adult*3.47)/11.)
+ var i=room*SEATS+posmod(turn+3*(current_day-1)+2*room+int(slot),SEATS)
+ var w=walkers[i]
+ if not w.attends or not w.queue.is_empty() or not w.p.is_equal_approx(Rooms.seat(room,i%SEATS)):return -1
+ return i
+
 # A teacher takes a few steps, stops to explain the lesson, turns to
 # the slate and writes, then comes back to face the class.
 func _teach(i,dt):
@@ -451,7 +463,16 @@ func _teach(i,dt):
  elif writing:
   yaw=0.
   pose="chalk"
- elif stage=="Lessons" and t<4.3:pose="teach"
+ elif stage=="Lessons" and t<4.3:
+  pose="teach"
+  var child=_volunteer(room_id,i)
+  if child>=0 and t>1.15:
+   var point=walkers[child].p+U*.97
+   var delta0=point-w.p
+   var cue=smoothstep(1.15,2.02,t)-smoothstep(3.37,4.3,t)
+   yaw=lerp_angle(PI,atan2(-delta0.x,-delta0.z),cue*.78)
+   people.show_person(i,w.p,yaw,pose,clock,cue,-1,point)
+   return
  people.show_person(i,w.p,yaw,pose,clock,pace,-1)
 
 func _routine(i,dt):
@@ -487,7 +508,18 @@ func _routine(i,dt):
      people.show_person(i,p,yaw,"glance",clock,look,-1,visitor.target)
      return
    if actions.seated(self,i):return
-   pose="hand" if fposmod(t,17.)<2.7 else ("write" if fposmod(t,9.)<4. else "sit")
+   var teacher=teacher_for(i/SEATS)
+   var beat=fposmod(clock+teacher*3.47,11.)
+   if beat>.82 and beat<4.26:
+    var who=_volunteer(i/SEATS,teacher)
+    if who==i:
+     people.show_person(i,p,yaw,"hand",clock,beat,-1,walkers[teacher].p+U*1.52)
+     return
+    elif who>=0 and i==(who^2) and beat>1.25:
+     var interest=smoothstep(1.25,1.88,beat)-smoothstep(3.48,4.26,beat)
+     people.show_person(i,p,yaw,"sit",clock,interest,-1,walkers[who].p+U*.99)
+     return
+   pose="write" if fposmod(t,9.)<4. else "sit"
   else:pose="sit"
  elif stage=="Games":
   var j=lineup.find(i)
@@ -520,6 +552,13 @@ func _routine(i,dt):
    if i<FIRST and fposmod(t,7.)<1.85:pose="cheer"
  elif stage=="Assembly":
   yaw=0. if i>=FIRST else PI
+  # A short quiet greeting after the last walkers arrive. Anchor it to
+  # village minutes so loading a save mid-assembly cannot replay the cue.
+  var delay=.16+.065*(i/SEATS)+.032*((7*i)%11) if i<FIRST else .0
+  var cue=(last_minute-Hours.ASSEMBLY)/STEP-23.-delay
+  if cue>=0. and cue<6.:
+   people.show_person(i,p,yaw,"assembly",clock,cue,-1)
+   return
   if i>=FIRST:pose="teach"
  elif stage=="Break" or stage=="Arrival":
   yaw=PI*.5 if i%2 else -PI*.5
@@ -647,10 +686,10 @@ func prompt(g):
   _action(g,"flag","Lower school flag" if yard.raised else "Hoist school flag")
  elif p.distance_to(Rooms.staff_notice())<2.35 or p.distance_to(ENTRANCE)<1.85:
   _action(g,"board","Read school hours")
- elif p.z< -55. and p.x< -17. and stage=="Games" and not shelter and ready:
+ elif p.z< -54. and p.x< -7. and stage=="Games" and not shelter and ready:
   var pick=pitch.field if sim else _pick_game(g.raining)
   if p.distance_to(Pitch.KIT)<1.85 and not g.raining:pick="Football" if pick=="Cricket" else "Cricket"
-  _action(g,pick,"Join "+pick.to_lower())
+  _action(g,pick,"Watch or join "+pick.to_lower())
  elif nearby and ready:
   for r in STAFF:
    if p.distance_squared_to(Rooms.door(r))<.62:
@@ -713,7 +752,11 @@ func use(g):
     if g.muted:g.message("The school bell rings.",1.8)
   "board":timetable(g)
   "flag":yard.raised=not yard.raised
-  "Cricket","Football":join(g,focus)
+  "Cricket","Football":
+   var match_kind=pitch.field if sim else focus
+   g.menu("School ground   ·   "+match_kind,[
+    ["Watch "+match_kind.to_lower(),join.bind(g,match_kind,true)],
+    ["Join "+focus.to_lower(),join.bind(g,focus)],["Leave",g.stay]])
 
 func timetable(g):
  g.message("Assembly 9:10 am  ·  Lunch 12:30 pm  ·  Games 3:30 pm",4.)
@@ -739,19 +782,22 @@ func visit(g,field):
  g.pitch=.22
  g.update_camera(1.)
  tick(g,0.)
- g.message("Join the match or choose another game by the kit." if field else "Kadavu school   ·   Standards I–V   ·   "+stage,3.)
+ g.message("Watch, join or choose another game by the kit." if field else "Kadavu school   ·   Standards I–V   ·   "+stage,3.)
 
-func join(g,kind):
+func join(g,kind,spectate=false):
  if playing or not g.feast.free_to_visit():return
  if Hours.at(g.day,g.mins)!="Games" or g.weather_amount>.82 or (kind=="Cricket" and g.raining):
   g.message("Wait for a dry pitch." if g.raining else "Games start at 3:30 pm.")
   return
- visit(g,true)
+ if not spectate:visit(g,true)
  saved_rate=g.atmosphere.rate
  saved_fov=g.cam.fov
  g.atmosphere.rate=0
- for i in 6:walkers[lineup[i]].queue.clear()
- _begin(kind,true,g.raining)
+ watching=spectate
+ if not watching or not sim or pitch.field!=kind:
+  for i in 6:walkers[lineup[i]].queue.clear()
+  _begin(kind,not watching,g.raining)
+ playing=true
  g.actor.velocity=Vector3.ZERO
  g.hero.root.hide()
  g.left=0.
@@ -761,14 +807,23 @@ func key(g,e):
  if not (e is InputEventKey and e.pressed and not e.echo):return
  match e.keycode:
   KEY_ESCAPE:leave(g,"Back on the touchline.")
-  KEY_E,KEY_ENTER:action=true
-  KEY_SPACE:secondary=true
+  KEY_E,KEY_ENTER:
+   if watching:
+    watching=false
+    if pitch.field=="Football":sim._human=true;sim.controlled=sim.RED
+    else:sim.human=true;sim.controlled=sim.striker
+    action=false
+    secondary=false
+   else:action=true
+  KEY_SPACE:secondary=not watching
 
 func leave(g,reason):
  if not playing:return
  playing=false
- _clear_match()
- rest=3.
+ if not watching:
+  _clear_match()
+  rest=3.
+ watching=false
  g.atmosphere.rate=saved_rate
  g.cam.fov=saved_fov
  g.update_sky()
@@ -801,10 +856,12 @@ func draw(h):
  var headline="RED   "+sim.score+"   BLUE" if is_foot else sim.score
  var hint=sim.hint
  if kickoff>0.:hint="You play red   ·   Attack right" if is_foot else "Bat for the pair   ·   Watch the bounce"
+ if watching:hint="Watching   ·   Tap Join to play or exit to leave" if touch else "Watching   ·   E  Join    Esc  Leave"
  var width=minf(h.size.x-44.,540.)
  h.box(Rect2(mid-width*.5,14.,width,77.),h.ink,16)
  h.line_text(mid,45.,headline,22,h.gold,null,true)
  h.line_text(mid,74.,hint,17,h.white,null,true)
+ if watching:return
  if touch:
   var guide="Kick to shoot or tackle   ·   Pass to switch" if is_foot else "Aim up or down   ·   Right to loft"
   h.box(Rect2(mid-230.,h.size.y-65.,460.,42.),h.ink,13)

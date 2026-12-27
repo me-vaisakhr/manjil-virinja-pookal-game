@@ -20,7 +20,12 @@ var keeper
 var seats=[]
 var shutter
 var display
+const Counter=preload("res://counter_service.gd")
+var arrival={}
 var at_counter=0.
+const Pull=preload("res://stall_pull.gd")
+var pull
+var work_time=-.6
 
 func setup(g):
  if is_instance_valid(shell):return
@@ -167,15 +172,48 @@ func tick(g,dt):
  shutter.visible=not opened
  display.visible=opened
  keeper.root.visible=opened and near<40.*40.
- if not keeper.root.visible or near>15.*15.:return
+ if not keeper.root.visible or near>15.*15.:
+  if pull:
+   if pull.busy:
+    pull.park(keeper)
+    g.pose(keeper,0.,0.)
+    g.finish_clothes(keeper)
+   pull.board.hide()
+  work_time=-.6
+  arrival.clear()
+  return
  var c=g.cafe
  var here=c.at_stall()
  var x=shell.to_local(c.table.pos).x if here else 0.
  at_counter=move_toward(at_counter,x,dt*.84)
  keeper.root.position=shell.to_global(Z*.94+X*at_counter)
  g.pose(keeper,dt,0.)
- g.small_motion(keeper,dt,near<5.,false,near>=5.)
+ var local=shell.to_local(g.actor.position)
+ var guest=near<4. and local.z>1.6 and absf(local.x)<1.37 and g.get("mode") in [null,"foot"]
+ # Greet a new visitor once the hot tea is down. Sitting at a bench
+ # always takes precedence, including mid-pour.
+ if not pull and at_counter==0.:
+  pull=Pull.new()
+  pull.prepare(keeper)
+ if pull:pull.board.show()
+ var working=pull and pull.busy and not here
+ var visit=Counter.visit(arrival,(guest and (not working or arrival.has("age"))) or here,dt)
+ if here:visit=-1.
+ if here or at_counter!=0. or (visit>=0. and visit<3.):
+  if pull and pull.busy:pull.park(keeper)
+  work_time=-3.25
+ else:
+  work_time+=dt
+  if work_time>=Pull.DURATION:
+   pull.park(keeper)
+   work_time=-8.
+ working=work_time>=0.
+ g.small_motion(keeper,dt,near<5.,Counter.talking(visit),near>=5. and not working)
  keeper.head.rotation.x=.21 if here else 0.
+ if working:pull.perform(g,keeper,work_time)
+ elif not here and visit>=0.:
+  if not arrival.has("side"):arrival.side=-1. if local.x>0. else 1.
+  Counter.tea(g,keeper,visit,arrival.side)
  if here and c.phase=="pour_stall":
   var t=clampf(c.elapsed/1.5,0.,1.)
   var slide=smoothstep(.19,.78,t)

@@ -17,6 +17,8 @@ static func facing(root,delta:Vector3):
 # One signal at most. A hand opens *after* the elbow lifts and relaxes
 # first. Keep lengths, the current gait and the other arm intact.
 static func hand_wave(m,progress:float,side=1):
+ var spread=smoothstep(.145,.396,progress)-smoothstep(.552,.85,progress)
+ preload("res://hand_form.gd").flex(m.hands[side],spread,0.)
  if progress<=0. or progress>=1.:return
  var t=progress
  var reach=smoothstep(.0,.34,t)-smoothstep(.53,1.,t)
@@ -37,12 +39,15 @@ static func hand_wave(m,progress:float,side=1):
 
 func reply(g,w):
  # A direct conversation gets eye contact, not a second arrival greeting.
+ w.erase("recognized")
+ w.m.erase("passing_ack")
  w.answered=g.game_time+3.25
  w.close_by=true
  w.hello_until=g.game_time+COOLDOWN
 
 func pass_by(g,w,dt):
  var m=w.m
+ m.erase("passing_ack")
  var delta=g.actor.position-m.root.position
  var d=delta.length()
  var last=w.get("last_range",INF)
@@ -50,8 +55,10 @@ func pass_by(g,w,dt):
  m.attention=0.
  m.replying=false
  if d>LEAVE:
+  w.erase("recognized")
   w.close_by=false
   return
+ if w.get("chatting",false):return
  var now=g.game_time
  var meeting=g.mode=="foot" and g.board.is_empty() and not g.in_house and m.root.visible
  if d<ENTER and not w.get("close_by",false):
@@ -59,14 +66,20 @@ func pass_by(g,w,dt):
   # frame makes even a shy passer-by certain to stop and wave eventually.
   w.close_by=true
   if meeting and d<last and d>1.0 and now>=next_notice and now>=w.get("hello_until",0.):
-   var acquainted=w.get("met",-1)>0
    var can_see=facing(m.root,delta)>.44 and facing(g.hero.root,-delta)>.12
    if can_see and visible(g,m,g.hero.head.global_position):
+    # Street dialogue restores a week of introductions from the save.
+    # Read it once per crossing, even if the actor was just streamed in.
+    var day_met=w.get("met",-1)
+    var acquainted=day_met>0 and day_met<=g.day and g.day-day_met<=7
+    if not acquainted:
+     acquainted=g.social.recalled(w.get("social_id","walker/"+w.who),"met",g.day,7)
     w.visits=w.get("visits",0)+1
     var sample=hash([w.who,m.profile.seed,w.visits,g.day,int(w.get("town",0))])
     var chance=posmod(sample,100)
     var warmth=[.32,.54,.13,.21,.27][m.profile.manner]
     if chance<(86 if acquainted else 19):
+     w.familiar_signal=acquainted
      w.recognized=now+.11+.001*posmod(sample>>9,147)
      w.length_s=.81+.001*posmod(sample>>16,233)
      w.raise_hand=acquainted and chance<100.*warmth and not g.raining and not w.shade.visible
@@ -82,7 +95,10 @@ func pass_by(g,w,dt):
  var t=(now-w.recognized)/w.length_s
  if t<0. or t>=1.:return
  m.attention=(smoothstep(0.,.14,t)-smoothstep(.62,1.,t))*(1. if w.raise_hand else .61)
- if w.raise_hand:hand_wave(m,t,0)
+ if w.raise_hand:
+  if not g.raining and not w.shade.visible and preload("res://social_pose.gd").available(m):hand_wave(m,t,0)
+ else:
+  m.passing_ack={"phase":t,"side":signf(delta.dot(m.root.global_basis.x)),"familiar":w.get("familiar_signal",false)}
 
 # A person walking into a stationary player gives them a moment to move,
 # then looks for a safe bypass. Walking past is unaffected.

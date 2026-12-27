@@ -4,11 +4,12 @@ extends RefCounted
 const Air=preload("res://breeze.gd")
 const LIMIT=192
 const DROP=4
+const EXHAUST=5
 const DUST=0
 const SMOKE=1
 const FIRE=2
 const SPARK=3
-const TINT=[Color(.74,.57,.39,.32),Color(.24,.218,.197,.48),Color(2.6,.95,.19,.93),Color(3.4,1.65,.41,1.),Color(.77,.92,1.04,.88)]
+const TINT=[Color(.74,.57,.39,.32),Color(.24,.218,.197,.48),Color(2.6,.95,.19,.93),Color(3.4,1.65,.41,1.),Color(.77,.92,1.04,.88),Color(.64,.66,.66,.38)]
 var rng=RandomNumberGenerator.new()
 var live=[]
 var cloud=MultiMeshInstance3D.new()
@@ -18,29 +19,20 @@ var phase=0.
 var burn=0.
 var ash=0.
 var trail=0.
+var pending=false
+var last_basis=Basis.IDENTITY
+var presentations=0
 
 
 func setup(g):
- var gradient=Gradient.new()
- gradient.offsets=PackedFloat32Array([0.,.24,.57,1.])
- gradient.colors=PackedColorArray([Color.WHITE,Color(1.,1.,1.,.8),Color(1.,1.,1.,.32),Color(1.,1.,1.,0.)])
- var tex=GradientTexture2D.new()
- tex.width=48
- tex.height=48
- tex.gradient=gradient
- tex.fill=GradientTexture2D.FILL_RADIAL
- tex.fill_from=Vector2(.5,.5)
- tex.fill_to=Vector2(1.,.5)
- var mat=StandardMaterial3D.new()
- mat.vertex_color_use_as_albedo=true
- mat.albedo_texture=tex
- mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
- mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ var mat=ShaderMaterial.new()
+ mat.shader=preload("res://combustion_particle.gdshader")
+ mat.set_shader_parameter("plume",preload("res://combustion_cloud.gd").texture())
  var plane=QuadMesh.new()
  plane.material=mat
  batch.transform_format=MultiMesh.TRANSFORM_3D
  batch.use_colors=true
+ batch.use_custom_data=true
  batch.mesh=plane
  batch.instance_count=LIMIT
  batch.visible_instance_count=0
@@ -57,6 +49,7 @@ func setup(g):
 
 func clear():
  live.clear()
+ pending=false
  cloud.hide()
  light.hide()
  batch.visible_instance_count=0
@@ -64,11 +57,11 @@ func clear():
  ash=0.
  burn=0.
 
-func spawn(kind,p:Vector3,v:Vector3,life:float,width:float):
+func spawn(kind,p:Vector3,v:Vector3,life:float,width:float,tint:=Color.WHITE):
  if live.size()>=LIMIT:
   if kind!=SPARK:return
   live.pop_front()
- live.append({"k":kind,"p":p,"v":v,"life":life,"age":0.,"width":width})
+ live.append({"k":kind,"p":p,"v":v,"life":life,"age":0.,"width":width,"tint":tint,"seed":rng.randf()})
 
 func impact(point:Vector3,direction:Vector3,severity:float):
  for i in roundi(4.+severity*13.):
@@ -108,40 +101,60 @@ func engine(at:Vector3,intensity:float,flame:bool,dt:float):
   var drift=Vector3(rng.randf_range(-.23,.23),rng.randf_range(.87,1.38),rng.randf_range(-.23,.23))
   spawn(SMOKE,at+Vector3.UP*(.19 if flame else 0.),drift,rng.randf_range(.87,1.8),rng.randf_range(.56,.95))
 
-func tick(g,dt:float):
- if live.is_empty():return
- phase+=dt
- var wind=Air.sample(phase,live[0].p,g.weather_amount)*1.36
+func tick(g,dt:float,publish=true):
+ # Keep every fixed-step physics update, but submit particle geometry
+ # once after the final camera transform for each displayed frame.
+ if not live.is_empty():
+  phase+=dt
+  var wind=Air.sample(phase,live[0].p,g.weather_amount)*1.36
+  var drag=1.-exp(-dt*1.8)
+  for i in range(live.size()-1,-1,-1):
+   var a=live[i]
+   a.age+=dt
+   if a.age>=a.life:
+    live.remove_at(i)
+    continue
+   if a.k==SPARK or a.k==DROP:a.v.y-=dt*9.8
+   elif a.k in [SMOKE,EXHAUST]:
+    a.v=a.v.lerp(wind*1.3+Vector3.UP*(.63 if a.k==SMOKE else .34),drag)
+   else:a.v+=wind*dt
+   a.p+=a.v*dt
+  pending=true
+ elif batch.visible_instance_count>0:pending=true
+ if publish:present(g)
+
+func present(g):
  var cam=g.cam.global_basis
+ if not pending and (live.is_empty() or last_basis.is_equal_approx(cam)):return
+ pending=false
+ last_basis=cam
+ presentations+=1
+ if live.is_empty():
+  cloud.hide()
+  batch.visible_instance_count=0
+  return
  var n=0
  for i in range(live.size()-1,-1,-1):
   var a=live[i]
-  a.age+=dt
   var f=a.age/a.life
-  if f>=1.:
-   live.remove_at(i)
-   continue
-  var col:Color=TINT[a.k]
+  var col:Color=TINT[a.k] if a.tint==Color.WHITE else a.tint
   var size=a.width
   var stretch=1.
   var frame=cam
   if a.k==SPARK or a.k==DROP:
-   a.v.y-=dt*9.8
    stretch=2.5 if a.k==SPARK else clampf(.52+a.v.length()*.59,1.,4.)
    frame=cam*Basis(Vector3.BACK,atan2(-a.v.dot(cam.x),a.v.dot(cam.y)))
+  elif a.k==FIRE:
+   size*=1.-.85*f
+   stretch=1.8
+   col.g*=1.-f
   else:
-   a.v+=wind*dt
-   if a.k==FIRE:
-    size*=1.-.85*f
-    stretch=1.8
-    col.g*=1.-f
-   else:
-    size*=.31+.98*f
-    col.a*=smoothstep(0.,.15,f)
-  a.p+=a.v*dt
+   size*=.32+1.28*f if a.k in [EXHAUST,SMOKE] else .31+.98*f
+   col.a*=smoothstep(0.,.15,f)
   col.a*=1.-smoothstep(.15,1.,f)
   batch.set_instance_transform(n,Transform3D(frame*Basis.from_scale(Vector3(size,size*stretch,1.)),a.p))
   batch.set_instance_color(n,col)
+  batch.set_instance_custom_data(n,Color(float(a.k)/8.,f,a.seed,1.))
   n+=1
  batch.visible_instance_count=n
  cloud.visible=n>0

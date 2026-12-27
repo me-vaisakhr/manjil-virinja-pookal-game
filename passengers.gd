@@ -90,6 +90,8 @@ func new_rider(who,kind,home,shirt,cloth,female,seat,size0,profile=null):
 
 func reset_one(r):
  r.erase("walk_to_school")
+ r.erase("idle_clock")
+ r.wait_ease=0.
  r.m.pedestrian=r.kind=="jeep"
  r.m.grounded=[null,null]
  r.state="wait"
@@ -249,7 +251,7 @@ func at_school(r):
  return absf(d.x)<=3.65 and absf(d.z)<=6.5 and absf(d.y)<=1.85
 
 func available(r):
- if not r.m.root.visible or chosen or r.state!="wait" or g.flags.has(r.done):return false
+ if not r.m.root.visible or r.m.root.has_meta(&"road_injury") or chosen or r.state!="wait" or g.flags.has(r.done):return false
  if r.kind=="boat":
   return g.moored==0 and g.canoe.position.distance_to(r.start)<.49 and absf(g.speed if g.mode=="boat" else 0.)<.12 and absf(g.canoe.rotation.y)<.22
  return g.jeep.position.distance_to(g.truck_start)<1.27 and absf(wrapf(g.jeep.rotation.y-PI*.5,-PI,PI))<.33 and g.jeep.linear_velocity.length()<.13 and not g.bonnet
@@ -436,7 +438,7 @@ func move_rider(r,dt):
    m.pedestrian=false
    g.Hinge.play(g,m,r.h,time if out else time-r.walk,out,dt)
  else:
-  g.boat_balance(t,signf(r.entry.x),true)
+  g.boat_balance(t,signf(r.entry.x),true,dt)
   g.Crossing.placed(g,m,r.art,r.entry,r.seat,r.size,t,out,dt)
  var face=m.root.global_rotation.y
  if not out and t<.106:
@@ -469,8 +471,56 @@ func move_rider(r,dt):
   if r.kind!="bus":
    g.message(("Balan   ·   School gate, please." if r.kind=="jeep" else "Devaki   ·   To Post road, past the bridge.")+("    E   Take the controls" if g.mode=="foot" else "    Q   Talk"),4.)
 
+const Wait=preload("res://social_pose.gd")
+
+# A watch is fixed to the forearm, with the dial normal along local +X.
+# Turn it towards the wearer's eyes without disturbing the wrist target.
+func _time_check(m,s,w):
+ Wait._lean(m,s,Vector3(-.108,-.12,.044)*w)
+ Wait._hand(g,m,s,1,Vector3(-.022,1.228,-.352),Vector3(-1.,-.064,-.48),Vector3(0.,1.,.47),w,.13)
+ var fore=m.fore[1]
+ var to_eyes=fore.to_local(m.head.to_global(Vector3(0.,.152,-.117)))
+ var turn=atan2(-to_eyes.z,to_eyes.x)*w
+ fore.rotate_object_local(UP,turn)
+ m.hands[1].basis=Basis(UP,-turn)*m.hands[1].basis
+ m.head.rotation=Vector3(-.63,-.141,-.07)*w
+
+# Use each passenger's personal clock. The work is purely visual. The
+# driving time, walking path and boarding decisions belong to the trip.
+func _waiting(r,dt,distance,d2):
+ var m=r.m
+ if g.raining or r.get("bought",false) or not Wait.available(m) or m.has("chat_point") or m.has("street_exchange"):
+  r.wait_ease=0.
+  return
+ var seed0=m.profile.seed
+ var period=13.+posmod(seed0,7)
+ var t=fposmod(g.game_time+.19*posmod(seed0,59),period)
+ var fade=smoothstep(8.,11.,distance)*(1.-smoothstep(17.*17.,22.*22.,d2))
+ r.wait_ease=minf(1.,r.get("wait_ease",0.)+dt*2.6)
+ var hold=2.52 if m.has("watch_hour") else 4.56
+ var w=Wait._beat(t,.1,.88,hold,hold+.78)*fade*smoothstep(0.,1.,r.wait_ease)
+ if w<.0001:return
+ # wait_pose has just sampled the base pose. All changed joints are
+ # rebuilt by pose() on the next tick. Keep the idle layer independent.
+ var s={"rest":[]}
+ if m.has("watch_hour"):
+  _time_check(m,s,w)
+ elif m.profile.manner in [1,4]:
+  # One arm rests across the stomach while the other hand rises to
+  # the chin. Offset the wrists to keep the forearms apart.
+  Wait._lean(m,s,Vector3(-.071,.128,.043)*w)
+  Wait._hand(g,m,s,0,Vector3(.058,1.059,-.206),Vector3(1.,.07,.09),Vector3(.1,0.,-1.),w,.12)
+  Wait._hand(g,m,s,1,Vector3(.105,1.337,-.202),Vector3(-.48,.92,.13),Vector3(.27,-.01,-1.),w,.14)
+  m.head.rotation=Vector3(-.14,-.28+.12*sin(1.5*t),-.058)*w
+ else:
+  # Search down the lane with the weight resting on one hip.
+  Wait._lean(m,s,Vector3(-.071,-.215,-.086)*w)
+  Wait._hand(g,m,s,0,Vector3(-.207,.922,-.092),Vector3(.29,-1.,-.38),Vector3(-.88,-.35,-.14),w,.34)
+  m.head.rotation=Vector3(.09,-.55+.157*sin(t*1.82),-.047)*w
+
 func wait_pose(r,dt):
  var p=r.m.root
+ if p.has_meta(&"road_injury"):return
  var bus_stop=r.kind=="bus"
  var chatting=r.speech>0. and g.mode=="foot"
  var delta=(g.bus.position if bus_stop and not chatting else g.pos)-p.position
@@ -490,7 +540,21 @@ func wait_pose(r,dt):
  r.m.attention=float(responding and (not bus_stop or chatting))
  if distance>.1 and (responding or (bus_stop and distance<7.)):
   p.rotation.y=rotate_toward(p.rotation.y,atan2(-delta.x,-delta.z),dt*4.)
+ # Keep the proximity, call and boarding logic live at every tick.
+ # A quiet passenger far from the camera can resample the idle pose
+ # less often. The first visible frame and every response are immediate.
+ var waiting=bus_stop and not responding and r.state=="wait" and distance>8.
+ var d2=p.global_position.distance_squared_to(g.cam.global_position) if waiting and g.cam else 0.
+ if bus_stop:
+  dt+=r.get("idle_clock",0.)
+  if d2>18.*18. and r.has("idle_clock") and dt<(.25 if d2>38.*38. else .10):
+   r.idle_clock=dt
+   return
+  r.idle_clock=0.
  g.pose(r.m,dt,0.)
+ if waiting and d2<22.*22.:
+  _waiting(r,dt,distance,d2)
+ elif bus_stop:r.wait_ease=0.
  if r.greet>0.:Greetings.hand_wave(r.m,1.-r.greet/1.02)
 
 func can_transfer():
@@ -506,6 +570,7 @@ func try_exit(r):
 
 func can_enter(r):
  if not can_transfer() or g.bus_wait<1.85 or g.stop_idx!=r.start:return false
+ if r.m.root.has_meta(&"road_injury"):return false
  if g.pos.distance_to(g.bus_art.to_global(Vector3(1.85,.12,g.bus_entry(g.bus_art))))<.81 and g.mode=="foot":return false
  return absf(g.bus_art.to_local(r.m.root.position).z-g.bus_entry(g.bus_art))<=1.65
 
@@ -525,6 +590,12 @@ func transport_bus(dt):
  if g.bus_wait<=0.:last_stop=-1
  for r in calls:
   if r==regular:continue
+  # Let the incident own the rig until it is safe to attempt a new
+  # boarding. A moving coach must never pick up a fallen passenger.
+  if r.m.root.has_meta(&"road_injury"):
+   r.greet=0.
+   r.m.attention=0.
+   continue
   # The through riders work one shift per day. Restore the next commute
   # overnight while schedules keep them off the street.
   if not r.m.root.visible:

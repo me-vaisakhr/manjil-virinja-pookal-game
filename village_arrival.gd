@@ -24,6 +24,8 @@ func _available(g):
 
 func begin(g)->bool:
  cancel(g)
+ # Avoid a second, unrelated set of distant materials on the first playable frame.
+ if "distance_lod" in g and g.distance_lod.web and (g.distance_lod.safe or g.distance_lod.phone):return false
  if not g.get_meta(&"route_motion",true) or not _available(g):return false
  start=g.actor.position
  if g.room_for(start)!="":return false

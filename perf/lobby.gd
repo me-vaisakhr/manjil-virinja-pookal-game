@@ -26,7 +26,7 @@ func stage(label:String,fraction:float):
  if web_loader and label=="Starting village life" and get_tree().paused:
   for child in get_tree().root.get_children():
    if child.has_method("boarding_pose") and child.ready_to_play:
-    if child.distance_lod.safe and not child.distance_lod.desktop_safe:
+    if child.distance_lod.safe:
      await prime_street(child)
     elif child.distance_lod.phone and not child.distance_lod.safe:
      await prime_views(child)

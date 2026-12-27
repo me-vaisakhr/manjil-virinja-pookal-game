@@ -734,10 +734,12 @@ func pose(g,dt):
   m.root.rotation.y=table.yaw
   g.pose(m,dt,0.,2)
   if lower<1.:
-   m.body.rotation.x-=.19*sin(PI*lower)
-   m.body.position=U*lerpf(.75,.101,lower)-m.body.basis*U*.79
+   var hip=m.root.to_global(U*lerpf(.758,.101,lower))
+   preload("res://action_pose.gd").sit(g,m,lower,hip,phase=="rise",true)
+   # Keep the bench's own footwell and plate targets. Fade to the dining
+   # pose before any cup or utensil is allowed to reach the mouth.
    for i in 2:
-    var ankle=place+m.root.global_basis*Vector3((2*i-1)*.099,.058,-.343*lower)
+    var ankle=place+m.root.global_basis*Vector3((2*i-1)*.099,.061,-.343*lower)
     ankle.y+=lower*maxf(0.,bench-.342*scale0)
     g.plant(m,i,ankle,-m.root.global_basis.z)
   Dining.rest_table(g,m,table.plate)

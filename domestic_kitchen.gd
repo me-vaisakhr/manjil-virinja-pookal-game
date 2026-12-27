@@ -240,13 +240,15 @@ func tick(g,dt,cooking):
    w.scale=Vector3.ONE*(.62+1.85*t)
    w.modulate=Color(.55,.51,.47,.31*sin(PI*t))
  plume.show()
- plume.position=fire.frame*Vector3(OUTLET.x*fire.k,OUTLET.y+.035,OUTLET.z)
+ plume.position=fire.frame*Vector3(OUTLET.x*fire.k,OUTLET.y+.14,OUTLET.z)
+ var wind=preload("res://breeze.gd").sample(clock,plume.position,g.weather_amount)
+ var storm=g.weather_amount
  for i in plume.get_child_count():
   var puff=plume.get_child(i)
-  var t=fposmod(clock*.43+i*.2,1.)
-  puff.position=Vector3(.42*t*t,.87*t,.042*sin(4.*t+i))
-  puff.scale=Vector3.ONE*(1.3+3.6*t)
-  puff.modulate=Color(.43,.40,.38,.48*sin(PI*t))
+  var t=fposmod(clock*(.39+.19*storm)+i*.2,1.)
+  puff.position=Vector3(.07*sin(4.*t+i)*t,lerpf(1.32,.8,storm)*t,.065*cos(6.*t+i)*t)+wind*(2.2*t*t)
+  puff.scale=Vector3(1.25+4.8*t,1.4+4.1*t,1.25+4.8*t)
+  puff.modulate=Color(.48,.45,.42,(.65-.25*storm)*sin(PI*t)*(1.-.42*t))
 
 func snapshot():
  return records.duplicate(true)

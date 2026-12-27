@@ -31,6 +31,7 @@ static func leaves(b,p,hue,size,seed0):
   b.face(p,mid,tip,mid-side,tint.darkened(.16))
 
 static func patch(b,p,seed0):
+ var first=b.vertices.size()
  var s=.65+.26*sin(seed0)
  for j in 7:
   var t=j*2.4+seed0
@@ -42,6 +43,10 @@ static func patch(b,p,seed0):
    for k in 4:
     var a=Vector3(cos(k*2.4),1,sin(k*2.4))
     flower(b,end+a*.034,a,.036,Color("ff6241") if seed0%3 else Color("ffcd50"))
+
+ # Encode distance from the ground independently of the slope below.
+ for i in range(first,b.vertices.size()):
+  b.colors[i].a=clampf((b.vertices[i].y-p.y)*.4,0.,.49)
 
 # Thetti (ixora). Pairs of leaves emerge at right angles to the pair
 # below. The two folded halves share an arched midrib and a pointed tip.
@@ -113,6 +118,7 @@ static func ixora(g,sites):
  var bed=MultiMeshInstance3D.new()
  bed.name="Thetti"
  bed.multimesh=batch
+ bed.material_override=g.grass_shader
  bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  bed.visibility_range_end=116.
  bed.visibility_range_end_margin=8.

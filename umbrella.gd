@@ -3,6 +3,7 @@ extends RefCounted
 # Local metres at the adult rig’s reference height. The grip frame is shared
 # by the shaft, wrapped fingers and wrist socket, including during deployment.
 const Craft=preload("res://craft.gd")
+const HandForm=preload("res://hand_form.gd")
 const U=Vector3.UP
 const WRIST=Vector3(.044,-.025,.075)
 const CROWN=.973
@@ -69,30 +70,30 @@ func _pole(parent):
  cache["pole"]=pole.mesh
  return pole
 
-func _finger(b,points,dye,r):
- for i in points.size():
-  var size0=r*(1.-i*.045)
-  if i:b.rod(points[i-1],points[i],size0+.0005,dye,size0,9)
-  b.egg(points[i],Vector3.ONE*size0,dye,10,6)
-
 func _hand(parent,skin:Color):
  var key="hand"+skin.to_html(false)
  if cache.has(key):return _new_mesh(parent,key)
  var b=Craft.new()
  b.anatomical=true
- b.egg(Vector3(.038,-.011,.038),Vector3(.025,.036,.052),skin,14,10)
- b.egg(Vector3(.037,-.004,.005),Vector3(.021,.043,.038),skin,16,10)
- b.egg(Vector3(.024,.009,.042),Vector3(.026,.028,.029),skin,13,8)
- # The pole is 35 mm in diameter. Fingers wrap around the front,
- # thumb opposes them from the other side, with the thumb uppermost.
+ # Turn the longest fingers underneath the opposing thumb. The little
+ # finger sits lower and has a shorter arc around the 35 mm handle.
+ var knuckles=[]
  for i in 4:
-  var y=.0285-.019*i
-  var end=-.027+.001*i
-  _finger(b,[Vector3(.041,y,-.009),Vector3(.030,y,-.025),
-   Vector3(.007,y,-.033),Vector3(-.017,y-.001,-.026),
-   Vector3(end,y,-.009-.001*i)],skin,.0114-.00037*i)
- _finger(b,[Vector3(.014,.017,.041),Vector3(-.011,.030,.036),
-  Vector3(-.029,.033,.022),Vector3(-.033,.022,.003)],skin,.0142)
+  var y=[.030,.010,-.008,-.025][i]
+  var pad=[.010,.0104,.0097,.0085][i]
+  var a=[2.43,2.86,2.73,2.22][i]
+  var base=Vector3(.036,y,[-.004,-.009,-.006,.004][i])
+  var end=Vector3(cos(a),0.,-sin(a))
+  var rise=[.005,.001,.000,.002][i]
+  var tip=end*(.0166+pad)+U*(y+rise)
+  knuckles.append(base)
+  var first=Vector3([.015,.013,.015,.020][i],y+rise*.4,-.026)
+  var last=Vector3([-.007,-.010,-.009,-.003][i],y+rise*.8,-.028)
+  HandForm.digit(b,[base,first,last,tip],skin,pad,end)
+ HandForm.palm(b,WRIST,knuckles,skin,Vector3.RIGHT,.019)
+ HandForm.digit(b,[Vector3(.035,.011,.049),Vector3(.008,.029,.037),
+  Vector3(-.021,.039,.027),Vector3(-.0295,.036,.003)],
+  skin,.014,Vector3(-.91,.38,.16),true)
  var palm=b.flush(parent)
  palm.name="CurledFingers"
  cache[key]=palm.mesh
@@ -275,7 +276,7 @@ func _place(g,m,a,dt):
  centre+=Vector3(.061,.129,-.114)*(1.-over_head)
  # A runner leans far forward and can turn to look at the player.
  # Slide the grip away from the moving head before solving the elbow.
- var skull=root.to_local(m.head.to_global(Vector3(0.,.16,-.005)))
+ var skull=root.to_local(m.head.get_node("Portrait").to_global(Vector3(0.,.16,-.005)))
  var gap=(skull-centre).slide(axis)
  if gap.length()<.24:centre-=gap.normalized()*(.24-gap.length())
  var goal=centre+basis*WRIST
@@ -312,7 +313,7 @@ func _place(g,m,a,dt):
 
 func _camera_visibility(camera,m,a,dt):
  var from=a.node.to_local(camera.global_position)
- var focus=a.node.to_local(m.head.to_global(U*.105))
+ var focus=a.node.to_local(m.head.get_node("Portrait").to_global(U*.105))
  var alpha=0.
  if a.open>.12 and from.y>focus.y+.08:
   # Check the camera's line to the eyes against the sloping canopy.

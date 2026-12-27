@@ -122,11 +122,12 @@ func _cap(m):
  b.rod(bend,tip,.078,RED,.045,20)
  b.egg(tip,Vector3.ONE*.045,RED,14,8)
  _puff(rim,.137,16,WOOL,1.1)
- b.flush(m.head)
+ preload("res://portrait.gd").fit(m.head,b.flush(m.head))
  b.rod(Vector3.ZERO,Vector3(.056,-.14,0),.044,RED,.014,16)
  b.egg(Vector3(.056,-.151,0),Vector3.ONE*.053,WOOL,16,9)
  _puff(Vector3(.056,-.151,0),.04,8,WOOL)
  m.tuft=b.flush(m.head,tip)
+ preload("res://portrait.gd").fit(m.head,m.tuft)
 
 func _santa(m):
  # Curl the beard away from the mouth so that the singing remains visible.
@@ -141,7 +142,7 @@ func _santa(m):
   var a=PI*i/6.
   b.egg(Vector3(.089*cos(a),-.043-.05*sin(a),-.119),Vector3(.042,.069,.045),WOOL,12,7)
  b.egg(Vector3(0,-.019,-.122),Vector3(.125,.111,.061),WOOL,18,10)
- b.flush(m.head)
+ preload("res://portrait.gd").fit(m.head,b.flush(m.head))
  # Rounded overcoat and a high contrast belt with a raised buckle.
  b.egg(U*1.056,Vector3(.261,.298,.26),RED,32,18)
  b.rod(U*.79,U*.962,.262,RED,.251,32)

@@ -4,7 +4,7 @@ const Gear=preload("res://keepsake.gd")
 const Cloth=preload("res://textile_models.gd")
 const Food=preload("res://provision_models.gd")
 const Footwear=["shoes","sandal","chappal"]
-const Wrist=["watch","bracelet","band"]
+const Wrist=["watch","watch_navy","watch_rose","bracelet","band"]
 const Textile=["sari","lungi","kurta"]
 const Services=["crop","part","shave","snack"]
 var port:SubViewport
@@ -69,11 +69,15 @@ func _bounds(node,base,boxes):
   if b.size.length_squared()>.0000000001:boxes.append(b)
  for child in node.get_children():_bounds(child,here,boxes)
 
-func _display(g,k):
+func _model(g,k):
  var model
  if k in Footwear or k in Wrist:model=Gear.new().build(k,g.mins)
  elif k in Textile:model=Cloth.new().build(k,g.mins)
  else:model=Food.new().build("branch_rod" if k=="rod" and g.stalls.qty(g,k)==1 else k,g.mins)
+ return model
+
+func _display(g,k):
+ var model=_model(g,k)
  if model==null:return false
  var boxes=[]
  _bounds(model,Transform3D.IDENTITY,boxes)
@@ -119,7 +123,7 @@ func close(g):
 func reset(size):
  angle=Vector2(.26,-.43)
  if key in Footwear:angle=Vector2(.39,-.61)
- elif key in Wrist:angle=Vector2(.03,-.06) if key=="watch" else Vector2(.27,-.36)
+ elif key in Wrist:angle=Vector2(.03,-.06) if key in Gear.WATCHES else Vector2(.27,-.36)
  elif key in Textile or key=="paper":angle=Vector2(.18,-.24)
  zoom=1.
  offset=Vector2.ZERO
@@ -226,7 +230,7 @@ func draw(h):
  var name0=g.stalls.GOODS[key][0]
  if key=="rod" and n==1:name0="Branch fishing rod"
  var detail="IN YOUR BAG   /   %02d OF %02d"%[choices.find(key)+1,choices.size()]
- if key=="watch":detail+="     •     "+g.msg_time()
+ if key in Gear.WATCHES:detail+="     •     "+g.msg_time()
  elif key not in g.stalls.STYLES and key!="rod":detail+="     •     %d HELD"%n
  h.line_text(29,30,detail,14,h.mint)
  h.line_text(28,65,name0,29,h.gold,h.title)

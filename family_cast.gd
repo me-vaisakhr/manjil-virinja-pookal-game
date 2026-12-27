@@ -113,7 +113,9 @@ func _sweep(g,a,t,dt):
  # slightly to draw the ribs back, without following the visitor's feet.
  var pause=move_toward(m.get("sweep_pause",0.),float(a.get("greet",0.)>.46),dt*2.25)
  m.sweep_pause=pause
- var effort=1.-smoothstep(0.,1.,pause)
+ var age=preload("res://family_recovery.gd").interval(a,t)
+ var rest=smoothstep(.19,.85,age)-smoothstep(2.53,3.22,age)
+ var effort=(1.-smoothstep(0.,1.,pause))*(1.-rest)
  var phase=fposmod(t*(.54+.018*(a.seed%5))+.13*(a.seed%13),1.)
  var stroke=2.*(smoothstep(0.,.62,phase)-smoothstep(.62,1.,phase))-1.
  var sway=lerpf(-.19,stroke,effort)
@@ -140,6 +142,7 @@ func _sweep(g,a,t,dt):
  var shaft=(palm-end)/BROOM_LENGTH
  var across=U.cross(shaft).normalized()
  a.tool.global_transform=Transform3D(Basis(across,shaft,across.cross(shaft).normalized()),palm)
+ if rest>0.:preload("res://family_recovery.gd").wipe(g,m,age)
 
 func animate(g,h,a,t,dt):
  var m=a.m
@@ -180,19 +183,8 @@ func animate(g,h,a,t,dt):
  var talking=a.get("greet",0.)>0.
  Nuance.tick(g,m,dt,talking,talking,not a.walking and tool=="")
 
-# The face has separate blink, speech and smile channels. Change the last
-# one and the brow height without losing eye motion or the spoken syllable.
-const Portrait=preload("res://portrait.gd")
-# Smile, brow lift and lid narrowing.
-const EXPRESSION={
- "neutral":Vector3(.24,.03,0.),
- "warm":Vector3(.83,.38,.06),
- "happy":Vector3(.99,.57,.19),
- "grateful":Vector3(.72,.46,.05),
- "thoughtful":Vector3(.13,-.29,.12),
- "worried":Vector3(.01,.88,0.),
- "wary":Vector3(.01,-.84,.27)
-}
+const Neighbour=preload("res://neighbour_life.gd")
+const Hands=preload("res://hand_form.gd")
 const EMPHASIS={"friendly":1.,"reserved":.63,"lively":1.17,"practical":.82}
 
 # A one-shot response, stored on the live rig only. Streaming a neighbour
@@ -214,50 +206,55 @@ func react(g,a,clock,dt):
  if looking:greet=a.visitor_look-clock
  if not m.has("family_reaction"):
   if mood=="neutral" and greet<=0.:return
-  var base=Vector3(Nuance.SMILE[m.profile.expression],Nuance.BROW[m.profile.expression],0.)
   m.family_reaction={"mood":mood,"last":0.,"start":clock-5.,"turn":Vector3.ZERO,
-   "tone":base,"palm":Vector3.ZERO,"weight":0.,"contact":false}
+   "ready":false,"palm":Vector3.ZERO,"weight":0.,"contact":false}
  var s=m.family_reaction
- if greet>s.last+.01 or mood!=s.mood:
+ var continuing=greet>0. and s.last>0. and not exchange and not s.get("exchange",false)
+ if mood!=s.mood or (greet>s.last+.01 and not continuing):
   s.start=clock if mood!="neutral" or greet>0. else clock-2.6
   s.contact=greet>0.
+  # Store the cooldown on the person, not the pooled body. A second
+  # line or a refreshed conversation timer is not another arrival.
+  if exchange:
+   s.arrival=""
+  elif not looking and greet>0. and not a.get("walking",false) and g.get("hero"):
+   var fresh=clock>=a.get("signal_after",-1.)
+   s.arrival=_welcome(g,a,mood) if fresh else "listen"
+   a.signal_after=clock+9.
+  else:s.arrival=""
  s.last=greet
  s.mood=mood
  var age=maxf(0.,clock-s.start)
  var style=a.get("trait","friendly")
  var gain=EMPHASIS.get(style,1.)
  var t=age*(.96+.021*(m.profile.seed%5))*(1.12 if style=="lively" else 1.)
- var response=0. if looking else smoothstep(0.,.27,t)-smoothstep(1.48,2.48,t)
+ var response=0. if looking or s.get("arrival","")=="listen" else smoothstep(0.,.27,t)-smoothstep(1.48,2.48,t)
  var blend=1.-exp(-10.*dt)
  var attention=smoothstep(0.,.48,greet)
  var walking=a.get("walking",false)
  var bite=m.get("food_lift",0.) if task=="Eating" else 0.
  if task=="Lunch break":
-  var mouth=m.head.to_global(Vector3(-.033,.069,-.163))
-  bite=1.-smoothstep(.08,.24,m.hands[0].global_position.distance_to(mouth))
+  var mouth=m.head.get_node("Portrait").to_global(Vector3(.033,.069,-.163))
+  bite=1.-smoothstep(.08,.24,m.hands[1].global_position.distance_to(mouth))
  var busy=task not in ["Getting ready","Waiting for the bus","Back from school","Resting","","Idle"]
- var friendly=mood in ["warm","happy","grateful"] or (mood=="neutral" and style in ["friendly","lively"])
- var target=EXPRESSION.get(mood,EXPRESSION.neutral)
- if friendly:
-  target.x=minf(1.,target.x+.28*response*gain)
-  if style=="reserved":target.x*=.83
- if mood=="neutral" and greet<=0.:
-  target=Vector3(Nuance.SMILE[m.profile.expression],Nuance.BROW[m.profile.expression],0.)
- s.tone=s.tone.lerp(target,blend)
- if m.has("face_anim") and m.has("nuance"):
-  var blink=m.face_anim.lids.get_blend_shape_value(0)
-  var laugh=0.
-  if mood=="happy":
-   laugh=response*pow(maxf(0.,sin(t*13.)),2.)
-  var look=m.nuance.eyes
-  if mood=="worried":look+=Vector2(.62*sin(7.*t),-.52)*response
-  elif mood=="thoughtful":look+=Vector2(.64,.71)*response
-  elif mood=="wary":look.x+=.66*response
-  var speech=maxf(m.nuance.mouth,.52*laugh)*(1.-bite)
-  if exchange:
-   var syllable=clampf(.46+.24*sin(clock*24.)+.27*sin(clock*13.3),0.,.85)
-   speech=syllable*(1.-bite) if exchange.speaking else 0.
-  Portrait.animate(m,maxf(blink,s.tone.z+.16*laugh),look,s.tone.x,speech,s.tone.y+.09*speech)
+ # Nuance owns the only facial blend and speech clock. Supply a fresh
+ # intent for the next tick, even for a silent listener or a mouthful.
+ s.ready=true
+ s.strength=1.
+ if mood=="thoughtful":s.strength=.54
+ elif mood=="warm":s.strength=.94 if style!="reserved" else .68
+ elif mood=="grateful":s.strength=.94
+ elif mood=="neutral":s.strength=.46 if greet>0. and style in ["friendly","lively"] else 0.
+ s.bite=bite
+ s.exchange=true if exchange else false
+ s.speaking=exchange.speaking if exchange else false
+ s.silent=s.exchange and not s.speaking
+ s.focus=.89*attention
+ s.look=Vector2.ZERO
+ s.glance=Vector2.ZERO
+ if mood=="worried":s.glance=Vector2(.42*sin(7.*t),-.62)*response
+ elif mood=="thoughtful":s.glance=Vector2(.65,.68)*response
+ elif mood=="wary":s.glance.x=.52*response
  # Keep the chest, gait and foot planting exactly where the job put them.
  # A cook can look back briefly, a walker only diverts their gaze a little.
  var turn=Vector3.ZERO
@@ -266,7 +263,9 @@ func react(g,a,clock,dt):
   var limit=.43 if walking else (.55 if busy else .97)
   var tilt=clampf(atan2(aim.y,Vector2(aim.x,aim.z).length()),-.37,.44)
   var swivel=clampf(atan2(-aim.x,-aim.z),-limit,limit)
-  turn=Vector3(tilt-m.head.rotation.x,swivel-m.head.rotation.y,0.)*attention
+  var relative=Vector2(m.head.rotation.y+s.turn.y-swivel,tilt-m.head.rotation.x-s.turn.x)
+  s.look=Vector2(clampf(relative.x/.52,-1.,1.),clampf(relative.y/.31,-1.,1.))
+  turn=Vector3(tilt-m.head.rotation.x,swivel-m.head.rotation.y,0.)*attention*smoothstep(.085,.215,age)
   turn*=.48 if busy or walking else .9
  var nod=smoothstep(.1,.42,t)-smoothstep(.42,.83,t)
  var beat=Vector3(-.18*nod,0.,.057*response)
@@ -276,12 +275,43 @@ func react(g,a,clock,dt):
   "thoughtful":beat=Vector3(.1,-.14,.14)*response
   "worried":beat=Vector3(-.17,.21*sin(6.*t),-.073)*response
   "wary":beat=Vector3(.075,-.24,.027)*response
+ # A listener acknowledges the first phrase. The reply starts after
+ # the speaker has finished, without mirroring their arm or mouth.
+ var respect=s.get("arrival","")=="respect"
+ var speaking_time=-1.
+ if exchange:
+  var elapsed=Neighbour.LENGTH-exchange.seconds
+  var second=exchange.get("second",false)
+  var listen=elapsed-(.28 if second else 3.43)
+  speaking_time=elapsed-(3.43 if second else .28)
+  var close=exchange.get("close",false)
+  var depth=.26 if exchange.get("elder",false) else (.19 if close else .115)
+  var yes=smoothstep(.37,.68,listen)-smoothstep(.68,1.09,listen)
+  var tilt0=smoothstep(.04,.35,listen)-smoothstep(1.5,2.16,listen)
+  beat=Vector3(-depth*yes,.0,(.112 if close else .052)*tilt0)
+  if exchange.speaking:beat+=Vector3(-.088,.0,-.047)*sin(PI*clampf(speaking_time/2.8,0.,1.))
+ elif respect:
+  var bow=smoothstep(.25,.674,age)-smoothstep(.92,1.4,age)
+  beat=Vector3(-.34,0.,0.)*bow
+  turn.x=lerpf(turn.x,-m.head.rotation.x,bow)
  turn+=beat*gain*(.52 if busy or walking else 1.)
  s.turn=s.turn.lerp(turn,blend)
  m.head.rotation+=s.turn*(1.-bite)
  # Never release a utensil, pencil, tool or the swinging arms of a walker.
  if busy or walking or a.get("pastime","")!="" or m.get("work_count",0)>0 or (a.get("tool") and a.tool.visible):
   s.weight=0.
+ elif exchange:
+  # Leave study, eating and floor-sitting contacts to their pose solvers.
+  s.weight=0.
+  if task=="Waiting for the bus" and exchange.speaking:
+   var sweep=smoothstep(.12,.58,speaking_time)-smoothstep(1.46,2.17,speaking_time)
+   _offer(g,m,sweep,exchange.get("close",false),exchange.get("elder",false))
+ elif respect:
+  s.weight=smoothstep(.075,.59,age)-smoothstep(1.36,1.97,age)
+  if s.weight>.0001:_namaskaram(g,m,s.weight,age)
+ elif s.get("arrival","")=="welcome":
+  s.weight=smoothstep(.12,.56,age)-smoothstep(1.19,1.86,age)
+  _offer(g,m,s.weight,true,false)
  elif response>0. or s.weight>.005:
   _reply_hand(g,m,s,t,mood,gain,blend)
  if mood=="neutral" and age>3.6 and greet<=0. and s.weight<.005:
@@ -300,7 +330,7 @@ static func _reply_hand(g,m,s,t,mood,gain,blend):
    if not s.contact:lift*=.46
    point=Vector3(-.405+.127*wave,1.25+lift+.023*cos(10.*t),-.276)
   "grateful":point=Vector3(.055,1.207,-.195)
-  "thoughtful":point=m.body.to_local(m.head.to_global(Vector3(-.082,.009,-.161)))
+  "thoughtful":point=m.body.to_local(m.head.get_node("Portrait").to_global(Vector3(-.082,.009,-.161)))
   "worried":point=Vector3(-.107,1.288,-.204)
   "wary":point=Vector3(-.252,1.213,-.439)
   _:weight*=.7
@@ -312,3 +342,55 @@ static func _reply_hand(g,m,s,t,mood,gain,blend):
  var palm=m.hands[0].to_global(Vector3.DOWN*.052)
  g.grasp(m,0,palm.lerp(m.body.to_global(s.palm),s.weight),smoothstep(0.,.38,s.weight))
  m.hands[0].rotation.z+=.39*wave*s.weight
+
+# Restrict the formal greeting to a first warm exchange with an elder.
+# A familiar visitor gets an invitation, and a wary person keeps space.
+static func _welcome(g,a,mood):
+ if mood not in ["warm","happy"]:return ""
+ var trust=0
+ if a.has("id") and g.get("social"):trust=g.social.trust(a.id)
+ if trust<0:return "listen"
+ if trust>0:return "welcome"
+ var visitor=g.hero.get("profile",{}).get("age",0)
+ var senior=visitor>=60 and visitor-a.m.profile.age>=18
+ if senior and mood=="warm" and a.task in ["Idle","Getting ready","Back from school","Waiting for the bus"]:
+  return "respect"
+ return ""
+
+# Solve the two fixed-length bones in torso coordinates, then align the
+# free palm independently. Both elbow poles swing outside the ribcage.
+static func _present(g,m,i,wrist,palm,weight,spread):
+ var arm=m.arms[i]
+ var fore=m.fore[i]
+ var hand=m.hands[i]
+ var side=i*2.-1.
+ var start=m.body.to_local(hand.global_position)
+ var point=start.lerp(wrist,weight)+Vector3(.053*side,0.,-.118)*sin(PI*weight)
+ var elbow=g.limb_joint(arm.position,point,Vector3(side*.81,-1.,-.22),.284,.23)
+ var upper=Basis(Quaternion(-U,(elbow-arm.position).normalized()))
+ var lower=Basis(Quaternion(-U,(point-elbow).normalized()))
+ var rest=arm.basis*fore.basis*hand.basis
+ arm.basis=arm.basis.orthonormalized().slerp(upper,minf(1.,weight*2.))
+ fore.basis=fore.basis.orthonormalized().slerp(upper.transposed()*lower,minf(1.,weight*2.))
+ var forward=Basis(X,PI*.5)
+ var face=rest.orthonormalized().slerp(forward,minf(1.,2.*weight)) if weight<.5 else forward.slerp(palm,2.*weight-1.)
+ hand.basis=(arm.basis*fore.basis).transposed()*face
+ Hands.flex(hand,spread*weight,0.)
+
+static func _namaskaram(g,m,weight,t):
+ var height=1.235+.039*(smoothstep(.39,.82,t)-smoothstep(1.09,1.49,t))
+ for i in 2:
+  var s=i*2.-1.
+  var wrist=Vector3(s*.168*m.hands[i].mesh.get_aabb().size.y,height,-.314)
+  var palm=Basis(X,PI-.27)*Basis(U,-.182*s)*Basis(Z,-.053*s)
+  _present(g,m,i,wrist,palm,weight,.93)
+
+static func _offer(g,m,w,close,elder):
+ if w<=.0001:return
+ var open=.08 if close and not elder else 0.
+ var wrist=Vector3(-.24-open,1.112+open,-.344)
+ var inward=Vector3(.23,-.12,-1.).normalized()
+ var back=Vector3.UP
+ var across=back.cross(inward).normalized()
+ var palm=Basis(inward.cross(across),-inward,-across)
+ _present(g,m,0,wrist,palm,w,.37)

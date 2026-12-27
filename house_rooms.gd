@@ -1,4 +1,5 @@
 extends RefCounted
+const Finish=preload("res://building_finish.gd")
 # Local +Z faces the gate. The bedrooms and kitchen swap sides on adjoining plots.
 const Craft=preload("res://craft.gd")
 const U=Vector3.UP
@@ -47,7 +48,7 @@ static func walls(g,frame):
 
 static func exterior(b,wall):
  preload("res://house_windows.gd").shell(b,wall)
- b.box(Vector3(0.,2.69,1.51),Vector3(1.63,.68,.2),wall)
+ Finish.wash(b,Vector3(0.,2.69,1.51),Vector3(1.63,.68,.2),wall)
  b.box(U*.342-Z*.75,Vector3(8.,.014,4.39),Color("814334"))
  for j in 7:b.box(Vector3(0,2.788,.97-j*.58),Vector3(8.14,.135,.106),TEAK)
  jamb(b,Vector3(0,SILL,FRONT_Z),0.)
@@ -59,22 +60,24 @@ static func jamb(b,p,angle,stop=1.):
   var gap=.046 if side<0. else .004
   var width=.124-gap
   var post=p+r.x*side*(half+gap+width*.5)
-  b.box(post+U*1.,Vector3(width,2.,.24),TEAK,r)
-  b.box(post+U*.092,Vector3(width+.008,.18,.278),DARK,r)
+  Finish.board(b,post+U*1.,Vector3(width,2.,.24),TEAK,r)
+  Finish.board(b,post+U*.092,Vector3(width+.008,.18,.278),DARK,r)
   for face in [-1.,1.]:
    var lip=post+r.z*.129*face
-   b.box(lip+U*1.081,Vector3(width,1.81,.024),TEAK.darkened(.28),r)
-   b.box(lip+U*1.08-r.x*side*(width*.5-.014),Vector3(.017,1.805,.042),Color("945633"),r)
-  b.box(p+r.x*side*(half+.023)+r.z*.079*stop+U,Vector3(.085,1.96,.057),DARK,r)
- b.box(p+U*2.047,Vector3(1.74,.128,.29),TEAK,r)
- b.box(p+U*2.115,Vector3(1.795,.031,.316),Color("965932"),r)
- b.box(p+U*2.152,Vector3(1.844,.051,.345),DARK,r)
- b.box(p+U*1.979+r.z*.082*stop,Vector3(1.38,.039,.054),DARK,r)
+   Finish.board(b,lip+U*1.081,Vector3(width,1.81,.024),TEAK.darkened(.28),r)
+   Finish.board(b,lip+U*1.08-r.x*side*(width*.5-.014),Vector3(.017,1.805,.042),Color("945633"),r)
+  Finish.board(b,p+r.x*side*(half+.023)+r.z*.079*stop+U,Vector3(.085,1.96,.057),DARK,r)
+ Finish.board(b,p+U*2.047,Vector3(1.74,.128,.29),TEAK,r)
+ Finish.board(b,p+U*2.115,Vector3(1.795,.031,.316),Color("965932"),r)
+ Finish.board(b,p+U*2.152,Vector3(1.844,.051,.345),DARK,r)
+ Finish.board(b,p+U*1.979+r.z*.082*stop,Vector3(1.38,.039,.054),DARK,r)
  # Worn timber threshold and a pale strip on the tread.
- b.box(p+U*.01,Vector3(1.464,.022,.233),TEAK,r)
- b.box(p+U*.022,Vector3(1.307,.005,.104),Color("a97145"),r)
+ Finish.board(b,p+U*.01,Vector3(1.464,.022,.233),TEAK,r)
+ Finish.board(b,p+U*.022,Vector3(1.307,.005,.104),Color("a97145"),r)
+ var plates=b.vertices.size()
  for y in HINGES:
   b.box(p-r.x*(half+.033)+U*y+r.z*.02*stop,Vector3(.087,.071,.02),IRON,r)
+ Finish.mark(b,plates,Finish.IRON,p.y)
 
 const HINGES=[.265,1.028,1.727]
 const PATINA=Color("735332")
@@ -91,6 +94,7 @@ static func _inlay(b,x,y,z,w,h,side,tint):
 static func _panel(b,x,y,width,height,side,tone):
  var c=Vector3(x,y,0.)
  var corners=[]
+ var first=b.vertices.size()
  # Routed rim, shadow line and bevel up to the raised central panel.
  for row in [[.0,.041,DARK],[.015,.046,tone.lightened(.108)],[.032,.022,tone.darkened(.31)],[.061,.035,tone]]:
   var a=c+Z*(side*row[1])
@@ -113,7 +117,11 @@ static func _panel(b,x,y,width,height,side,tone):
   var tip=foot+U*h*(.49+.23*cos(i*3.3+y*7.))
   b.face(foot,foot+X*.009*side+U*.035,tip,foot-X*.002*side+U*.06,tone.darkened(.125))
 
+ Finish.mark(b,first,Finish.TEAK)
+ Finish.routed(b,first,3,Z*side)
+
 static func _handle(b,side,outer):
+ var start=b.vertices.size()
  var axis=Z*side
  var p=Vector3(1.283,1.036,0.)
  var bronze=BRASS if outer else Color("967042")
@@ -129,26 +137,33 @@ static func _handle(b,side,outer):
  b.box(p-U*.216+axis*.046,Vector3(.062,.074,.012),bronze)
  _inlay(b,p.x,.828,.053,.021,.021,side,DARK)
  _inlay(b,p.x,.807,.053,.012,.023,side,DARK)
+ Finish.mark(b,start,Finish.BRASS)
  if outer and side<0.:
   # The inside sliding bolt is parked clear of the strike.
   var bolt=Vector3(1.224,1.344,-.063)
+  start=b.vertices.size()
   b.box(bolt+Z*.017,Vector3(.282,.086,.011),IRON)
+  Finish.mark(b,start,Finish.IRON)
+  start=b.vertices.size()
   b.rod(bolt-X*.127,bolt+X*.127,.014,BRASS,-1.,6)
   for x in [-.093,.094]:b.box(bolt+X*x,Vector3(.024,.047,.052),PATINA)
   b.box(bolt+X*.016-Z*.025-U*.021,Vector3(.019,.058,.052),BRASS)
+  Finish.mark(b,start,Finish.BRASS)
 
 # All of the joinery and hardware share the one moving surface. The
 # village reuses one exterior mesh and one simpler partition mesh.
 static func carve_door(b,outer,shades=[1.,.93,1.04,.91,1.09,.96]):
+ var start=b.vertices.size()
  var tone=Color("774128") if outer else Color("956142")
  var center=WIDTH*.5
  b.box(X*center+U,Vector3(WIDTH-.018,1.942,.041),DARK)
  b.box(Vector3(.081,1.,0),Vector3(.146,1.944,.083),tone*shades[0])
  b.box(Vector3(1.288,1.,0),Vector3(.168,1.944,.083),tone*shades[1])
+ Finish.mark(b,start,Finish.TEAK)
  for rail in [[.124,.192,2],[.912,.19,3],[1.901,.142,4]]:
-  b.box(Vector3(.679,rail[0],0),Vector3(1.046,rail[1],.082),tone*shades[rail[2]])
+  Finish.board(b,Vector3(.679,rail[0],0),Vector3(1.046,rail[1],.082),tone*shades[rail[2]])
  for opening in [[.518,.593],[1.418,.818]]:
-  if outer:b.box(Vector3(.679,opening[0],0),Vector3(.102,opening[1],.081),tone*shades[5])
+  if outer:Finish.board(b,Vector3(.679,opening[0],0),Vector3(.102,opening[1],.081),tone*shades[5])
   for side in [-1.,1.]:
    for x in ([.391,.967] if outer else [.679]):
     _panel(b,x,opening[0],.47 if outer else 1.046,opening[1],side,tone*shades[2 if x<.65 else 5])
@@ -156,7 +171,9 @@ static func carve_door(b,outer,shades=[1.,.93,1.04,.91,1.09,.96]):
   b.rod(U*(y-.071),U*(y+.071),.022,IRON,-1.,7)
   b.rod(U*(y+.071),U*(y+.085),.023,PATINA,.016,6)
   for side in [-1.,1.]:
+   start=b.vertices.size()
    b.box(Vector3(.072,y,.043*side),Vector3(.119,.062,.009),IRON)
+   Finish.mark(b,start,Finish.IRON)
    for x in [.039,.102]:_inlay(b,x,y,.048,.013,.013,side,BRASS)
  for side in [-1.,1.]:
   _handle(b,side,outer)
@@ -172,6 +189,7 @@ func _leaf(g,outer):
   var b=Craft.new()
   carve_door(b,outer)
   var sample=b.flush(g)
+  if g.get("architecture"):sample.mesh.surface_set_material(0,g.architecture)
   leaves[outer]=sample.mesh
   sample.free()
  var leaf=MeshInstance3D.new()

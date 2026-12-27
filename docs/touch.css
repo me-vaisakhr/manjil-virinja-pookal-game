@@ -91,7 +91,10 @@ body:has(#pad:not([hidden])) #expand{top:clamp(70px,24vh,140px)}
 .handheld .tip kbd{display:none}
 #pad[data-mode="boarding"] :is(#stick,.actions,aside,#phone-follow){visibility:hidden}
 #pad[data-mode="boarding"] #phone-notice{font-variant-numeric:tabular-nums;color:var(--gold);padding:10px 18px}
-#pad #frame-meter{position:absolute;top:25%;left:50%;transform:translateX(-50%);color:#ffeed1;background:#061f1ce6;padding:5px 10px;border-radius:8px;pointer-events:none;font:600 11px/1.2 system-ui;white-space:nowrap;font-variant-numeric:tabular-nums}
+#frame-meter{position:fixed;top:24%;left:50%;transform:translateX(-50%);max-width:42vw;width:max-content;box-sizing:border-box;color:#ffeed1;background:#061f1ce6;padding:5px 10px;border-radius:8px;pointer-events:none;font:600 clamp(10px,1.5vw,13px)/1.35 system-ui;white-space:pre-wrap;text-align:center;font-variant-numeric:tabular-nums}
+#frame-meter:empty,body:not([data-scene="playing"]) #frame-meter,body:is(.settings-open,.slate-open,[data-studio="open"]) #frame-meter,#pad:has(:is(aside,#tea-slate):not([hidden])) #frame-meter{display:none}
+#pad:not([data-playing]) #frame-meter{animation:meterDelay 4.35s step-end}
+@keyframes meterDelay{from{visibility:hidden}to{visibility:visible}}
 
 /* The slate and the close-up use the full landscape safe area. */
 #pad:is([data-mode=slate],[data-mode=cooking],[data-mode=serving]) :is(#stick,.actions,aside,.hint,#phone-follow){display:none}
@@ -114,3 +117,5 @@ body:has(#pad:not([hidden])) #expand{top:clamp(70px,24vh,140px)}
 #pad #tea-options button:disabled{opacity:.56}
 #tea-options b{color:#ffcf7b;flex:none}
 @media(max-height:300px){#pad #tea-slate #tea-heading button{min-height:32px}#tea-slate{gap:2px}#tea-options{gap:3px}}
+
+#pad[data-mode="cinema"] .hint {display:none!important;}

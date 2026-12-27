@@ -18,12 +18,26 @@ const CABIN={
  "privatebus":Vector4(1.23,-5.25,3.55,2.94),
  "jeep":Vector4(.80,-1.58,.78,1.41)}
 const SHADER="""shader_type spatial;
-render_mode unshaded, shadows_disabled, depth_draw_never;
+render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled;
+uniform float light=1.;
 uniform int roof_count = 0;
 uniform vec4 planes[72];
 varying vec3 spot;
+varying float glint;
 void vertex() {
- spot=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+ // Keep the quad aligned with the falling axis. Widen a distant streak
+ // to a pixel footprint and reduce opacity by the same area ratio.
+ vec3 centre=MODEL_MATRIX[3].xyz;
+ vec3 fall=MODEL_MATRIX[1].xyz;
+ vec3 side=cross(fall,CAMERA_POSITION_WORLD-centre);
+ side*=inversesqrt(max(.000001,dot(side,side)));
+ float range_m=length(CAMERA_POSITION_WORLD-centre);
+ float seed=fract(float(INSTANCE_ID)*.61803399);
+ float w=.006+.006*seed;
+ float footprint=max(w,2.65*range_m/(VIEWPORT_SIZE.y*PROJECTION_MATRIX[1].y));
+ glint=(.29+.27*seed)*(w/footprint)*smoothstep(.32,1.38,range_m);
+ spot=centre+fall*(.5-UV.y)*(.116+.162*seed)+side*(UV.x-.5)*footprint;
+ POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(spot,1.);
 }
 void fragment() {
  vec4 p=vec4(spot,1.0);
@@ -34,8 +48,10 @@ void fragment() {
      abs(dot(planes[k+1],p))<=1.0 &&
      abs(dot(planes[k+2],p))<=1.0) discard;
  }
- ALBEDO=vec3(0.81,0.88,1.0);
- ALPHA=0.35*smoothstep(0.25,0.9,length(VERTEX));
+ float edge=1.-smoothstep(.18,.5,abs(UV.x-.5));
+ float tail=smoothstep(0.,.15,UV.y)*(1.-smoothstep(.24,1.,UV.y));
+ ALBEDO=vec3(.83,.90,1.)*light;
+ ALPHA=glint*edge*tail;
 }
 """
 var material=ShaderMaterial.new()
@@ -110,6 +126,8 @@ func collect(g):
   vehicle(g.incidents.station.art,observer)
   var roof=g.incidents.station.entry+Vector3(0.,1.6,3.1)
   if observer.distance_squared_to(roof)<900.:add_box(Transform3D.IDENTITY,roof,Vector3(4.55,1.72,3.78))
+ var ward=Vector3(-74.,1.5,-21.)
+ if observer.distance_squared_to(ward)<900.:add_box(Transform3D.IDENTITY,ward,Vector3(3.55,1.69,3.08))
  courtyard_roofs(g,observer)
  if g.get("events"):g.events.site.add_roofs(self)
  # The connected classrooms and their open veranda share a single tiled roof.
@@ -129,3 +147,40 @@ func collect(g):
   if count>=MAX_ROOFS:break
  material.set_shader_parameter("roof_count",count)
  if count:material.set_shader_parameter("planes",planes)
+
+
+# Follow the world-space vertical ray from a candidate ground hit back
+# through the same boxes as the streak shader. A ground point UNDER a
+# raised cabin need not be INSIDE it. Clip the ray against all three
+# local slabs, including the y components of pitched vehicle axes.
+func covered_below(p:Vector3)->bool:
+ var point:=Vector4(p.x,p.y,p.z,1.)
+ for i in count:
+  var low:=0.
+  var high:=INF
+  for j in 3:
+   var plane:Vector4=planes[3*i+j]
+   var d:=plane.dot(point)
+   if absf(plane.y)<.000001:
+    if absf(d)>1.:
+     high=-1.
+     break
+   else:
+    var a:=(-1.-d)/plane.y
+    var b:=(1.-d)/plane.y
+    low=maxf(low,minf(a,b))
+    high=minf(high,maxf(a,b))
+    if high<low:break
+  if high>=low:return true
+ return false
+
+var impacts=preload("res://rain_impacts.gd").new()
+func prime(g):
+ impacts.prime(g)
+
+func tick(g,dt):
+ if dt<=0.:return
+ if g.weather_amount<=.01 and impacts.count==0 and not impacts.priming:return
+ var light=.17+.75*g.atmosphere.daylight+.42*g.atmosphere.flash
+ material.set_shader_parameter("light",light)
+ impacts.tick(g,self,dt,light)

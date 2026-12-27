@@ -35,11 +35,11 @@ func advance(t,opened,minutes,powered=true):
  if angular_speed>0.:fan.rotate_y(angular_speed*dt)
  for i in steam.size():
   var w=steam[i]
-  var a=fposmod(t*.56+i*.38,1.)
-  var s=.61+.74*a
-  w.position=Vector3(.538+.066*sin(t*1.5+i)*a,1.53+a*.296,3.208+.058*a*cos(i+t))
-  w.scale=Vector3(s,.6+.7*a,s)
-  w.scale*=sin(a*PI)*.92+.05
+  var a=fposmod(t*.68+i*.2,1.)
+  var s=.53+1.23*a
+  w.position=Vector3(.538+.073*sin(t*1.5+i)*a*a,1.546+a*.34,3.208+.058*a*cos(i+t))
+  w.scale=Vector3(s,.7+1.2*a,s)
+  w.modulate=Color(.97,.98,1.,.42*sin(a*PI)*(1.-.4*a))
   w.visible=opened
  fry.visible=opened and minutes>=900. and minutes<1200.
 
@@ -223,19 +223,15 @@ func _boiler():
  c.flush(shop.shopfront).visibility_range_end=28.
  metal=fittings
  c=joinery
- var wisps=Craft.new()
- wisps.material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
- wisps.material.albedo_color=Color(1.,.99,.95,.105)
- wisps.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- for i in 3:
-  for k in 6:
-   var a=k/6.
-   var v=Vector3(.024*sin(i+k*.85),a*.126,.019*cos(i+k*.51))
-   var r=.021*(1.-a*.5)
-   wisps.egg(v,Vector3(r,.024,r),CHALK,6,4)
-  var w=wisps.flush(shop.shopfront)
+ var cloud=preload("res://combustion_cloud.gd").texture()
+ for i in 5:
+  var w=Sprite3D.new()
+  w.texture=cloud
+  w.pixel_size=.0014
+  w.billboard=BaseMaterial3D.BILLBOARD_ENABLED
   w.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   w.visibility_range_end=15.
+  shop.shopfront.add_child(w)
   steam.append(w)
 
 func _interior():

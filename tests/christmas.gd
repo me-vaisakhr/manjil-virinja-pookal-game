@@ -19,7 +19,7 @@ func verify():
   var head=g.hero.head
   var near=head.get_node("Portrait")
   var far=head.get_node("DistantPortrait")
-  assert(near.visibility_range_end==12. and far.visibility_range_begin==12.)
+  assert(near.visibility_range_end==7.5 and far.visibility_range_begin==7.5)
   assert(far.mesh.surface_get_array_index_len(0)<near.mesh.surface_get_array_index_len(0)/10)
   print("PASS recovery switches distant portrait detail per camera")
  if args.has("--phone") or args.has("--safe-gpu"):

@@ -47,6 +47,7 @@ const EYES=[Vector3(.222,.833,-.347),Vector3(.238,.854,-.326),Vector3(.321,.803,
 const GAZE=[.419,.443,.347,.511,.28,.026,0.,0.,0.,0.,.347,.511,.202,.511,.28]
 
 func _ready():
+ preload("res://vehicle_finish.gd").update(get_parent(),true)
  old_mouse=Input.mouse_mode
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  sun_was_visible=get_parent().sun.visible
@@ -279,6 +280,7 @@ func _process(dt):
  adjust()
  if get_parent().livery.active:get_parent().livery.frame(self)
 func close():
+ preload("res://vehicle_finish.gd").update(get_parent())
  get_parent().sun.visible=sun_was_visible
  get_parent().cam.current=true
  Input.mouse_mode=old_mouse

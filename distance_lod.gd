@@ -136,6 +136,7 @@ func tick(g,_dt):
  else:good_windows=0
  if detail!=level:
   detail=level
+  if not web and "ground_shader" in g:g.set_relief_mode(g.native_relief_mode(level==0))
   g.sun.directional_shadow_max_distance=SHADOW[detail]
 
 func draw(h):

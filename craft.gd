@@ -4,6 +4,11 @@ var vertices=PackedVector3Array()
 var normals=PackedVector3Array()
 var colors=PackedColorArray()
 var indices=PackedInt32Array()
+# Optional vegetation channels. Both are empty on ordinary meshes.
+# UV holds the branch family, longitudinal flex and free edge weight.
+# UV2 holds the local branch axis so instanced plants rotate with the lot.
+var bend=PackedVector2Array()
+var axis=PackedVector2Array()
 var anatomical=false
 var material:StandardMaterial3D
 func _init():
@@ -92,6 +97,13 @@ func flush(parent:Node3D,at=Vector3.ZERO,ang=0.0):
  data[Mesh.ARRAY_NORMAL]=normals
  data[Mesh.ARRAY_COLOR]=colors
  data[Mesh.ARRAY_INDEX]=indices
+ if not bend.is_empty():
+  bend.resize(vertices.size())
+  axis.resize(vertices.size())
+  data[Mesh.ARRAY_TEX_UV]=bend
+  data[Mesh.ARRAY_TEX_UV2]=axis
+  bend=PackedVector2Array()
+  axis=PackedVector2Array()
  var mesh=ArrayMesh.new()
  mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
  mesh.surface_set_material(0,material)

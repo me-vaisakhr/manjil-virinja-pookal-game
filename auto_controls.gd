@@ -3,6 +3,7 @@ extends RefCounted
 # The Bajaj steering tube sweeps towards the bench. Both rubber sleeves
 # spin about their own tube, independent of lock. +X is the driver's left.
 const Builder=preload("res://craft.gd")
+const Rider=preload("res://rider.gd")
 const X=Vector3.RIGHT
 const Y=Vector3.UP
 const Z=Vector3.BACK
@@ -66,21 +67,7 @@ func hand(palm,skin):
  # Each fingertip follows its own point on the blade. The thumb
  # stays wrapped around the grip throughout the change.
  fingers.clear()
- var b=Builder.new()
- b.anatomical=true
- for j in 4:
-  var finger=[]
-  for n in 3:
-   b.rod(Vector3.ZERO,Z,.0091,skin,.0085,9)
-   var link=b.flush(palm)
-   finger.append(link)
-  b.egg(Vector3.ZERO,Vector3(.0085,.009,.0085),skin,9,6)
-  finger.append(b.flush(palm))
-  fingers.append(finger)
-
-func _link(mesh,a,b):
- var d=b-a
- mesh.transform=Transform3D(Basis(Quaternion(Z,d.normalized())).scaled_local(Vector3(1.,1.,d.length())),a)
+ for j in 4:fingers.append(Rider.lever_finger(palm,skin,j))
 
 func update(clocks):
  # Start the selector movement only after the clutch starts releasing.
@@ -95,16 +82,7 @@ func update(clocks):
  sleeves[1].rotation.x=throttle
  clutch.rotation.y=lerpf(-.295,.134,squeeze)
  for j in fingers.size():
-  var x=(j-1.5)*.018
-  var knuckle=Vector3(x,.032,.003)
+  var x=(j-1.5)*.019
+  var knuckle=Vector3(x,.033,.003-.002*absf(j-1.))
   var blade=clutch.transform*(X*((x-HINGE.x)/cos(clutch.rotation.y)))
-  var pad=blade+Z*.014
-  var span=pad-knuckle
-  var axis=span.normalized()
-  var joint=knuckle+span*.54+Vector3(0.,axis.z,-axis.y)*sqrt(maxf(.00003,.038*.038-span.length_squared()*.25))
-  var tip=blade+Vector3(0.,-.016,.007)
-  var chain=fingers[j]
-  _link(chain[0],knuckle,joint)
-  _link(chain[1],joint,pad)
-  _link(chain[2],pad,tip)
-  chain[3].position=tip
+  Rider.lever_pose(fingers[j],knuckle,blade+Z*.014,blade+Vector3(0.,-.016,.007),j)

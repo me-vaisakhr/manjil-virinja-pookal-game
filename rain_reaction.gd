@@ -4,6 +4,7 @@ extends RefCounted
 # and jobs read the skeleton again, including on a skipped rendering frame.
 const U=Vector3.UP
 const X=Vector3.RIGHT
+const Pose=preload("res://social_pose.gd")
 const STREAKS=52
 const BEADS=14
 const REACH=17.
@@ -66,6 +67,36 @@ func _shield(g,m,t,effort):
   node.basis=rest.basis.slerp(piece[1],w)
   joints.append([node,rest,node.transform])
 
+# Prepare the wrist in torso space and bend the elbow to the outside.
+# Use the current bone scales. Restore the animation layer before IK.
+static func guard(g,m,history,i,wrist,digits,normal,weight):
+ if weight<.0001:return
+ var sign0=i*2.-1.
+ var shoulder=m.arms[i].position
+ wrist=shoulder+(wrist-shoulder).limit_length(.51)
+ var pole=Vector3(sign0,-.29,-.8)
+ var elbow=g.limb_joint(shoulder,wrist,pole,.284,.23)
+ var top=Basis(Quaternion(-U,(elbow-shoulder).normalized()))
+ var lower=Basis(Quaternion(-U,(wrist-elbow).normalized()))
+ var axis=digits.normalized()
+ var edge=axis.cross(normal).normalized()
+ var palm=Basis(edge.cross(axis)*sign0,-axis,edge*sign0)
+ for link in [[m.arms[i],top],[m.fore[i],top.transposed()*lower],[m.hands[i],lower.transposed()*palm]]:
+  var node=link[0]
+  var rest=node.transform
+  node.basis=rest.basis.orthonormalized().slerp(link[1],weight).scaled(rest.basis.get_scale())
+  history.append([node,rest,node.transform])
+
+# In a sustained downpour the other arm comes up over the crown as
+# the first finishes wiping the eyes. Keep both soles on their steps.
+func _canopy(g,m,t,period,strength):
+ var weight=_hold(t,1.12,1.85,minf(period-.99,3.96),minf(period-.25,4.66))*strength
+ if weight<.0001:return
+ Pose._lean(m,{"rest":joints},Vector3(-.16*weight,.063*weight,-.071*weight))
+ var head=m.body.global_transform.affine_inverse()*m.head.global_transform
+ var wrist=head*Vector3(.136,.352+.009*sin(4.*t),-.034)
+ guard(g,m,joints,1,wrist,head.basis*Vector3(-1.,.048,-.19),head.basis*U,weight)
+
 func _react(g,m,free_hand,player=false,speed=0.):
  if not m or not is_instance_valid(m.root) or not m.has("head"):return
  if m.root.has_meta(&"road_injury"):return
@@ -74,7 +105,7 @@ func _react(g,m,free_hand,player=false,speed=0.):
  if seen.has(id):return
  seen[id]=true
  if m.get("enclosed",false) or g.umbrellas.covered(m):return
- var eye=m.head.to_global(Vector3(0.,.15,-.136))
+ var eye=m.head.get_node("Portrait").to_global(Vector3(0.,.15,-.136))
  if sheltered(g.rain_cover,eye):return
  var s=absf(float(m.profile.seed%779))/779.
  var start=.07+.48*s
@@ -100,9 +131,9 @@ func _react(g,m,free_hand,player=false,speed=0.):
   var closing=maxf(normal,maxf(squint,blink*wet))
   node.set_blend_shape_value(0,closing)
   lids.append([node,normal,closing])
- if free_hand and not g.monsoon.reactions.has(id):
-  var hand=1.-smoothstep(0.,.47,m.umbrella.lift) if m.has("umbrella") else 1.
-  _shield(g,m,t,hand*smoothstep(.25,.75,wet))
+ if free_hand and not g.monsoon.reactions.has(id) and available(m):
+  _shield(g,m,t,smoothstep(.25,.75,wet))
+  _canopy(g,m,t,period,smoothstep(.67,.98,wet))
  if player:
   air_velocity=relative
   exposed=true
@@ -115,11 +146,17 @@ func _react(g,m,free_hand,player=false,speed=0.):
    joints.append([g.cam,camera,g.cam.transform])
   _rain(g,m,relative,rush,close_view)
 
-func _free(g):
+static func available(m):
+ return Pose.available(m) and not (m.get("market_parcel") and m.market_parcel.visible)
+
+static func _free(g):
  return (not g.cafe.locked() and not g.chaya.active and not g.switches.homes.motion
   and not g.sand.busy() and not g.well.busy and not g.groves.busy()
   and not g.village_dog.petting and g.paddy.action.is_empty() and g.fauna.handling.is_empty()
   and g.glance.weight<=0. and not g.events.motion.action and not g.events.rhythm)
+
+static func hands_free(g):
+ return not g.tea and g.hand_anim<=0. and g.call_gesture<=0. and not g.oars_and_pedals.pushing and not g.groves.holding
 
 func tick(g,dt):
  # The normal game clears before posing. Also support clock jumps and
@@ -142,8 +179,7 @@ func tick(g,dt):
   elif mode in ["bike","boat","ferry"]:
    _react(g,g.hero,false,true,g.speed)
   elif mode=="foot" and _free(g):
-   var free=not g.tea and g.hand_anim<=0. and g.call_gesture<=0. and not g.oars_and_pedals.pushing and not g.groves.holding
-   _react(g,g.hero,free,true,g.speed)
+   _react(g,g.hero,hands_free(g),true,g.speed)
  if spray and not exposed:spray.hide()
  if beads and not close_view:beads.hide()
  for w in g.walker:
@@ -215,23 +251,25 @@ func _rain(g,m,velocity,rush,pov):
   drop.size=Vector3.ONE
   drop.material=_material()
   spray=_pool(g,drop,STREAKS,"Wind driven rain")
- var anchor=g.cam.global_position if pov else m.head.to_global(Vector3(0.,.17,-.156))
+ var anchor=g.cam.global_position if pov else m.root.global_position+Vector3.UP*.89
  var dir=velocity.normalized()
  var cross=dir.cross(Vector3.FORWARD).normalized()
  var side=cross.cross(dir)
  var length=velocity.length()
  var count=roundi(STREAKS*intensity*(.58+.42*rush))
+ if not pov:count=roundi(count*.31)
  spray.position=anchor
  spray.show()
  spray.multimesh.visible_instance_count=count
  for i in count:
   var t=fposmod(age*.5*length+i*.618034,1.)
   var hit=Vector3(sin(23.2*i),cos(17.7*i),cos(9.7*i))
-  var point=hit*(.48 if pov else .13)-dir*2.*(1.-t)
-  var size=.0036 if not pov else .0026
+  var point=hit*.48-dir*2.*(1.-t) if pov else hit*1.84-dir*3.6*(.5-t)
+  var size=.0019 if not pov else .0026
   var extent=length*(.004+.002*sin(6.5*i))
   var shape=Basis(cross*size,dir*extent,side*size)
   var opacity=(1.-smoothstep(.92,1.,t))*smoothstep(0.,.19,t)
+  if not pov:opacity*=.42*smoothstep(.42,1.06,Vector2(point.x,point.z).length())
   if pov:opacity*=smoothstep(.22,.57,point.length())
   spray.multimesh.set_instance_transform(i,Transform3D(shape,point))
   spray.multimesh.set_instance_color(i,Color(.79,.91,1.,.53*opacity))

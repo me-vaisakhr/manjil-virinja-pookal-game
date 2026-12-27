@@ -9,6 +9,7 @@ const FRAME_LIMIT_MS=55.
 var staging_path="/tmp/kadavu-vehicle.res"
 var bridge
 var pending=""
+var staged_at=-1
 var retry_after={}
 var detail={}
 var active={}
@@ -60,6 +61,7 @@ func switch_mesh(g,art,key,high):
   g.road_life.unmark(art)
   art.remove_meta("fleet_key")
  if bare:Freight.bed(art,key,true)
+ if art.has_meta("road_grime_state"):preload("res://road_grime.gd").publish(art,art.get_meta("road_grime_state"))
  if high:active[art]=key
  else:active.erase(art)
 
@@ -123,12 +125,23 @@ func tick(g,phone,safe,smooth=false,preview=null):
  # A download can take several streets to arrive. Keep evicting while
  # it runs and never decode a staged model that has already left view.
  if pending!="":
-  var result=bridge.poll()
-  if result=="":return
+  # A completed download still needs a synchronous resource decode. The
+  # bridge owns one staging slot, so leave the file there across a hitch.
+  # Release it if the vehicle leaves or the street stays overloaded.
+  if staged_at==-1:
+   var result=bridge.poll()
+   if result=="":return
+   if result!=pending:
+    retry_after[pending]=now+60000
+    pending=""
+    return
+   staged_at=now
+  var overloaded=not preview and frame_ms>FRAME_LIMIT_MS
+  if overloaded and keys.has(pending) and now-staged_at<2500:return
   var key=pending
   pending=""
-  if result!=key:retry_after[key]=now+60000
-  elif not keys.has(key):DirAccess.remove_absolute(staging_path)
+  staged_at=-1
+  if not keys.has(key) or overloaded:DirAccess.remove_absolute(staging_path)
   elif not install(key,staging_path):retry_after[key]=now+60000
   return
  if not preview and frame_ms>FRAME_LIMIT_MS:return

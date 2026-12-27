@@ -13,7 +13,6 @@ var stalled=false
 var _body_id=0
 var _dry=[]
 var _next_splash=0.
-var _edge=0
 var _spray=null
 
 func _clear(id=0):
@@ -210,8 +209,7 @@ func _effects(g,dt,splash,speed):
   return
  if _next_splash<=0.:
   _next_splash=clampf(.61/maxf(1.,speed),.17,.52)
-  _edge=1-_edge
-  if g.water_mat:g.water_mat.set_shader_parameter("blade_in" if _edge==0 else "blade_out",Vector3(splash.x,splash.z,g.water_clock))
+  if g.water_mat:g.disturbance.disturb(g,splash,Vector3.ZERO,clampf(.12+.05*speed,.15,.58),false)
   g.contacts.emit(g,"splash",splash,clampf(-13.+speed*1.5,-13.,-3.))
  if not is_instance_valid(_spray):
   _spray=CPUParticles3D.new()

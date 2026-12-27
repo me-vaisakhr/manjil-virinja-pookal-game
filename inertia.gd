@@ -63,12 +63,17 @@ func _attach(art):
   var gain=.49 if label=="Driver" else (.76+.053*(occupants.size()%3))
   occupants.append({"chest":node,"stem":stem,"head":head,"top":top,"gain":gain,
    "driver":label=="Driver","phase":float(label.hash()%37)/37.})
- return {"occupants":occupants,"warm":0,"point":Vector3.ZERO,"up":Vector3.UP,"nose":Vector3.BACK,
+ # Service coaches decelerate at 3.6 m/s² under full braking, while
+ # ordinary approaches to a local stop request 3.4 m/s² or less.
+ var coach=art.get_meta(&"fleet_key","") in ["bus","privatebus"]
+ return {"threshold":3.48 if coach else 4.1,"occupants":occupants,"warm":0,"point":Vector3.ZERO,"up":Vector3.UP,"nose":Vector3.BACK,
  "velocity":Vector3.ZERO,"a":Vector3.ZERO,"lean":Vector2.ZERO,"neck":Vector2.ZERO,
- "rate":Vector2.ZERO,"nod":Vector2.ZERO,"torso":I,"head":I,"hurt":{},"seated":{},"frame":0}
+ "rate":Vector2.ZERO,"nod":Vector2.ZERO,"torso":I,"head":I,"hurt":{},"seated":{},"frame":0,"brake":0.,"hold":0.}
 
 func _clear(s):
  s.warm=0
+ s.brake=0.
+ s.hold=0.
  s.velocity=Vector3.ZERO
  s.lean=Vector2.ZERO
  s.neck=Vector2.ZERO
@@ -170,6 +175,11 @@ func update_vehicle(art,dt:float):
    s.velocity+=delta_v
    var acc=axes.transposed()*(delta_v/dt)
    s.a=s.a.lerp(acc.limit_length(16.),1.-exp(-dt/.036))
+   # Hard forward braking takes both hands off the passenger’s lap.
+   # Filtering and a short hold prevent a repeated flail at low speed.
+   if s.a.z< -s.threshold and axes.z.dot(s.velocity)>(.6 if s.hold>0. else 1.55):s.hold=.24
+   else:s.hold=maxf(0.,s.hold-dt)
+   s.brake=move_toward(s.brake,1. if s.hold>0. else 0.,dt*(3.9 if s.hold>0. else 2.35))
    # Positive pitch moves the upper body toward the nose. The backrest
    # limits rearward motion. A bump loads the spine then releases it.
    var target=Vector2(clampf(-s.a.z*.031+.008*s.a.y,-.053,.149),clampf(s.a.x*.031,-.122,.122))
@@ -252,6 +262,8 @@ func apply_live(art,m,gain=1.):
   var flinch=_reaction(s.hurt,gain<.6,float(id%17)/17.)
   bend=(bend+flinch.torso).clamp(Vector2(-.108,-.235),Vector2(.34,.235))
   swing=(swing+flinch.neck).limit_length(.53)
+ if gain>=.65 and art.get_meta(&"fleet_key","") in ["bus","privatebus","jeep","taxi","auto","pinkauto","saloon","matador","lorry","goods","classic"]:
+  bend=preload("res://cabin_brace.gd").request(m,art,s,bend)
  if bend.length_squared()+swing.length_squared()<.000000001:return
  var axes=art.global_basis.orthonormalized()
  var seat=m.root.global_basis.orthonormalized().transposed()*axes

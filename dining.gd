@@ -81,7 +81,7 @@ func begin(_g,diner,serving:Node3D,item:String,sitting=true,packed=false):
  _old_head=m.head.basis
  m.holding_cup=true
  _size=m.root.global_basis.get_scale().x
- _grip_size=clampf(_size,.79,1.06)
+ _grip_size=1. if _drink else clampf(_size,.79,1.06)
  if not _drink:
   _piece=_food.bite(m.root,id)
   _piece.hide()
@@ -131,15 +131,9 @@ func _make_hand(skin):
  var b=Craft.new()
  b.anatomical=true
  if _drink:
-  b.egg(Vector3(.046,.052,.017),Vector3(.020,.038,.032),skin,14,10)
-  for i in 4:
-   var y=.027+i*.016
-   var points=[Vector3(.048,y,.019)]
-   for j in 6:
-    var a=j*.42
-    points.append(Vector3(.037*cos(a),y+.001*sin(a),-.037*sin(a)))
-   _finger(b,points,skin,.0093)
-  _finger(b,[GLASS,Vector3(.025,.075,.032),Vector3(-.009,.075,.037)],skin,.013)
+  # The game glass has the same physical radius for every diner.
+  # Use the vendor's finger spacing and solve to this actor's wrist.
+  preload("res://chaya.gd").glass_hand(b,1,skin,GLASS)
  elif _long:
   b.egg(Vector3(-.088,.037,-.03),Vector3(.052,.024,.03),skin,14,10)
   for i in 4:
@@ -222,6 +216,7 @@ func _ik(g,frame:Transform3D,anchor:Vector3,w:float):
  g.aim_down(m.fore[1],target-elbow,scale0,follow)
  var contact=w>.999
  if not contact:
+  preload("res://hand_form.gd").flex(m.hands[1],.44*sin(PI*w),.68*smoothstep(.68,1.,w))
   var current=m.hands[1].global_basis.orthonormalized()
   var aim=Quaternion(Vector3.DOWN,(frame.origin-target).normalized())
   m.hands[1].global_basis=current.slerp(Basis(aim),w).scaled(Vector3.ONE*scale0)

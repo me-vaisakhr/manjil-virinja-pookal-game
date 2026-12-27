@@ -241,18 +241,30 @@ static func moving(parent):
  b=Craft.new()
  _lace(b)
  parts.appam=b.flush(parent)
- b=Craft.new()
- b.material.emission_enabled=true
- b.material.emission=Color("ea5412")
- b.material.emission_energy_multiplier=1.15
+ # Thin crossing flame sheets inside each clay mouth, below the pan.
+ var flames=Node3D.new()
+ parent.add_child(flames)
  for p in [PAN,RACK,MAKER]:
-  for j in 7:
-   var q=Vector3(p.x-.067,TOP+.041,p.z+.042*sin(j*2.4))
-   b.rod(q,q+U*(.025+.008*sin(j*1.3)+(.05 if p==PAN else 0.)),.015,Color("ffbb43"),.001,6)
- parts.fire=b.flush(parent)
+  var pivot=Node3D.new()
+  flames.add_child(pivot)
+  pivot.position=Vector3(p.x-.076,TOP+.028,p.z)
+  var mat=ShaderMaterial.new()
+  mat.shader=preload("res://wood_fire.gdshader")
+  var mesh=QuadMesh.new()
+  mesh.size=Vector2(.195,.128 if p==PAN else .086)
+  mesh.center_offset=U*(mesh.size.y*.5)
+  mesh.material=mat
+  for turn in [PI*.5,PI*.5-.65,PI*.5+.65]:
+   var tongue=MeshInstance3D.new()
+   tongue.mesh=mesh
+   tongue.rotation.y=turn
+   tongue.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   tongue.visibility_range_end=12.
+   pivot.add_child(tongue)
+ parts.fire=flames
  for key in parts:
   parts[key].name=key
-  parts[key].visibility_range_end=18.
+  if parts[key] is GeometryInstance3D:parts[key].visibility_range_end=18.
  return parts
 
 # A handle runs through the centre of each palm along local X. The curled

@@ -1,11 +1,15 @@
 extends RefCounted
+const Finish=preload("res://building_finish.gd")
 # The outer villages share building parts and plant meshes. Occlusion ranges
 # are local to each lot or grove, so the entire district is never drawn at once.
 const Woods=preload("res://woodland.gd")
 const Craft=preload("res://craft.gd")
+const PorchShade=preload("res://porch_shade.gd")
 const U=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK
+const TILE_RISE=.017
+const EAVE_HEIGHT=[3.34,3.34,3.34,6.]
 const TIMBER=Color("523027")
 const TILE=Color("a84125")
 const MILK=Color("fae6b2")
@@ -77,7 +81,9 @@ func build(g):
  for i in 4:_homestead(i)
  # The same fired-clay tread is instanced at each site's measured rise.
  c.box(-U*.51,Vector3(2.,.98,.996),Color("914528"))
- c.box(-U*.026,Vector3(2.04,.052,1.),Color("bc6841"))
+ PorchShade.step_box(c,-U*.026,Vector3(2.04,.052,1.),Color("bc6841"))
+ # Pale stone at the leading edge makes each tread legible at night.
+ c.box(Vector3(0,-.017,.458),Vector3(2.045,.038,.098),Color("eac491"))
  _save("veranda step")
  _palm()
  _jackfruit()
@@ -197,34 +203,13 @@ func _label(pos,text,ang,scale,col=MILK,ml=false,max_width=2.23):
  sign.outline_size=1
  return sign
 func _roof(y,span,depth,color):
- # Hipped terracotta roof with clay ridge tiles and lapped courses.
- var peak=y+1.72
- var top=span-depth*.76
- for s in [-1.,1.]:
-  var a=Vector3(-span,y,depth*s)
-  var b=Vector3(span,y,depth*s)
-  var v=Vector3(top,peak,0)
-  var w=Vector3(-top,peak,0)
-  if s>0:c.face(a,b,v,w,color)
-  else:c.face(b,a,w,v,color*.91)
-  var l=Vector3(span*s,y,-depth)
-  var h=Vector3(span*s,y,depth)
-  var e=Vector3(top*s,peak,0)
-  if s<0:c.face(l,h,e,e,color*.93)
-  else:c.face(h,l,e,e,color*.93)
-  for j in 12:
-   var t=j/12.
-   var left=a.lerp(w,t)
-   var right=b.lerp(v,t)
-   var col=color*randf_in(.64,.89)
-   c.box((left+right)*.5,Vector3(right.x-left.x,.055,.084),col)
-   c.box((l.lerp(e,t)+h.lerp(e,t))*.5,Vector3(.084,.055,depth*2.*(1.-t)),col)
-  c.rod(l,e,.087,color*1.22,-1,5)
-  c.rod(h,e,.087,color*1.22,-1,5)
- c.box(U*peak,Vector3(top*2.,.16,.18),color*1.26)
- c.box(U*(y-.11),Vector3(2.*span,.17,2.*depth),TIMBER)
+ # Preserve the district seed previously used for twelve rows a side.
+ for i in 24:randf_in(0.,1.)
+ preload("res://tiled_roof.gd").hip(c,U*(y+TILE_RISE),span,depth,span-depth*.76,1.703,color)
+ Finish.board(c,U*(y-.11),Vector3(2.*span,.17,2.*depth),TIMBER)
  for i in 20:
-  c.box(Vector3(-span+.23+i*(span*2.-.46)/19.,y-.25,0),Vector3(.1,.14,depth*2.-.12),TIMBER*.75)
+  Finish.board(c,Vector3(-span+.23+i*(span*2.-.46)/19.,y-.25,0),Vector3(.1,.14,depth*2.-.12),TIMBER*.75)
+
 func _homestead(i):
  # The front verandah points to local +Z. Deep plinths embed in hillside plots.
  var shop=i==2
@@ -234,18 +219,24 @@ func _homestead(i):
  var roof=[TILE,TILE*.74,Color("91371e"),Color("8f3e29")][i]
  c.box(-U*.35,Vector3(8.4,1.62,6.3),Color("814331"))
  c.box(U*.45,Vector3(8.53,.14,6.42),STONE)
- c.box(U*.55,Vector3(8.56,.07,6.46),Color("a5492c"))
+ var posts=[-3.94,-1.53,1.53,3.94]
+ PorchShade.slab(c,U*.55,Vector3(8.56,.07,6.46),Color("a5492c"),posts,2.91,1.94 if shop else 1.60)
+ Finish.mark(c,0,Finish.OXIDE)
+ var start=c.vertices.size()
  if shop:
-  c.box(Vector3(0,1.94,-.54),Vector3(8.08,2.74,4.94),walls)
+  Finish.wash(c,Vector3(0,1.94,-.54),Vector3(8.08,2.74,4.94),walls,Basis.IDENTITY,.585)
   c.box(Vector3(0,.84,-.54),Vector3(8.1,.57,4.96),wood*.83)
  else:
-  var start=c.vertices.size()
   preload("res://house_rooms.gd").exterior(c,walls)
-  for j in range(start,c.vertices.size()):c.vertices[j].y+=.245
- for k in [-3.94,-1.53,1.53,3.94]:
+  for j in range(start,c.vertices.size()):
+   c.vertices[j].y+=.245
+   if j<c.axis.size() and (c.axis[j].x==Finish.LIME or c.axis[j].x==Finish.IRON):c.axis[j].y+=.245
+ PorchShade.walls(c,start,.585,3.015 if tall else 3.145)
+ for k in posts:
   var a=Vector3(k,.54,2.91)
-  c.box(a+U*1.27,Vector3(.14,2.58,.14),wood)
+  Finish.board(c,a+U*1.27,Vector3(.14,2.58,.14),wood)
   for h in [.13,2.42]:c.box(a+U*h,Vector3(.26,.27,.26),CREAM)
+ preload("res://porch_trim.gd").remote_house(c,i,walls,wood)
  if shop:
   for side in [-1.,1.]:
    for u in [-1.5,.62]:
@@ -268,9 +259,11 @@ func _homestead(i):
    c.box(Vector3(2.71*s,.77,2.99),Vector3(2.45,.38,.31),walls)
  if tall:
   c.box(U*3.15,Vector3(8.85,.27,6.75),wood)
+  start=c.vertices.size()
   preload("res://house_windows.gd").loft(c,walls,wood)
- _roof(6. if tall else 3.34,4.77,3.65,roof)
- _save(i,world.plaster)
+  PorchShade.walls(c,start,3.285,5.805)
+ _roof(EAVE_HEIGHT[i],4.77,3.65,roof)
+ _save(i,world.architecture)
 func _window(at,angle,wood):
  var turn=Basis(U,angle)
  c.box(at,Vector3(1.51,1.36,.12),wood,turn)
@@ -279,30 +272,7 @@ func _window(at,angle,wood):
   c.box(at+turn.z*.111+turn.x*(k*.218-.545),Vector3(.042,1.133,.042),wood,turn)
  for s in [-1.,1.]:c.box(at+U*s*.67+turn.z*.077,Vector3(1.74,.111,.21),wood,turn)
 func _palm():
- var top=U*11.2+X*1.28
- for i in 12:
-  var t=i/12.
-  var a=top*t+X*(sin(t*PI)*.67)
-  var b=top*(t+1./12.)+X*(sin((t+1./12.)*PI)*.67)
-  if i==0:a.y-=.64
-  c.rod(a,b,.241-t*.107,Color("77644b")*randf_in(.8,1.15),.223-t*.107,6)
- for i in 13:
-  var f=Vector3(sin(i*2.4),0,cos(i*2.4))
-  var length=randf_in(3.85,5.04)
-  var drop=randf_in(1.47,4.29)
-  var a=top
-  for j in 7:
-   var t=(j+1)/7.
-   var b=top+f*length*t+U*(sin(t*PI*.72)*1.84-drop*t*t)
-   var w=sin(t*PI)*.67+.12
-   for s in [-1.,1.]:
-    var tip=f.cross(U)*s*w+f*.37-U*w*.72
-    var col=Color("5e852f")*randf_in(.69,1.08)
-    var mid=a.lerp(b,.49)
-    c.face(a,mid,mid+tip*.91-f*.17,a+tip,col)
-    c.face(mid,b,b+tip*.76-f*.14,mid+tip,col*.81)
-   a=b
- for i in 4:c.egg(top+Vector3(sin(1.6*i)*.26,-.22,cos(1.6*i)*.26),Vector3(.16,.23,.16),Color("9b9f37"),5,3)
+ preload("res://coconut_foliage.gd").build(c,rng,true)
  _save("palm",world.arbor_shader)
 func _jackfruit():
  c.rod(-U*.58,U*4.4,.39,TIMBER,.18,7)
@@ -311,30 +281,18 @@ func _jackfruit():
   c.rod(U*2.6,center,.16,TIMBER,.07,5)
   var away=Woods.ray(PI*.5-2.4*i)
   Woods.spray(c,center+away*1.43-U*1.28,PI*.5-2.4*i,.97,Color("587f39"))
-  c.egg(center,Vector3(2.42,2.08,2.55),Color("426d34")*randf_in(.77,1.23),7,4)
- c.egg(U*7.22,Vector3(2.88,2.36,2.71),Color("5f803d"),7,4)
+  Woods.lobe(c,center,Vector3(2.42,2.08,2.55),Color("426d34")*randf_in(.77,1.23),i*2.4,7,4)
+ Woods.lobe(c,U*7.22,Vector3(2.88,2.36,2.71),Color("5f803d"),1.,7,4)
  for i in 4:c.egg(Vector3(.25*sin(i*2.4),2.22+i*.37,.25*cos(i*2.4)),Vector3(.23,.37,.23),Color("969235"),6,4)
  _save("tree",world.arbor_shader)
 func _banana():
- c.rod(-U*.4,U*2.22,.21,Color("7d8445"),.11,6)
- for i in 8:
-  var f=Vector3(sin(i*2.4),0,cos(i*2.4))
-  var a=U*2.22
-  var length=randf_in(1.4,2.25)
-  var drop=randf_in(.58,2.24)
-  for k in 5:
-   var t=(k+1)/5.
-   var b=U*(2.22+sin(t*PI*.76)*1.54-drop*t*t)+f*t*length
-   for s in [-1.,1.]:
-    var offset=f.cross(U)*s*(sin(t*PI)*.39+.043)-U*.12
-    c.face(a,b,b+offset*.74,a+offset+f*.1,Color("87a038")*randf_in(.8,1.25))
-   a=b
+ preload("res://banana_foliage.gd").grow(c,Vector3.ZERO,U*2.22,rng,true)
  _save("banana",world.arbor_shader)
 func _verge():
  for j in 16:
   var base=Vector3(randf_in(-.68,.68),-.124,randf_in(-.39,.39))
   var tip=base+Vector3(randf_in(-.21,.21),randf_in(.37,.91),randf_in(-.21,.21))
-  c.face(base-X*.049,base+X*.051,tip,tip,Color("78953a")*randf_in(.72,1.3))
+  Woods.grass(c,base,tip-base,Color("78953a")*randf_in(.72,1.3))
  _save("grass",world.grass_shader)
 func _pole():
  c.rod(-U*.48,U*7.7,.102,STONE,.068,7)
@@ -524,7 +482,9 @@ func _site(pt,across,side,kind,label=""):
  world.solid(a.x,a.z,8.45 if across else 6.39,6.39 if across else 8.45,5.34 if kind==2 else 1.725,a.y-1.14)
  # Legacy players may have saved where the shifted plinth now stands.
  if pt!=original:world.plot_blockers.append(world.walls.get_child(-1))
- if kind!=2:_entrance(world.frontages.back(),angle,lot_d)
+ if kind!=2:
+  world.frontages.back().eave_y=EAVE_HEIGHT[kind]+TILE_RISE
+  _entrance(world.frontages.back(),angle,lot_d)
 
 func _entrance(f,angle,depth):
  f.regional=true
@@ -532,11 +492,14 @@ func _entrance(f,angle,depth):
  var right=U.cross(front)
  var top=f.center+U*.585
  var edge=top+front*3.195
- var run=minf(depth-.1,4.85)-3.195
+ # Follow the actual plot depth up to the gate. Leave clearance under
+ # its folding panels and keep the bottom on the terrain collision mesh.
+ var run=minf(depth-.1,5.)-3.195
  var foot=edge+front*run
  foot.y=world.tyre_height(foot.x,foot.z)
+ f.step_foot=foot
  var rise=top.y-foot.y
- var count=clampi(roundi(rise/.158),3,7)
+ var count=maxi(3,ceili(rise/.15))
  for i in count:
   var t=(i+.5)/count
   var point=foot.lerp(edge,t)
@@ -547,6 +510,16 @@ func _entrance(f,angle,depth):
  # of the vehicle obstacle grid, which already includes the entire plinth.
  var lip=right*1.02
  var faces=PackedVector3Array([foot-lip,edge+lip,foot+lip,foot-lip,edge-lip,edge+lip])
+ # A cross-slope can leave a raised edge on the downhill side. Blend
+ # both halves into the approach so the capsule can climb off-centre.
+ for side in [-1.,1.]:
+  var corner=foot+lip*side
+  var outer=corner+front*.29
+  var middle=foot+front*.29
+  outer.y=world.tyre_height(outer.x,outer.z)-.012
+  middle.y=world.tyre_height(middle.x,middle.z)-.012
+  if world.tyre_height(corner.x,corner.z)<foot.y-.012:
+   faces.append_array(PackedVector3Array([foot,corner,outer,foot,outer,middle]))
  for x in [-3.94,-1.53,1.53,3.94]:
   var base=top+right*x+front*2.91
   var up=U*2.52
@@ -561,7 +534,7 @@ func _landmark(i,a,angle):
  var hue=[MILK,Color("ccb595"),YELLOW,TEAL,RED,CREAM,MILK,Color("dfc6a1")][i]
  if i in [1,6,7]:
   # The parish bell tower, clock tower and hill signal tower share a masonry base.
-  c.box(U*3.,Vector3(3.93,8.6,3.93),hue)
+  Finish.wash(c,U*3.,Vector3(3.93,8.6,3.93),hue)
   for side in range(4):
    var face=Basis(U,side*PI*.5)
    for j in [-1.,1.]:
@@ -592,8 +565,8 @@ func _landmark(i,a,angle):
   world.solid(a.x,a.z,4.,4.,13.,a.y-1.5)
  elif i in [4,5]:
   if i==4:
-   # Twin limewashed grain silos, masonry chimney and a corrugated roof mill.
-   c.box(U*1.5,Vector3(8.,5.,6.),CREAM)
+   # Twin limewashed grain silos, masonry chimney and a tile-roofed mill.
+   Finish.wash(c,U*1.5,Vector3(8.,5.,6.),CREAM)
    _roof(4.2,4.75,3.67,TILE*.79)
    c.rod(Vector3(-3,-.54,0),Vector3(-3,13,0),.71,RED,.46,12)
    for k in 5:c.rod(Vector3(-3,10+k*.65,0),Vector3(-3,10.17+k*.65,0),.566,MILK,-1,12)
@@ -601,9 +574,11 @@ func _landmark(i,a,angle):
     c.rod(Vector3(x,3.34,0.),Vector3(x,7.84,0.),1.14,MILK,-1,12)
     c.rod(Vector3(x,7.84,0.),Vector3(x,8.68,0.),1.18,TEAL,.07,12)
     for j in 5:c.rod(Vector3(x,5.56+j*.51,0.),Vector3(x,5.64+j*.51,0.),1.17,STONE,-1,12)
+   var shutters=c.vertices.size()
    for s in [-1.,1.]:
     c.box(Vector3(s*1.5,1.55,3.05),Vector3(2.51,3.,.22),TEAL)
     for j in 16:c.box(Vector3(s*1.5,.29+j*.155,3.2),Vector3(2.43,.05,.083),TEAL*.77)
+   Finish.mark(c,shutters,Finish.IRON)
    world.solid(a.x,a.z,8.,6.42,7.,a.y-1.4)
   else:
    # Estate water tank supported by crossed trestles.
@@ -645,7 +620,7 @@ func _landmark(i,a,angle):
    world.solid(stall.x,stall.z,1.6,6.74,2.72,a.y-.94)
  _reserve(a.x,a.z,6.,6.)
  var model=c.flush(root,a,angle)
- model.material_override=world.plaster
+ model.material_override=world.architecture
  model.visibility_range_end=324.
  if i==7:
   var hands=Craft.new()
@@ -670,6 +645,7 @@ func _plant(pt,kind,scale=1.):
  var a=_base(pt.x,pt.y)
  var size={"palm":.48,"tree":.81,"banana":.36}[kind]*scale
  if kind=="tree":world.wind_trees.append(a+U*4.7*scale)
+ if kind=="palm":world.air_crowns.append(Vector4(a.x,a.y+10.8*scale,a.z,3.7*scale))
  _reserve(a.x,a.z,wide,wide)
  _place(kind,a,angle,scale)
  orchards[kind].append(pt)

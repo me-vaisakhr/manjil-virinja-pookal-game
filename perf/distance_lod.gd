@@ -54,6 +54,8 @@ func _settings_event(args,g):
   # A settings visit isn't a slow frame.
   previous_us=0
   sample_time=0
+  stable=0
+  late=0
   next_fps=0
 
 func _disconnect_settings():
@@ -75,6 +77,16 @@ func web_budget(g,low):
  # Keep the mobile recovery target allocated across tiers. Let visibility,
  # vehicle detail and simulation frequency absorb load instead.
  var recovery_view=safe and not desktop_safe
+ if not safe and not preferences.get("adaptive",true) and tier:
+  tier=0
+  restore_rate()
+ var preset=preferences.get("mode","auto")
+ var pressure=(tier>0 if phone else low) and preferences.get("adaptive",true)
+ # Keep mobile out of the multi-sample search even on High. Follow adaptive
+ # pressure on each platform and bypass all relief in compatibility mode.
+ var fast=phone or preset=="smooth" or pressure
+ g.set_relief_mode(0 if safe or (phone and pressure) else (1 if fast else 2))
+ g.atmosphere.set_compact(safe or pressure or preset=="smooth" or (phone and preset=="auto"))
  if preferences.get("mode","auto")!="auto":
   # The browser selects a bounded canvas. This percentage affects only
   # the 3D pass inside it. UI text stays at screen resolution.
@@ -149,6 +161,10 @@ func restore_rate():
 
 func sample(g,ms,now):
  smoothed_ms=ms
+ if not safe and not preferences.get("adaptive",true):
+  stable=0
+  late=0
+  return
  stable=stable+1 if ms<29. else 0
  late=late+1 if ms>40. else 0
  if now-last_change<2700:return
@@ -187,8 +203,13 @@ func tick(g,dt):
  var elapsed=now-sample_time
  if sample_time and elapsed<1000:return
  var frame=Engine.get_frames_drawn()
- if sample_time and elapsed<2300 and frame>sample_frame:
-  sample(g,float(elapsed)/(frame-sample_frame),now)
+ if sample_time:
+  if elapsed<2300 and frame>sample_frame:
+   sample(g,float(elapsed)/(frame-sample_frame),now)
+  else:
+   # Browser suspension breaks consecutive overload and recovery windows.
+   stable=0
+   late=0
  sample_frame=frame
  sample_time=now
 

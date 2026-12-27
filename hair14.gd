@@ -87,11 +87,9 @@ static func _edge(style:int,a:float)->float:
  ridge=lerpf(ridge,nape,smoothstep(1.69,2.24,w))
  return ridge+.0025*sin(a*19.)+.002*cos(a*12.)
 
-static func _cap(b,p,dye:Color,grey:float):
+static func _cap(b,p,dye:Color,grey:float,steps=76,rows=19):
  var style:int=p.hair
  var start=b.vertices.size()
- var steps=76
- var rows=19
  var loft=[.026,.034,.036,.009,.013,.016,.017,.029,.028][style]
  for j in rows:
   var t=float(maxi(0,j-1))/(rows-2)
@@ -315,12 +313,12 @@ static func _loose(b,dye:Color,back:float):
    b.colors.append(_tone(dye,shade))
  _strip(b,start,rows,n)
 
-# The crown cannot swing away from the head. Pin the first section and
-# distribute the lag, air and stride response over the free length. Bake
-# three relative shape keys so per-frame work only changes their weights.
-static func _fall_mesh(b,parent):
+# The free length bends below the nape. The two lateral profiles share
+# the load in a steady breeze, but the tip can trail the upper section
+# through a reversal. Bake once so clones share all four targets.
+static func _fall_mesh(b,parent,source:Vector3,length:float,pin:float,side:float=0.):
  var mesh=ArrayMesh.new()
- mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_RELATIVE
+ mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
  var base=[]
  base.resize(Mesh.ARRAY_MAX)
  base[Mesh.ARRAY_VERTEX]=b.vertices
@@ -328,9 +326,7 @@ static func _fall_mesh(b,parent):
  base[Mesh.ARRAY_COLOR]=b.colors
  base[Mesh.ARRAY_INDEX]=b.indices
  var shapes=[]
- var weights=PackedFloat32Array()
- for pos in b.vertices:weights.append(smoothstep(.015,.285,-pos.y))
- for axis in [X,UP,Z]:
+ for label in ["Lift","Bend","Trail","Rise"]:
   var a=[]
   a.resize(Mesh.ARRAY_MAX)
   var v=PackedVector3Array()
@@ -338,19 +334,38 @@ static func _fall_mesh(b,parent):
   for i in b.vertices.size():
    var pos=b.vertices[i]
    var n=b.normals[i]
-   # Rotate around the upper nape and account for the derivative
-   # of the falloff in the normals when the wearer turns.
-   var pivot=Vector3.ZERO if axis==Z else Vector3(0.,.026,.025)
-   var step=.40 if axis==X else (.6 if axis==UP else .34)
-   var curl=axis.cross(pos+pivot)*step
-   v.append(curl*weights[i])
-   var grad=weights[i]
-   var dn=axis.cross(n)*(step*grad)
-   dn.y+=n.dot(curl)*6.*clampf((-pos.y-.015)/.270,0.,1.)*clampf((.285+pos.y)/.270,0.,1.)/.270
-   normals.append(dn)
+   var t=clampf((-pos.y-pin)/length,0.,1.)
+   # Zero slope and offset at the nape keep the hairline fixed.
+   var offset=Vector3.ZERO
+   var slope=Vector3.ZERO
+   match label:
+    "Lift":
+     # Preserve the signed first target used by swim_pose.
+     offset=-Z*.40*t*t*(2.-t)
+     slope=-Z*.40*t*(4.-3.*t)
+    "Bend":
+     offset=X*.32*t*t*(3.-2.*t)
+     slope=X*1.92*t*(1.-t)
+    "Trail":
+     offset=X*.24*t*t*t
+     slope=X*.72*t*t
+    "Rise":
+     offset=UP*.24*t*t
+     slope=UP*.48*t
+   # Tip the cross section with the curve so the ties stay square
+   # across each plait. Use the inverse transpose for the normals.
+   var lateral=pos.x
+   if side!=0.:
+    var u=clampf(-pos.y/.295,0.,1.)
+    lateral-=side*(.046*sin(1.97*u)+.009*u)
+   var tilt=slope.x*(.22 if source==FALL_ROOT else .84)
+   v.append(pos+length*offset+UP*lateral*tilt)
+   n.y=(n.y+n.x*slope.x+n.z*slope.z)/(1.-slope.y+slope.x*tilt)
+   n.x-=n.y*tilt
+   normals.append(n.normalized())
   a[Mesh.ARRAY_VERTEX]=v
   a[Mesh.ARRAY_NORMAL]=normals
-  mesh.add_blend_shape(["Lift","Turn","Sway"][shapes.size()])
+  mesh.add_blend_shape(label)
   shapes.append(a)
  b.vertices=PackedVector3Array()
  b.normals=PackedVector3Array()
@@ -360,7 +375,8 @@ static func _fall_mesh(b,parent):
  mesh.surface_set_material(0,b.material)
  var node=MeshInstance3D.new()
  node.mesh=mesh
- node.position=FALL_ROOT
+ node.custom_aabb=mesh.get_aabb().grow(length*.58)
+ node.position=source
  parent.add_child(node)
  return node
 
@@ -463,6 +479,7 @@ static func build(g,m,p):
  var hair=b.flush(m.head)
  hair.name="Hair"
  hair.scale=Portrait.proportions(p)
+ hair.position=Portrait.mount(p)
  # The pinned cap never rotates. Only the swept fringe and short tufts
  # have a separately weighted hinge. Very close crops have no loose hair.
  if style in [PART,WAVES,CURL,BRAID,LOOSE,SWEEP]:
@@ -478,7 +495,7 @@ static func build(g,m,p):
   for side in [-1.,1.]:
    var ribbon=p.get("trim",Color("d84d52")).lerp(Color("f8ebd5"),.64)
    _plait(b,dye,ribbon,side)
-   var end=b.flush(hair,Vector3(side*.098,.092,.087))
+   var end=_fall_mesh(b,hair,Vector3(side*.098,.092,.087),.304,.056,side)
    end.name="SchoolLeft" if side<0. else "SchoolRight"
    if side<0.:m.hair_motion=end
    else:m.second_plait=end
@@ -486,14 +503,25 @@ static func build(g,m,p):
   # Fit the hanging length to this person's shirt profile and sari drape.
   var back=([.154,.132,.168,.179,.170][p.get("build",0)]+(.009 if p.get("female",false) else 0.))*.88
   back+=.034 if p.get("sari",false) or p.get("dupatta",false) else .007
+  back+=.025 # Clearance for the fitted cap scale and upper back.
   var source=Vector3(0,.086,.119) if style==BRAID else FALL_ROOT
   if style==BRAID:_braid(b,dye,back)
   else:_loose(b,dye,back)
-  var end=b.flush(hair,source) if style==BRAID else _fall_mesh(b,hair)
+  var end=_fall_mesh(b,hair,source,.432,.033) if style==BRAID else _fall_mesh(b,hair,source,.406,.066)
   end.name="Braid" if style==BRAID else "Waves"
   m.hair_motion=end
  _finish_hair(hair)
  b.anatomical=smooth
+
+static func _bend(hair,shift:Vector2,trail:float):
+ var x=clampf(shift.x,-1.,1.)
+ var z=clampf(shift.y,-1.,1.)
+ var tip=clampf(trail,-1.,1.)
+ hair.set_blend_shape_value(0,-z)
+ hair.set_blend_shape_value(1,x)
+ hair.set_blend_shape_value(2,tip)
+ # A swinging lock should rise on its arc instead of stretching.
+ hair.set_blend_shape_value(3,minf(1.,.4*x*x+.32*tip*tip+.38*z*z))
 
 static func animate(m,time:float,motion:float):
  var hair=m.get("hair_motion")
@@ -502,33 +530,46 @@ static func animate(m,time:float,motion:float):
  var intensity=clampf(motion,0.,1.)
  var phase=m.get("phase",0.)*TAU
  var head=m.head.rotation
- # Wind is in body-local axes. Isolate the hair response from head
- # movement, then attenuate forward gusts that meet the wearer's back.
  var wind:Vector3=m.get("breeze",Vector3.ZERO)
- wind=wind.rotated(UP,-head.y).limit_length(1.)
+ var facing=m.body.rotation.y+head.y
+ wind=wind.rotated(UP,-facing).limit_length(1.)
  var strength=wind.length()
  var ripple=strength*(.57*sin(6.2*time+phase*.12)+.43*sin(8.8*time))
  if fringe:
   var gain=m.fringe_gain
   fringe.rotation=Vector3((wind.z*.026+ripple*.016)*gain,-wind.x*gain*.036,(-wind.x*.047+.009*ripple)*gain)
  if not hair:return
- var amount=.014+.071*intensity
  var loose=hair.name=="Waves"
  var school=m.get("second_plait")!=null
- var drag=.177 if loose else (.136 if school else .118)
- var sway=wind.x*drag+.036*ripple
- var lift=(maxf(0.,wind.z)+.31*absf(wind.x)+.11*strength)*drag
- var bias=-clampf(head.x,-.42,.42)*(.55 if loose else .84)
- var follow=-head.y*(.39 if loose else .71)
- var roll=(.009*sin(time*1.64)+amount*sin(phase-.7))*(.51 if loose else 1.)-.65*head.z
- var pitch=bias-.005-.004*cos(time*1.35)-.34*amount*(1.+sin(phase*2.-.92))
+ var yaw=m.root.rotation.y+facing
+ var s=m.get("hair_spring")
+ # Pose previews and distant actors can skip time or change clocks.
+ # Never turn a seek or crossing +/-PI into a large impulse.
+ if s==null or time<s.time or time-s.time>.25:
+  s={"time":time,"yaw":yaw,"shift":Vector2.ZERO,"velocity":Vector2.ZERO,"tip":0.}
+  m.hair_spring=s
+ var dt=time-s.time
+ if dt>0.:
+  var rate=clampf(wrapf(yaw-s.yaw,-PI,PI)/dt,-4.,4.)
+  s.time=time
+  s.yaw=yaw
+  var sway=wind.x*(.95 if loose else .81)+.062*ripple
+  sway+=.39*intensity*sin(phase-.58)-.16*rate-.68*head.y-1.24*head.z
+  var lift=.64*maxf(0.,wind.z)+.24*absf(wind.x)+.12*absf(rate)
+  lift+=maxf(0.,sway*head.y)+.18*intensity*(1.+sin(phase*2.-.92))+2.3*head.x
+  var goal=Vector2(clampf(sway,-.98,.98),clampf(lift,-.78,.94))
+  # Bound the spring step on low frame rates. A second, slower follower
+  # lets the last few inches catch up after the head has stopped.
+  var steps=ceili(dt*90.)
+  var h=dt/steps
+  var stiffness=205. if school else (136. if loose else 155.)
+  var follow=1.-exp(-h*(10. if school else 7.8))
+  for i in steps:
+   s.velocity+=((goal-s.shift)*stiffness-15.*s.velocity)*h
+   s.shift+=s.velocity*h
+   s.tip=lerpf(s.tip,s.shift.x,follow)
  if school:
-  for j in [-1.,1.]:
-   var plait=hair if j<0. else m.second_plait
-   plait.rotation=Vector3(pitch-lift+.018*j*sin(time*3.+phase),follow,roll+sway+.027*j*sin(time*2.16+phase))
- elif loose:
-  hair.set_blend_shape_value(0,clampf((-head.x*.91-.010-.37*lift-.22*amount*(1.+sin(phase*2.-.92)))/.40,-1.,1.))
-  hair.set_blend_shape_value(1,clampf(-head.y*.74/.60,-1.,1.))
-  hair.set_blend_shape_value(2,clampf((roll+.72*sway)/.34,-1.,1.))
- else:
-  hair.rotation=Vector3(pitch-lift,follow,roll+sway)
+  var flutter=.10*(absf(s.tip)+absf(s.shift.y))*sin(time*5.+phase)
+  _bend(hair,s.shift,s.tip-flutter)
+  _bend(m.second_plait,s.shift,s.tip+flutter)
+ else:_bend(hair,s.shift,s.tip)

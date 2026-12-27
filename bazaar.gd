@@ -1,4 +1,5 @@
 extends RefCounted
+const Finish=preload("res://building_finish.gd")
 # The west market occupies the dry strip south of the turning loop. In each
 # shop's frame the customer stands on +Z, looking through the serving hatch.
 const Craft=preload("res://craft.gd")
@@ -16,6 +17,7 @@ const TEAL=Color("205e57")
 const TIN=Color("b3c3c1")
 const RED=Color("bd422b")
 const BLUE=Color("365075")
+const Counter=preload("res://counter_service.gd")
 const FRONT=1.5
 const HALF=2.15
 const BAY=Vector3(-77,0.,2.)
@@ -51,6 +53,7 @@ var clock_hands=[]
 var font_ml
 var last_tick=-1.
 var c=Craft.new()
+var opal:StandardMaterial3D
 
 static func title(id:String)->String:
  return ROW[id][0] if ROW.has(id) else ""
@@ -106,6 +109,7 @@ func setup(g):
   _frame(g,id,s)
   _display(g,id,s)
   _keeper(g,row,s)
+  s.arrival={}
   _workpiece(id,s)
   s.shutter.visible=not s.open
   s.goods.visible=s.open
@@ -132,15 +136,20 @@ func tick(g):
   var m=s.keeper
   m.root.visible=opened and d<54.*54.
   if not opened or d>17.*17.:
+   if not s.arrival.is_empty():
+    if s.has("sample"):s.sample.hide()
+    s.arrival.clear()
    if s.prop.visible:s.prop.hide()
    continue
   g.pose(m,dt,0.)
   var guest=d<7. and absf(s.point.x-pos.x)<1.93 and pos.z<s.base.z-FRONT
   var glance=atan2(s.point.x-pos.x,maxf(.1,s.base.z-pos.z)) if guest else .15*sin(g.game_time*.8+s.base.x)
   m.head.rotation.y=lerp_angle(m.head.rotation.y,clampf(glance,-.63,.63),minf(1.,dt*5.))
-  g.small_motion(m,dt,guest,false,false)
+  var visit=Counter.visit(s.arrival,guest and g.get("mode") in [null,"foot"],dt)
+  g.small_motion(m,dt,guest,Counter.talking(visit),false)
   s.duty=Duty.CUSTOMER if guest else _duty(id,g.mins)
   _work(g,id,s,dt)
+  if visit>=0. or s.has("sample"):Counter.sales(g,id,s,visit)
   g.finish_clothes(m)
 
 static func _duty(id,mins):
@@ -187,8 +196,25 @@ func _workpiece(id,s):
    c.box(Vector3.ZERO,Vector3(.012,.115,.135),MILK)
    c.box(Vector3.ZERO,Vector3(.176,.114,.009),MILK)
   "produce":
-   c.egg(Vector3.ZERO,Vector3(.084,.071,.07),Color("eba636"))
-   c.rod(Y*.056,Y*.09+X*.023,.01,TEAK)
+   # Use one mesh for stock handling and for the customer's close view.
+   # Keep the stem off-centre and the bottom on the palm contact plane.
+   var begin=c.vertices.size()
+   var smooth=c.anatomical
+   c.anatomical=true
+   c.egg(Vector3.ZERO,Vector3(.081,.071,.061),Color("eb9323"),16,10)
+   for v in range(begin,c.vertices.size()):
+    var p=c.vertices[v]
+    var u=p.x/.081
+    var height=p.y/.071
+    var ripe=Color("eba72d").lerp(Color("cb4a19"),smoothstep(.02,.95,-u+.36*height))
+    c.colors[v]=ripe.lerp(Color("79943b"),smoothstep(.37,1.38,u+.61*height))
+    p.y+=.011*u*(1.-absf(height))
+    p.x+=.017*height*height+.01*height
+    c.vertices[v]=p
+   var stem=Vector3(.028,.066,0.)
+   c.rod(stem,stem+Vector3(.016,.022,.002),.005,TEAK,.003,7)
+   c.anatomical=smooth
+   c.face(stem+Y*.009,stem+Vector3(.023,.018,.011),stem+Vector3(.065,.002,0.),stem+Vector3(.028,.01,-.017),Color("58742d"))
   "market":
    c.egg(Vector3.ZERO,Vector3(.127,.049,.04),Color("829fab"))
    c.face(X*.097,X*.166+Y*.05,X*.149,X*.166-Y*.05,TIN)
@@ -305,12 +331,14 @@ func _frame(g,id,s):
  var garage=id=="repair"
  var wash=MILK.lerp(tint,.21)
  # Plinth, limewash, damp skirt, painted jambs and open serving counter.
+ var plinth=c.vertices.size()
  c.box(-Y*.034,Vector3(4.30,.357,3.),Color("9b5035"))
- c.box(Vector3(0,1.531,-1.394),Vector3(4.29,2.78,.19),wash)
+ Finish.mark(c,plinth,Finish.PLINTH,.14)
+ Finish.wash(c,Vector3(0,1.531,-1.394),Vector3(4.29,2.78,.19),wash,Basis.IDENTITY,.14)
  for side in [-1.,1.]:
-  c.box(Vector3(side*2.065,1.43,0),Vector3(.163,2.65,2.89),wash)
+  Finish.wash(c,Vector3(side*2.065,1.43,0),Vector3(.163,2.65,2.89),wash,Basis.IDENTITY,.14)
   c.box(Vector3(side*2.061,.397,0),Vector3(.181,.545,2.91),tint)
-  c.box(Vector3(side*2.043,1.49,1.393),Vector3(.182,2.738,.204),tint)
+  Finish.board(c,Vector3(side*2.043,1.49,1.393),Vector3(.182,2.738,.204),tint)
   for y in [.21,2.277]:
    c.box(Vector3(side*2.045,y,1.394),Vector3(.22,.117,.241),TEAK)
   c.rod(Vector3(side*2.035,1.97,1.41),Vector3(side*2.035,2.76,2.026),.049,TEAK)
@@ -318,14 +346,19 @@ func _frame(g,id,s):
  c.box(Vector3(0,.525,1.07),Vector3(3.994,.802,.716),TEAK*.77)
  for j in 21:
   var q=Vector3((j-10)*.189,.519,1.431)
-  c.box(q,Vector3(.181,.756,.048),tint.lightened(.07+.042*sin(j*4.1)))
- c.box(Vector3(0,.212,1.455),Vector3(3.982,.073,.049),TEAK)
- c.box(Vector3(0,.911,1.068),Vector3(4.,.085,.834),TIN if id=="market" else WOOD)
+  Finish.board(c,q,Vector3(.181,.756,.048),tint.lightened(.07+.042*sin(j*4.1)))
+ Finish.board(c,Vector3(0,.212,1.455),Vector3(3.982,.073,.049),TEAK)
+ if id=="market":c.box(Vector3(0,.911,1.068),Vector3(4.,.085,.834),TIN)
+ else:Finish.board(c,Vector3(0,.911,1.068),Vector3(4.,.085,.834),WOOD)
+ # Rounded hardwood nosing over the brass lip.
+ var brass=c.vertices.size()
  c.box(Vector3(0,.872,1.469),Vector3(3.97,.021,.035),BRASS)
+ Finish.mark(c,brass,Finish.BRASS)
+ c.rod(Vector3(-1.995,.929,1.484),Vector3(1.995,.929,1.484),.023,TIN if id=="market" else COIR,-1,10)
  # Split timber folding panels stacked in the jambs.
  for side in [-1.,1.]:
   for i in 4:
-   c.box(Vector3(side*(1.918-i*.053),1.75,1.18),Vector3(.047,1.58,.501),WOOD*(.69+i*.107))
+   Finish.board(c,Vector3(side*(1.918-i*.053),1.75,1.18),Vector3(.047,1.58,.501),WOOD*(.69+i*.107))
  _roof(tint,stall,garage)
  c.box(Vector3(0,2.59,2.037),Vector3(4.25,.691,.122),tint)
  for y in [2.291,2.89]:
@@ -343,17 +376,26 @@ func _frame(g,id,s):
  c.rod(Vector3(0,2.73,1.78),Vector3(0,2.165,1.78),.009,DARK)
  c.rod(Vector3(0,2.17,1.78),Vector3(0,2.09,1.78),.051,TEAL,.166)
  c.egg(Vector3(0,2.065,1.78),Vector3(.049,.072,.049),MILK)
- var ads={"grocery":"COCONUT OIL","produce":"NENDRAN","market":"KARIMEEN","textile":"KASAVU","sandals":"RUBBER SOLES","watches":"WINDING","barber":"CLEAN SHAVE","repair":"PUNCTURE"}
- var sign_at=Vector3(-.97,.55,1.478)
- c.box(sign_at,Vector3(1.61,.475,.035),MILK)
- c.box(sign_at+Z*.022,Vector3(1.55,.422,.018),RED if not stall else TEAL)
- _label(g,shop,sign_at+Z*.041,ads[id],.137)
- _label(g,shop,sign_at+Y*(-.135)+Z*.041,"•   K A D A V U   •",.066,Color("ffce69"))
- for i in 5:
-  var tone=WOOD.darkened(.11*i)
-  c.box(Vector3(.96,.385+.06*i,1.469),Vector3(.72,.055,.025),tone)
+ # One enamel panel per frontage. Its lettering clears the beading and
+ # stays with the woodwork when the stock is put away at closing time.
+ var sign_at=Vector3(0,.555,1.476)
+ Finish.board(c,sign_at,Vector3(2.64,.434,.041),TEAK)
+ c.box(sign_at+Z*.025,Vector3(2.578,.381,.013),BRASS)
+ c.box(sign_at+Z*.035,Vector3(2.554,.357,.012),tint.darkened(.46))
+ for end in [-1.,1.]:
+  for h in [-.124,.124]:
+   var stud=sign_at+Vector3(1.22*end,h,.042)
+   c.rod(stud,stud+Z*.008,.013,BRASS)
+  var trim=sign_at+X*end*1.625
+  for h in [-.21,.21]:
+   Finish.board(c,trim+Y*h,Vector3(.443,.036,.04),TEAK)
+  for x in [-.204,.204]:
+   Finish.board(c,trim+X*x,Vector3(.036,.39,.04),TEAK)
+  c.box(trim,Vector3(.121,.121,.031),COIR,Basis(Z,PI*.25))
+ var panel=_label(g,shop,sign_at+Z*.046,row[7],.159)
+ panel.visibility_range_end=25.
  var model=c.flush(shop)
- model.material_override=g.plaster
+ model.material_override=g.architecture
  model.visibility_range_end=126.
  model.name="Counter and tiled eaves"
  s.signboard=_label(g,shop,Vector3(0,2.688,2.12),row[1],.227)
@@ -362,23 +404,28 @@ func _frame(g,id,s):
  var caption=title(id).to_upper()
  _label(g,shop,Vector3(0,2.425,2.12),caption,.141,Color("ffe39c"))
  var lamp=OmniLight3D.new()
- lamp.light_color=Color("ffdfab")
- lamp.omni_range=3.2
- lamp.light_energy=.56
+ lamp.light_color=Color("ffdbac")
+ lamp.omni_range=3.62
+ lamp.light_energy=1.32 if id in ["watches","barber"] else 1.03
  lamp.distance_fade_enabled=true
  lamp.distance_fade_begin=13.
  lamp.distance_fade_length=6.
  shop.add_child(lamp)
- lamp.position=Vector3(-.29,2.29,1.016)
+ lamp.position=Vector3(-.25,2.09,.726)
  s.lamp=lamp
  # The grille remains inside the same collider as the serving counter.
+ var slats=c.vertices.size()
  for i in 17:
   c.box(Vector3(0,.999+i*.091,1.463),Vector3(3.96,.094,.066),tint.lightened(.19+.026*(i%3)))
   c.box(Vector3(0,.957+i*.091,1.5),Vector3(3.96,.017,.013),tint*.74)
+ Finish.mark(c,slats,Finish.IRON,.95)
  c.box(Vector3(0,1.67,1.514),Vector3(2.75,.375,.038),DARK)
  c.box(Vector3(0,1.02,1.535),Vector3(.25,.042,.068),TIN)
+ var lock=c.vertices.size()
  c.box(Vector3(0,.96,1.561),Vector3(.077,.1,.047),BRASS)
+ Finish.mark(c,lock,Finish.BRASS)
  s.shutter=c.flush(shop)
+ s.shutter.material_override=g.architecture
  s.shutter.name="Locked shutter"
  s.shutter.visibility_range_end=94.
  _label(g,s.shutter,Vector3(0,1.67,1.543),"CLOSED    /    "+hours(id),.156)
@@ -390,19 +437,23 @@ func _roof(tint,stall,garage):
  for side in [-1.,1.]:
   var peak=Vector3(0,2.957+rise,0)
   var eave=Vector3(0,2.957,2.13*side)
-  var pitch=Basis(X,side*atan(rise/2.13))
-  c.box(peak.lerp(eave,.5),Vector3(4.382,.092,peak.distance_to(eave)),hue*.72,pitch)
-  # Mangalore clay courses and rounded caps, or a galvanised workshop roof.
-  for i in 23:
-   var off=X*((i-11)*.189)+Y*.045
-   c.rod(peak+off,eave+off,.024 if garage else .045,hue*(.87+.15*sin(i)), -1.,6)
-  if not garage:
-   for j in 6:
-    c.box(peak.lerp(eave,(j+.82)/6.)+Y*.052,Vector3(4.38,.018,.034),hue*.81,pitch)
+  # Preserve the shallow corrugated sheet on the repair garage.
+  if garage:
+   var sheet=c.vertices.size()
+   var pitch=Basis(X,side*atan(rise/2.13))
+   c.box(peak.lerp(eave,.5),Vector3(4.382,.092,peak.distance_to(eave)),hue*.72,pitch)
+   for i in 23:
+    var off=X*((i-11)*.189)+Y*.045
+    c.rod(peak+off,eave+off,.024,hue*(.87+.15*sin(i)),-1.,6)
+   Finish.mark(c,sheet,Finish.SHEET,2.957)
   for end in [-1.,1.]:
    var offset=X*end*2.146
    c.face(peak+offset,eave+offset,eave+offset-Y*.036,peak+offset-Y*(rise+.036),TEAK)
- c.rod(Vector3(-2.19,3.01+rise,0),Vector3(2.19,3.01+rise,0),.078,hue)
+ if garage:
+  var cap=c.vertices.size()
+  c.rod(Vector3(-2.19,3.01+rise,0),Vector3(2.19,3.01+rise,0),.078,hue)
+  Finish.mark(c,cap,Finish.SHEET,2.957)
+ else:preload("res://tiled_roof.gd").hip(c,Y*2.957,2.19,2.13,2.19,rise,hue)
  if stall:
   for j in 15:
    var at=Vector3((j-7)*.281,2.20,2.06)
@@ -416,15 +467,35 @@ func _display(g,id,s):
  s.shell.add_child(stock)
  s.goods=stock
  var tint=ROW[id][5]
- # A shaded enamel pendant above the till.
- c.rod(Vector3(-.67,2.82,.54),Vector3(-.67,2.23,.54),.009,DARK)
- c.rod(Vector3(-.67,2.24,.54),Vector3(-.67,2.146,.54),.046,tint,.153,14)
- c.egg(Vector3(-.67,2.117,.54),Vector3(.049,.054,.049),MILK)
+ # The two visible bulbs share the original per-shop light budget.
+ var bulbs=Craft.new()
+ if not opal:
+  opal=bulbs.material
+  opal.emission_enabled=true
+  opal.emission=Color("ffdb99")
+  opal.emission_energy_multiplier=1.25
+ bulbs.material=opal
+ for side in [-1.,1.]:
+  var cap=Vector3(side*.937,2.218,.537)
+  c.rod(cap+Y*.617,cap,.009,DARK)
+  c.rod(cap+Y*.114,cap,.037,BRASS,-1,10)
+  c.rod(cap,cap-Y*.106,.041,tint,.162,18)
+  c.rod(cap-Y*.106,cap-Y*.115,.163,BRASS,-1,18)
+  bulbs.egg(cap-Y*.137,Vector3(.045,.063,.045),MILK,10,5)
+  Finish.board(c,Vector3(side*1.963,.6,-.175),Vector3(.033,.9,2.231),tint)
+  Finish.board(c,Vector3(side*1.947,1.048,-.175),Vector3(.064,.054,2.233),TEAK)
+  for h in [1.22,1.92,2.62]:
+   Finish.board(c,Vector3(side*1.972,h,-.15),Vector3(.045,.05,2.25),TEAK)
+ var light=bulbs.flush(stock)
+ light.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ light.visibility_range_end=20.
+ Finish.board(c,Vector3(0,2.68,-1.247),Vector3(3.942,.093,.094),TEAK)
+ Finish.board(c,Vector3(0,.595,-1.276),Vector3(3.925,.89,.036),tint)
  if id in ["grocery","textile","sandals","repair"]:
   for y in [.441,.924,1.407,1.89]:
-   c.box(Vector3(0,y,-1.053),Vector3(3.82,.053,.432),TEAK)
+   Finish.board(c,Vector3(0,y,-1.053),Vector3(3.82,.053,.432),TEAK)
    c.box(Vector3(0,y,-.835),Vector3(3.83,.033,.033),COIR)
-  for x in [-1.88,-.566,.566,1.88]:c.box(Vector3(x,1.28,-1.056),Vector3(.052,2.17,.422),WOOD)
+  for x in [-1.88,-.566,.566,1.88]:Finish.board(c,Vector3(x,1.28,-1.056),Vector3(.052,2.17,.422),WOOD)
  match id:
   "grocery":_grocer(stock)
   "textile":_textiles()
@@ -435,14 +506,10 @@ func _display(g,id,s):
   "watches":_clocks(stock,g.village_clock)
   "repair":_workshop()
  var goods=c.flush(stock)
+ goods.material_override=g.architecture
  goods.name=id.capitalize()+" display"
  goods.visibility_range_end=48.
  s.display=goods
- var tag=Vector3(0,.574,1.476)
- c.box(tag,Vector3(2.411,.308,.041),DARK)
- c.box(tag-Y*.127+Z*.021,Vector3(2.315,.012,.009),BRASS)
- c.flush(stock).visibility_range_end=27.
- _label(g,stock,tag+Z*.028,ROW[id][7],.151).visibility_range_end=25.
 
 func _tin(p,h,r,hue):
  c.rod(p,p+Y*h,r,hue,-1,10)
@@ -634,15 +701,40 @@ func _sandals():
 
 func _barber():
  # Mirror, hydraulic chair, striped pole, combs and glass tonic bottles.
+ # Green and cream ceramic splashback with narrow grout lines.
+ for j in 6:
+  for i in 11:
+   var tile=Vector3(-1.754+i*.17,.973+j*.183,-1.274)
+   var dye=TEAL if j in [0,5] else Color("eee9cb")
+   c.box(tile,Vector3(.166,.178,.028),dye.darkened(.065+.04*sin(j+2*i)))
+ for h in [1.012,1.489,2.055]:
+  Finish.board(c,Vector3(-.913,h,-1.082),Vector3(1.894,.051,.405),TEAK)
+  c.box(Vector3(-.913,h,-.872),Vector3(1.88,.018,.018),COIR)
+  if h>2.:continue
+  for j in 8:
+   var at=Vector3(-1.68+j*.215,h+.026,-1.086)
+   var shade=[TEAL,Color("753626"),BLUE,Color("cab889")][j%4]
+   _tin(at,.145+.061*(j%3),.072,shade)
+   c.rod(at+Y*(.175+.061*(j%3)),at+Y*(.208+.061*(j%3)),.032,DARK)
  var p=Vector3(1.125,1.542,-1.217)
- c.box(p,Vector3(1.453,1.335,.139),TEAK)
+ Finish.board(c,p,Vector3(1.453,1.335,.139),TEAK)
  c.box(p+Z*.075,Vector3(1.329,1.214,.018),Color("9db4b9"))
+ for side in [-1.,1.]:
+  c.box(p+Y*.609*side+Z*.086,Vector3(1.36,.021,.021),BRASS)
+  c.box(p+X*.671*side+Z*.086,Vector3(.021,1.221,.021),BRASS)
+  var fixture=p+Vector3(.52*side,.54,.105)
+  c.rod(fixture,fixture+Z*.098,.052,TEAK,.032)
+  c.egg(fixture+Z*.136,Vector3.ONE*.064,MILK)
  for i in 2:c.box(p+X*(.35-i*.143)+Z*.093,Vector3(.037+i*.041,1.112,.007),Color("ccdbce"),Basis(Z,-.382))
  p=Vector3(1.047,.145,-.187)
  c.rod(p,p+Y*.058,.326,TIN)
  c.rod(p,p+Y*.578,.091,DARK)
  c.box(p+Y*.569,Vector3(.642,.141,.571),RED)
  c.box(p+Y*.876-Z*.251,Vector3(.62,.582,.131),RED)
+ for j in 6:
+  var seam=p+Vector3((j-2.5)*.097,.89,-.183)
+  c.rod(seam-Y*.259,seam+Y*.259,.048,Color("8d2c23"),-1,10)
+  for h in [-.126,.126]:c.egg(seam+Y*h+Z*.046,Vector3(.012,.012,.006),BRASS,6,4)
  c.box(p+Y*1.242-Z*.244,Vector3(.37,.169,.129),TEAK)
  for k in [-1.,1.]:
   c.box(p+X*k*.327+Y*.831,Vector3(.082,.077,.472),TEAK)
@@ -655,6 +747,8 @@ func _barber():
   var q=Vector3(-1.016+.177*j,.954,1.12)
   var tint=[TEAL,RED,BRASS,BLUE,TEAL][j]
   c.rod(q,q+Y*.177,.067,tint)
+  c.rod(q+Y*.048,q+Y*.146,.069,MILK,-1,12)
+  c.rod(q+Y*.063,q+Y*.084,.071,tint,-1,12)
   c.rod(q+Y*.177,q+Y*.223,.067,tint,.029)
   c.rod(q+Y*.223,q+Y*.259,.031,TIN)
  for j in 4:c.box(Vector3(1.22,.995+j*.086,1.07),Vector3(.607,.082,.395),[MILK,TEAL][j%2])
@@ -663,10 +757,27 @@ func _barber():
  for i in 19:c.box(comb+Vector3(-.126+i*.014,0,.052),Vector3(.007,.013,.087),DARK)
 
 func _clocks(stock,clock):
+ # Watchmaker's spare parts cabinet and straps on brass hooks.
+ Finish.board(c,Vector3(0,.742,-1.073),Vector3(3.83,1.184,.382),TEAK)
+ for i in 12:
+  for j in 3:
+   var pull=Vector3((i-5.5)*.315,.848+.184*j,-.863)
+   Finish.board(c,pull,Vector3(.305,.176,.044),WOOD.darkened(.07+.08*sin(i+j)))
+   c.box(pull+Z*.026,Vector3(.11,.055,.012),BRASS)
+   c.rod(pull+Z*.03,pull+Z*.063,.016,DARK,.023)
+ Finish.board(c,Vector3(0,1.345,-1.053),Vector3(3.887,.058,.483),TEAK)
+ for sign0 in [-1.,1.]:
+  var rack=Vector3(.607*sign0,2.042,-1.229)
+  Finish.board(c,rack,Vector3(.298,.067,.111),TEAK)
+  for i in 3:
+   var pin=rack+X*(i-1)*.087+Z*.05
+   c.rod(pin,pin+Z*.08,.012,BRASS)
+   c.box(pin+Z*.053-Y*.199,Vector3(.056,.401,.02),[TEAK,BLUE,WOOD][i])
+   c.box(pin+Z*.066-Y*.036,Vector3(.07,.028,.016),BRASS)
  # Bangles and red wrist threads wound round a felt-covered stand.
  for side in [-1.,1.]:
-  c.rod(Vector3(side*.144,.953,1.157),Vector3(side*.144,1.154,1.157),.017,TEAK)
- var bar=Vector3(0,1.157,1.157)
+  c.rod(Vector3(side*.144-1.82,.953,1.157),Vector3(side*.144-1.82,1.154,1.157),.017,TEAK)
+ var bar=Vector3(-1.82,1.157,1.157)
  c.rod(bar-X*.192,bar+X*.192,.057,TEAL)
  for j in 11:
   c.ring(bar+X*((j-5)*.024),Y,Z,.066,.008,BRASS if j<7 else RED,12)
@@ -674,7 +785,12 @@ func _clocks(stock,clock):
   var p=Vector3((j-1)*1.224,1.875 if j!=1 else 2.237,-1.135)
   var r=.39 if j!=1 else .314
   c.rod(p-Z*.136,p,r+.041,[TEAK,BRASS,TEAL][j],-1,32)
+  c.rod(p,p+Z*.009,r+.018,BRASS,-1,36)
   c.rod(p,p+Z*.014,r,MILK,-1,32)
+  for k in 60:
+   if k%5==0:continue
+   var mark=Basis(Z,k*TAU/60.)
+   c.box(p+mark.y*r*.924+Z*.016,Vector3(.006,r*.055,.003),TEAK,mark)
   for k in 12:
    var radial=Y.rotated(Z,k*TAU/12.)
    c.rod(p+radial*r*.814+Z*.018,p+radial*r*.951+Z*.018,.013,DARK)
@@ -687,25 +803,58 @@ func _clocks(stock,clock):
    clock_hands.append({"node":hand,"period":period})
   clock.bind_face(clock_hands[-2].node,clock_hands[-1].node,Z,"wall")
   c.rod(p+Z*.012,p+Z*.093,.033,BRASS)
+ # Two leaning showcases. The hands rotate about the normal of their
+ # own tray, keeping twelve uphill even while village time is skipped.
  for side in [-1.,1.]:
-  c.box(Vector3(side*1.032,1.012,1.06),Vector3(1.248,.109,.533),TEAK)
-  for j in 6:
-   var p=Vector3(side*(.527+j*.202),1.095,1.047)
-   c.box(p,Vector3(.065,.031,.318),[TEAK,DARK,BRASS][j%3])
-   c.rod(p,p+Y*.039,.056,TIN)
-   c.rod(p+Y*.039,p+Y*.042,.047,MILK,-1,12)
-   c.rod(p+Y*.042,p+Y*.044,.042,DARK)
-   # The customer looks down from +Z, so twelve is -Z and three is +X.
-   var centre=p+Y*.044
-   for i in 12:
-    var tick=(-Z).rotated(Y,-TAU*i/12.)
-    c.rod(centre+tick*.035,centre+tick*.041,.0027 if i==0 else .0015,BRASS if i==0 else MILK,-1.,5)
-   c.rod(centre,centre+Y*.011,.003,BRASS,-1,7)
+  var tray=Node3D.new()
+  tray.name="Velvet watch tray "+("A" if side<0. else "B")
+  stock.add_child(tray)
+  tray.transform=Transform3D(Basis(X,.666),Vector3(side*1.024,1.139,1.107))
+  var b=tray.basis
+  var q=tray.position
+  var velvet=Color("1e554d") if side<0. else Color("672737")
+  for end in [-1.,1.]:
+   Finish.board(c,Vector3(q.x+end*.561,1.084,.966),Vector3(.052,.258,.071),TEAK)
+  Finish.board(c,q,Vector3(1.284,.062,.501),TEAK,b)
+  c.box(q+b.y*.034,Vector3(1.253,.012,.478),velvet.darkened(.42),b)
+  for end in [-1.,1.]:
+   c.box(q+b.z*.239*end+b.y*.046,Vector3(1.266,.026,.021),BRASS,b)
+   c.box(q+b.x*.627*end+b.y*.046,Vector3(.014,.026,.48),BRASS,b)
+  for i in 6:
+   var style=(i+(0 if side<0. else 1))%3
+   var metal=[BRASS,TIN,Color("e69b75")][style]
+   var strap=[Color("6a3324"),Color("162940"),Color("c48447")][style]
+   var ink=[Color("342821"),MILK,Color("512e20")][style]
+   var face=[MILK,Color("142b47"),Color("ffe2b3")][style]
+   var pad=Vector3((i-2.5)*.204,.047,0.)
+   var base=q+b*pad
+   c.box(base,Vector3(.19,.019,.427),velvet,b)
+   var mid=base+b.y*.022
+   c.box(mid,Vector3(.061,.022,.35),strap,b)
+   for end in [-1.,1.]:
+    c.box(mid+X*.024*end+b.y*.0115,Vector3(.002,.002,.313),COIR,b)
+    c.box(mid+b.z*.06*end+b.y*.006,Vector3(.082,.017,.018),metal,b)
+   for k in 4:
+    var hole=mid+b.z*(.097+.018*k)+b.y*.011
+    c.rod(hole,hole+b.y*.002,.004,DARK,-1,6)
+   c.box(mid-b.z*.163+b.y*.011,Vector3(.071,.013,.012),metal,b)
+   var edge=c.vertices.size()
+   c.rod(mid,mid+b.y*.024,.064,metal,.062,24)
+   c.rod(mid+b.y*.024,mid+b.y*.028,.062,metal.lightened(.24),.057,24)
+   c.rod(mid+X*.058+b.y*.014,mid+X*.073+b.y*.014,.01,metal)
+   Finish.mark(c,edge,Finish.BRASS)
+   var centre=mid+b.y*.031
+   c.rod(centre-b.y*.004,centre,.052,face,-1,24)
+   for k in 12:
+    var rot=b*Basis(Y,-TAU*k/12.)
+    c.box(centre-rot.z*.044+b.y*.001,Vector3(.003 if k%3 else .006,.002,.007 if k%3 else .012),ink,rot)
+   c.rod(centre,centre+b.y*.011,.0045,metal)
    var hands=Craft.new()
-   hands.rod(Z*.004,-Z*.022,.0035,BRASS,.0023,6)
-   var hour=hands.flush(stock,centre+Y*.004)
-   hands.rod(Z*.004,-Z*.033,.0026,MILK,.0014,6)
-   var minute=hands.flush(stock,centre+Y*.008)
+   var pivot=pad+Y*.053
+   hands.rod(Z*.005,-Z*.026,.0036,ink,.0024,7)
+   var hour=hands.flush(tray,pivot+Y*.004)
+   hands.rod(Z*.005,-Z*.039,.0028,RED if style!=1 else BRASS,.0016,7)
+   var minute=hands.flush(tray,pivot+Y*.008)
    hour.visibility_range_end=9.
    minute.visibility_range_end=9.
    clock.bind_face(hour,minute,Y,"counter")

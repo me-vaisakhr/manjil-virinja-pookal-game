@@ -4,6 +4,7 @@ extends RefCounted
 const HUB=Vector3(8.,0.,-5.)
 const U=Vector3.UP
 var seated=false
+var bench=false
 var getting_up=false
 var blend=0.
 var reader=0.
@@ -40,6 +41,7 @@ func interact(g):
  old_pitch=g.pitch
  azimuth=atan2(-outward.x,-outward.z)
  seated=true
+ bench=false
  getting_up=false
  blend=0.
  g.resting=false
@@ -50,7 +52,7 @@ func interact(g):
  g.message("A moment in the shade.  E   Get up"+("     Q   Talk to Gopi" if company(g) else ""))
 
 func company(g):
- return g.cast[4].root.visible and g.cast[4].root.position.distance_to(HUB)<3.8
+ return not bench and g.cast[4].root.visible and g.cast[4].root.position.distance_to(HUB)<3.8
 func talk(g):
  if not seated or g.mode!="sit" or not company(g) or getting_up:return false
  var line="See those white wings above the rice? Watch where they land. You'll hardly see the birds in the mud."
@@ -60,6 +62,20 @@ func talk(g):
  g.menu("Gopi   ·   Aal thara\n“"+line+"”",[["Keep watching the road",g.stay]])
  return true
 
+func sit_bench(g,p):
+ entry=g.actor.position
+ old_yaw=g.yaw
+ old_pitch=g.pitch
+ # The slatted seat has an 8 cm section centred 53 cm above ground.
+ spot=p+Vector3(.075,.57,0.)
+ azimuth=-PI/2
+ outward=Vector3.RIGHT
+ seated=true
+ bench=true
+ getting_up=false
+ blend=0.
+ g.actor.velocity=Vector3.ZERO
+
 func stand(g):
  if blend<.02:_leave(g)
  else:getting_up=true
@@ -68,43 +84,58 @@ func _leave(g):
  seated=false
  getting_up=false
  g.leave_vehicle(entry)
+ bench=false
  g.resting=false
  g.hero.root.rotation.y=azimuth
 
 # Interpolate the pelvis and joint bends together. Keep the feet in front
 # of the raised rim as the body sinks onto it.
 func _lower(g,m,w,hip):
- var a=1.-w
- m.body.rotation.x-=.22*sin(PI*w)
- m.body.position=m.root.to_local(hip)-m.body.basis*U*.79
- for i in 2:
-  # Walk IK sets all three axes in world space. Replacing just local
-  # pitch can leave a flipped knee and a shin pointing into the seat.
-  var thigh=Basis(Vector3.RIGHT,1.565*w+.25*sin(PI*w)-m.body.rotation.x)
-  var calf=Basis(Vector3.RIGHT,-1.48*w-.32*sin(PI*w))
-  var alpha=smoothstep(0.,.55,w) if m.root!=g.hero.root else 1.
-  m.legs[i].basis=m.legs[i].basis.orthonormalized().slerp(thigh,alpha)
-  m.knees[i].basis=m.knees[i].basis.orthonormalized().slerp(calf,alpha)
-  m.feet[i].basis=m.feet[i].basis.orthonormalized().slerp(Basis.IDENTITY,alpha)
- m.lap_mix=w
- m.wrap.visible=a>.74
- g.rest_lap(m,w)
+ preload("res://action_pose.gd").sit(g,m,w,hip,getting_up and m.root==g.hero.root)
  g.finish_clothes(m)
 
+func _on_bench(g,m):
+ # Approach the edge first. The feet stay in front of the seat as the
+ # hips travel back. Reversing the clock also works halfway through.
+ var h=m.root.scale.y
+ var forward=Vector3.RIGHT
+ var stance=spot+forward*(.35*h)
+ stance.y=g.surface_height(stance.x,stance.z)
+ var approach=smoothstep(0.,.40,blend)
+ var down=smoothstep(.34,.955,blend)
+ var origin=entry.lerp(stance,approach)
+ g.actor.position=origin.lerp(spot,down)
+ m.root.position=g.actor.position
+ var pelvis=(origin+U*.758*h).lerp(spot+U*.101*h,down)
+ _lower(g,m,down,pelvis)
+ if blend<.4:
+  for i in 2:
+   var step=smoothstep(i*.184,i*.184+.216,blend)
+   var at=entry.lerp(stance,step)
+   at.y=g.surface_height(at.x,at.z)
+   var lift=sin(PI*step)*minf(.071,entry.distance_to(stance)*.28)
+   at+=U*(.061*h+lift)+Vector3.BACK*h*(i*2.-1.)*.115
+   g.plant(m,i,at,forward)
+  g.finish_clothes(m)
+
 func tick(g,dt):
- if seated and g.mode!="sit":seated=false
+ if seated and g.mode!="sit":
+  seated=false
+  bench=false
  if seated:
-  blend=move_toward(blend,0. if getting_up else 1.,dt*1.33)
+  blend=move_toward(blend,0. if getting_up else 1.,dt*(1.015 if bench else 1.33))
   var w=smoothstep(0.,1.,blend)
-  g.actor.position=entry.lerp(spot,w)
-  g.hero.root.position=g.actor.position
-  var stature=g.hero.root.scale.y
-  _lower(g,g.hero,w,g.actor.position+U*(lerpf(.79,.101,w)*stature))
+  if bench:_on_bench(g,g.hero)
+  else:
+   g.actor.position=entry.lerp(spot,w)
+   g.hero.root.position=g.actor.position
+   var stature=g.hero.root.scale.y
+   _lower(g,g.hero,w,g.actor.position+U*(lerpf(.758,.101,w)*stature))
   if getting_up:
    g.yaw=lerp_angle(g.yaw,old_yaw,1.-exp(-5.*dt))
    g.pitch=lerpf(g.pitch,old_pitch,1.-exp(-5.*dt))
    if blend<=0.:_leave(g)
-  elif blend<1.:
+  elif blend<1. and not bench:
    g.yaw=lerp_angle(g.yaw,azimuth+PI-.52,1.-exp(-6.*dt))
    g.pitch=lerpf(g.pitch,.18,1.-exp(-5.*dt))
  if g.staff_jobs.workers.is_empty():return

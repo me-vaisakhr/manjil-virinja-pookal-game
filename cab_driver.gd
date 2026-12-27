@@ -3,6 +3,7 @@ extends RefCounted
 # Vehicle space is +Z ahead, +X to the driver's left. Use the actual driver
 # seat pivot rather than the physics origin (particularly on the two buses).
 const Craft=preload("res://craft.gd")
+const HandForm=preload("res://hand_form.gd")
 const Air=preload("res://breeze.gd")
 const U=Vector3.UP
 const X=Vector3.RIGHT
@@ -347,22 +348,32 @@ func _hand(i):
  var s=1.-2.*i
  var skin=m.profile.skin
  var r=.020 if bars else .011
- b.egg(Vector3(0.,r+.012,-.014),Vector3(.043,.019,.041),skin,13,8)
- b.rod(Vector3(0.,r+.012,-.028),Vector3(0.,r+.020,-.054),.031,skin,.028,12)
+ var knuckles=[]
+ # The outer fingers sit a few millimetres lower on a curved wheel.
+ # On an auto the same frame turns with the cylindrical rubber sleeve.
  for h in 4:
-  if bars and i==0:break
-  var a=(h-1.5)*.018*s
-  var p=Vector3(a,r+.011,-.009)
-  var len0=r+.009
-  for j in range(1,6):
-   var theta=j*.557
-   var next=Vector3(a,cos(theta)*len0,sin(theta)*len0)
-   b.rod(p,next,.0097,skin,.0091,8)
-   b.egg(next,Vector3.ONE*.0095,skin,8,5)
-   p=next
- var thumb=Vector3(-.034*s,.00,-r-.012)
- b.rod(Vector3(-.021*s,r,-.027),thumb,.018,skin,.014,9)
- b.rod(thumb,Vector3(-.039*s,-r-.012,-.005),.014,skin,.011,9)
+  var x=(h-1.5)*.019*s
+  var sag=0. if bars else sqrt(radius*radius-x*x)-radius
+  var socket=Vector3(x,r+.013+sag,.003-.002*absf(h-1.))
+  knuckles.append(socket)
+  if bars and i==0:continue
+  var width=[.0102,.0106,.0098,.0086][h]
+  var curl=[3.32,3.48,3.28,2.84][h]-(.58 if bars else 0.)
+  var points=[socket]
+  for j in 5:
+   var angle=curl*(j+1.)/5.
+   var outward=U*cos(angle)+Z*sin(angle)
+   points.append(Vector3(x,sag,0.)+outward*(r+width*(1.17-j*.072)))
+  HandForm.digit(b,points,skin,width,U*cos(curl)+Z*sin(curl))
+ var wrist=Vector3(0.,r+.020,-.054)
+ HandForm.palm(b,wrist,knuckles,skin,U,.018)
+ # Oppose the index with the thumb pad behind the rim. Leave room
+ # underneath for the returning finger tips and the shifter collar.
+ var drop=0. if bars else radius-sqrt(radius*radius-.043*.043)
+ var thumb=[Vector3(-.016*s,r+.014,-.043),Vector3(-.032*s,r+.006,-r-.023),
+  Vector3(-.041*s,-.003-drop,-r-.014),Vector3(-.042*s,-r-.006-drop,-r-.006),
+  Vector3(-.046*s,-r-.014-drop,-.004)]
+ HandForm.digit(b,thumb,skin,.014,-U,true)
  var palm=b.flush(m.fore[i])
  if bars and i==0:auto_controls.hand(palm,skin)
  return palm
@@ -497,7 +508,7 @@ func tick(dt,dyn,inside):
  m.head.visible=not inside
  # Keep the seated camera anchor with the rig. Both cockpit and chase
  # fallback read this same point, offset to keep both hands in view.
- eye=art.to_local(m.head.to_global(Vector3(0,.151,-.107)))
+ eye=art.to_local(m.head.get_node("Portrait").to_global(Vector3(0,.151,-.107)))
  eye-=Vector3(0.,.058,.132) if key=="jeep" else Vector3(0.,.052,.113)
  if bars:
   wheel.basis=Basis(Vector3(0.,.96,-.22).normalized(),clampf(turn*.424,-.205,.205))

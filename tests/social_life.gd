@@ -64,7 +64,10 @@ func run():
  check(k._crosses(path,front,1.18),"hall approach missed")
  var kid=h.family[2]
  var parent=h.family[0]
- visit(g,h.frame*Vector3(-.48,.39,-.11),1128.)
+ # The study mat is behind the dinner spot. Approach the pupil from the
+ # centre aisle so the open kitchen door isn't the nearest interaction.
+ var mat=preload("res://family_home.gd").station(h,kid.slot,"Studying")
+ visit(g,h.frame*(mat+Vector3(.42,.04,.32)),1128.)
  var dinner=kid.times[kid.tasks.rfind("Eating")]
  visit(g,g.pos,dinner+38.)
  await physics_frame

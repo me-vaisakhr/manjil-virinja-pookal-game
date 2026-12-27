@@ -55,8 +55,9 @@ func run():
  root.add_child(g)
  current_scene=g
  if not g.ready_to_play:await g.village_loaded
- g.test=true
  g.set_physics_process(false)
+ await process_frame
+ g.test=true
  await physics_frame
  e=g.events
  g.day=1

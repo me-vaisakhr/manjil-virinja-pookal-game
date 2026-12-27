@@ -95,12 +95,12 @@ func tick(g,dt):
    preload("res://mango_drape.gd").bend(g,m,.69*(1.-lift)+.08)
    for i in 2:
     var side=(i*2.-1.)*.094
-    var face=m.head.to_global(Vector3(side,.025,-.167))
+    var face=m.head.get_node("Portrait").to_global(Vector3(side,.025,-.167))
     var scoop=m.root.to_global(Vector3(side,0.,-.68))
     scoop.y=-.26
     g.reach_hand(m,i,scoop.lerp(face,lift))
   r.beat-=dt
   if deep>.07 and r.beat<=0.:
    var point=p-m.root.global_basis.z*.51
-   g.water_mat.set_shader_parameter("visitor_a" if west else "visitor_b",Vector3(point.x,point.z,g.water_clock))
+   g.disturbance.disturb(g,point,stroke,.15 if w>.4 else .11)
    r.beat=1.15 if w>.4 or motion.length()>.1 else 3.6

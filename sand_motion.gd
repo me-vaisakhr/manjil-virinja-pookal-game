@@ -400,7 +400,6 @@ static func _climb(g,h,t):
  var over=smoothstep(.63,.84,t)
  var settle=smoothstep(.84,1.,t)
  var effort=smoothstep(0.,.09,t)-smoothstep(.84,1.,t)
- var bend=smoothstep(.42,.625,t)-smoothstep(.676,.859,t)
  var back=h.root.global_basis.z.normalized()
  var bottom=h.root.global_position+back*(.58*up+.4*over)
  var yard=bottom-back*3.22
@@ -410,28 +409,60 @@ static func _climb(g,h,t):
  var hold=roundi(height)
  var phase=smoothstep(maxf(0.,hold-.5),minf(7.,hold+.5),height)
  var size0=h.root.global_basis.get_scale().x
- var high=.74-effort*(.185+.026*cos(TAU*height))-.124*bend
- _stance(g,h,high,-.081-.21*effort-.55*bend,-.141*effort,.071*effort*sin(PI*height))
- h.head.rotation=Vector3(.31*effort-.383*over*(1.-settle),.068*sin(height*PI),0.)
+ # Alternate diagonals. While the left foot goes up, the right hand
+ # reaches and the left palm remains still relative to the timber.
+ var push=cos(PI*height)
+ var transfer=smoothstep(.43,.64,t)-smoothstep(.74,.97,t)
+ var reach=effort*(1.-smoothstep(.42,.6,t))
+ var brace=sin(PI*over)
+ var lean=.046+.397*reach+.72*transfer-.165*brace+.073*(1.-settle)*over
+ var sway=reach*push+brace*.64
+ var hips=Vector3(.057*sway,.751-.167*reach-.211*transfer+.051*brace,.11+.219*reach+.126*transfer)
+ hips.z*=1.-over
+ hips.y-=.034*reach*cos(TAU*height)
+ h.body.rotation=Vector3(-lean,-.123*sway,-.088*sway)
+ h.hips.basis=Basis(X,.53*lean)*Basis(U,.174*sway)
+ h.head.rotation=Vector3(.409*reach+.312*transfer-.26*brace,.107*sway,-.045*sway)
+ var feet=[]
+ var move=lerpf(maxf(0.,hold-1.),minf(7.,hold+1.),phase)
  for i in 2:
   var side=i*2.-1.
-  var move=lerpf(maxf(0.,hold-1.),minf(7.,hold+1.),phase)
   var rung=move if i==hold%2 else float(hold)
   var lift=sin(PI*phase) if i==hold%2 else 0.
   var delta=Vector3(0.,rise*rung/7.+.023*minf(1.,rung)-above,.58*(up-rung/7.))
-  var ankle=Vector3(.129*side,.061,.116)+delta/size0+Vector3(0.,.034,.075)*lift
-  var step=sin(PI*clampf((over-.21*i)/.79,0.,1.))
-  var down=sin(PI*settle)
-  var foot=ankle.lerp(Vector3(.129*side,.061,.033*side),over)
-  foot.y+=.233*step+.14*down*side
-  foot.z-=.191*step+.135*side*down
-  g.plant(h,i,h.root.to_global(foot),-h.root.global_basis.z)
-  var palm=Vector3(side*.271,.801,-.146)
+  # Clear the next rung with the whole shoe, then set the toe down.
+  var ankle=Vector3(.129*side,.061,.116)+delta/size0+Vector3(.024*side,.041,.173)*lift
+  # The first foot clears the hook and takes the load on the deck.
+  # The trailing foot stays on the top rung until the first lands.
+  var step=smoothstep(.5*i,.5*i+.5,over)
+  var deck=Vector3(.129*side,.061,.033*side)+F*.4/size0
+  var foot=ankle.lerp(deck,step)+Vector3(0.,.18,.035)*sin(PI*step)-F*.4*over/size0
+  foot.y+=.105*sin(PI*settle) if i==1 else 0.
+  feet.append(foot)
+  # Solve for the shorter available leg extension before both IK writes.
+  # This preserves the support foot even on a steeply sloped work site.
+  var offset=h.body.basis*X*(side*.104)
+  var d=foot-hips-offset
+  hips.y=minf(hips.y,foot.y-offset.y+sqrt(maxf(.001,.705*.705-d.x*d.x-d.z*d.z)))
+ h.body.position=hips-h.body.basis*h.hips.position
+ for i in 2:
+  var side=i*2.-1.
+  g.plant(h,i,h.root.to_global(feet[i]),h.root.global_basis*(F+X*side*.46*effort))
+  # Keep the palm on one rail while the other hand advances. Hand targets
+  # are in metres on the real worksite, including its uneven grade.
+  var free=i!=hold%2
+  var grip=minf(rise+.062,(move if free else hold)*rise/7.+1.05*size0)
+  var rail=Vector3(.31*side,grip-above,.58*(up-grip/rise))/size0
+  var lift=sin(PI*phase) if free else 0.
+  var latch=smoothstep(.005+.019*i,.085+.019*i,t)-smoothstep(.35+.042*i,.455+.041*i,t)
+  # Fan the arms out for balance over the tailgate. Keep the hands
+  # ahead of the knees when moving from the ladder onto the load.
+  var balance=transfer+.183*brace
+  var free_hand=Vector3(side*(.27+.217*balance),.779+.109*balance,.014-.493*balance-.079*side*brace)
   var shoulder=h.body.transform*h.arms[i].position
-  var hand=minf(rise+.095,(move if i!=hold%2 else hold)*rise/7.+1.17)
-  var rail=Vector3(.31*side,hand-above,.58*(up-hand/rise))/size0
-  var target=shoulder+(rail-shoulder).limit_length(.561)
-  _hold(g,h,i,palm.lerp(target,smoothstep(0.,.085,t)-smoothstep(.486,.628,t)))
+  var palm=free_hand.lerp(rail+Vector3(.055*side,.018,.071)*lift,latch)
+  _hold(g,h,i,shoulder+(palm-shoulder).limit_length(.562))
+  g.HandForm.flex(h.hands[i],.58*balance,.83*latch*(1.-lift))
 
 static func _wages(g,h,paying,t):
  # Count into the right hand, extend, release once, and fold away.
@@ -478,8 +509,12 @@ static func pose(g,h,action:String,t:float,clock:float):
  h.hips.basis=Basis.IDENTITY
  h.head.basis=Basis.IDENTITY
  if not walking:
+  # A scripted stationary mark owns its stance from the moment the
+  # worker arrives. Drop the previous walking targets and heel event.
+  if work.get("walking",false):preload("res://stride.gd").reset(h)
   h.stride=0.
   h.grounded=[null,null]
+ work.walking=walking
  var was_walker=h.get("pedestrian")
  h.pedestrian=true
  g.pose(h,dt,speed)

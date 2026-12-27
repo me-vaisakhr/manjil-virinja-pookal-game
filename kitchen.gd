@@ -66,14 +66,7 @@ func _place(key,p,basis=Basis.IDENTITY):
 func _make_steam():
  # A soft, feathered plume. Each source recycles its wisps for the life
  # of the shop. No new images, particles or materials on a recipe change.
- var image=Image.create(48,72,false,Image.FORMAT_RGBA8)
- for y in 72:
-  for x in 48:
-   var v=(y-35.5)/36.
-   var u=(x-23.5)/24.+.26*sin(4.8*v)
-   var f=maxf(0.,1.-u*u-v*v)
-   image.set_pixel(x,y,Color(1.,.985,.94,f*f))
- var cloud=ImageTexture.create_from_image(image)
+ var cloud=preload("res://combustion_cloud.gd").texture()
  for i in 4:
   var source=Node3D.new()
   shell.add_child(source)
@@ -82,7 +75,7 @@ func _make_steam():
    var w=Sprite3D.new()
    w.texture=cloud
    w.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-   w.pixel_size=.0019
+   w.pixel_size=.0016
    w.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
    source.add_child(w)
   steam.append(source)
@@ -97,11 +90,11 @@ static func vapour_at(source,point,amount,seconds):
  source.position=point
  for i in source.get_child_count():
   var w=source.get_child(i)
-  var t=fposmod(seconds*(.83+i*.041)+.2*i,1.)
+  var t=fposmod(seconds*.73+.2*i,1.)
   var a=i*2.4+.46*sin(3.*seconds)
-  w.position=Vector3(.037*cos(a)+t*.036*sin(5.*t+a),.034+t*.196,.042*sin(a)+t*.031)
-  w.scale=Vector3.ONE*(.5+1.16*t)
-  w.modulate.a=amount*.37*sin(PI*t)
+  w.position=Vector3(.026*cos(a)+t*t*.063*sin(5.*t+a),.024+t*.29,.027*sin(a)+t*.041)
+  w.scale=Vector3(.46+1.12*t,.61+1.39*t,.46+1.12*t)
+  w.modulate=Color(.97,.98,1.,amount*.42*sin(PI*t)*(1.-.42*t))
 
 func prime(cam,enable):
  if enable:
@@ -118,7 +111,7 @@ func ambient(g,dt):
  parts.fire.visible=open
  clock+=dt
  var near=active or g.actor.position.distance_squared_to(origin)<16.*16.
- _vapour(0,heat_at,heat if active else 0.)
+ _vapour(0,heat_at,heat if active and open else 0.)
  _vapour(1,Art.POT.idli,.48 if near and open else 0.)
  for i in range(cooling.size()-1,-1,-1):
   var meal=cooling[i]

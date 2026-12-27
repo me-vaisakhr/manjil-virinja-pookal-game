@@ -19,6 +19,9 @@ const NAMES=["Anil","Indu","Navas","Maya","Sabu","Bina","Raju","Asha","Saleem","
  "Janaki","Ravi","Omana","Thomas","Naseema"]
 var people=[]
 var village
+# FamilyCast builds its child profiles here. Resolve its hand solver after
+# both scripts have loaded, keeping one wrist-contact implementation.
+var family=load("res://family_cast.gd")
 var bat_mesh:Mesh
 var pencil_mesh:Mesh
 var chalk_mesh:Mesh
@@ -186,13 +189,34 @@ void fragment(){
 func hide_person(i:int):
  if i<people.size():people[i].root.hide()
 
+# Read the viewing camera, not the player's position. Never throttle a
+# route, a ball contact, a team change or a blend between different poses.
+# Spreading the samples over the register avoids 45 simultaneous solves.
+func _defer(i,m,at,pose,t,team):
+ if village.test or not m.root.visible or m.mix<1. or t<=m.last_time:return false
+ if pose!=m.school_pose or (i<PUPILS and team!=m.team) or m.root.position!=at:return false
+ if pose not in ["idle","sit","write","eat","hand","teach","assembly","chalk"]:return false
+ var cam=village.get("cam")
+ if not is_instance_valid(cam) or not cam.is_inside_tree():return false
+ var chest=at+U*m.root.scale.y
+ var distance=cam.global_position.distance_squared_to(chest)
+ if distance<9.:return false
+ var rate=0.
+ if not cam.is_position_in_frustum(chest):rate=4.
+ else:
+  var budget=village.get("distance_lod")
+  var mobile=budget and (budget.get("phone") or budget.get("safe"))
+  var near=5. if mobile else 8.
+  if distance<near*near:return false
+  var medium=11. if mobile else 16.
+  rate=(15. if mobile else 20.) if distance<medium*medium else (7. if mobile else 10.)
+ var offset=fposmod(float(i)*.618034,1.)
+ return floori(t*rate+offset)==floori(m.last_time*rate+offset)
+
 func show_person(i:int,at:Vector3,yaw:float,pose:String,t:float,intensity:float,team:int,target=Vector3.ZERO):
  var m=people[i]
  var root=m.root
- # Update distant seated poses at a lower cadence. Keep feet and sports
- # motion on every frame, and make the first frame of a new pose immediate.
- if root.visible and pose==m.school_pose and m.mix>=1. and pose in ["sit","hand","write","eat","idle"] and not village.test:
-  if t-m.last_time<.105 and village.pos.distance_squared_to(at)>144.:return
+ if _defer(i,m,at,pose,t,team):return
  var snap=not root.visible or t-m.last_time>.38 or root.position.distance_squared_to(at)>2.25
  var dt=clampf(t-m.last_time,0.,.10) if not snap else .016
  m.last_time=t
@@ -220,6 +244,12 @@ func show_person(i:int,at:Vector3,yaw:float,pose:String,t:float,intensity:float,
  village.pose(m,dt,speed,2 if seated else 0)
  if i<PUPILS:
   m.bag.visible=team<0 and pose not in ["cheer","hop"] and at.z> -54.
+  if m.bag.visible and pose in ["idle","assembly","walk","run"]:
+   # Rest the bag-side hand on the diagonal sling. An ordinary hanging
+   # arm would pass through the satchel and disappear below the elbow.
+   var grip=.014*(i%5-2)
+   var wrist=Vector3(-.152+grip,1.102+grip*.91,-.197)
+   family._present(village,m,0,wrist,Basis(Vector3.BACK,-.81)*Basis(X,PI+.12),1.,.11)
   m.pencil.visible=pose=="write" and m.mix>.78
   m.bat.visible=pose=="bat" or pose=="carry"
   if team!=m.team:
@@ -231,6 +261,16 @@ func show_person(i:int,at:Vector3,yaw:float,pose:String,t:float,intensity:float,
  if seated:
   _desk(m,pose,time)
   if pose=="glance":_glance(m,target,intensity)
+  elif pose=="hand" and target!=Vector3.ZERO:_answer(m,target,intensity)
+  elif pose=="sit" and target!=Vector3.ZERO:_glance(m,target,.71*intensity)
+ elif pose=="assembly":
+  # Each pupil joins the quiet moment at a slightly different time.
+  # The head settles after the hands and comes back up before release.
+  var lift=smoothstep(0.,.74,intensity)-smoothstep(5.15,5.93,intensity)
+  var bow=smoothstep(.47,1.22,intensity)-smoothstep(4.48,5.23,intensity)
+  if lift>0.:family._namaskaram(village,m,lift,intensity)
+  m.head.rotation.x-=(.39+.065*sin(time*1.34))*bow
+  m.head.rotation.y*=1.-bow
  elif pose in ["address","dismiss"]:
   _gesture(m,target,pose=="dismiss",intensity)
  elif pose=="carry":
@@ -250,6 +290,12 @@ func show_person(i:int,at:Vector3,yaw:float,pose:String,t:float,intensity:float,
   m.head.rotation.y=.318*sin(time*1.49)
   _hand(m,0,Vector3(-.204+.165*cos(time*3.),1.372+.163*sin(time*3.),-.468))
   _hand(m,1,Vector3(.124,1.02,-.299))
+  if target!=Vector3.ZERO:
+   var to=m.root.to_local(target)
+   m.head.rotation.y=lerp_angle(m.head.rotation.y,atan2(-to.x,-to.z),intensity)
+   m.head.rotation.x=-.23*intensity
+   # The teacher gives the floor to the child, then waits.
+   _hand(m,0,Vector3(-.204+.165*cos(time*3.),1.372+.163*sin(time*3.),-.468).lerp(Vector3(-.30,1.18,-.47),intensity))
  elif pose in ["kick","bat","bowl","hop","cheer"]:
   _sports(m,pose,time,clampf(intensity,0.,1.))
  if m.mix<1.:
@@ -278,7 +324,17 @@ func show_person(i:int,at:Vector3,yaw:float,pose:String,t:float,intensity:float,
   # short gap while lifting the hand instead of stretching the chalk.
   m.chalk.scale.z=clampf((.486/root.scale.y+hand.z)/.072,.42,1.14)
  if i>=PUPILS:props.attach(self,m,pose)
- Nuance.tick(village,m,dt,pose in ["glance","notice","address","dismiss"],pose in ["teach","address","dismiss","correct","roll"],pose=="idle")
+ var reply=pose=="hand" and target!=Vector3.ZERO and intensity>2.42 and intensity<4.
+ var speaking=pose in ["teach","address","dismiss","correct","roll"]
+ if pose=="teach" and target!=Vector3.ZERO and intensity>.86:speaking=false
+ if pose=="assembly":
+  # Hold the gaze down without drawing a second expression over a blink.
+  var eyes=smoothstep(.66,1.,intensity)-smoothstep(4.65,4.99,intensity)
+  Nuance.Portrait.animate(m,eyes,Vector2(0.,-.74*eyes),.046,0.,0.)
+  Nuance.Tailor.animate(m,time,0.)
+  Nuance.Hair.animate(m,time,0.)
+ else:
+  Nuance.tick(village,m,dt,reply or pose in ["glance","notice","address","dismiss"],reply or speaking,pose=="idle")
  village.finish_clothes(m)
 
 func _hand(m,k,point):
@@ -307,13 +363,32 @@ func _desk(m,pose,time):
  elif pose=="eat":
   var lift=smoothstep(-.35,.73,sin(time*3.))
   desk+=Vector3(.126,.103,-.074)
-  desk=desk.lerp(m.root.to_local(m.head.to_global(Vector3(-.039,.074,-.192))),lift)
+  desk=desk.lerp(m.root.to_local(m.head.get_node("Portrait").to_global(Vector3(-.039,.074,-.192))),lift)
  elif pose=="write":
   desk+=Vector3(.114+.065*sin(time*11.3),.04,-.074-.014*sin(time*4.2))
   if m.has("pencil"):
    m.pencil.rotation=Vector3(.51,0.,.351+.075*sin(time*6.2))
    m.pencil.position=desk
  _hand(m,0,desk)
+
+# Present an open palm to the front of the class. Keep the writing
+# hand above the desktop as it comes down to give the answer.
+func _answer(m,target,beat):
+ var attention=smoothstep(.82,1.3,beat)-smoothstep(3.86,4.26,beat)
+ var raise=smoothstep(.82,1.32,beat)-smoothstep(2.37,3.18,beat)
+ var reply=smoothstep(2.36,3.05,beat)-smoothstep(3.67,4.25,beat)
+ var to=m.root.to_local(target)
+ m.head.rotation.y=clampf(atan2(-to.x,-to.z),-.82,.82)*attention
+ m.head.rotation.x=.135*attention-.12*reply*sin(beat*6.)
+ var desk=Vector3(-.133,.719,-.344)/m.root.scale.y
+ var wrist=Vector3(-.363,.36/m.root.scale.y+1.056+.014*sin(beat*7.),-.103)
+ var hand=desk.lerp(Vector3(-.256,.36/m.root.scale.y+.544,-.39),reply)
+ _hand(m,0,hand.lerp(wrist,raise)+F*.16*sin(PI*raise))
+ var lower=m.root.global_basis.inverse()*m.fore[0].global_basis
+ var front=Basis(F,-U,-X)
+ var pose=lower.orthonormalized().transposed()*front
+ m.hands[0].basis=Basis.IDENTITY.slerp(pose,raise)
+ preload("res://hand_form.gd").flex(m.hands[0],.09+.79*raise+.36*reply,0.)
 
 # Turn at the waist and neck while leaving both legs planted on the bench.
 func _glance(m,target,weight):

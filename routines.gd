@@ -25,10 +25,18 @@ static func at_work(w,t,day=1):
  if w.m.profile.child and Bells.weekday(day) and t>=Bells.ASSEMBLY and t<Bells.DISMISSAL:return false
  return awake(t,LOCAL[w.who])
 
-static func visitors(g,t):
+static func in_view(g,node):
+ if not node.visible:return false
+ if g.journal.target.get("node")==node or node.has_meta(&"road_injury"):return true
+ var p=node.global_position+Vector3.UP
+ var distance=g.cam.global_position.distance_squared_to(p)
+ return distance<6.*6. or (distance<38.*38. and g.cam.is_position_in_frustum(p))
+
+static func visitors(g,t,skip=false):
  for r in g.passengers.riders+g.passengers.calls:
   # No passenger may disappear while climbing, seated or alighting.
   var present=r==g.passengers.chosen or r==g.passengers.porter or r.state in ["enter","ride","exit"] or awake(t,WAITING[r.kind])
+  if not present and not skip and in_view(g,r.m.root):continue
   if r.m.root.visible!=present:
    r.m.root.visible=present
    r.called=false
@@ -38,9 +46,9 @@ static func visitors(g,t):
    if present and r.state=="walk":g.passengers.reset_one(r)
 
 func tick(g):
- visitors(g,g.mins)
+ var time_jump=minute<0 or g.mins<minute or g.mins>minute+10.
+ visitors(g,g.mins,time_jump)
  if minute==int(g.mins):return
- var time_jump=minute>=0 and (g.mins<minute or g.mins>minute+10.)
  minute=int(g.mins)
  var t=g.mins
  for i in [1,2,3,4,5,6]:
@@ -53,6 +61,7 @@ func tick(g):
    5:on_duty=g.shops.is_open("STORES",t)
    6:on_duty=g.shops.is_open("POST OFFICE",t)
   var m=g.cast[i]
+  if not on_duty and not time_jump and in_view(g,m.root):continue
   m.root.visible=on_duty
   if not on_duty and i in [2,3,4]:g.tea_cups[i-2].hide()
  var changed=false
@@ -66,6 +75,7 @@ func tick(g):
    duty=not w.m.profile.child and t>=w.resume_at
    reset=duty
   if duty and reset:FootJobs.setup(g,w,t)
+  if not duty and not reset and in_view(g,w.m.root):continue
   if duty==w.m.root.visible:continue
   if duty and g.actor.position.distance_to(w.m.root.position)<1.2:continue
   w.m.root.visible=duty

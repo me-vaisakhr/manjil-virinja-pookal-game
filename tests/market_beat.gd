@@ -100,16 +100,24 @@ func run():
  var empty=false
  var reload0=false
  var closest=10.
- for i in 2600:
+ # Include the laden village journey as well as the original yard work.
+ # No motor controllers run in this porter test. Retire the one-off
+ # frozen roster. npc10_cart runs the whole route with moving traffic.
+ g.traffic_brain.space.clear()
+ g.traffic_brain.by_body.clear()
+ var away=false
+ for i in ceili((87.+h.route.length/1.01)/DT):
   b.tick(g,DT)
   if not h.stopped and not h.to_shop and h.speed>.5:empty=true
   if h.to_shop and not h.stopped and h.art.sacks[8].visible:reload0=true
+  if h.cart.position.x>50.:away=true
   var q=h.cart.to_local(b.people.porter.root.position)
   var margin=maxf(absf(q.z)-2.6,absf(q.x)-.92)
   closest=minf(closest,margin)
   if h.deliveries==2:break
  advance(.4)
  check(closest>.19,"porter walked through moving team "+str(closest))
+ check(away,"reloaded cart crossed the river before returning")
  check(empty and reload0 and h.deliveries==2 and b.phase=="rounds","empty journey, reload, no duplicate event")
  start_delivery(2)
  choose_pouch(1)

@@ -19,10 +19,8 @@ var check_box=BoxShape3D.new()
 var query=PhysicsShapeQueryParameters3D.new()
 var drift=0.
 var sweep=0.
-var float_pitch=0.
-var float_roll=0.
-var trim_velocity=0.
-var heel_velocity=0.
+const Hull=preload("res://hull_motion.gd")
+var hull=Hull.new()
 var draw=0.
 
 func _init():
@@ -123,10 +121,7 @@ func mount_cycle(g):
 func tie():
  sweep=0.
  drift=0.
- trim_velocity=0.
- heel_velocity=0.
- float_roll=0.
- float_pitch=0.
+ hull.reset()
  draw=0.
 
 func travel(g,dt,move,braking):
@@ -288,7 +283,7 @@ func water_forces(g,tick,move,braking,loaded):
  var cycle=signf(g.pull)*(2.32+2.22*absf(g.pull)+.93*smoothstep(1.,3.3,absf(g.speed)))
  g.stroke_phase=fposmod(g.stroke_phase+tick*cycle,TAU)
  var u=g.stroke_phase/TAU
- var power=smoothstep(.132,.19,u)*(1.-smoothstep(.432,.49,u))
+ var power=Hull.purchase(u)
  var blade_load=power*smoothstep(.24,.54,absf(g.pull))
  var push=g.pull*blade_load*(1020. if g.pull>0. else 655.)*(1.-.57*smoothstep(1.6,3.3,g.speed*signf(g.pull)))
  if straight*g.pull<=0.:push=0.
@@ -380,22 +375,13 @@ func paddle(g,dt,move,braking):
  var loaded=g.passengers.chosen and g.passengers.chosen.kind=="boat"
  var slices=maxi(1,ceili(minf(dt,1.)*90.))
  var tick=minf(dt,1.)/slices
- var wave=g.water_clock*2.7+g.canoe.position.z*.34
+ var thrust=0.
  for i in slices:
-  var push=water_forces(g,tick,move,braking,loaded)
+  thrust+=water_forces(g,tick,move,braking,loaded)
   water_motion(g,tick,loaded)
-  # Hydrostatic restoring moments on the trim and heel axes.
-  var trim=.013*cos(wave)-.000015*push+(.009 if loaded else 0.)
-  var roll=.027*sin(wave*.7)+.017*g.boat_yaw*g.speed-.016*sweep
-  var k=26. if loaded else 36.
-  trim_velocity+=tick*(k*(trim-float_pitch)-7.3*trim_velocity)
-  heel_velocity+=tick*(k*(roll-float_roll)-6.5*heel_velocity)
-  float_pitch+=trim_velocity*tick
-  float_roll+=heel_velocity*tick
+ var crew=Vector3(1.,1. if loaded else 0.,0.)
+ hull.step(g,g.canoe,g.heading,dt,crew,0.,g.speed,g.boat_yaw,sweep,thrust/slices)
  var p=g.canoe.position
- p.y=lerpf(p.y,g.wave_height(p,g.water_clock)+.144-(.024 if loaded else 0.),1.-exp(-dt*11.))
- g.canoe.position=p
- g.canoe.rotation=Vector3(float_pitch,g.heading,float_roll)
  g.actor.position=g.canoe.to_global(U*.33)
  g.hero.root.rotation.y=g.heading
  if g.crossing_at(p.x,p.z) or g.crossing_at(p.x,p.z-2.5) or g.crossing_at(p.x,p.z+2.5):
@@ -403,3 +389,18 @@ func paddle(g,dt,move,braking):
  if g.camera_free<=0.:g.yaw=lerp_angle(g.yaw,g.heading+.32,1.-exp(-dt*3.))
  g.camera_free=maxf(0.,g.camera_free-dt)
 
+func moored(g,dt):
+ if g.board.get("kind","")=="boat" or g.passengers.locked("boat"):return
+ var guest=g.passengers.chosen and g.passengers.chosen.kind=="boat"
+ hull.step(g,g.canoe,g.canoe.rotation.y,dt,Vector3(0.,1. if guest else 0.,0.))
+
+func boarding(g,t,side,guest,dt):
+ var fraction=Hull.transfer(t)
+ var crew=Vector3.ZERO
+ if guest:
+  crew.x=1. if g.mode=="boat" else 0.
+  crew.y=fraction
+ else:
+  crew.x=fraction
+  crew.y=1. if g.passengers.chosen and g.passengers.chosen.kind=="boat" else 0.
+ hull.step(g,g.canoe,g.canoe.rotation.y,dt,crew,side*sin(PI*fraction))

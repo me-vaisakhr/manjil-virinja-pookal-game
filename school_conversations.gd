@@ -205,7 +205,7 @@ func _face(g,s,i,other):
  m.head.rotation.x+=(.22 if child else -.18)-.36*think+nod
  if think>0.:
   # Hand to chin as the child searches for the answer.
-  g.grasp(m,0,m.head.to_global(Vector3(-.095,.027,-.178)),think)
+  g.grasp(m,0,m.head.get_node("Portrait").to_global(Vector3(-.095,.027,-.178)),think)
  elif phase=="answer" and child:
   g.grasp(m,0,m.root.to_global(Vector3(-.315,1.635,-.22)),gesture)
  elif field!="" and phase=="ask" and not child:

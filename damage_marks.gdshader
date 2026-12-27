@@ -47,9 +47,19 @@ void fragment() {
  vec2 cut=vec2(uv.x,uv.y+uv.x*0.14);
  float grit=random_cell(floor(uv*96.0));
  float flake=random_cell(floor(cut*vec2(mix(39.0,9.0,smear),63.0)));
- float chip=smoothstep(0.9,1.15,flake*0.81+grit*0.48);
- ALBEDO=mix(mix(vec3(0.13,0.115,0.096),rub,smear),vec3(0.46,0.43,0.38),chip);
- ROUGHNESS=0.77-chip*0.31;
- METALLIC=chip*0.57;
- ALPHA=scrape*(0.12+0.23*grit+0.55*chip+0.12*smear);
+ float chip=smoothstep(0.86,1.12,flake*0.81+grit*0.48);
+ // Parallel abrasion bands follow the contact tangent and taper across
+ // the footprint. Fine paint removal reveals steel instead of flat black.
+ float strand=cut.y*126.+sin(cut.x*21.)*.37;
+ float line=abs(fract(strand)-.5);
+ float aa=max(.045,fwidth(strand));
+ float incision=(1.-smoothstep(.055,.055+aa,line))*(1.-smoothstep(.28,.75,aa));
+ float carrier=random_cell(vec2(floor(strand),floor(cut.x*13.)));
+ float hair=incision*smoothstep(.31,.82,carrier)*(.26+.74*smear);
+ float exposed=max(chip,hair);
+ float oxide=1.-smoothstep(.05,.5,abs(fract(strand*.19)-.5));
+ ALBEDO=mix(mix(vec3(.11,.085,.064),rub,smear),mix(vec3(.36,.34,.31),vec3(.68,.66,.60),oxide*.5),exposed);
+ ROUGHNESS=.82-exposed*.40;
+ METALLIC=exposed*.67;
+ ALPHA=scrape*clamp(.09+.19*grit+.67*exposed+.22*smear,0.,1.);
 }

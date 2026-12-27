@@ -115,7 +115,7 @@ void fragment(){
   view.mesh_lod_threshold=4.
   g.add_child(view)
   var cam=Camera3D.new()
-  cam.cull_mask=g.cam.cull_mask & ~LENS_LAYER
+  cam.cull_mask=g.cam.cull_mask & ~LENS_LAYER & ~(1<<18) & ~(1<<17)
   cam.near=.085
   cam.far=57.
   cam.fov=38.

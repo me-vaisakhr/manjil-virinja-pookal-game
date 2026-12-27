@@ -1,6 +1,8 @@
 extends "res://country.gd"
 
 const Craft=preload("res://craft.gd")
+const Finish=preload("res://building_finish.gd")
+const PorchShade=preload("res://porch_shade.gd")
 const Platforms=preload("res://route12.gd")
 var home_windows=preload("res://house_windows.gd").new()
 var village_clock=preload("res://village_clock.gd").new()
@@ -36,6 +38,7 @@ var wind_trees=[]
 var mango_sites=[]
 var plantains=preload("res://plantains.gd").new()
 var palm_cells={}
+var air_crowns=[]
 var env:Environment
 var sun:DirectionalLight3D
 var clock_sky:ProceduralSkyMaterial
@@ -104,7 +107,11 @@ func environment():
  sun.shadow_enabled=true
  sun.directional_shadow_max_distance=49
  sun.rotation_degrees=Vector3(-36,-42,0)
- sun.shadow_normal_bias=1.1
+ # Keep the two existing cascades and atlas. Reduce the air gap around
+ # narrow posts and soften the transition to the unshadowed distance.
+ sun.shadow_normal_bias=.78
+ sun.directional_shadow_blend_splits=true
+ sun.directional_shadow_fade_start=.82
  install_textures()
  water_mat=make_water()
 
@@ -117,18 +124,49 @@ func water(x,z,w,d,y):
  if d>30:
   # Keep the moving surface inside the channel, including on the outside bends.
   var surfaces=m.mesh.surface_get_arrays(0)
-  var verts=surfaces[Mesh.ARRAY_VERTEX]
+  var verts:PackedVector3Array=surfaces[Mesh.ARRAY_VERTEX]
   var banks=PackedVector2Array()
   banks.resize(verts.size())
+  # Store flow and still depth in the existing surface, once. Each bank's
+  # slope is sampled once per row. Interpolating those slopes across the
+  # channel gives the centred difference in current_at at every vertex.
+  var flow=PackedColorArray()
+  flow.resize(verts.size())
+  # Cache the survey interval for the entire row, including the two
+  # interpolated bank rims. Avoid a per-vertex terrain search.
+  var rows:PackedFloat32Array=survey.rows
+  var rims=survey.rims
+  var j=0
+  var v=0.
+  var edges=Vector2.ZERO
   var row=Vector2.ZERO
+  var slopes=Vector2.ZERO
+  var taper=0.
   var last_z=INF
   for k in verts.size():
-   var tz=verts[k].z+z
+   var tz:float=verts[k].z+z
    if tz!=last_z:
     row=Vector2(bank_at(tz,true),bank_at(tz,false))
+    slopes=Vector2(bank_at(tz+.5,true)-bank_at(tz-.5,true),bank_at(tz+.5,false)-bank_at(tz-.5,false))
+    taper=1.-smoothstep(CHANNEL_LIMIT-6.,CHANNEL_LIMIT,absf(tz))
+    j=clampi(rows.bsearch(tz)-1,0,rows.size()-2)
+    v=inverse_lerp(rows[j],rows[j+1],tz)
+    edges=Vector2(lerpf(rims[0][j],rims[0][j+1],v),lerpf(rims[1][j],rims[1][j+1],v))
     last_z=tz
    banks[k]=row
-   verts[k].x=lerpf(row.x-.16,row.y+.16,verts[k].x/w+.5)-x
+   var tx=lerpf(row.x-.16,row.y+.16,verts[k].x/w+.5)
+   verts[k].x=tx-x
+   var u=inverse_lerp(row.x,row.y,tx)
+   var along=taper*smoothstep(.035,.365,minf(u,1.-u))
+   var turn=lerpf(slopes.x,slopes.y,u)
+   # One RGBA8 attribute. Byte 128 is exactly straight, G is the
+   # longitudinal speed fraction and B spans the 1.995 m deep bed.
+   var distance=minf(tx-edges.x,edges.y-tx)
+   var depth=0.
+   if distance>0. and absf(tz)<=REGION_Z+4.:
+    depth=maxf(0.,y-survey._bed(int(tx-edges.x>edges.y-tx),j,v,distance))
+   flow[k]=Color((128.+roundf(63.*turn))/255.,along,depth*.5)
+  surfaces[Mesh.ARRAY_COLOR]=flow
   surfaces[Mesh.ARRAY_TEX_UV2]=banks
   surfaces[Mesh.ARRAY_VERTEX]=verts
   m.mesh=ArrayMesh.new()
@@ -176,12 +214,33 @@ func regional_boundary():
 func in_turnout(x,z):
  return (x>=-23. and x<=8. and absf(z)>45. and absf(z)<79.) or (z>=-20. and z<=13. and ((x>=-75. and x<=-42.) or (x>=62. and x<=96.)))
 
+# Only change the uniform at start or when the graphics budget changes.
+func set_relief_mode(mode:int):
+ water_mat.set_shader_parameter("water_detail",mode)
+ if not floodbeds.is_empty():floodbeds[0].material_override.set_shader_parameter("water_detail",mode)
+ for surface in [ground_shader,bund_shader,river_life.bed,architecture]:
+  surface.set_shader_parameter("relief_mode",mode)
+
+func native_relief_mode(low=false):
+ var args=OS.get_cmdline_user_args()
+ if args.has("--safe-gpu"):return 0
+ var compact=OS.has_feature("mobile") or args.has("--phone")
+ return maxi(0,(1 if compact else 2)-int(low))
+
 func terrain(progress=Callable()):
  walls=StaticBody3D.new()
  add_child(walls)
  await add_rolling_ground(progress)
  regional_boundary()
+ var shore=ShaderMaterial.new()
+ shore.shader=preload("res://river_floor.gdshader")
+ river_life.bed=shore
+ shore.set_shader_parameter("gravel",ground_shader.get_shader_parameter("gravel"))
+ shore.set_shader_parameter("silt",water_mat.get_shader_parameter("currents"))
+ shore.set_shader_parameter("gravel_depth",ground_shader.get_shader_parameter("gravel_depth"))
+ set_relief_mode(native_relief_mode())
  for k in 2:
+  var first_row=0
   for j in survey.rows.size()-1:
    # One colour draw per bank strip keeps the village seed stable.
    var clay=bank*rr(.975,1.025)
@@ -192,11 +251,13 @@ func terrain(progress=Callable()):
     var d=survey.section(k,j,i+1)
     if k==0:b.face(a,q,c,d,clay)
     else:b.face(a,d,c,q,clay)
- var shore=ShaderMaterial.new()
- shore.shader=preload("res://river_floor.gdshader")
- river_life.bed=shore
- shore.set_shader_parameter("silt",water_mat.get_shader_parameter("currents"))
- b.flush(self).material_override=shore
+   # A single bounds box used to submit the full 2 km bed at every bend.
+   # Keep the exact survey triangles, including their shared edge rows.
+   if survey.rows[j+1]-survey.rows[first_row]>=128. or j+2==survey.rows.size():
+    var strip=b.flush(self)
+    strip.name="RiverBed_%d_%d"%[k,first_row]
+    strip.material_override=shore
+    first_row=j+1
  for j in 12:water(CHANNEL_X,-935.+j*170.,48.,170.,-.225)
  var paving=Craft.new()
  for mid in SPANS:
@@ -239,7 +300,7 @@ func terrain(progress=Callable()):
    var index=(0 if z<10. else 2)+(0 if x<10. else 1)
    beds.bank(b,beds.VILLAGE_BEDS[index],bank_faces)
    col_mesh(bank_faces)
-   b.flush(self)
+   b.flush(self).material_override=bund_shader
    # Paddy now owns the growing plants. Advance the original seeded
    # scenery sequence so old saves retain the same trees and props.
    for i in 15:
@@ -258,40 +319,7 @@ func terrain(progress=Callable()):
 var service_lines=preload("res://local_power.gd").new()
 
 func palm_model():
- var d=Vector3(rr(-1,1),0,rr(-1,1))
- var h=rr(8,14)
- var p=Vector3.ZERO
- for i in 15:
-  var a=(i+1)/15.0
-  var end=UP*h*a+d*sin(a*2.1)*1.6
-  b.rod(p,end,.28-.135*a,Color("78674d")*rr(.75,1.06),.26-.135*a,7)
-  b.rod(end-UP*.045,end,.275-.135*a,Color("493f2f"),-1,7)
-  p=end
- for i in 14:
-  var a=i*2.4
-  var f=Vector3(sin(a),0,cos(a))
-  var side=f.cross(UP)
-  var length=rr(3.4,5.25)
-  var droop=rr(.4,3.6)
-  var color=Color("548634")*rr(.64,1.32)
-  var q=p
-  for j in 12:
-   var t=(j+1)/12.0
-   var end=p+f*t*length+UP*(sin(t*PI*.79)*1.5-t*t*droop+t*.36)
-   # A split rachis and separate tapering pinnae catch the breeze.
-   var rib=side*(.054*(1.05-t)+.003)
-   b.face(q-rib,q+rib,end+rib,end-rib,Color("8c983f"))
-   for k in [-1,1]:
-    var w=pow(sin(PI*t),.6)*.73+.06
-    var tail=side*w*k-UP*w*.63+f*w*.57
-    var tint=color*rr(.87,1.05)
-    for n in 2:
-     var start=q.lerp(end,n*.5)
-     var to=q.lerp(end,n*.5+.46)
-     var tip=start+tail*(1.+sin(i+j*1.8+n)*.067)
-     b.face(start,to,tip+f*.057,tip,tint*(.89+n*.12))
-   q=end
- for i in 6: b.egg(p+Vector3(rr(-.34,.34),-.28,rr(-.34,.34)),Vector3(.19,.26,.19),Color("8a9332"),6,4)
+ preload("res://coconut_foliage.gd").build(b,rng,false)
  return b.flush(self)
 
 func banyan():
@@ -329,7 +357,7 @@ static func _parking_verge(p:Vector3,margin:float):
  return Rect2(-8.52,9.84,5.17,3.43).grow(margin).has_point(point) or Rect2(-5.17,5.9,1.96,9.68).grow(margin).has_point(point)
 
 func trees():
- if not arbor_shader:arbor_shader=Woods.wind()
+ if not arbor_shader:arbor_shader=Woods.wind(gust_tile)
  var templates=[]
  for i in 5:
   var tree=palm_model()
@@ -367,7 +395,7 @@ func trees():
   p.y=height_at(p.x,p.z)
   for j in 8:
    var off=Vector3(rr(-.28,.28),rr(.17,.6),rr(-.28,.28))
-   b.face(p-R*.06,p+R*.06,p+off,p+off,leaf*rr(.64,1.3))
+   Woods.grass(b,p-UP*.028,off,leaf*rr(.64,1.3))
   if i%7==0:
    ixora_sites.append(p)
    # Preserve the former seven 3D offsets in the seeded village sequence.
@@ -390,6 +418,8 @@ func add_palm(templates,x,z):
  if not palm_cells.has(cell):palm_cells[cell]={}
  if not palm_cells[cell].has(mesh):palm_cells[cell][mesh]=[]
  palm_cells[cell][mesh].append(Transform3D(Basis(UP,turn),p-Vector3(cell.x*64,0,cell.y*64)))
+ var bounds=mesh.get_aabb()
+ air_crowns.append(Vector4(p.x,p.y+bounds.end.y-1.35,p.z,maxf(2.5,bounds.size.x*.48)))
  solid(x,z,.56,.56,4,p.y)
 
 func finish_palms():
@@ -415,6 +445,7 @@ func house(x,z,ang,paint,kind=""):
  var turn=Basis(UP,ang)
  var sideways=abs(turn.z.x)>.5
  var home=kind=="HOME"
+ var shell_start=b.vertices.size()
  house_sites.append(center)
  house_radii.append(plot_radius(sideways))
  collide_top(center,turn,8.92,6.8)
@@ -430,7 +461,7 @@ func house(x,z,ang,paint,kind=""):
   for dx in [-4.1,4.1]:
    solid(x-.8,z-dx,4.7,.21,3.05)
   solid(x-3.05,z,.23,8.3,3.05)
-  b.box(Vector3(0,2.67,1.5),Vector3(1.6,.71,.23),paint)
+  Finish.wash(b,Vector3(0,2.67,1.5),Vector3(1.6,.71,.23),paint)
   solid(x+1.5,z,.23,1.54,.71,2.31)
   const Rooms=preload("res://house_rooms.gd")
   var sill=Vector3(0.,Rooms.SILL,1.51)
@@ -443,24 +474,40 @@ func house(x,z,ang,paint,kind=""):
   # Keep the six original timber shades in the village random sequence.
   for i in 6:shades.append(rr(.88,1.12))
   Rooms.carve_door(plank,true,shades)
-  plank.flush(door_pivot).basis=turn
+  var panel=plank.flush(door_pivot)
+  panel.material_override=architecture
+  panel.basis=turn
   solid(x+sill.z,z,.12,Rooms.WIDTH,1.98,sill.y)
   door_block=walls.get_child(-1)
  else:
   preload("res://house_rooms.gd").shell(self,Transform3D(turn,center),paint)
- b.box(Vector3(0,-.26,0),Vector3(8.9,1.2,6.8),Color("803d2e") if kind=="CHAYA" else Color("984e35"))
+ PorchShade.walls(b,shell_start,.34,2.89)
+ var posts=[-4.15,-1.74,1.74,4.15]
+ var bases=posts.duplicate()
+ if kind in ["CHAYA","STORES"]:bases.erase(-1.74)
+ var deck_start=b.vertices.size()
+ PorchShade.slab(b,Vector3(0,-.26,0),Vector3(8.9,1.2,6.8),Color("803d2e") if kind=="CHAYA" else Color("984e35"),bases,3.,1.60)
  for i in 3:
-  b.box(Vector3(0,.052*(3-i),3.53+verandas.RUN*i),Vector3(2.13,.106*(3-i),.38),Color("997259"))
+  PorchShade.step_box(b,Vector3(0,.052*(3-i),3.53+verandas.RUN*i),Vector3(2.13,.106*(3-i),.38),Color("997259"))
+ Finish.mark(b,deck_start,Finish.OXIDE)
+ var frame_start=b.vertices.size()
  # timber rafters and detailed veranda
  for i in 17:b.box(Vector3(i*.55-4.4,2.897,2.8),Vector3(.105,.15,2.39),wood)
  for i in 11:b.box(Vector3(0,2.968,-3.55+i*.7),Vector3(9.48,.12,.12),wood)
- for dx in [-4.15,-1.74,1.74,4.15]:
-  var inset=kind in ["STORES","CHAYA"] and dx==-1.74
+ Finish.mark(b,frame_start,Finish.RAIL)
+ for dx in posts:
+  frame_start=b.vertices.size()
+  var inset=dx not in bases
   b.rod(Vector3(dx,1.2 if inset else .3,3),Vector3(dx,3,3),.106,wood,.09)
-  if not inset:b.box(Vector3(dx,.51,3),Vector3(.33,.38,.33),ivory)
+  Finish.mark(b,frame_start,Finish.TEAK,0.,false)
+  if not inset:
+   var base_start=b.vertices.size()
+   b.box(Vector3(dx,.51,3),Vector3(.33,.38,.33),ivory)
+   Finish.mark(b,base_start,Finish.PLINTH,.34)
   b.box(Vector3(dx,2.73,3),Vector3(.36,.21,.32),wood)
   var foot=center+turn*Vector3(dx,0,3)
   solid(foot.x,foot.z,.33,.33,3,foot.y)
+ preload("res://porch_trim.gd").local_house(b,kind,paint,wood)
  for dx in ([-2.85,2.85] if kind in ["SCHOOL","POST OFFICE"] else []):
   b.box(Vector3(dx,1.74,1.61),Vector3(1.5,1.27,.12),dark)
   for k in 7:b.box(Vector3(dx-.6+k*.2,1.74,1.7),Vector3(.09,1.2,.12),wood)
@@ -470,26 +517,13 @@ func house(x,z,ang,paint,kind=""):
   for zz in [-1.95,.21]:
    b.box(Vector3(4.22*side,1.78,zz),Vector3(.13,1.25,1.5),dark)
    for k in 6:b.box(Vector3(4.31*side,1.8,zz-.55+k*.22),Vector3(.1,1.2,.09),wood)
- # Hip roof with clay tile ribs.
- b.box(UP*3,Vector3(9.6,.22,7.8),wood)
- for side in [-1,1]:
-  var top1=Vector3(-2.5,4.93,0)
-  var top2=Vector3(2.5,4.93,0)
-  var p=Vector3(-5,3,side*4.1)
-  var r=Vector3(5,3,side*4.1)
-  if side==1:b.face(p,r,top2,top1,tile)
-  else:b.face(r,p,top1,top2,tile)
-  var peak=Vector3(side*2.5,4.93,0)
-  var start=Vector3(5*side,3,side*4.1)
-  var end=Vector3(5*side,3,-side*4.1)
-  b.face(start,end,peak,peak,tile)
-  for j in 49:
-   var t=j/48.0
-   b.rod(p.lerp(r,t),top1.lerp(top2,t),.062,tile*rr(.8,1.24),.049,5)
-   b.rod(start.lerp(end,t),peak,.058,tile*rr(.82,1.17),.026,5)
-  b.rod(start,peak,.117,red)
-  b.rod(end,peak,.117,red)
- b.rod(Vector3(-2.6,4.96,0),Vector3(2.6,4.96,0),.12,tile)
+ # The eave sits above the timber soffit. Retain the old 4.93 m ridge.
+ Finish.board(b,UP*3,Vector3(9.6,.22,7.8),wood)
+ var fired=tile.lerp(Color("7a3826"),.5+.49*sin(x*.79+z*2.24))
+ preload("res://tiled_roof.gd").hip(b,UP*3.145,5.,4.1,2.5,1.785,fired)
+ # The former roof drew two tint samples for each of 49 ribs on both
+ # slopes. Do not shift the game's seeded gardens or shop inventories.
+ for i in 196:rr(0.,1.)
 
  if kind!="" and not home:
   if kind not in ["CHAYA","POST OFFICE"]:
@@ -536,13 +570,13 @@ func house(x,z,ang,paint,kind=""):
  if kind=="CHAYA" or kind=="STORES":
   var steps=center+turn*Vector3(2.81,0,0)
   collide_top(steps,turn,1.86,6.8)
-  for k in 3:b.box(Vector3(2.81,.052*(3-k),3.53+verandas.RUN*k),Vector3(1.86,.106*(3-k),.38),Color("ad8966"))
+  for k in 3:PorchShade.step_box(b,Vector3(2.81,.052*(3-k),3.53+verandas.RUN*k),Vector3(1.86,.106*(3-k),.38),Color("ad8966"))
  for horizontal in [-4.57,4.57]:
   for k in 10:
    var dr=Vector3(horizontal,2.91,-3.56+.75*k)
    b.box(dr,Vector3(.34,.125,.075),wood)
  var building=b.flush(self,center,ang)
- building.material_override=plaster
+ building.material_override=architecture
  building.visibility_range_end=103.
 
 func village():
@@ -599,7 +633,7 @@ func village():
  b.flush(self)
 
 func build_world(progress=Callable()):
- arbor_shader=Woods.wind()
+ arbor_shader=Woods.wind(gust_tile)
  rng.seed=19840614
  environment()
  grade()
@@ -647,22 +681,7 @@ func gardens():
     else:base.z+=signf(d.y)*(3.05-gap.y)
   base.y=height_at(base.x,base.z)
   var crown=base+Vector3(rr(-.2,.2),rr(1.68,2.81),rr(-.13,.13))
-  b.rod(base,crown,.145,Color("859240"),.092)
-  for i in 9:
-   var dir=Vector3(sin(i*2.4),0,cos(i*2.4))
-   var side=dir.cross(UP)
-   var length=rr(1.0,2.27)
-   var drop=rr(0,1.86)
-   var old=crown
-   var tint=Color("5e9537")*rr(.73,1.25)
-   for j in 9:
-    var t=(j+1)/9.0
-    var next=crown+dir*t*length+UP*(sin(t*PI*.73)*1.15+t*.27-t*t*drop)
-    b.rod(old,next,.023,Color("a6bf57"),.018,4)
-    for k in [-1,1]:
-     var shift=(side*k-UP*.36+dir*.24)*(.31*sin(PI*pow(t,1.36))+.044)
-     b.face(old,next,next+shift,old+shift+dir*rr(.0,.072),tint*(1+.12*k))
-    old=next
+  preload("res://banana_foliage.gd").grow(b,base,crown,rng,false,_parking_verge(base,2.6))
   plantains.add(crown,rr()*TAU)
  plantains.setup(self)
  b.flush(self).material_override=arbor_shader if arbor_shader else grass_shader
@@ -679,21 +698,28 @@ func gardens():
    Verge.patch(b,p,i)
   for j in 8:
    var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
-   var blade=Vector3(cos(j*2.4),0,sin(j*2.4))*.018
-   var bend=p.lerp(tip,.62)+UP*.036
    var tint=leaf*rr(.56,1.28)
-   if keep_clear:continue
-   b.face(p-blade,p+blade,bend+blade*.6,bend-blade*.6,tint.darkened(.26))
-   b.face(bend-blade*.6,bend+blade*.6,tip,tip,tint)
+   if not keep_clear:Woods.grass(b,p-UP*.018,tip-p,tint)
+ if not b.vertices.is_empty():b.flush(self).material_override=grass_shader
  for i in 64:
   var inset=rr(1.47,2.23)
   var z=rr(-40,40)
   var x=bank_at(z,i%2==1)+inset*(1. if i%2 else -1.)
   if abs(z-12)<4 or abs(z+11)<3:continue
-  b.egg(Vector3(x,-.22,z),Vector3(.44,.016,.32),green*rr(.76,1.21),8,3)
+  # One random draw per plant keeps the surrounding vegetation stable.
+  var size=rr(.76,1.21)
+  var center=Vector3(x,-.214,z)
+  river_life.lily(b,center,.162*size,z)
+  if i%3==0:
+   river_life.lily(b,center+Z*.26+R*.12,.097*size,z+1.5)
   if i%6==0:
-   Verge.flower(b,Vector3(x,-.192,z),UP,.139,Color("ff99b0"))
- b.flush(self)
+   Verge.flower(b,center+UP*.036,UP,.093,Color("ff99b0"))
+ river_life.lilies.shader=preload("res://river_lilies.gdshader")
+ bind_waves(river_life.lilies)
+ var pads=b.flush(self)
+ pads.name="WaterLilies"
+ pads.material_override=river_life.lilies
+ pads.extra_cull_margin=.07
 
 
 var cafe_layout={}
@@ -715,28 +741,28 @@ func public_room(origin,turn,paint,kind):
   var end=4.19*s
   if kind=="CHAYA" and s==-1:
    # A timber-framed serving window looks through to the front counter.
-   b.box(Vector3((start+end)*.5,.996,1.48),Vector3(absf(start-end),1.452,.18),paint)
-   b.box(Vector3((start+end)*.5,2.710,1.48),Vector3(absf(start-end),.60,.18),paint)
+   Finish.wash(b,Vector3((start+end)*.5,.996,1.48),Vector3(absf(start-end),1.452,.18),paint)
+   Finish.wash(b,Vector3((start+end)*.5,2.710,1.48),Vector3(absf(start-end),.60,.18),paint)
    for border in [[-4.19,-1.589],[1.235,start]]:
-    b.box(Vector3((border[0]+border[1])*.5,2.066,1.48),Vector3(border[1]-border[0],.688,.18),paint)
+    Finish.wash(b,Vector3((border[0]+border[1])*.5,2.066,1.48),Vector3(border[1]-border[0],.688,.18),paint)
   else:
-   b.box(Vector3((start+end)*.5,1.64,1.48),Vector3(absf(start-end),2.74,.18),paint)
+   Finish.wash(b,Vector3((start+end)*.5,1.64,1.48),Vector3(absf(start-end),2.74,.18),paint)
   barrier.call((start+end)*.5,1.48,absf(start-end),.18,3.1)
   if kind=="CHAYA" and s==-1:
    # An actual opening on the garden side. The bars keep this wall
    # impassable, while light and sight lines travel through the gaps.
-   b.box(Vector3(-4.12,.762,-.77),Vector3(.18,.984,4.68),paint)
-   b.box(Vector3(-4.12,2.71,-.77),Vector3(.18,.60,4.68),paint)
+   Finish.wash(b,Vector3(-4.12,.762,-.77),Vector3(.18,.984,4.68),paint)
+   Finish.wash(b,Vector3(-4.12,2.71,-.77),Vector3(.18,.60,4.68),paint)
    for edge in [-1,1]:
-    b.box(Vector3(-4.12,1.832,-.77+edge*1.954),Vector3(.18,1.156,.772),paint)
+    Finish.wash(b,Vector3(-4.12,1.832,-.77+edge*1.954),Vector3(.18,1.156,.772),paint)
   else:
-   b.box(Vector3(4.12*s,1.64,-.77),Vector3(.18,2.74,4.68),paint)
+   Finish.wash(b,Vector3(4.12*s,1.64,-.77),Vector3(.18,2.74,4.68),paint)
   barrier.call(4.12*s,-.77,.18,4.68,3.1)
   b.box(Vector3(door+s*.9,1.39,1.53),Vector3(.12,2.16,.28),wood)
   barrier.call(door+s*.9,1.53,.12,.28,2.47)
- b.box(Vector3(door,2.64,1.48),Vector3(1.83,.71,.21),paint)
+ Finish.wash(b,Vector3(door,2.64,1.48),Vector3(1.83,.71,.21),paint)
  b.box(Vector3(door,2.30,1.51),Vector3(1.94,.14,.31),wood)
- b.box(Vector3(0,1.64,-3.01),Vector3(8.31,2.74,.22),paint)
+ Finish.wash(b,Vector3(0,1.64,-3.01),Vector3(8.31,2.74,.22),paint)
  barrier.call(0,-3.01,8.31,.22,3.)
  var l=OmniLight3D.new()
  add_child(l)
@@ -800,7 +826,18 @@ func river_country():
     root.y=height_at(root.x,root.z)
     var size=Vector3(rr(.34,.98),rr(.35,1.05),.69)
     var shade=green*rr(.7,1.15)
-    if not in_field(root.x,root.z):b.egg(root,size,shade,7,5)
+    if not in_field(root.x,root.z):
+     var first=b.vertices.size()
+     Woods.lobe(b,root+UP*.19*size.y,size,shade,x+z,7,4)
+     var dir=Woods.ray(x+z)
+     Woods.spray(b,root+dir*size*.57+UP*size.y*.59,x+z,.34,shade)
+     Woods.low_plant(b,first,root.y,maxf(.28,size.y))
+  # Keep the distant channel markers and landings out of the local shrubs'
+  # bounds so the camera can cull them independently in both directions.
+  if not b.vertices.is_empty():
+   var shrubs=b.flush(self)
+   shrubs.name="RiverShrubs_%d"%int(sign_z)
+   shrubs.material_override=arbor_shader
   var end=sign_z*(CHANNEL_LIMIT+1.)
   var l=bank_at(end,true)
   var r=bank_at(end,false)
@@ -812,6 +849,7 @@ func river_country():
     b.rod(at-UP,at+UP*1.34,.079,wood)
     b.box(at+UP*1.34,Vector3(2.35,.49,.12),red)
     text3(self,at+UP*1.34-Z*sign_z*.07,"TURN BACK",.0054,PI if sign_z>0 else 0.)
+  b.flush(self).name="RiverLimit_%d"%int(sign_z)
  for port in PORTS:
   if absf(port[0])<70:continue
   var x=bank_at(port[0],port[1])+(-4.9 if port[1] else 4.9)
@@ -825,7 +863,7 @@ func river_country():
    var p=Vector3(x+.44*k-.66,.03,z+.73)
    b.rod(p,p+UP*.41,.182,earth,.23,12)
    b.ring(p+UP*.4,R,Z,.23,.029,wood)
- b.flush(self)
+  b.flush(self).name="RiverShelter_%d"%int(z)
 
 
 # The public counter serves parents, visitors and the postman. Its

@@ -51,7 +51,7 @@
   const names = {E:'Use',Space:'Jump',SPACE:'Jump',Esc:'Back',Enter:'OK',Q:'Hail',V:'View',N:'Sound',M:'Map',H:'Help',I:'Bag',Y:'Garage',U:'Repair',X:'Door',R:'Rescue',B:'Horn',T:'Gear',G:'Route',L:'Lights'};
   function clean(s) {
     if (s.includes("Rajan needs a tiffin runner")) return "More · Trails · Run tiffins for up to ₹18";
-    if (/^F6 +/.test(s)) return 'More · Christmas & village visits';
+    if (/^F6 +/.test(s)) return 'More · New Year & village visits';
     s=s.trim();
     if (/^I +Bag.*Garage/.test(s)) return 'More · Bag, map & garage';
     // The welcome hint already covers these actions. Keep the centre clear.
@@ -199,30 +199,13 @@
   }};
 })();
 
-// Optional on-device frame pacing readout. No network or storage.
+// Both desktop and touch use the same rendered-frame samples. A browser
+// animation callback alone does not tell us whether Godot drew a frame.
 (() => {
-  if (!window.KadavuTouch || new URL(location.href).searchParams.get('stats')!=='1') return;
-  const pad=document.getElementById('pad');
+  if (new URL(location.href).searchParams.get('stats')!=='1') return;
   const meter=document.createElement('output');
   meter.id='frame-meter';
-  pad.append(meter);
-  let last=0, start=0, peak=0, count=0;
-  function sample(t) {
-    if (pad.hidden || document.hidden || !last) {
-      start=last=t;
-      peak=count=0;
-    } else {
-      peak=Math.max(peak,t-last);
-      count++;
-      last=t;
-      if(t-start>=2000) {
-        meter.textContent=Math.round(1000*count/(t-start))+' FPS · Longest frame '+Math.round(peak)+' ms';
-        peak=count=0;
-        start=t;
-      }
-    }
-    requestAnimationFrame(sample);
-  }
-  document.addEventListener('visibilitychange',()=>{last=0});
-  requestAnimationFrame(sample);
+  meter.setAttribute('aria-live','off');
+  (window.KadavuTouch ? document.getElementById('pad') : document.body).append(meter);
+  window.KadavuMeter={paint(text) {meter.textContent=text;}};
 })();

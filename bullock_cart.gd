@@ -34,6 +34,7 @@ var last_yaw=0.
 var tracking=false
 var pace=0.
 var village
+var on_road=false
 var fauna=preload("res://fauna.gd").new()
 
 func build(g,parent:Node3D)->Node3D:
@@ -289,7 +290,9 @@ func _cartman(g):
   var knot=Vector3(.098,.215,.071)
   b.box(knot-basis.y*.071,Vector3(.031,.153,.033),towel,basis)
   b.box(knot-basis.y*.127,Vector3(.033,.01,.035),RED,basis)
- b.flush(driver.head).name="Thorthu"
+ var cloth=b.flush(driver.head)
+ cloth.name="Thorthu"
+ preload("res://portrait.gd").fit(driver.head,cloth)
 
 func _drive(dt):
  var m=driver
@@ -356,6 +359,15 @@ func _ox(r,t,step):
   var hoof=leg.origin
   hoof.z+=slide+(.033 if leg.rear else -.028)
   hoof.y=.10+.102*lift-r.body.position.y
+  if on_road:
+   # A rigid axle defines roll at the rear. Each hoof can land on
+   # a different crossfall farther forward. Correct the sole vertically
+   # before solving the knee, preserving stride, swing lift and the yoke.
+   var clearance=U*(.10+.102*lift)
+   var sole=r.body.to_global(hoof-clearance)
+   var bed=village.tyre_height(sole.x,sole.z)
+   sole.y+=clampf(bed-sole.y,-.21,.21)
+   hoof=r.body.to_local(sole)+clearance
   var target=hoof
   var length0=.596
   var pole=Z

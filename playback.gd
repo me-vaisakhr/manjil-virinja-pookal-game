@@ -213,7 +213,7 @@ func handle(g,e):
  var click=e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT
  if not opened:
   if g.wardrobe or g.livery.active:return false
-  if (pressed and e.keycode==KEY_N and e.shift_pressed) or (click and not g.viewer and not g.show_map and not g.help and not g.frozen and badge(g.hud.size).has_point(e.position)):
+  if (pressed and e.keycode==KEY_N and e.shift_pressed) or (click and g.flags.get("full_hud",false) and not g.viewer and not g.show_map and not g.help and not g.frozen and badge(g.hud.size).has_point(e.position)):
    toggle(g)
    return true
   if pressed and e.keycode==KEY_N:

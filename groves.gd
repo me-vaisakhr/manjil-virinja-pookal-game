@@ -477,8 +477,6 @@ func tick(g,dt):
  if contest.active and (not _free_hands(g) or g.pos.distance_to(contest.home)>5.4):contest.cancel()
  _dawn(g)
  var wind=Air.sample(g.game_time,g.pos,g.weather_amount)
- g.arbor_shader.set_shader_parameter("breeze",Vector2(wind.x,wind.z))
- g.arbor_shader.set_shader_parameter("clock_s",g.game_time)
  _shed(g,dt,wind)
  for bird in birds:bird.tick(g,dt)
  fall_timer-=dt*(wind.length()+.54)

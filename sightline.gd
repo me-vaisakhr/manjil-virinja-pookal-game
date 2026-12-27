@@ -29,6 +29,15 @@ func build(g):
  ball.radius=.156
  query.shape=ball
  query.margin=.012
+ # The station windows, fascia and eaves belong to one visual mesh.
+ # Stop the lens at the trim without closing the pedestrian doorway.
+ var station=g.incidents.station.BASE
+ screen(station+Vector3(0.,3.22,-.16),Vector3(9.3,.74,7.72))
+ screen(station+Vector3(0.,2.81,-4.04),Vector3(5.28,.86,.14))
+ screen(station+Vector3(0.,2.83,-3.49),Vector3(8.92,.21,.20))
+ screen(station+Vector3(0.,2.72,-2.15),Vector3(8.,.70,.24))
+ for s in [-1.,1.]:
+  screen(station+Vector3(2.46*s,1.65,-2.18),Vector3(3.10,1.56,.34))
  for i in g.house_sites.size():
   var p=g.house_sites[i]
   var row=g.VILLAGE_PLAN[i]
@@ -84,6 +93,7 @@ func reach(g,start:Vector3,dir:Vector3,length:float,mask:int,skip=[])->float:
 
 func follow(g,pivot:Vector3,f:Vector3,wanted:float,dt:float):
  var walk=g.mode=="foot" and g.board.is_empty()
+ var veranda=false
  var here=g.actor.position
  var snap=here.distance_squared_to(last)>12. or mode!=g.mode
  mode=g.mode
@@ -101,6 +111,15 @@ func follow(g,pivot:Vector3,f:Vector3,wanted:float,dt:float):
   # view switch on the frame the actor crosses an interaction threshold.
   var factor=0.
   var shelter=0.
+  var local=here-g.incidents.station.BASE
+  var frontage=(1.-smoothstep(3.96,4.88,absf(local.x)))*(1.-smoothstep(2.8,3.55,local.z))
+  if frontage>0. and local.z> -8.:
+   veranda=true
+   shelter=frontage*smoothstep(-8.,-4.35,local.z)
+   # Blend from the veranda to eye height before passing the jamb.
+   # Restore the player's pitch inside, where the boom is retracted.
+   factor=frontage*smoothstep(-4.33,-2.52,local.z)
+   shelter*=1.-smoothstep(-2.6,-1.18,local.z)
   if not g.home_view:
    for door in g.rooms:
     if here.distance_squared_to(door.center)>190.:continue
@@ -141,6 +160,10 @@ func follow(g,pivot:Vector3,f:Vector3,wanted:float,dt:float):
   if g.umbrellas.covered(g.hero) and factor<.8:
    pivot.y-=.17*size
    f=Vector3(f.x,clampf(f.y,-.21,1.),f.z).normalized()
+  # Use the final pitch so even a steep look back from the step
+  # keeps the lens on this side of the plaster.
+  if frontage>0. and local.z< -2.45 and f.z< -.01:
+   wanted=minf(wanted,(-2.48-local.z)/-f.z if local.z< -2.48 else 0.)
  if g.mode in ["bus","ride","jeep"] and g.board.is_empty():
   var vehicle=g.bus if g.mode=="bus" else (g.jeep if g.mode=="jeep" else g.ride.body)
   var rise=1.83 if g.mode=="bus" else (1.26 if g.mode=="jeep" else 1.05)
@@ -159,6 +182,9 @@ func follow(g,pivot:Vector3,f:Vector3,wanted:float,dt:float):
  else:held=maxf(0.,held-dt)
  var move=1.-exp(-dt*(6.6 if held<=0. else 1.7))
  g.view_dist=minf(clear,lerpf(old,clear,move))
+ # Once the fascia clears, extend the boom at a bounded speed.
+ # Retraction into a safe position must always remain immediate.
+ if veranda and not snap:g.view_dist=minf(g.view_dist,old+dt*3.2)
  if walk and g.view_dist<.73*g.hero.profile.height/178.:
   g.hero.root.visible=false
   pivot.y=lerpf(pivot.y,here.y+1.567*g.hero.profile.height/178.,1.-smoothstep(.04,.69,g.view_dist))

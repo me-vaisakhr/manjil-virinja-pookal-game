@@ -13,7 +13,26 @@ static func youth(p)->float:
  return 1.-smoothstep(6.,18.,float(p.get("age",24)))
 
 static func proportions(p)->Vector3:
- return Vector3.ONE+Vector3(.142,.064,.088)*youth(p)
+ # Keep the authored facial features proportional to the body, rather
+ # than giving every adult a deliberately oversized stylised head.
+ var adult=Vector3(.80,.79,.82)
+ var child=Vector3(.93,.90,.94)
+ return adult.lerp(child,youth(p))
+
+static func mount(p)->Vector3:
+ # Seat the back of the skull over the neck instead of above it.
+ # Keep ears, hair, eyes and mouth on this same shortened mount.
+ return Vector3(0.,lerpf(.001,.005,youth(p)),-.006)
+
+# The neck pivot remains the exact same rigid transform used by seating,
+# swimmer balance, and vehicle inertia. Only the visible head is fitted.
+static func fit(head:Node3D,node:Node3D):
+ var face=head.get_node("Portrait")
+ node.position=face.position+node.position*face.scale
+ node.scale*=face.scale
+
+static func point(m,local:Vector3)->Vector3:
+ return m.head.get_node("Portrait").to_global(local)
 
 static func _skull(p,y:float)->Vector3:
  # Radius, front and back planes, swept from chin to crown.
@@ -131,6 +150,16 @@ static func _skinning(b,p):
    z-=front*_relief(p,x,y)
    b.vertices.append(Vector3(x,y,z))
    var color=_skin(p,x,y,front,old)
+   # Low-frequency melanin, vascular warmth and age-specific mottling
+   # are baked into the existing vertex stream. No new texture or draw.
+   var seed=float(posmod(int(p.seed),997))*.037
+   var patch=sin(x*63.+seed+sin(y*41.))*cos(y*53.-seed*.73+sin(a*3.))
+   var fine=sin(x*139.-y*83.+seed*2.)*sin(y*167.+a*4.)
+   var mottling=(.024+.038*old)*patch+.014*fine
+   var sun=.038*front*smoothstep(.16,.24,y)
+   color=_tone(color,1.+mottling-sun)
+   var warm=.035*front*_bell((absf(x)-.065)/.047,(y-.118)/.045)
+   color*=Color(1.+warm,1.-warm*.56,1.-warm*.8)
    # Graded stubble follows the chin and temples, not the lips.
    if p.beard>=4 and p.age>=18:
     var amount=_beard_mask(p,x,y,c)
@@ -243,10 +272,14 @@ static func _creases(b,p):
 
 # The cornea stays put during a blink. Both lids slide over it, with
 # most of the displacement in the upper lid. The crease stays above it.
-static func _eyelids(b,p,blink:float):
+static func _eyelids(b,p,shape):
+ var blink=float(shape=="Blink")
+ var wide=float(shape=="Wide")
+ var pinch=float(shape=="Pinch")
+ var tense=float(shape=="Glare")
  var ex=SPACING[p.face]
- var w=EYE_W[p.eyes]*(1.+.13*youth(p))
- var h=EYE_H[p.eyes]*(1.+.26*youth(p))
+ var w=EYE_W[p.eyes]*(.91+.16*youth(p))
+ var h=EYE_H[p.eyes]*(.91+.28*youth(p))
  var tilt=EYE_SLOPE[p.eyes]
  var ink=_tone(p.hair_color,.58).lerp(Color("2c1714"),.66)
  var crease=_tone(p.skin,.77)
@@ -258,24 +291,24 @@ static func _eyelids(b,p,blink:float):
    var arch=pow(maxf(.0001,1.-u*u),.72)
    var x=s*(ex+w*u)
    var y=EYE_Y-.008*youth(p)+tilt*u
-   var top=y+h*.74*arch
-   var low=y-h*arch*.8
+   var top=y+h*(.79+.71*wide-.19*pinch-.40*tense*(1.-u))*arch
+   var low=y-h*arch*(.77+.27*wide-.53*pinch-.19*tense)
    var contact=y-h*.28*arch
    var bottom=lerpf(low,contact+.0006,blink)
    var edge=lerpf(top,contact-.0006,blink)
-   var lash=.0030*arch+.00035
-   var fold=top+lash+.005*arch
+   var lash=.0017*arch+.00028
+   var fold=top+lash+(.005-.001*wide)*arch
    var z=.0021+.0085*pow(arch,.65)
-   var low_z=lerpf(.00165+.0048*arch,z,blink)
+   var low_z=lerpf(.00215+.0078*arch,z,blink)
    var depth=.0006+.00175*arch
    lower.append([
-    [_front(p,x,low-.007*arch,.00035),_tone(p.skin,.91)],
-    [_front(p,x,low-.0038*arch,depth*1.5),_tone(p.skin,.93)],
+    [_front(p,x,y-h*arch-.008*arch,.00035),_tone(p.skin,.91)],
+    [_front(p,x,lerpf(y-h*arch-.007*arch,bottom,.52),depth*1.5),_tone(p.skin,.93)],
     [_front(p,x,bottom-.0016*arch,low_z),_tone(p.skin,.88)],
     [_front(p,x,bottom,low_z+.0002),_tone(crease,.83)]])
    upper.append([
-    [_front(p,x,edge,z+.0005),ink],
-    [_front(p,x,edge+lash,z+.0006),_tone(ink,1.17)],
+    [_front(p,x,edge,z+.0011),ink],
+    [_front(p,x,edge+lash,z+.0012),_tone(ink,1.17)],
     [_front(p,x,edge+lash+.00015,z+.0005),_tone(p.skin,.83)],
     [_front(p,x,lerpf(edge+lash,fold,.45),z*(.68+.36*blink)),p.skin],
     [_front(p,x,fold-.0008*arch,depth),_tone(p.skin,.86)],
@@ -284,13 +317,11 @@ static func _eyelids(b,p,blink:float):
   _ribbon(b,lower)
   _ribbon(b,upper)
 
-static func _eyes(b,face,p):
+static func _orbit(b,p,shape):
  var ex=SPACING[p.face]
- var w=EYE_W[p.eyes]*(1.+.13*youth(p))
- var h=EYE_H[p.eyes]*(1.+.26*youth(p))
+ var w=EYE_W[p.eyes]*(.91+.16*youth(p))
+ var h=EYE_H[p.eyes]*(.91+.28*youth(p))
  var tilt=EYE_SLOPE[p.eyes]
- var ink=_tone(p.hair_color,.58).lerp(Color("2c1714"),.66)
- var old=smoothstep(36.,76.,p.age)
  for s in [-1.,1.]:
   var orbit=[]
   for i in 23:
@@ -298,10 +329,14 @@ static func _eyes(b,face,p):
    var arch=pow(maxf(.0001,1.-u*u),.72)
    var x=s*(ex+w*u)
    var y=EYE_Y-.008*youth(p)+tilt*u
-   var top=y+h*.82*arch
-   var low=y-h*arch*.86
+   var peak=.81
+   if shape=="Wide":peak=1.51
+   elif shape=="Pinch":peak=.64
+   elif shape=="Glare":peak=.83-.39*(1.-u)
+   var top=y+h*peak*arch
+   var low=y-h*arch*(1.05 if shape=="Wide" else .8)
    var z=.0008+.0015*arch
-   var paper=Color("dbccba").lerp(Color("b88673"),.87*(1.-arch))
+   var paper=Color("c9bcae").lerp(Color("b88673"),.87*(1.-arch))
    orbit.append([
     [_front(p,x,low,z+.0004),_tone(paper,.74)],
     [_front(p,x,lerpf(low,top,.12),z+.0008),paper],
@@ -309,23 +344,33 @@ static func _eyes(b,face,p):
     [_front(p,x,lerpf(low,top,.88),z+.0008),_tone(paper,.92)],
     [_front(p,x,top,z+.0006),_tone(paper,.7)]])
   _ribbon(b,orbit)
- var shell=b.flush(face,Vector3.ZERO)
- shell.name="Eyes"
- var lid=_expression_mesh(b,face,p,true)
+
+static func _eyes(b,face,p):
+ var ex=SPACING[p.face]
+ var h=EYE_H[p.eyes]*(.91+.28*youth(p))
+ var shell=_expression_mesh(b,face,p,"Eyes",["Rest","Wide","Pinch","Glare"])
+ var lid=_expression_mesh(b,face,p,"Eyelids",["Rest","Blink","Wide","Pinch","Glare"])
  var iris=[]
  for s in [-1.,1.]:
   var point=_front(p,s*ex,EYE_Y-.008*youth(p)+.0004,.00534)
   var col=p.eye_color
-  var r=.0110*(.73+.27*h/.0105)*(1.+.09*youth(p))
-  var y=minf(r,h*.885)
+  var r=.0115*(.73+.27*h/.0105)*(1.+.09*youth(p))
+  var y=minf(r,h*1.04)
   b.egg(Vector3.ZERO,Vector3(r,y,.0022),_tone(col,.46),16,6)
   b.egg(Vector3(0.,0.,-.0011),Vector3(r*.86,y*.87,.0018),_tone(col,1.23),16,7)
   b.egg(Vector3(0.,.0005,-.0021),Vector3(r*.56,y*.69,.00125),Color("150f0e"),12,6)
-  b.egg(Vector3(-.0028,.0035,-.0033),Vector3(.00185,.00186,.0009),Color("fff7e5"),8,5)
-  b.egg(Vector3(.0026,-.0028,-.00336),Vector3(.00082,.00078,.0004),Color("c8ad8c"),6,4)
+  b.egg(Vector3(-.0028,.0035,-.0033),Vector3(.00167,.00167,.00076),Color("eee1d4"),8,5)
+  b.egg(Vector3(.0026,-.0028,-.00336),Vector3(.00077,.00072,.00033),Color("b9a28b"),6,4)
   var pupil=b.flush(shell,point,-s*.36)
   pupil.name="IrisL" if s<0. else "IrisR"
   iris.append([pupil,point,s])
+ var brows=_expression_mesh(b,face,p,"Brows",["Rest","Scowl","Grief","Arch","Skew","Firm","Soft"])
+ return {"shell":shell,"lids":lid,"pupils":iris,"brows":brows}
+
+static func _brows(b,p,shape):
+ var ex=SPACING[p.face]
+ var ink=_tone(p.hair_color,.58).lerp(Color("2c1714"),.66)
+ var old=smoothstep(36.,76.,p.age)
  for side in [-1.,1.]:
   var points=[]
   var tint=_tone(_facial_hair(p),.83).lerp(ink,.22)
@@ -334,12 +379,22 @@ static func _eyes(b,face,p):
    var x=side*(ex+lerpf(-.028,.035,t))
    var arch=sin(PI*pow(t,1.26))
    var y=.171-.003*youth(p)+arch*[.008,.007,.007,.013,.002][p.brow]*(1.-.36*youth(p))-.002*t-.002*old-.004*t*youth(p)
-   var r=[.005,.0031,.007,.0045,.0057][p.brow]*(1.-.22*youth(p))*(1.-.83*pow(t,2.))*(.36+.64*smoothstep(.0,.14,t))
-   points.append([[_front(p,x,y-r,.002),_tone(tint,.72)],[_front(p,x,y,.0046),_tone(tint,1.13)],[_front(p,x,y+r,.0014),tint]])
+   # The inner ends move towards one another under tension. They lift
+   # independently of the tails in grief and tip down sharply in anger.
+   match shape:
+    "Scowl":
+     x-=side*.007*(1.-t)
+     y+=-.008+.025*t-.002*arch
+    "Grief":
+     x-=side*.003*(1.-t)
+     y+=.014-.025*t-.003*arch
+    "Arch":y+=.008+.008*arch-.002*t
+    "Skew":y+=side*(.010-.003*t)+.003
+    "Firm":y+=.012*t-.004-.003*arch
+    "Soft":y+=.004-.008*t+.001*arch
+   var r=[.005,.0031,.007,.0045,.0057][p.brow]*(1.-.22*youth(p))*(1.-.83*pow(t,2.))*(.53+.58*smoothstep(.0,.14,t))
+   points.append([[_front(p,x,y-r,.0033),_tone(tint,.72)],[_front(p,x,y,.0054),_tone(tint,1.13)],[_front(p,x,y+r,.003),tint]])
   _ribbon(b,points)
- var brows=b.flush(face)
- brows.name="Brows"
- return {"shell":shell,"lids":lid,"pupils":iris,"brows":brows}
 
 static func _eyewear(b,p):
  var glasses=p.glasses
@@ -382,52 +437,109 @@ static func _eyewear(b,p):
 
 # Lipped opening with separate upper and lower relief. Smile raises the
 # corners. Talking parts the lips from behind the bottom of the moustache.
-static func _mouth(b,p,smile:float,talk:float):
+# The lip seam, oral cavity and upper teeth share the same rails. At
+# closure the tooth strip has zero height. It opens with the lips instead
+# of leaving a detached white object over a closed mouth.
+static func _mouth(b,p,shape):
  var lip=p.skin.lerp(Color("ae5046"),.31)*Color(.96,.71,.78)
- var upper=_tone(lip,.77)
- var opening=_tone(lip,.35)
- var lower=_tone(lip,1.07)
+ var upper=_tone(lip,.73)
+ var lower=_tone(lip,1.16)
  var rows=[]
+ var young=youth(p)
  for i in 25:
   var u=i/12.-1.
-  var x=u*(LIP_W[p.mouth]*(1.-.09*youth(p))+.003*smile)
   var a=absf(u)
   var arch=pow(maxf(.0002,1.-u*u),.72)
-  var base=.064+.0015*youth(p)+(.0013+.002*youth(p))*u*u+.008*smile*u*u
-  var top=base+.001*talk*arch
-  var bottom=base-.0025*arch-.0125*talk*arch
+  var base=.064+.0015*young+(.0013+.002*young)*u*u
+  var x=u*LIP_W[p.mouth]*(1.-.09*young)
+  var top=base
+  var gap=.0019*arch
   var h=LIP_H[p.mouth]*arch
+  var teeth=0.
+  var push=0.
+  match shape:
+   "Smile":
+    x*=1.125
+    top+=.012*u*u+.001*arch
+   "Speak":
+    top+=.0017*arch
+    gap+=.024*arch
+    teeth=.0034
+   "Frown":
+    top+=.002-.016*pow(a,1.7)
+    x*=.95
+    h*=1.12
+   "Round":
+    x*=.59
+    top+=.0024*arch
+    push=.0044*arch
+    h*=1.15
+   "Spread":
+    x*=1.24
+    top+=.003*arch
+    gap+=.004*arch
+    teeth=.003
+   "Sneer":
+    top+=.009*exp(-pow((u-.43)/.52,2.))-.008*u*u
+    gap+=.006*arch*(.5+.5*u)
+    teeth=.003
+    x+=.0032*arch
+   "Clench":
+    x*=1.12
+    top-=.006*u*u
+    gap+=.006*arch
+    h*=.78
+    teeth=.0052
+   "Grin":
+    x*=1.11
+    top+=.004*arch
+    gap+=.010*arch
+    teeth=.0076
+  var bottom=top-gap
   var dip=1.-(.33 if p.mouth==4 else .18)*_bell(u/.22,0.)
-  var w=.00035+arch*.00385
+  var w=.00145+arch*.0044+push
+  var tooth=top-teeth*arch*(1.-smoothstep(.65,.96,a))*(1.-.084*float(i%3==2))
+  var ivory=Color("e4c9ab").lerp(Color("936660"),smoothstep(.33,.97,a))
+  if i%3==2:ivory=_tone(ivory,.92)
+  var deep=Color("351616")
+  var tongue=Color("843337")
   rows.append([
-   [_front(p,x,bottom-h,w*.27),lip.lerp(p.skin,.56)],
-   [_front(p,x,bottom-h*.61,w*1.55),lower],
-   [_front(p,x,bottom,w),_tone(lip,.81)],
-   [_front(p,x,bottom+.00021,w),opening],
-   [_front(p,x,top,w),opening],
-   [_front(p,x,top+.00021,w),upper],
-   [_front(p,x,top+h*.57,w*1.43),upper],
-   [_front(p,x,top+h*dip,w*.52),upper.lerp(p.skin,.32)]])
+   [_front(p,x,bottom-h,w*.49),lip.lerp(p.skin,.56)],
+   [_front(p,x,bottom-h*.61,w*1.45),lower],
+   [_front(p,x,bottom,w),_tone(lip,.73)],
+   [_front(p,x,bottom+.00012,w),tongue],
+   [_front(p,x,lerpf(bottom,tooth,.31),w*.94),deep],
+   [_front(p,x,tooth,w),deep],
+   [_front(p,x,tooth,w),_tone(ivory,.93)],
+   [_front(p,x,top,w),ivory],
+   [_front(p,x,top,w),upper],
+   [_front(p,x,top+h*.57,w*1.42),upper],
+   [_front(p,x,top+h*dip,w*.55),upper.lerp(p.skin,.33)]])
  _ribbon(b,rows)
 
-static func _expression_mesh(b,face,p,is_lid:bool):
+# Build each target once per template. The running rig changes only blend
+# weights, including on villagers that share the same ArrayMesh.
+static func _expression_mesh(b,face,p,label,targets):
  var mesh=ArrayMesh.new()
  mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_RELATIVE
  var shapes=[]
  var base=[]
- for mode in (2 if is_lid else 3):
-  if is_lid:_eyelids(b,p,float(mode))
-  else:_mouth(b,p,1. if mode==1 else 0.,1. if mode==2 else 0.)
+ for shape in targets:
+  match label:
+   "Eyes":_orbit(b,p,shape)
+   "Eyelids":_eyelids(b,p,shape)
+   "Brows":_brows(b,p,shape)
+   "Lips":_mouth(b,p,shape)
   var a=[]
   a.resize(Mesh.ARRAY_MAX)
   a[Mesh.ARRAY_VERTEX]=b.vertices
   a[Mesh.ARRAY_NORMAL]=b.normals
-  if mode==0:
+  if shape=="Rest":
    base=a
    a[Mesh.ARRAY_COLOR]=b.colors
    a[Mesh.ARRAY_INDEX]=b.indices
   else:
-   mesh.add_blend_shape("Blink" if is_lid else ("Smile" if mode==1 else "Speak"))
+   mesh.add_blend_shape(shape)
    for k in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL]:
     for j in b.vertices.size():a[k][j]-=base[k][j]
    shapes.append(a)
@@ -438,7 +550,7 @@ static func _expression_mesh(b,face,p,is_lid:bool):
  mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,base,shapes)
  mesh.surface_set_material(0,b.material)
  var obj=MeshInstance3D.new()
- obj.name="Eyelids" if is_lid else "Lips"
+ obj.name=label
  obj.mesh=mesh
  face.add_child(obj)
  return obj
@@ -491,6 +603,55 @@ static func _moustache(b,p):
      [_front(p,x,y0,.0017),tint]])
    _ribbon(b,row)
 
+# Hinge about the jaw, leaving the hairline, spectacle frame, ear sockets
+# and nose fixed. The same displacement carries the lower beard. A second
+# target gathers the cheek volume below the eyes when a smile spreads.
+static func _skin_mesh(b,head):
+ var mesh=ArrayMesh.new()
+ # Absolute targets keep normals at unit length even in the zero-motion
+ # region. Tiny relative normals quantize poorly on the WebGL renderer.
+ mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+ var base=[]
+ base.resize(Mesh.ARRAY_MAX)
+ base[Mesh.ARRAY_VERTEX]=b.vertices
+ base[Mesh.ARRAY_NORMAL]=b.normals
+ base[Mesh.ARRAY_COLOR]=b.colors
+ base[Mesh.ARRAY_INDEX]=b.indices
+ var shapes=[]
+ for channel in ["Jaw","Cheek"]:
+  var delta=[]
+  delta.resize(Mesh.ARRAY_MAX)
+  var verts=b.vertices.duplicate()
+  var normals=b.normals.duplicate()
+  for i in b.vertices.size():
+   var v=b.vertices[i]
+   if channel=="Jaw":
+    if v.y>.065:continue
+    var weight=(1.-smoothstep(.014,.065,v.y))*(1.-smoothstep(-.094,.032,v.z))
+    verts[i]+=Vector3(0.,-.018,.0054)*weight
+    normals[i]=(normals[i]+Vector3(0.,-.112,.027)*weight).normalized()
+   else:
+    if v.y<.045 or v.y>.134 or v.z>-.04:continue
+    var side=signf(v.x)
+    var d=Vector2((absf(v.x)-.069)/.031,(v.y-.101)/.026)
+    var w=exp(-d.length_squared())*smoothstep(.037,.059,absf(v.x))*(1.-smoothstep(.115,.134,v.y))
+    verts[i]+=Vector3(.005*side,.012,-.007)*w
+    normals[i]=(normals[i]+Vector3(.29*side*d.x,.40*d.y,0.)*w).normalized()
+  delta[Mesh.ARRAY_VERTEX]=verts
+  delta[Mesh.ARRAY_NORMAL]=normals
+  shapes.append(delta)
+  mesh.add_blend_shape(channel)
+ mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,base,shapes)
+ mesh.surface_set_material(0,b.material)
+ var obj=MeshInstance3D.new()
+ obj.mesh=mesh
+ head.add_child(obj)
+ b.vertices=PackedVector3Array()
+ b.normals=PackedVector3Array()
+ b.colors=PackedColorArray()
+ b.indices=PackedInt32Array()
+ return obj
+
 static func build(g,m,p):
  var b=g.b
  var smooth=b.anatomical
@@ -500,23 +661,66 @@ static func build(g,m,p):
  _creases(b,p)
  _eyewear(b,p)
  _moustache(b,p)
- var face=b.flush(m.head)
+ var face=_skin_mesh(b,m.head)
  face.name="Portrait"
  face.scale=proportions(p)
+ face.position=mount(p)
  var controls=_eyes(b,face,p)
- controls.mouth=_expression_mesh(b,face,p,false)
+ controls.skin=face
+ controls.mouth=_expression_mesh(b,face,p,"Lips",["Rest","Smile","Speak","Frown","Round","Spread","Sneer","Clench","Grin"])
  m.face_anim=controls
  b.anatomical=smooth
 
-static func animate(m,blink:float,look:Vector2,smile:float,talk:float,brow:float):
+static func animate(m,blink:float,look:Vector2,smile:float,talk:float,brow:float,expression:Dictionary={}):
  if not m.has("face_anim"):return
  var f=m.face_anim
- f.lids.set_blend_shape_value(0,clampf(blink,0.,1.))
- f.shell.visible=blink<.935
+ var joy=expression.get("joy",0.)
+ var anger=expression.get("anger",0.)
+ var grief=expression.get("sorrow",0.)
+ var alarm=expression.get("fear",0.)
+ var distaste=expression.get("disgust",0.)
+ var resolve=expression.get("resolve",0.)
+ var wonder=expression.get("wonder",0.)
+ var love=expression.get("love",0.)
+ var peace=expression.get("peace",0.)
+ var opening=clampf(talk,0.,1.)
+ var close=clampf(blink,0.,1.)
+ var wide=wonder+.87*alarm
+ var narrow=.81*joy+.32*love+.69*distaste+.59*peace+.32*grief
+ var tension=anger+.74*resolve
+ f.lids.set_blend_shape_value(0,close)
+ f.lids.set_blend_shape_value(1,wide*(1.-close))
+ f.lids.set_blend_shape_value(2,narrow*(1.-close))
+ f.lids.set_blend_shape_value(3,tension*(1.-close))
+ f.shell.visible=close<.935
+ # Follow the upper lid with the white of the eye. In particular there
+ # must be no second white rim above a squint or below a raised lash.
+ f.shell.set_blend_shape_value(0,wide*(1.-close))
+ f.shell.set_blend_shape_value(1,narrow*(1.-close))
+ f.shell.set_blend_shape_value(2,tension*(1.-close))
+ var jaw=.68*opening
+ var lift=minf(1.-jaw,smile*.49+.24*joy+.42*distaste)
+ f.skin.set_blend_shape_value(0,jaw)
+ f.skin.set_blend_shape_value(1,lift)
  for entry in f.pupils:
-  var sign0=entry[2]
-  var offset=clampf(look.x,-1.,1.)*.0054
-  entry[0].position=entry[1]+Vector3(offset,clampf(look.y,-1.,1.)*.0019,offset*.36*sign0)
- f.brows.position=Vector3(0.,.006*brow,-.0015*absf(brow))
+  var offset=clampf(look.x,-1.,1.)*.0079
+  var rise=clampf(look.y,-1.,1.)*.0031
+  var base:Vector3=entry[1]
+  var old_surface=_front(m.profile,base.x,base.y)
+  var new_surface=_front(m.profile,base.x+offset,base.y+rise)
+  entry[0].position=base+(new_surface-old_surface)
+ f.brows.position=Vector3(0.,.006*brow,-.0024*absf(brow))
+ f.brows.set_blend_shape_value(0,anger)
+ f.brows.set_blend_shape_value(1,grief+.55*alarm)
+ f.brows.set_blend_shape_value(2,wonder+.55*joy+.44*alarm)
+ f.brows.set_blend_shape_value(3,distaste)
+ f.brows.set_blend_shape_value(4,resolve)
+ f.brows.set_blend_shape_value(5,love+.42*peace)
  f.mouth.set_blend_shape_value(0,clampf(smile,0.,1.))
- f.mouth.set_blend_shape_value(1,clampf(talk,0.,1.))
+ f.mouth.set_blend_shape_value(1,opening)
+ f.mouth.set_blend_shape_value(2,grief+.46*alarm+.29*anger)
+ f.mouth.set_blend_shape_value(3,minf(1.,wonder+.79*expression.get("round",0.)))
+ f.mouth.set_blend_shape_value(4,minf(1.,.82*alarm+expression.get("spread",0.)*(1.-.66*joy)))
+ f.mouth.set_blend_shape_value(5,distaste)
+ f.mouth.set_blend_shape_value(6,anger+.13*resolve)
+ f.mouth.set_blend_shape_value(7,joy)
