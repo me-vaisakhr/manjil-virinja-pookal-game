@@ -89,6 +89,9 @@ func go():
  floor_body.add_child(collision)
  g.add_child(floor_body)
  g.rng.seed=1984
+ # The route planner has its own RNG. Keep the dog on the same route
+ # for each run so the activity and contact checks start in the same pose.
+ g.wander_rng.seed=1984
  g.grade()
  g.hero=g.person(Vector3.ZERO,g.ivory,g.teal)
  dog=g.village_dog

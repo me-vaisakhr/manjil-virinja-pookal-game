@@ -204,13 +204,12 @@ func pose(g,m):
 func prompt(g):
  if g.mode!="foot" or not g.board.is_empty() or g.pos.distance_squared_to(DOOR)>2.25*2.25 or g.pos.z< -18.2:return false
  g.active="Hospital"
- g.prompt="Get cold medicine" if until>0. else "Hospital dispensary"
+ g.prompt=preload("res://dispensary_care.gd").label(g)
  return true
 
 func use(g):
  if not prompt(g):return
- if until<=0.:g.message("No medicine needed today. The dispensary is open all day.");return
- g.menu("Kadavu Hospital   ·   Dispensary\nA cold after the rain. Medicine is free.",[["Take medicine",treat.bind(g)],["Leave",g.stay]])
+ preload("res://dispensary_care.gd").open(g)
 
 func treat(g):
  if until<=0. or not prompt(g):return

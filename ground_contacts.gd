@@ -13,6 +13,7 @@ var budget=CAP
 var compact=false
 var eye=Vector3.ZERO
 var strength=1.
+var animals=preload("res://animal_render.gd").new()
 
 func setup(g):
  var mat=ShaderMaterial.new()
@@ -138,6 +139,7 @@ func vehicle(g,art):
 
 func update(g):
  if not batch:return
+ animals.update(g)
  if g.viewer!=null or g.bedtime.active or g.feast.scene_time>=0.:
   clear()
   return
@@ -155,6 +157,7 @@ func update(g):
  var cart=g.market_beat.haul.art
  if is_instance_valid(cart.root) and cart.root.is_visible_in_tree() and eye.distance_squared_to(cart.root.global_position)<256.:
   for w in cart.wheels:tyre(g,w,cart.RADIUS,.106,Vector2.ZERO,1.)
+ animals.contacts(g,self)
  for i in range(1,g.cast.size()):
   if used>=budget:break
   person(g,g.cast[i])

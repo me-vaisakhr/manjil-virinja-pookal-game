@@ -4,6 +4,7 @@ const F=Vector3.FORWARD
 const Sounds=preload("res://soundscape.gd")
 const DURATION=3.14
 var rig=preload("res://dog_rig.gd").new()
+var daily=preload("res://dog_routine.gd").new()
 var state="stand"
 var routine="stand"
 var clock=0.
@@ -32,6 +33,7 @@ func make(g):
  voice.unit_size=4.
  voice.volume_db=-6.
  rig.head.add_child(voice)
+ daily.setup(g)
 
 # A brief, rough voiced attack with a falling fundamental, two resonances
 # and an unvoiced release. Generated once, then spatialised at the muzzle.
@@ -70,6 +72,7 @@ func available(g):
  return g.get_world_3d().direct_space_state.intersect_ray(test).is_empty()
 
 func begin(g,feed):
+ if feed:daily.fed(g)
  petting=true
  feeding=feed
  elapsed=0.
@@ -135,6 +138,7 @@ func tick(g,dt,where,playing,invited,fed):
  var holding=petting or (nearby and invited)
  if not nearby:watching=0.
  if not accompany:following=false
+ var plan=daily.tick(g,self,dt,where,playing,fed,holding,nearby)
  if holding:
   state=("feed" if feeding else "pet") if petting else "sit"
   face=true
@@ -145,6 +149,15 @@ func tick(g,dt,where,playing,invited,fed):
   state="run"
   dest=g.dog_target
   pace=4.6
+ elif plan:
+  state=plan.state
+  dest=plan.dest
+  pace=plan.pace
+  if plan.get("look",false):
+   delta=plan.focus-here
+   distance=delta.length()
+   face=true
+  following=false
  elif night and (not nearby or watching==0. or watching>9.):
   state="sleep"
  elif nearby:

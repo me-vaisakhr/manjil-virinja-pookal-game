@@ -2,6 +2,7 @@ extends RefCounted
 # Village mammals. All pivots are in a right-handed, -Z forward frame and
 # scale uniformly from the height of the withers. No imported assets.
 const Builder=preload("res://craft.gd")
+const Tabby=preload("res://tabby_face.gd")
 const X=Vector3.RIGHT
 const Y=Vector3.UP
 const Z=Vector3.BACK
@@ -113,42 +114,33 @@ func make(parent,kind,origin,size,coat):
    b.rod(Vector3(.123*s,-.012,-.035),Vector3(.091*s,-.118,-.258),.009,HEMP)
    b.rod(Vector3(.09*s,-.124,-.262),Vector3(.055*s,.008,-.271),.01,HEMP)
    b.rod(Vector3(.055*s,.008,-.271),Vector3.ZERO-Z*.272+Y*.011,.011,HEMP)
+ elif cat:
+  Tabby.head(b,coat)
  else:
   ball(Vector3(.0,.04,-.032),Vector3(.222,.213,.233),coat,13)
-  if cat:
-   for s in [-1.,1.]:
-    ball(Vector3(.058*s,-.026,-.223),Vector3(.084,.069,.073),WHITE)
-    for i in 3:
-     var start=Vector3(.09*s,-.021-i*.017,-.26)
-     b.rod(start,start+Vector3(.223*s,.011-i*.027,-.042),.0042,WHITE,.002,4)
-    tube([Vector3(.092*s,.212,-.126),Vector3(.073*s,.176,-.19),Vector3(.044*s,.121,-.243)],[.025,.019,.007],shadow,7)
-    tube([Vector3(.201*s,.10,-.108),Vector3(.21*s,.056,-.12),Vector3(.182*s,-.006,-.15)],[.016,.014,.003],shadow,7)
-  else:
-   tube([Vector3(0,0,-.091),Vector3(0,-.027,-.32)],[.162,.046],flank)
-  ball(Vector3(0,.005,-.288 if cat else -.311),Vector3(.042,.021,.028),ROSE if cat else HOOF,8)
+  tube([Vector3(0,0,-.091),Vector3(0,-.027,-.32)],[.162,.046],flank)
+  ball(Vector3(0,.005,-.311),Vector3(.042,.021,.028),HOOF,8)
  r.head=b.flush(r.neck,-Z*L)
  for s in [-1.,1.]:
   if bovine:
    ball(Vector3(.086*s,-.026,0),Vector3(.117,.048,.058),coat)
    ball(Vector3(.107*s,-.027,-.017),Vector3(.080,.031,.049),ROSE)
   elif cat:
-   var p=Vector3(.060*s,.199,.009)
-   var q=Vector3(-.105*s,0,-.056)
-   var a=Vector3(.088*s,0,-.009)
-   var d=Vector3(0,.014,.119)
-   for edge in [[q,a],[a,d],[d,q]]:b.face(p,edge[0],edge[1],p,coat)
-   b.face(Vector3(.045*s,.15,-.008),q*.68-Z*.024,a*.67-Z*.016,Vector3(.045*s,.15,-.008),ROSE)
+   Tabby.ear(b,coat,s)
   else:
    ball(Y*.054,Vector3(.076,.102,.051),shadow)
    ball(Y*.058-Z*.029,Vector3(.052,.072,.026),ROSE)
   r.ears.append(b.flush(r.head,Vector3(.099*s,.061,.011) if bovine else Vector3(.129*s,.172,-.009)))
+  if cat:
+   r.eyes.append(Tabby.eye(b,r.head,s))
+   continue
   var p=Vector3(s*.112,.045,-.137) if bovine else Vector3(.096*s,.076,-.228)
   var k=.62 if bovine else 1.
-  ball(Vector3.ZERO,Vector3(.047,.046,.032)*k,Color("c89537") if cat else IRIS)
-  if cat:ball(-Z*.017,Vector3(.017,.044,.022),IRIS)
+  ball(Vector3.ZERO,Vector3(.047,.046,.032)*k,IRIS)
   ball(Vector3(.009,.014,-.029)*k,Vector3.ONE*.009*k,Color.WHITE,7)
   r.eyes.append(b.flush(r.head,p,s*-.47))
- ball(-Z*.056,Vector3(.078,.041,.126) if bovine else Vector3(.094,.06,.09),flank)
+ if cat:ball(Vector3(0,-.012,-.049),Vector3(.084,.043,.081),Tabby.MILK)
+ else:ball(-Z*.056,Vector3(.078,.041,.126) if bovine else Vector3(.094,.06,.09),flank)
  r.jaw=b.flush(r.head,Vector3(0,-.135,-.173) if bovine else Vector3(0,-.079,-.159))
  preload("res://fauna_tail.gd").make(r,b.material)
  for i in 4:

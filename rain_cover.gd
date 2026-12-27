@@ -117,6 +117,7 @@ func collect(g):
  count=0
  included.clear()
  var observer=g.actor.global_position
+ if "village_dog" in g and "daily" in g.village_dog and observer.distance_squared_to(g.village_dog.daily.den)<900.:g.village_dog.daily.roof(self)
  # Prioritize the occupied cabin, including boarding and loan handovers.
  if g.loan.art:vehicle(g.loan.art,observer)
  if g.mode=="ride" and g.ride:vehicle(g.ride.art,observer)

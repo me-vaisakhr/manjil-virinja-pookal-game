@@ -16,7 +16,21 @@ var people=Crew.new()
 var purse
 var working=false
 var shift=-1
-var patrol_left=true
+# Position between shop counters, seconds on watch, where to look. Stand
+# well back from the grain rack and porter route (z <= 5.5). The longer
+# watches face into the court from the two ends of the shopfront.
+const BEAT=[
+ [Vector3(-62.8,0.,6.92),34.,Vector3(-56.,0.,1.)],
+ [Vector3(-54.,0.,6.22),4.,Vector3(-56.2,0.,8.5)],
+ [Vector3(-40.9,0.,6.83),42.,Vector3(-48.,0.,1.)],
+ [Vector3(-49.6,0.,6.28),6.,Vector3(-47.4,0.,8.5)],
+ [Vector3(-62.8,0.,6.92),46.,Vector3(-58.,0.,-.5)],
+ [Vector3(-58.4,0.,6.42),5.,Vector3(-60.6,0.,8.5)],
+ [Vector3(-40.9,0.,6.83),30.,Vector3(-46.,0.,-.5)],
+ [Vector3(-45.2,0.,6.32),3.,Vector3(-43.,0.,8.5)]
+]
+var post=0
+var watch=0.
 var phase="rounds"
 var elapsed=0.
 var incident_day=-1
@@ -54,8 +68,9 @@ func _wake(g):
   purse=people.pouch(g,g)
  if shift!=g.day:
   shift=g.day
-  patrol_left=g.day%2==1
-  people.officer.root.position=Vector3(-60.+fposmod(g.mins*.34+g.day*3.,15.),0.,5.97)
+  post=((g.day-1)*2)%BEAT.size()
+  people.officer.root.position=BEAT[post][0]
+  watch=BEAT[post][1]
   if haul.handled==3:haul.depart()
   people.porter.root.position=haul.station()
   around_stand=false
@@ -134,6 +149,7 @@ func _patrol(g,dt):
  # Follow only through the shopfront lane. Remember the complaint when
  # someone leaves the market instead of chasing them through shop walls.
  if owed and g.mode=="foot" and p.z>3.45 and p.z<8. and p.x> -64. and p.x< -41.:
+  watch=0.
   if c.root.position.distance_to(p)<1.94:
    contact+=dt
    _pause(g,c,p,dt,"warn")
@@ -144,10 +160,26 @@ func _patrol(g,dt):
   return
  contact=0.
  if c.root.position.z<5.18:
+  watch=0.
   _walk(g,c,Vector3(c.root.position.x,0.,5.21),1.14,dt)
   return
- if _walk(g,c,Vector3(-62. if patrol_left else -42.5,0.,5.97),1.14,dt):
-  patrol_left=not patrol_left
+ var stop=BEAT[post]
+ # Never wait on an occupied spot or resume a break in the middle of
+ # the lane after intervening. Safety warnings run before this routine.
+ if watch>0. and c.root.position.distance_to(stop[0])>.55:watch=0.
+ if watch>0.:
+  var focus=stop[2]
+  var action=""
+  if stop[1]>10.:
+   focus.x+=sin(watch*.43)*2.6
+   if watch<4. and phase=="rounds":action="write"
+  _pause(g,c,focus,dt,action)
+  watch=maxf(0.,watch-dt)
+  if watch==0.:post=(post+1)%BEAT.size()
+ elif g.mode=="foot" and p.distance_to(stop[0])<.82:
+  post=(post+1)%BEAT.size()
+ elif _walk(g,c,stop[0],1.14,dt):
+  watch=stop[1]
 
 func _delivery(g,dt):
  var m=people.porter

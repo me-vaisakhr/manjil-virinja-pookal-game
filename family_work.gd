@@ -340,6 +340,10 @@ func pose(g,a,dt,clock):
  var lift=smoothstep(.09,.39,phase)-smoothstep(.55,.88,phase)
  var twist=sin(t*4.3)
  if job=="Post clerk" and a.get("post_station",-1)==1:job="Mail bundle"
+ if job=="Market assistant" and a.trip.get("place","")==g.bazaar.ROW.produce[0] and not a.get("walking",false):
+  preload("res://produce_work.gd").pose(self,g,a,t)
+  Nuance.tick(g,m,dt,a.get("greet",0.)>0.,a.get("greet",0.)>0.,false)
+  return
  var item=_piece(m,0,job)
  if job in ["Field worker","Road worker"]:
   _dig(g,a,item,clock,dt,job=="Field worker")

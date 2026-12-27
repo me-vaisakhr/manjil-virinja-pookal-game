@@ -3,6 +3,7 @@ extends RefCounted
 # compact rendering do not allocate an additional camera or viewport.
 const LENSES=[58.,42.,30.]
 const LABELS=["Wide","Normal","Telephoto"]
+var focus=preload("res://animal_focus.gd").new()
 var active=false
 var guide=true
 var matte=true
@@ -59,6 +60,7 @@ func layout(g):
 func present(g,enable:bool,bar:bool=true,use_grade:bool=true):
  if not layer:return
  layer.visible=enable
+ focus.hint(g,self)
  if not enable:return
  # Native camera colour stays untouched on compact mode; matte is
  # two solid rectangles, no screen texture copy on the phone path.
@@ -100,6 +102,7 @@ func begin(g)->bool:
 func finish(g):
  if not active:return
  active=false
+ focus.clear()
  present(g,false)
  g.cam.global_transform=saved.transform
  g.cam.fov=saved.fov
@@ -114,6 +117,7 @@ func change_lens():
  lens=next
 
 func tick(g,dt:float):
+ if focus.target and (not focus.supported(g) or not is_instance_valid(focus.target.node)):focus.toggle(g,self)
  var step=minf(dt,.1)
  if auto_pan:
   var next=yaw+step*.22
@@ -124,13 +128,13 @@ func tick(g,dt:float):
   else:yaw=next
  yaw+=step*.76*(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)))
  elevation=clampf(elevation+step*.64*(float(Input.is_key_pressed(KEY_UP))-float(Input.is_key_pressed(KEY_DOWN))),-.05,1.18)
- radius=clampf(radius+step*4.*(float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W))),1.7,15.)
+ radius=clampf(radius+step*4.*(float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W))),.85 if focus.target else 1.7,15.)
  frame(g,step)
 
 func frame(g,dt:float):
  present(g,true,matte,graded)
  var dir=direction(yaw,elevation)
- var safe=g.sight.reach(g,pivot,dir,radius,1|2|4|32)
+ var safe=g.sight.reach(g,pivot,dir,radius,focus.SOLID|8 if focus.target else focus.SOLID)
  # Never push the camera through an obstacle. Retain the last safe
  # transform when the orbit cannot clear the subject's nearby wall.
  if safe<.65:return
@@ -140,11 +144,15 @@ func frame(g,dt:float):
  g.cam.look_at(pivot)
  g.cam.fov=lerpf(g.cam.fov,LENSES[lens],1.-exp(-dt*5.))
 
+ g.contact_light.update(g)
+ if focus.target:focus.show_at(g,actual_radius,.38*focus.target.span)
+
 func handle(g,e):
  if e is InputEventKey and e.pressed and not e.echo:
   match e.keycode:
    KEY_ESCAPE,KEY_F10:finish(g)
    KEY_C:change_lens()
+   KEY_F:focus.toggle(g,self)
    KEY_H:guide=not guide
    KEY_B:matte=not matte
    KEY_E:graded=not graded
@@ -154,5 +162,5 @@ func handle(g,e):
   yaw-=e.relative.x*.0042
   elevation=clampf(elevation+e.relative.y*.004,-.05,1.18)
  elif e is InputEventMouseButton and e.pressed:
-  if e.button_index==MOUSE_BUTTON_WHEEL_UP:radius=maxf(1.7,radius-.5)
+  if e.button_index==MOUSE_BUTTON_WHEEL_UP:radius=maxf(.85 if focus.target else 1.7,radius-.5)
   if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:radius=minf(15.,radius+.5)

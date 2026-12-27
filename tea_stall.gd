@@ -208,8 +208,8 @@ func tick(g,dt):
    pull.park(keeper)
    work_time=-8.
  working=work_time>=0.
+ keeper.head.rotation=Vector3(-.21 if here else 0.,0.,0.)
  g.small_motion(keeper,dt,near<5.,Counter.talking(visit),near>=5. and not working)
- keeper.head.rotation.x=.21 if here else 0.
  if working:pull.perform(g,keeper,work_time)
  elif not here and visit>=0.:
   if not arrival.has("side"):arrival.side=-1. if local.x>0. else 1.

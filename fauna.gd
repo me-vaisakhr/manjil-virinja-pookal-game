@@ -8,6 +8,7 @@ const Contact=preload("res://presence.gd")
 const Artist=preload("res://fauna_art.gd")
 const UP=Vector3.UP
 const Z=Vector3.BACK
+var routines=preload("res://animal_routine.gd").new()
 var herd=[]
 var artist=Artist.new()
 var rng=RandomNumberGenerator.new()
@@ -68,7 +69,8 @@ func grow(g,start):
   var t=smoothstep(0.,14. if r.pup else 12.,float(age))
   r.height=lerpf(.44,1.,t)*(1. if r.pup else .31)
   r.root.scale=Vector3.ONE*r.height
-  r.head.scale=Vector3.ONE*lerpf(1.23,1.,t)
+  if r.pup:r.dog.age(t)
+  else:r.head.scale=Vector3.ONE*lerpf(1.23,1.,t)
   r.half=(Vector2(.155,.51) if r.pup else Vector2(.219,.79))*r.height
   r.stage=("puppy" if r.pup else "kitten") if t<.42 else ("adolescent" if t<1. else "adult")
   pose(g,r,0.)
@@ -190,6 +192,7 @@ func finish_approach(g,r,feed):
   r.feed_until=g.day*1440.+g.mins+90.
   if "flags" in g:g.flags["fed_"+(r.title if r.has("young") else r.kind)]=r.feed_until
   r.chew=6.
+  routines.fed(g,r)
   if "trails" in g:g.trails.stamp(g,"Village life",1,"Fed "+r.title)
  r.calm=6.
  r.joy=4.5
@@ -283,7 +286,7 @@ func update(g,r,dt):
  var dist=offset.length()
  var moving_vehicle=g.mode!="foot"
  var night=g.mins<298. or g.mins>(1100. if r.squirrel else (1340. if r.cat else 1260.))
- r.nap=move_toward(r.nap,1. if night else 0.,dt*.82)
+ night=routines.plan(self,g,r,dt,night)
  for key in ["timer","joy","chew","alarm","calm"]:r[key]=maxf(0.,r[key]-dt)
  var shy=not r.bovine and g.speed>(.8 if r.squirrel else 2.41)
  var avoid=(moving_vehicle and dist<2.92) or (shy and dist<1.68)
@@ -291,6 +294,7 @@ func update(g,r,dt):
   r.alarm=1.9
   choose_point(g,r,g.pos)
  var observe=not moving_vehicle and r.alarm<=0. and (dist<1.63+r.half.x or (r.bovine and dist<3. and available(g,r)))
+ if observe and routines.approaching(r,dist):observe=false
  var wait=night or r.calm>0. or observe
  if approaching and handling==r and not night:
   # Use normal movement and obstacle checks before consuming any food.
@@ -298,6 +302,7 @@ func update(g,r,dt):
  elif wait:
   r.target=here
   r.timer=1.
+ elif routines.steer(self,g,r,dt):pass
  elif r.timer<=0.:
   choose_point(g,r,here)
   r.timer=rng.randf_range(8.,16.) if r.target!=here else 1.
@@ -370,6 +375,7 @@ func update(g,r,dt):
  var eat=r.bovine and not observe and r.walk<.18 and not night and r.chew<=0. and r.calm<=0.
  var head_low=1.-smoothstep(.34,.82,sin(r.clock*.7)) if eat else 0.
  if r.chew>2. and r.bovine:head_low=.34
+ head_low=routines.muzzle(r,head_low,observe,night)
  if r.bovine and observe and not night:
   # Lower the muzzle to meet a smaller visitor.
   head_low=maxf(head_low,.47*(1.-smoothstep(.60,.84,g.hero.root.scale.y)))
@@ -486,7 +492,7 @@ func pose(g,r,_dt):
  legs(g,r,stand,bound)
 
 func touch(r,p):
- if r.get("pup",false):return r.head.to_global(Vector3(0,-.071,-.218) if feeding else Vector3(0,.094,-.04))
+ if r.get("pup",false):return r.head.to_global(Vector3(0,-.071,-.218) if feeding else Vector3(0,.13,-.04))
  if feeding:
   return r.head.to_global(Vector3(0,-.10,-.416) if r.bovine else Vector3(0,-.031,-.344))
  if r.squirrel:return r.head.global_position

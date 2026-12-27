@@ -421,7 +421,7 @@ func reserves(h):
  var fit=_fit_line(items,292.,27 if _large() else 23,18)
  _plate(Rect2(x,y,330.,137. if healing else 97.))
  if healing:
-  line_text(x+21,y+32,"%s   ·   %dh to recover"%[recovery.severity,recovery.hours],20,gold)
+  line_text(x+21,y+32,"%s · %s"%[recovery.severity,preload("res://dispensary_care.gd").remaining(recovery.hours)],20,gold)
   y+=40.
  line_text(x+21,y+41,fit[0],fit[1],white)
  line_text(x+21,y+75,"Energy",21,mint)
