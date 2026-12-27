@@ -1,4 +1,5 @@
 extends RefCounted
+const Feathers=preload("res://flight_feathers.gd")
 const U=Vector3.UP
 const F=Vector3.FORWARD
 const X=Vector3.RIGHT
@@ -34,6 +35,7 @@ func setup(g):
     for side in [-1.,1.]:
      egret.wing(b,side)
      var w=b.flush(u,side*X*.05+U*.05)
+     w.mesh=Feathers.joint(w.mesh,.974,side)
      w.hide()
      wings.append(w)
     bird={"torso":torso,"legs":legs,"neck":neck,"wings":wings}
@@ -180,6 +182,7 @@ func tick(g,dt,player,t):
    var open=smoothstep(0.,.08,k)*(1.-smoothstep(.915,1.,k))
    wing.rotation.y=(2*i-1)*lerpf(-1.42,-.06-.19*maxf(0.,cos(r.beat))*(1.-glide),open)
    wing.scale.x=lerpf(.21,1.-.23*maxf(0.,cos(r.beat))*(1.-glide),open)
+   Feathers.pose(wing,r.beat,open,glide)
    wing.visible=open>.015
   if r.flight<=0.:
    for w in r.wings:w.hide()
@@ -223,6 +226,7 @@ func _fly_egret(r,k,dt):
  for j in 2:
   var wing=r.wings[j]
   var side=2.*j-1.
+  Feathers.pose(wing,r.beat,open,glide)
   wing.visible=open>.01
   var recover=maxf(0.,cos(r.beat))
   var stroke=.11+(1.-.92*glide)*(.78*flap+.104*sin(2.*r.beat))

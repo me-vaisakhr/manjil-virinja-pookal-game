@@ -421,7 +421,7 @@ func _compile(kind):
  parts.append(b.flush(temp).mesh)
  for s in [-1.,1.]:
   _wing(kind,s)
-  parts.append(b.flush(temp).mesh)
+  parts.append(preload("res://flight_feathers.gd").joint(b.flush(temp).mesh,SPAN[kind],s))
  temp.free()
  return [folded,open,parts[0],parts[1],parts[2]]
 

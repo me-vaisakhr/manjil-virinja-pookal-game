@@ -64,6 +64,8 @@ func update(g):
   if r.has("root"):_coat(r.root,0,r.dog.eyes if r.has("dog") else r.get("eyes",[]))
  if "wildlife" in g and g.wildlife and "village" in g.wildlife:
   for r in g.wildlife.village.flock:_coat(r.body,1)
+ if "egret_flock" in g:
+  for r in g.egret_flock:_coat(r.body,1)
  var sky=g.atmosphere
  var current=Vector3(sky.daylight,sky.cloud,g.weather_amount)
  if current.distance_squared_to(light)<.000025:return

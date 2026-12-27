@@ -8,6 +8,7 @@ const SKY=Color("fffdf0")
 const DARK=Color("332b24")
 const GOLD=Color("ce9135")
 var c=Craft.new()
+var pond=preload("res://pond_heron.gd").new()
 var village=preload("res://village_birds.gd").new()
 var hunters=[]
 var kites=[]
@@ -66,34 +67,9 @@ func _pond(g,p,yaw,i):
  p.y=g.surface_height(p.x,p.z)+.284
  body.position=p
  body.rotation.y=yaw
- var buff=Color("ad7747")
- c.egg(Vector3.ZERO,Vector3(.089,.099,.194),Color("dbc39b"))
- c.egg(U*.044+Z*.028,Vector3(.087,.068,.178),Color("784933"))
- for s in [-1,1]:
-  c.egg(X*s*.063+Z*.035,Vector3(.038,.072,.17),Color("8a5e3f"))
-  for j in 3:
-   var a=Vector3(.089*s,.036-j*.021,-.049)
-   c.rod(a,a+Z*.17-U*.012,.008,buff,.001,5)
- c.flush(body)
- c.rod(Vector3.ZERO,Vector3(.0,.087,-.069),.053,Color("e0cfa7"),.038)
- c.rod(Vector3(.0,.087,-.069),Vector3(0,.175,-.044),.04,buff,.035)
- c.egg(Vector3(0,.17,-.065),Vector3(.046,.045,.076),Color("d2ac76"))
- c.rod(Vector3(0,.17,-.123),Vector3(0,.164,-.218),.02,GOLD,.008)
- c.rod(Vector3(0,.164,-.218),Vector3(0,.163,-.256),.009,DARK,.0006)
- for s in [-1,1]:
-  c.egg(Vector3(s*.041,.182,-.091),Vector3.ONE*.011,GOLD,6,3)
-  c.egg(Vector3(s*.048,.182,-.092),Vector3.ONE*.006,DARK,5,3)
- var neck=c.flush(body,-Z*.127)
- for s in [-1,1]:
-  var joint=Vector3(.039*s,-.133,.047)
-  var foot=Vector3(.044*s,-.285,.012)
-  c.rod(Vector3(s*.032,0.,.021),joint,.009,Color("827135"))
-  c.rod(joint,foot,.007,Color("93874b"))
-  for side in [-1,1]:c.rod(foot,foot+Vector3(side*.019,0,-.068),.004,DARK,.0015,4)
- var legs=c.flush(body)
- var wings=_wings(body,false)
- for w in wings:w.hide()
- g.egret_flock.append({"body":body,"nest":p,"wings":wings,"legs":legs,"neck":neck,"flight":0.,"angle":i*1.27,"trip":0,"span":0.,"start":p,"target":p,"id":i})
+ var bird=pond.make(body)
+ bird.merge({"nest":p,"flight":0.,"angle":i*1.27,"trip":0,"span":0.,"start":p,"target":p,"id":i})
+ g.egret_flock.append(bird)
 
 func _kite(g,j):
  var body=Node3D.new()
@@ -168,9 +144,7 @@ func _bird(b,g,dt,p,t):
    var phase=fposmod(t+b.angle,4.72)
    # Pause and stalk. A fast strike and slower recoil, with a still body.
    var peck=smoothstep(2.22,2.4,phase)*(1.-smoothstep(2.45,2.92,phase))
-   b.neck.rotation=Vector3(-1.74*peck-.31-.11*sin(t+b.angle),.57*sin(t*.9+b.angle)*(1.-peck),0.)
-   u.rotation.x=-.36*peck+.04*sin(t*1.9+b.angle)
-   b.legs.rotation.x=-u.rotation.x
+   pond.pose(b,peck,0.,.48*sin(t*.9+b.angle)*(1.-peck))
    return
  b.flight=minf(1.,b.flight+dt/b.span)
  var f=b.flight
@@ -184,15 +158,14 @@ func _bird(b,g,dt,p,t):
  var lift=smoothstep(0.,.12,f)*(1.-smoothstep(.83,1.,f))
  u.rotation.z=.29*sin(b.angle+1.)*curl
  u.rotation.x=.22*cos(PI*f)+.37*smoothstep(.86,.98,f)
- b.legs.rotation.x=-lift*1.55
- b.neck.rotation=Vector3(-.72*lift,0,0)
- for j in 2:
-  var glide=smoothstep(.29,.44,f)*(1.-smoothstep(.64,.82,f))
-  b.wings[j].rotation.z=(2*j-1)*(.12+(.93-.87*glide)*sin(t*23.1+b.angle))
+ pond.pose(b,0.,lift,0.)
+ pond.flap(b,t,f)
  if f>=1.:
   for wing in b.wings:wing.hide()
   u.rotation.x=0.
   u.rotation.z=0.
+  pond.pose(b,0.,0.,0.)
+  u.position=b.target
   b.nest=b.target
   b.flight=0.
   landings+=1
