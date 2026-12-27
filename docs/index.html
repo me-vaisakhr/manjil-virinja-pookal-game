@@ -11,6 +11,8 @@
 :root{--gold:#ffcd77;--paper:#fff2d4;--edge:clamp(20px,5.4vw,126px);--foot:clamp(86px,14vh,150px)}
 html,body,canvas,#loading{height:100%;width:100%;margin:0;overflow:hidden;background:#061c1d;color:var(--paper)}
 body{font:500 clamp(15px,1.22vw,24px)/1.45 system-ui,sans-serif}
+html,body,button,dialog{touch-action:manipulation}
+body[data-scene="playing"] :is(#expand,#graphics-open){touch-action:none}
 canvas{display:block;outline:none;touch-action:none}
 #loading{position:fixed;inset:0;isolation:isolate;font-variant-numeric:tabular-nums}
 #loading[hidden],[hidden]{display:none!important}
@@ -186,7 +188,7 @@ footer{bottom:max(4.7vh,20px)}
 </dialog>
 <script src="slate.js?v=1129d96f710fa4f1"></script>
 <script src="screen.js"></script>
-<script src="touch.js?v=89c18393377de69b"></script>
+<script src="touch.js?v=a563061089c60870"></script>
 <script src="mobile-hud.js?v=e523a487393b32a6"></script>
 <script src="desktop-hud.js?v=2"></script>
 <script>window.KadavuVehicleFiles={"auto":["vehicle-auto-6346130726508a40.bin",4048896],"bike":["vehicle-bike-d991f5c46e79a821.bin",2368546],"bus":["vehicle-bus-fc9c4fd9561ad04f.bin",9134366],"canoe":["vehicle-canoe-709544c711dcba09.bin",6972985],"classic":["vehicle-classic-8d75a0921792585d.bin",5958963],"goods":["vehicle-goods-280f5fd37d592556.bin",10378695],"jeep":["vehicle-jeep-ea1dcaa3e3b0f1e7.bin",5437715],"lorry":["vehicle-lorry-b36889f31ec8dee3.bin",8090031],"matador":["vehicle-matador-090b631c05bc13cb.bin",5930317],"pinkauto":["vehicle-pinkauto-1b5d8804e7a86af1.bin",5327100],"privatebus":["vehicle-privatebus-103e167a44266765.bin",10440914],"saloon":["vehicle-saloon-1a448d1e5fe93f48.bin",7820131],"taxi":["vehicle-taxi-c475e63454e4e89e.bin",7575988]};</script>

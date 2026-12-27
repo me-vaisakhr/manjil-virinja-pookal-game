@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm')
 const source=fs.readFileSync('docs/touch.js','utf8')
 class Element {
   constructor(key){this.dataset={key};this.listeners={};this.style={};this.classList={toggle(){},remove(){},add(){}}}
-  addEventListener(name,fn){this.listeners[name]=fn}
+  addEventListener(name,fn,options){this.listeners[name]=fn;(this.options??={})[name]=options}
   emit(type,pointerId,target=this,clientX=0,clientY=0){
     this.listeners[type]({type,pointerId,target,clientX,clientY,preventDefault(){},stopPropagation(){}})
   }
@@ -66,6 +66,49 @@ canvas.dispatchEvent=()=>assert.fail('Input dispatched to the discarded canvas')
 doc.getElementById=()=>liveCanvas
 win.KadavuTouch.start()
 assert(!pad.hidden)
+// Two taps must both reach the game. Only the competing browser gesture
+// should be cancelled, even while a different finger holds the joystick.
+for(const type of ['touchstart','touchend']){
+  assert.equal(pad.options[type].passive,false)
+  assert.equal(pad.options[type].capture,true)
+  assert.equal(doc.listeners[type],undefined)
+  assert.equal(win.listeners[type],undefined)
+  pad.listeners[type]({cancelable:false,preventDefault(){assert.fail('Cannot cancel this event')}})
+}
+function tap(id,target) {
+  const touch=type=>{
+    let cancelled=false
+    pad.listeners[type]({target,cancelable:true,preventDefault(){cancelled=true}})
+    assert(cancelled)
+  }
+  pad.emit('pointerdown',id,target,180,90)
+  touch('touchstart')
+  win.emit('pointerup',id,target,180,90)
+  pad.emit('pointerup',id,target,180,90)
+  touch('touchend')
+}
+pad.emit('pointerdown',41,stick,50,2)
+tap(42,use)
+tap(43,use)
+pad.emit('pointerup',41,stick)
+assert.deepEqual(log.splice(0).map(e=>e.type+'/'+e.code),[
+  'keydown/KeyW','keydown/ShiftLeft','keydown/KeyE','keyup/KeyE',
+  'keydown/KeyE','keyup/KeyE','keyup/KeyW','keyup/ShiftLeft'
+])
+win.KadavuTouch.mode('map')
+tap(44,pad)
+tap(45,pad)
+assert.deepEqual(log.splice(0).map(e=>e.type),['mousedown','mouseup','mousedown','mouseup'])
+win.KadavuTouch.mode('foot')
+const shell=fs.readFileSync('docs/index.html','utf8')
+const digest=require('node:crypto').createHash('sha256').update(source).digest('hex').slice(0,16)
+assert(shell.includes('touch.js?v='+digest))
+for(const page of [shell,fs.readFileSync('web/shell.html','utf8')]){
+  assert(page.includes('html,body,button,dialog{touch-action:manipulation}'))
+  assert(page.includes('body[data-scene="playing"] :is(#expand,#graphics-open){touch-action:none}'))
+  assert.doesNotMatch(page,/user-scalable=no|maximum-scale=1/)
+}
+console.log('Passed rapid Use and map taps without native zoom, lost input or a stuck joystick')
 pad.emit('pointerdown',1,stick,50,2)
 assert.deepEqual(log.map(e=>e.code),['KeyW','ShiftLeft'])
 pad.emit('pointerdown',2,pad,110,110)

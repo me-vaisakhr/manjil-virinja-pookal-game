@@ -132,6 +132,15 @@
     panel.hidden = !open;
     more.setAttribute('aria-expanded',String(open));
   }
+  // WebKit can still interpret rapid taps as page zoom after pointerdown
+  // was cancelled. The pad uses pointer events for every action, so cancel
+  // only the browser's native touch defaults here. Leave the two presses
+  // intact and keep native clicks, scrolling and text editing outside it.
+  function gameTouch(event) {
+    if (event.cancelable) event.preventDefault();
+  }
+  for (const type of ['touchstart','touchend'])
+    pad.addEventListener(type,gameTouch,{capture:true,passive:false});
   pad.addEventListener('pointerdown', e => {
     e.preventDefault();
     if (!pad.dataset.playing) pad.dataset.playing="true";
