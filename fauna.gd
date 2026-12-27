@@ -411,14 +411,29 @@ func legs(g,r,stand,bound):
   foot.x*=1.+.23*r.nap
   var cos_pitch=cos(r.body.rotation.x)
   var angle=sin(r.body.rotation.x)
-  var y=.1+lift+bound*.52
+  # The squirrel launches from the hind toes and catches its weight on
+  # the front paws. Raise only the swinging pair during a bound.
+  var y=.1+lift+bound*.52*sin(PI*swing)
   if not leg.rear:y+=stand*.61
   foot.y=(y-r.body.position.y+angle*foot.z)/cos_pitch
+  # Keep a world-space support point through direction changes. The
+  # limb eases out before lift-off, and cannot pin a teleported animal.
   var spot=r.body.to_global(foot)
+  if phase<planted and r.walk>.12 and r.nap<.05 and stand<.05:
+   if not leg.has("plant") or phase<leg.contact_phase or spot.distance_squared_to(leg.plant)>pow(.29*r.height,2.):
+    leg.plant=spot
+   leg.contact_phase=phase
+   var support=smoothstep(.12,.62,r.walk)*(1.-smoothstep(.81,1.,phase/planted))
+   spot.x=lerpf(spot.x,leg.plant.x,support)
+   spot.z=lerpf(spot.z,leg.plant.z,support)
+   foot=r.body.to_local(spot)
+  else:leg.erase("plant")
   if not leg.has("sample") or leg.sample.distance_squared_to(spot)>.00054:
    leg.sample=spot
    leg.floor_y=g.surface_height(spot.x,spot.z)
-  foot.y+=(leg.floor_y-r.root.position.y)/(r.height*cos_pitch)
+  # Adjust along world up. Using the pitched body's local Y also
+  # moves the hoof fore and aft whenever the shoulder dips.
+  foot+=r.body.basis.inverse()*UP*((leg.floor_y-r.root.position.y)/r.height)
   var target=foot
   var reach=.596 if r.bovine else (.511 if r.cat else .353)
   var pole=Z
@@ -488,8 +503,11 @@ func pose(g,r,_dt):
   var flick=smoothstep(.85,1.,sin(t*2.37+i*1.96))*lively
   r.ears[i].rotation.x=-.17*flick
   r.ears[i].rotation.y=-r.look*.4+flick*.54*sin(t*18.)
+ if r.bovine:Artist.Cattle.weight(r,t)
  preload("res://fauna_tail.gd").pose(g,r,t,stand)
  legs(g,r,stand,bound)
+ if r.bovine:Artist.Cattle.contact(r)
+ else:Artist.Small.sync(g,r,stand)
 
 func touch(r,p):
  if r.get("pup",false):return r.head.to_global(Vector3(0,-.071,-.218) if feeding else Vector3(0,.13,-.04))

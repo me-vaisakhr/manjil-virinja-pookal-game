@@ -9,6 +9,37 @@ const SOCK=Color("f1d5a7")
 const PAD=Color("704638")
 const CLAW=Color("8c6950")
 
+# Keep the planted pad in world space until push-off. Large corrections
+# indicate a teleport or a sharp change of direction, so let the paw step
+# instead of stretching the limb back to its previous position.
+static func contact_point(g,root,r,paw:Vector3,supported,moving,swing):
+ var at=root.to_global(paw)
+ var size=root.scale.y
+ if supported and moving and swing<.26:
+  if swing==0. and not r.has("plant"):
+   r.plant=at
+   r.erase("sample")
+  if r.has("plant"):
+   var drift=root.to_local(r.plant)-paw
+   drift.y=0.
+   paw+=drift*(1.-smoothstep(.045,.17,drift.length()))*(1.-smoothstep(0.,.26,swing))
+   at=root.to_global(paw)
+ else:r.erase("plant")
+ if not supported:
+  r.pitch=0.
+  r.erase("sample")
+  return paw
+ var p=Vector2(at.x,at.z)
+ if not r.has("sample") or p.distance_squared_to(r.sample)>.000225*size*size or absf(angle_difference(r.yaw,root.rotation.y))>.09:
+  r.sample=p
+  r.yaw=root.rotation.y
+  r.ground=g.surface_height(at.x,at.z)
+  var toe=at-root.global_basis.z*.061
+  var rise=g.surface_height(toe.x,toe.z)-r.ground
+  r.pitch=clampf(atan2(rise,.061*size),-.34,.34)
+ paw.y+=clampf((r.ground-root.global_position.y)/size,-.067,.09)
+ return paw
+
 static func build(b,root,legs):
  for rear in [true,false]:
   for side in [-1,1]:
@@ -40,6 +71,15 @@ static func build(b,root,legs):
      [.197,.037,.043,.008,TAN],
      [.217,.029,.034,.006,TAN],
      [.231,.013,.014,.004,TAN]])
+   # Short feathering on the shoulder and rear edge of the haunch.
+   for j in range(2,8):
+    for i in 12:
+     var k=j*12+i
+     if b.vertices[k].x*side<.01:continue
+     for t in [.21,.68]:
+      var at=b.vertices[k].lerp(b.vertices[k+12],t)
+      var dir=Vector3(0.,-1.,.32 if rear else .18)
+      preload("res://canine_shape.gd").tuft(b,at,b.normals[k],dir,b.colors[k],.039,k+int(18.*t))
    leg.upper=b.flush(root)
    sections(b,side,10,[
     [-.031,.014,.020,.001,TAN],

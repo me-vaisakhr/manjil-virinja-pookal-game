@@ -55,11 +55,11 @@ static func make(r,material):
     hue=hue.lerp(DARK,smoothstep(11.7,14.25,j+.54*sin(k*6.91)))
     hue=hue.darkened(.14*absf(cos(k*4.81)))
    elif r.cat:
-    hue=hue.darkened(.34 if j%4 in [2,3] else .03)
-    if j>=16:hue=BUFF
+    var ring=.5+.5*cos(j*PI*.55+.33*sin(angle*2.))
+    hue=hue.darkened(.415*ring+.045)
+    if j>=16:hue=BUFF.lerp(Color("fcf2e1"),.48)
    else:
-    hue=hue.lerp(BUFF,.26+.22*sin(4.*angle+.37*j)).darkened(.22*absf(sin(k*3.77+.48*j)))
-    if k%2==0:radial*=.92
+    hue=hue.lerp(BUFF,.17+.15*sin(4.*angle+.37*j)).darkened(.31*absf(sin(k*3.77+.48*j)))
    vertices.append(radial*radius[j]+Z*(along*link))
    normals.append((radial+Z*slope).normalized())
    colors.append(hue)
@@ -91,6 +91,63 @@ static func make(r,material):
  hide.custom_aabb=AABB(Vector3.ONE*-1.32,Vector3.ONE*2.64)
  skeleton.add_child(hide)
  r.tail_mesh=hide
+ if not r.bovine:_guard_hairs(r,hide,material,radius)
+
+# Keep the continuous core and its bounding profile for contact and LOD.
+# The outer coat shares the skin and bends at the same six joints.
+static func _guard_hairs(r,hide,material,radius):
+ var rng=RandomNumberGenerator.new()
+ rng.seed=66571
+ var b=preload("res://craft.gd").new()
+ var bones=PackedInt32Array()
+ var weights=PackedFloat32Array()
+ for i in (364 if r.cat else 974):
+  var u=rng.randf_range(.5,16.98)
+  var ring=floori(u)
+  var width=lerpf(radius[ring],radius[ring+1],u-ring)
+  var a=TAU*rng.randf()
+  var normal=X*cos(a)+Y*sin(a)
+  var across=Y*cos(a)-X*sin(a)
+  var base=normal*width*.907+Z*(u*r.link/3.)
+  var spread=across*rng.randf_range(.004,.013)
+  var length=rng.randf_range(.034,.078) if r.cat else rng.randf_range(.071,.167)
+  var reach=rng.randf_range(.012,.023) if r.cat else rng.randf_range(.024,.057)
+  var tip=base+Z*length+normal*reach+across*rng.randf_range(-.017,.017)
+  var tone=r.coat
+  if r.cat:
+   tone=tone.darkened(.226+.212*cos(u*PI*.55+.33*sin(a*2.)))
+   tone=tone.lerp(BUFF,smoothstep(14.1,16.,u))
+  else:
+   tone=DARK.lerp(BUFF,.12+.4*rng.randf())
+  var idx=b.vertices.size()
+  for p in [base-spread,base+spread,tip]:
+   var along=p.z/r.link
+   var left=clampi(floori(along-.5),0,N-1)
+   var right=mini(N-1,left+1)
+   var blend=smoothstep(.5,1.5,along-left)
+   bones.append_array(PackedInt32Array([left,right,0,0]))
+   weights.append_array(PackedFloat32Array([1.-blend,blend,0.,0.]))
+   b.vertices.append(p)
+   b.normals.append(normal)
+   b.colors.append(tone.lerp(BUFF,.22 if r.cat else rng.randf_range(.32,.89)) if p==tip else tone)
+  b.indices.append_array(PackedInt32Array([idx,idx+2,idx+1]))
+ var data=[]
+ data.resize(Mesh.ARRAY_MAX)
+ data[Mesh.ARRAY_VERTEX]=b.vertices
+ data[Mesh.ARRAY_NORMAL]=b.normals
+ data[Mesh.ARRAY_COLOR]=b.colors
+ data[Mesh.ARRAY_INDEX]=b.indices
+ data[Mesh.ARRAY_BONES]=bones
+ data[Mesh.ARRAY_WEIGHTS]=weights
+ var fur=MeshInstance3D.new()
+ fur.name="GuardHairs"
+ fur.mesh=ArrayMesh.new()
+ fur.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+ fur.mesh.surface_set_material(0,material)
+ fur.skin=hide.skin
+ fur.skeleton=hide.skeleton
+ fur.custom_aabb=hide.custom_aabb
+ r.tail_rig.add_child(fur)
 
 # Control tangents in the body frame, then convert them to relative joint
 # rotations. This prevents six uses of a single angle folding the tail back

@@ -5,6 +5,7 @@ const Craft=preload("res://craft.gd")
 const Identity=preload("res://identity.gd")
 const Work=preload("res://family_work.gd")
 const Tail=preload("res://fauna_tail.gd")
+const Cattle=preload("res://bovine_detail.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
 const Z=Vector3.BACK
@@ -347,6 +348,7 @@ func _ox(r,t,step):
   r.bells[i].rotation.x=-r.neck.rotation.x+.25*pace*sin(phase*2.+.61*i)+.032*sin(t*1.9)
   r.eyes[i].scale.y=maxf(.04,smoothstep(.01,.115,absf(fposmod(t,4.13)-2.)))
   r.ears[i].rotation.y=.5*sin(t*19.)*smoothstep(.85,1.,sin(t*2.37+i*1.96))
+ Cattle.weight(r,t)
  Tail.pose(village,r,t,0.)
  # Four-beat walk. Both fore and hind hooves move back by exactly the
  # distance the cart advances during stance. Bend the hock only in swing.
@@ -382,7 +384,7 @@ func _ox(r,t,step):
   fauna.extend(leg.upper,leg.origin,knee,.331)
   fauna.extend(leg.lower,knee,target,.321)
   leg.foot.position=hoof
-  leg.foot.rotation.x=-.23*sin(swing*TAU)*pace
+ Cattle.contact(r)
 
 func animate(dt:float,speed:float,loaded:bool):
  clock+=dt

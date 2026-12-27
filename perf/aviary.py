@@ -1,4 +1,4 @@
-"""Overlay the revised birds and tabby faces onto the original A9 preview."""
+"""Overlay the integrated animal rigs onto the archived A9 preview."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -6,8 +6,10 @@ from pathlib import Path
 from animal_routines import ROOT, overlay
 
 A9 = "653ebc2ce5abf8401b0f7315a3110f7decbe58a6dae5f85ca2186e30e63c579b"
-REPLACE = ("village_birds.gd", "animal_bird_lod.gd", "animal_coat.gdshader")
-ADD = ("perching_birds.gd", "egret_art.gd", "fauna_art.gd", "tabby_face.gd")
+REPLACE = ("village_birds.gd", "animal_bird_lod.gd", "animal_coat.gdshader", "animal_render.gd",
+           "fauna.gd", "dog_rig.gd", "canine_shape.gd", "canine_legs.gd", "bullock_cart.gd")
+ADD = ("perching_birds.gd", "egret_art.gd", "fauna_art.gd", "tabby_face.gd", "wildlife.gd",
+       "fauna_tail.gd", "flight_feathers.gd", "pond_heron.gd", "small_mammals.gd", "bovine_detail.gd")
 
 
 def build(source, output):

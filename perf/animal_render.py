@@ -5,7 +5,7 @@ from pathlib import Path
 
 from animal_routines import ROOT, overlay
 
-SCRIPTS = ("perching_birds", "animal_mammal_lod", "animal_bird_lod", "animal_render", "animal_focus")
+SCRIPTS = ("perching_birds", "flight_feathers", "animal_mammal_lod", "animal_bird_lod", "animal_render", "animal_focus")
 SHADERS = ("animal_coat.gdshader", "animal_focus.gdshader")
 MODULES = tuple(s+".gd" for s in SCRIPTS) + SHADERS
 HOOKS = {

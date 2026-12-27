@@ -119,7 +119,7 @@ static func head(b,coat):
 
 # Concentric eyelid and iris rings follow the same almond outline. All
 # parts flatten with the existing blink animation.
-static func eye(b,head_node,side):
+static func eye(b,head_node,side,sea_green=false):
  const N=24
  var base=b.vertices.size()
  var radii=[1.,.935,.863,.46,.05]
@@ -135,7 +135,9 @@ static func eye(b,head_node,side):
    var tint=LINE
    if row==1:tint=PUPIL
    if row>1:
-    tint=Color("9c7632").lerp(Color("dac776"),.5-.5*h).darkened(.08*cos(9.*t))
+    var top=Color("497276") if sea_green else Color("92702c")
+    var bottom=Color("b6e6d8") if sea_green else Color("e2cf75")
+    tint=top.lerp(bottom,.5-.5*h).darkened(.08*cos(9.*t))
    b.vertices.append(p)
    b.colors.append(tint)
    b.normals.append(Vector3(.56*x*size,.49*y*size,-1.).normalized())

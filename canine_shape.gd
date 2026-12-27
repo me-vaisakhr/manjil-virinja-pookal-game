@@ -76,7 +76,7 @@ static func tuft(batch,p:Vector3,normal:Vector3,flow:Vector3,hue:Color,size:floa
  batch.vertices.append(base-width)
  batch.vertices.append(base+width)
  batch.vertices.append(tip)
- batch.vertices.append(tip-length*(axis*.18+width.normalized()*.14))
+ batch.vertices.append(tip-length*(axis*.18+span*.14))
  batch.normals.append(normal)
  batch.normals.append(normal)
  batch.normals.append((normal+span*.16*jitter).normalized())
@@ -110,7 +110,7 @@ func coat(base,n,rows,zone):
     flow.y=-.65 if p.y<0. else .15
     count=3
    else:
-    length=.076 if p.y<0. else .055
+    length=.066 if p.y<0. else .050
     flow.y=-.62
     count=9
    for q in count:
@@ -223,23 +223,23 @@ func eye(high,side):
   # The dark limbal ring and iris follow the same curved glossy surface
   # as the pupil, so the A9 lighting highlight can travel across the eye.
   var start=b.vertices.size()
-  for row in [[.0001,.0195],[.008,.0181],[.010,.0174],[.0104,.0172],[.014,.0147],[.015,.0137],[.017,.010]]:
+  for row in [[.0001,.0185],[.008,.0178],[.010,.0171],[.0104,.0169],[.0136,.0147],[.0141,.0137],[.017,.010]]:
    for j in 28:
     var a=TAU*j/28.
-    var normal=Vector3(sin(a)*row[0],cos(a)*row[0]*.9,-row[1])
+    var normal=Vector3(sin(a)*row[0],cos(a)*row[0]*.86,-row[1])
     b.vertices.append(normal+Vector3(-side*.0018,0.,0.))
     b.normals.append(normal.normalized())
     var c=Color("110f12")
-    if row[0]>.010 and row[0]<.015:
-     c=Color("6d3017").lerp(Color("e2993d"),.47-.28*cos(a)+.16*sin(j*7.2))
+    if row[0]>.010 and row[0]<.014:
+     c=Color("401d11").lerp(Color("c77a32"),.47-.28*cos(a)+.16*sin(j*7.2))
     b.colors.append(c)
   # Rings run outwards from the pupil.
   for row in 6:
    for j in 28:
     var k=start+row*28+j
     var next=start+row*28+(j+1)%28
-    b.indices.append_array(PackedInt32Array([k,k+28,next,next,k+28,next+28]))
-  b.egg(Vector3(-.005,.005,-.018),Vector3(.0021,.0017,.0017),Color("d6e5ed"),7,4)
+    b.indices.append_array(PackedInt32Array([k,next,k+28,next,next+28,k+28]))
+  b.egg(Vector3(-.005,.005,-.0179),Vector3(.0023,.0019,.0017),Color("d6e5ed"),7,4)
   # Follow the eye rather than flattening the cheek during a blink.
   for edge in [-1,1]:
    var last=Vector3(-.022,-side*.004,.0)

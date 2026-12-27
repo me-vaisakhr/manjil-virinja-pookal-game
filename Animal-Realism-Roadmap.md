@@ -1,8 +1,41 @@
 # Kadavu animal and bird realism
 
-The A series follows the twelve human realism phases. A1 is the first working
-prototype. The remaining order is proposed. Use the same camera, lighting,
-action timing and age for before and after comparisons.
+## Integrated New Year build
+
+The release combines the A1 dogs, A8 routines, A9 rendering and later animal,
+hospital and market fixes on top of `e5c2b14`. A2–A7 were reconstructed from
+the surviving comparison captures and current source. The original commits
+were unavailable. The historical preview timings below refer to their
+respective previews.
+
+* A2 covers Manju, Malli, the palm squirrel, Lakshmi, Kannan and the cart
+  oxen. The calf rig can also be instantiated for tests.
+* A3 adds stance anchors while turning, contact on slopes, weight transfer
+  and a longer galloping stride. A4 and A5 add layered fur, coat patterns,
+  eye detail and moving gaze. The tabby stripes follow the face surface.
+* A6 and A7 cover the crow, myna, pigeon, kuyil, little egret and Indian
+  pond heron. The outer flight feathers flex during recovery and straighten
+  during a glide. The pond heron has a buff neck and white flight feathers.
+* The current web release keeps shop handovers, the station desk, payment
+  receipts, the lower-left map, cart lifts and touch controls from main.
+
+### Build and test the current version
+
+Use Godot 4.8 and Python 3 from the repository root. Run the first command
+once in a fresh checkout to import the Malayalam font before baking roads.
+
+```sh
+godot --headless --import
+work=$(mktemp -d)
+python3 perf/build.py --extract-base "$work/base.pck"
+python3 perf/build.py "$work/base.pck" "$work/kadavu.pck" --web
+node web/check-loader.cjs
+for test in tests/animal_recovery tests/canine_motion tests/small_mammal_checks fauna_checks tests/cart_harness tests/a9_birds; do
+  godot --headless --fixed-fps 60 --main-pack "$work/kadavu.pck" --script "$PWD/$test.gd" -- --stream-terrain --phone || exit 1
+done
+```
+
+## Phase guide
 
 | Phase | Work | What to check |
 |---|---|---|
@@ -17,7 +50,7 @@ action timing and age for before and after comparisons.
 | A9 | Rendering and performance | Budget geometry by screen size, test indirect light approximations and optional depth of field in close-ups, measure on mobile |
 | A10 | Field checks | Replay normal play and close-ups across weather, age and device settings, compare frame times and document remaining problems |
 
-## A1 review
+## Historical A1 review
 
 The village dog and Kuttu share the same pose and foot solver. Kuttu grows over
 14 in-game days. His ears unfold while the relative size of his head and paws
@@ -46,7 +79,7 @@ done
 
 ## A8 behaviour preview
 
-This branch starts from the available H2 source and recovered A1 dogs. The
+This preview started from the available H2 source and recovered A1 dogs. The
 benchmarks and recordings use the New Year Festival export with A1 dogs
 as the control. The A7 source at 89a2fa0 was unavailable. These results
 do not measure the A2 through A7 models or validate integration with them.
@@ -161,13 +194,13 @@ with a blended neck, a bill-length correction for feeding and a pair of
 flight wings. The little egret (kokku) folds its neck in flight and extends
 it when fishing. Distant birds use the same poses as their close models.
 Both tabbies have forehead and cheek stripes in the fur colours. The old
-raised stripes are gone. The separate A2–A7 branch is still absent.
+raised stripes are gone. This recording predates the A2–A7 reconstruction.
 
 The 20-bird test measures 111,040 triangles at rest and 93,600 in flight
 at full detail. The distant flock uses 4,256 triangles and 20 surfaces
 in both poses. The full-detail cost has increased, especially up close.
 
-Run `python3 perf/aviary.py a9.pck birds.pck` from this directory for
+Run `python3 perf/aviary.py a9.pck birds.pck` from this directory to try the integrated rigs on
 the archived A9 web pack. Use a new output path. The comparison harness
 is `tests/aviary_replay.gd`. It uses matched angles and simulation clocks,
 adjusting the wader lens distance for body scale. The pigeon flight shot
