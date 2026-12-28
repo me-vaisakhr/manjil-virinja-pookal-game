@@ -68,6 +68,14 @@ func approach(point):
   tick(close,false)
   check(d.lab_parts==parts+1,"Catch-up tick built a second stage")
   check_hidden()
+  # Interrupt one job between pose pairs on a dupatta. It must release
+  # the unfinished panel without publishing geometry or consuming a phase.
+  if d.cut and off_duty:
+   for j in 4:
+    tick(close)
+    check_hidden()
+   check(d.pending.tailor.active_panel.shapes.size()==2,"No unfinished cloth poses")
+   parts+=4
   # Changing duty must invalidate the job before the next periodic scan.
   tick(close if off_duty else REPORT,true,off_duty)
   check(d.pending.is_empty() and d.lab_cancels==cancels+1 and d.lab_parts==parts+1,"Stale build continued")
@@ -81,8 +89,15 @@ func approach(point):
   if w.active:break
   check_hidden()
  check(d.lab_parts>start+1 and d.pending.is_empty() and d.lab_last_distance<31.,"Invalid staged completion")
- check_body(point)
+ check(d.lab_parts-start==(19 if d.cut else 8),"Unexpected number of steps")
+ check(d.lab_torso_us>0 and d.lab_torso_us<=d.lab_part_us,"Missing torso timing")
+ check_body(w.path.sample_baked(d.progress(w,initial+d.now)))
  if not w.active:return
+ check(absf(d.lab_camera_distance-g.cam.global_position.distance_to(w.m.root.position))<.2,"Wrong camera range")
+ if d.cut:
+  check(w.m.floating_cloth.size()==2,"Missing dupatta")
+  for node in w.m.floating_cloth:
+   check(node.mesh.get_blend_shape_count()==6,"Incomplete dupatta animation")
  check(is_equal_approx(w.phase,fposmod(initial+d.now+DT,w.period)),"Lost timetable progress while deferred")
  var body=w.m.root
  var shade=w.shade
@@ -113,6 +128,7 @@ func replay():
  var args=OS.get_cmdline_user_args()
  var district=args.has("--lab-district") and args.has("--iphone-start")
  var staged=district and args.has("--lab-near")
+ check(d.cut==(staged and args.has("--lab-cut")),"Wrong tailoring gate")
  check(d.staged==staged and d.nearby_only==district,"Wrong experiment gate")
  check(d.deferred_bodies and d.present.is_empty() and d.pool.is_empty(),"Expected a cold district pool")
  actors=g.cast.size()

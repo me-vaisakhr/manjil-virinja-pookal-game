@@ -126,7 +126,7 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -210,6 +273,31 @@
+@@ -210,6 +273,35 @@
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
   if kind=="window":
@@ -151,9 +151,13 @@
 +   row.districtPartMs=snappedf(district.lab_part_us*.001,.01)
 +   if district.lab_part_us:row.districtPart=district.lab_part_name
 +   district.lab_part_us=0
++   if district.lab_torso_us:
++    row.districtTorsoMs=snappedf(district.lab_torso_us*.001,.01)
++    district.lab_torso_us=0
 +  if district.lab_build_us:
 +   row.districtId=district.lab_last_id
 +   row.districtRange=snappedf(district.lab_last_distance,.1)
++   if district.staged:row.districtCameraRange=snappedf(district.lab_camera_distance,.1)
 +  district.lab_build_us=0
    row.frames=frames
    row.dt=snappedf(elapsed*.001,.01)

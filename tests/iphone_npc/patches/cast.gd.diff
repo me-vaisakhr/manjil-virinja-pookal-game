@@ -1,7 +1,32 @@
 --- a/cast.gd
 +++ b/cast.gd
-@@ -44,10 +44,17 @@
-  return m
+@@ -27,6 +27,12 @@
+ # A counter keeper can be prepared out of view across several frames.
+ # Each part flushes the shared builder before another actor can use it.
+ func person_upper(pos,ang,p,phase):
++ var m=_rig_base(pos,ang,p,phase)
++ preload("res://tailor.gd").build(self,m,p)
++ _rig_head(m)
++ return m
++
++func _rig_base(pos,ang,p,phase):
+  var root=Node3D.new()
+  add_child(root)
+  root.position=pos
+@@ -36,18 +42,26 @@
+  root.add_child(torso)
+  var m={"root":root,"body":torso,"arms":[],"fore":[],"hands":[],"legs":[],"knees":[],"feet":[],"woman":p.female,"profile":p,"lap_mix":0.,"phase":phase}
+  b.anatomical=true
+- preload("res://tailor.gd").build(self,m,p)
++ return m
++
++func _rig_head(m):
+  m.head=Node3D.new()
+- torso.add_child(m.head)
++ m.body.add_child(m.head)
+  m.head.position=UP*1.429
+  b.anatomical=false
+- return m
 
  func person_lower(m):
 + _rig_hair(m)
@@ -20,7 +45,7 @@
   var skirt=p.cloth
   var skin=p.skin
   var bottom=p.bottom
-@@ -131,6 +138,8 @@
+@@ -131,6 +145,8 @@
   m.hips=b.flush(torso,UP*.79)
   m.wrap=make_wrap(m.hips,p.shirt if m.tunic else skirt,long_form,p,wide)
   b.anatomical=false

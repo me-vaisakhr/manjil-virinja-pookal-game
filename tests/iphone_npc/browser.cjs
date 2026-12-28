@@ -17,11 +17,13 @@ const base=['--lab-paint','--lab-bikes','--lab-animation','--lab-world',
     '--lab-close','--lab-roster','--lab-slate','--lab-buffers'];
 const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school'],
     WARM:['--lab-district','--lab-school','--lab-field-sun'],
-    NEAR:['--lab-district','--lab-school','--lab-field-sun','--lab-near']};
+    NEAR:['--lab-district','--lab-school','--lab-field-sun','--lab-near'],
+    CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut']};
 assert.equal(spec.baseline,'e54666adab4ce222');
 for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
-async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
+async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=false){
   const desktop=arm==='desktop', ctx={}, events={}, store=new Map(), requests=[], calls=[];
+  const visibility=new Set();
   const query=new URLSearchParams({walk:auto?'1':'0'});
   if(variant)query.set('variant',variant);
   let copied='',elapsed=0,canvas,overlay,clickReload=0;
@@ -50,7 +52,9 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
        clipboard:{async writeText(t){copied=t}}},
     sessionStorage:s,localStorage:s,location:{href:'https://example.org/game/iphone-npc/?'+query,reload(){clickReload++}},
     document:{body:node(),getElementById:byId,documentElement:{dataset:{}},createElement:()=>node(),
-      addEventListener(){},removeEventListener(){}},addEventListener(){}, removeEventListener(){},dispatchEvent(){},Event:class{},
+      hidden:false,addEventListener(type,fn){if(type==='visibilitychange')visibility.add(fn)},
+      removeEventListener(type,fn){if(type==='visibilitychange')visibility.delete(fn)}},
+    addEventListener(){}, removeEventListener(){},dispatchEvent(){},Event:class{},
     matchMedia(){return {matches:true}},requestAnimationFrame(){return 1},cancelAnimationFrame(){},
     innerWidth:725,innerHeight:331, KadavuTouch:{start(){},stop(){}},
     async fetch(url){requests.push(url);return failBoot?new Response(null,{status:503}):new Response(read(url))}};
@@ -92,7 +96,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
     return;
   }
   assert.equal(byId('lab-auto').checked,auto);
-  const names={NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
+  const names={CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
   assert.equal(byId('play-now').textContent,names[arm]);
   assert.equal(opts.find(t=>t['aria-pressed']==='true').dataset.arm,arm);
   opts[0].onclick();
@@ -124,12 +128,84 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   // Tree leaves share the gust tile and the renderer contains base_normal.
   drawField(false,crop.replace('m_lever','base_normal'));
   drawField(true);
-  const near=arm==='NEAR', warm=near||arm==='WARM';
+  const parts=arm==='CUT'?19:8;
+  const near=arm==='NEAR'||arm==='CUT', warm=near||arm==='WARM';
   if(warm)drawField(false);
   elapsed=600;push({event:'paused-draw',sim:0});
   elapsed=1250;loader.progress('Opening the tea shop view',.998);
   elapsed=1550;loader.progress('Welcome to Kadavu',1);
+  if(replay){
+    function change(t,hidden){
+      elapsed=t;
+      w.document.hidden=hidden;
+      for(const fn of visibility)fn();
+    }
+    function sample(t,dt,peak,frames,sim){
+      elapsed=t;
+      push({event:'window',ready:true,sim,walk:'done',dt,frames,peak,over150:Number(peak>150),
+            fps:Math.round(frames*10000/dt)/10,districtBuilds:1,districtDeferred:1});
+    }
+    const live=byId('lab-live'), parse=s=>JSON.parse(s.split('\n').at(-1));
+    elapsed=29125;
+    w.document.hidden=replay==='hidden';
+    loader.hide();
+    if(w.document.hidden){
+      sample(29500,250,220,2,1);
+      change(30125,false);
+      sample(30374,250,175,3,2); // Even a short window can span the boundary.
+      sample(61963,31589,31589,1,3); // Same duration as below, entirely visible.
+      live.onclick();
+      await byId('graphics-copy').onclick();
+      const r=parse(copied);
+      assert.equal(r.hiddenMs,1000);
+      assert.equal(r.sampleWindows,1);
+      assert.deepEqual(r.excludedWindows,{hidden:1,resume:1,startup:0,maxPeakMs:220});
+      assert.deepEqual(r.stalls.map(s=>s.gap),[31589]);
+      console.log('PASS controls enabled while hidden and genuine long foreground stall');
+      return;
+    }
+    sample(176470,250,42,7,139);
+    change(177106,true);
+    w.document.hidden=false; // The iPhone sent a draw before visibilitychange.
+    sample(518590,342120,342120,1,139.117);
+    change(518827,false);
+    change(518929,true);
+    change(550054,false);
+    gl.compileShader({});
+    gl.bufferData(34962,new Uint8Array(32),35044);
+    sample(550181,31589,31589,1,139.15);
+    assert.match(live.textContent,/— · Results/);
+    sample(550458,280,227,2,139.2);
+    assert.match(live.textContent,/Done ✓.*7\.1 FPS/);
+    const saved=parse(store.get('kadavu.npc.last.'+spec.revision));
+    assert.equal(saved.last.peak,227);
+    assert.equal(saved.slowFrames,1);
+    elapsed=554175;
+    live.onclick();
+    await byId('graphics-copy').onclick();
+    const r=parse(copied);
+    assert.match(copied,/FPS 7\.1 · run avg 17 · slowest 227 ms/);
+    assert.equal(r.foregroundMs,152204);
+    assert.equal(r.hiddenMs,372846);
+    assert.deepEqual(r.excludedWindows,{hidden:1,resume:1,startup:0,maxPeakMs:342120});
+    assert.equal(r.sampleWindows,2);
+    assert.equal(r.slowFrames,1);
+    assert.deepEqual(r.segments.done,{frames:9,ms:530,peak:227,over150:1,fps:17});
+    assert.equal(r.maxSampleGapMs,0);
+    assert.deepEqual(r.stalls.map(s=>s.gap),[227]);
+    assert.deepEqual(r.lastSamples.map(s=>s.peak),[227]);
+    assert.equal(r.peak.maxShaderMs,undefined);
+    assert.equal(r.peak.bufferBytes,0);
+    assert.equal(r.glTotals.compileShader,1);
+    assert.equal(r.play.bufferBytes,32);
+    await byId('lab-raw').onclick();
+    assert.deepEqual(parse(copied).last30s.map(s=>s.peak),[227]);
+    console.log('PASS NEAR iPhone visibility replay, counters, checkpoints and fresh FPS');
+    return;
+  }
   elapsed=2000;loader.hide();
+  // A ready draw can include part of the paused handover.
+  push({event:'window',ready:true,sim:0,dt:250,frames:1,fps:4,peak:250,over150:1});
   const shader={},program={};
   gl.shaderSource(shader,'uniform float finish_wet;');
   assert.equal(gl.compileShader(shader),4);
@@ -148,7 +224,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
     const campusLight=school?13-campusUpgrades:0;
     push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:nearby&&!(near&&t===364)?0:1,districtDeferred:nearby?1:0,
       districtMs:t===0&&arm==='BASE'?121:near&&t===364?220:0,districtRange:t===0&&arm==='BASE'?115:near&&t===364?49.5:undefined,
-      ...(near&&t>=362?{districtParts:t===364?8:4,districtCancels:0,districtPartMs:t===362?68:20,districtPart:t===362?'eyes':'legs'}:{}),
+      ...(near&&t>=362?{districtParts:t===364?parts:4,districtCameraRange:t===364?47.1:undefined,far:24,districtTorsoMs:t===362?21:undefined,districtCancels:0,districtPartMs:t===362?68:20,districtPart:t===362?'eyes':'legs'}:{}),
       campus:13,campusFull:13-campusLight,campusLight,campusUpgrades,campusParts:school?13+campusUpgrades*5:0,campusPartMs:school&&t===0?12.5:0,
       districtRadius:near?50:nearby?64:116,rigBuilds:6,boardCreates:0,radarReuse:t,walk:auto?(t<362?'office':'done'):'off',pupils:16,vram:410,draws:492});
   }
@@ -159,7 +235,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   assert.ok(copied.includes('Live results'));
   assert.ok(copied.includes('Household builds'));
   assert.ok(!byId('graphics-sample').textContent.includes('Household builds'));
-  if(near)assert.match(byId('graphics-sample').textContent,/NPC steps 8/);
+  if(near)assert.ok(byId('graphics-sample').textContent.includes('NPC steps '+parts));
   byId('lab-close').onclick();
   assert.ok(byId('graphics-lost').hidden);
   if(!warm)drawField(false);
@@ -175,6 +251,10 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   assert.ok(copied.includes('WebGL context lost'));
   assert.ok(copied.includes('410'));
   const report=JSON.parse(copied.split('\n').at(-1));
+  assert.equal(report.hiddenMs,0);
+  assert.equal(report.sampleWindows,365);
+  assert.deepEqual(report.excludedWindows,{hidden:0,resume:0,startup:1,maxPeakMs:250});
+  assert.equal(report.peak.peak,165);
   assert.equal(report.variant,arm);
   assert.equal(report.glTotals.compileShader,11);
   assert.equal(report.sinceLastSample.calls.compileShader,10);
@@ -196,10 +276,16 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   assert.equal(report.startup.find(b=>b.label==='First paused draw').ms,650);
   assert.equal(report.districtEvents.length,near?3:1);
   if(near){
-    assert.deepEqual(report.districtEvents.map(s=>s.districtParts),[0,4,8]);
+    assert.deepEqual(report.districtEvents.map(s=>s.districtParts),[0,4,parts]);
+    assert.equal(report.districtEvents.at(-1).districtCameraRange,47.1);
+    assert.equal(report.districtEvents.at(-1).districtRadius,50);
+    assert.equal(report.districtEvents.at(-1).far,24);
+    assert.equal(report.districtEvents[1].districtTorsoMs,21);
+    assert.equal(report.peak.districtTorsoMs,21);
+    assert.match(copied,/Longest NPC torso step 21 ms/);
     assert.equal(report.peak.districtPartMs,68);
     assert.equal(report.peak.districtPart,'eyes');
-    assert.match(copied,/NPC steps 8 · longest 68 ms \(eyes\) · cancelled 0/);
+    assert.ok(copied.includes('NPC steps '+parts+' · longest 68 ms (eyes) · cancelled 0'));
     assert.equal(report.peak.districtMs,220);
   }
   assert.equal(report.districtEvents[0].districtDeferred,nearby?1:0);
@@ -238,8 +324,10 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
 }
 (async()=>{
   await run('desktop',true);
+  for(const test of ['switches','hidden'])await run('NEAR',true,false,false,'NEAR',test);
   for(const k of Object.keys(arms))await run(k,true,k==='NPC');
-  await run('NEAR',false,false,false,null);
+  await run('CUT',false,false,false,null);
+  await run('NEAR',false);
   await run('WARM',false);
   await run('NPC',false);
   await run('BASE',false,false,true);

@@ -1,18 +1,25 @@
 # Kadavu · iPhone school and district residents
 
-[District walk](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=1) · [Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=0)
+[Clothing steps](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=CUT&walk=1) · [District walk](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=1) · [Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=CUT&walk=0)
 
-Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
+Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In CUT and NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
 
-The builder checks the Phase 3 All pack against `e54666adab4ce222`. The five variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
+The builder checks the Phase 3 All pack against `e54666adab4ce222`. The six variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
 
 | Variant | Changes |
 | --- | --- |
-| NEAR (default) | WARM plus a camera-dependent district radius and eight steps for each new district model |
+| CUT (default) | NEAR with separate steps for the upper body, including each pair of cloth poses |
+| NEAR | WARM plus a camera-dependent district radius and eight steps for each new district model |
 | WARM | SCHOOL plus a paused draw of sunlit rice and the paddy bank during loading |
 | SCHOOL | District range check and lighter models for the after-school team |
 | NPC | District range check with the original school models |
 | BASE | Phase 3 All with the original district and school models |
+
+## Reading foreground results
+
+The NEAR phone trace reported 7.7 FPS and a 342,120 ms peak. Two trips away from the page took 372,846 ms. They overlapped two timing windows in the final segment. The automatic route through the turn was unaffected and covered 2,075 frames in 85.246 seconds (24.3 FPS).
+
+All six variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
 
 ## Field shaders on the school road
 
@@ -40,13 +47,20 @@ BASE loads a resident within 116 m. NPC, SCHOOL and WARM use a minimum of 64 m. 
 
 NEAR still advances each timetable without a body. When a resident approaches and no compatible model is available, it assembles one hidden model over eight draws. The steps cover the upper body, facial skin, eyes, mouth, hair, lower body, fitted clothing and skin, and umbrella. Each step restores the shared builder and random state. Only the complete model joins the cast. A resident who leaves range, goes off duty or loses a safe arrival point abandons the job. The game can also reuse a newly freed model. Multiple physics ticks cannot advance construction twice in a single drawn frame.
 
+### Clothing steps
+
+On the NEAR phone walk, the first district resident reached the fields after 131 game seconds. The eight steps took 286 ms of work in total. The 137 ms torso step coincided with a 184 ms frame. The player was 67.1 m away at completion. That build recorded only player distance.
+
+CUT adds `--lab-cut` to NEAR. It keeps the same range, timetable and final models. A private batch holds the unfinished bodice, trim and any cotton or free cloth. Each hanging panel gets one step for its base and three more for pairs of animation poses. The arms and watch finish the upper body. The remaining seven steps are the same as NEAR. A fresh, uninterrupted build of district/112 with both dupatta ends takes 19 draws. Leaving range or going off duty discards any partial mesh and pose arrays. More draws can delay a new model, so compare both the time of the first appearance and the longest individual step.
+
 During the walk to the fields, expect one deferred resident and no district construction. Leave the player there for the first scheduled arrival. The compact report records the following measurements.
 
 - `districtDeferred` counts distinct residents delayed at least once. They can still arrive later.
 - `districtParts` counts completed steps, including steps in abandoned jobs. `districtCancels` counts abandoned jobs.
 - `districtPartMs` and `districtPart` identify the most expensive step. Compare this with the frame gap in `districtEvents`.
-- `districtMs` measures total construction time for the most expensive completed model in a sample window. In NEAR this sums work across draws and excludes the waits between them. Rendering, initial pose and shader work can extend a frame.
-- `districtRange` is the distance from the player at completion. `districtBuilds` counts new models, excluding pool reuse.
+- `districtTorsoMs` measures the longest individual upper-body step. Compare it with 137 ms on the original NEAR walk.
+- `districtMs` measures total construction time for the most expensive completed model in a sample window. In NEAR and CUT this sums work across draws and excludes the waits between them. Rendering, initial pose and shader work can extend a frame.
+- `districtRange` is the distance from the player at completion. The staged tests also record `districtCameraRange` from the camera, and include `districtRadius` and `far` in the corresponding event. `districtBuilds` counts new models, excluding pool reuse.
 
 ## Reproduce
 
@@ -70,6 +84,7 @@ check_residents() {
     --lab-trace --lab-campus --lab-pupils --lab-paint --lab-bikes --lab-animation \
     --lab-world --lab-close --lab-roster --lab-slate --lab-buffers "$@"
 }
+check_residents clothing_test
 check_residents field_test --lab-field-sun
 check_residents field_test --iphone-start --lab-district --lab-school
 check_residents field_test --iphone-start --lab-district --lab-school --lab-field-sun
@@ -77,6 +92,8 @@ check_residents near_test --lab-district --lab-near
 check_residents near_test --iphone-start --lab-near
 check_residents near_test --iphone-start --lab-district --lab-school --lab-field-sun
 check_residents near_test --iphone-start --lab-district --lab-school --lab-field-sun --lab-near
+check_residents near_test --iphone-start --lab-district --lab-school --lab-field-sun --lab-near --lab-cut
+check_residents near_test --iphone-start --lab-district --lab-cut
 check_residents district_test --iphone-start
 check_residents district_test --iphone-start --lab-district
 check_residents district_test --lab-district
@@ -89,6 +106,7 @@ check_residents route --iphone-start --lab-walk --lab-district --test-school-pat
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --lab-near --test-school-path
+check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --lab-near --lab-cut --test-school-path
 ```
 
 The near test replays the 63.7 m crossing and a nearer approach with cancellations, catch-up ticks, identity and equipment checks, retirement and reuse. The route test checks movement and events with a synthetic draw clock. The optional `--test-school-path` flag holds the native simulation at 24 Hz after the first tick and checks the exact school checkpoint. The school test covers prefetch, a cancelled upgrade, a camera approach, retirement, equipment, joining a match, rain, departure and the next school day. The Phase 3 dining animation can emit an existing quaternion conversion error from `hunger.gd` in Godot debug builds. Compare the logs across variants and use the device report for performance.

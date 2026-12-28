@@ -1,6 +1,6 @@
 --- a/district_life.gd
 +++ b/district_life.gd
-@@ -43,6 +43,25 @@
+@@ -43,6 +43,29 @@
  var deferred_bodies=false
  var body_frame=-1
  var body_rng=0
@@ -16,7 +16,11 @@
 +var lab_build_us=0
 +var lab_last_distance=0.
 +var lab_last_id=""
++var lab_camera_distance=0.
++var lab_torso_us=0
 +var staged=false
++var cut=false
++const Tailor=preload("res://tailor.gd")
 +var pending={}
 +var lab_parts=0
 +var lab_cancels=0
@@ -26,16 +30,17 @@
 
  func build(g,report=Callable()):
   seed.seed=22061984
-@@ -96,6 +115,8 @@
+@@ -96,6 +119,9 @@
   # Build the records above on every platform. Keep the desktop pool eager.
   var args=OS.get_cmdline_user_args()
   deferred_bodies=args.has("--phone") or args.has("--safe-gpu")
 + nearby_only=deferred_bodies and args.has("--iphone-start") and args.has("--lab-district")
 + staged=nearby_only and args.has("--lab-near")
++ cut=staged and args.has("--lab-cut")
   body_rng=g.rng.state
   if deferred_bodies:return
   for style in ACTORS:
-@@ -103,10 +124,7 @@
+@@ -103,10 +129,7 @@
     await report.call("Waking up the neighbourhood",.85+.11*pool.size()/ACTORS.size())
    _make_body(g,style)
 
@@ -47,7 +52,7 @@
   var p=Looks.preset(style)
   # Regional variants keep the established garment and stature while
   # differentiating them from principal characters back at the shop.
-@@ -118,7 +136,14 @@
+@@ -118,7 +141,14 @@
    if p.bottom not in [0,1,4]:p.cloth=Color(Looks.CLOTH[(style+5)%10])
    p.hair=[5,6,7,8][style%4] if p.female else [0,1,2,3,4,8][(style+2)%6]
    if not p.female:p.beard=[0,1,2,5,7][style%5]
@@ -63,7 +68,7 @@
   g.cast.pop_back()
   m.root.hide()
   var w={"m":m}
-@@ -126,6 +151,58 @@
+@@ -126,6 +156,76 @@
   pool[style]=w
   body_rng=g.rng.state
   g.rng.state=state
@@ -73,6 +78,9 @@
 + pending.m.root.queue_free()
 + pending={}
 + lab_cancels+=1
++
++func _parts(profile):
++ return Tailor.Cut.steps(profile)+PARTS.slice(1) if cut else PARTS
 +
 +# The normal cast builder is synchronous. Keep the same operations in
 +# order, with a separate mesh batch and random stream between draws.
@@ -87,42 +95,57 @@
 +  craft.material=batch.material
 +  pending={"id":w.social_id,"style":style,"p":_profile(style),"part":0,
 +   "us":0,"batch":craft,"state":body_rng}
++  pending.steps=_parts(pending.p)
 + g.b=pending.batch
 + g.rng.state=pending.state
-+ var part=pending.part
-+ match part:
-+  0:
++ var task=pending.steps[pending.part]
++ match task:
++  "torso":
 +   pending.m=g.person_upper(Vector3.ZERO,0.,pending.p,g.rr(0,6))
 +   pending.m.root.hide()
-+  1:preload("res://portrait.gd").build_skin(g,pending.m,pending.p)
-+  2:preload("res://portrait.gd").build_eyes(g,pending.m,pending.p)
-+  3:preload("res://portrait.gd").build_lips(g,pending.m,pending.p)
-+  4:g._rig_hair(pending.m)
-+  5:g._rig_legs(pending.m)
-+  6:g._rig_skin(pending.m)
-+  7:
++  "face":preload("res://portrait.gd").build_skin(g,pending.m,pending.p)
++  "eyes":preload("res://portrait.gd").build_eyes(g,pending.m,pending.p)
++  "mouth":preload("res://portrait.gd").build_lips(g,pending.m,pending.p)
++  "hair":g._rig_hair(pending.m)
++  "legs":g._rig_legs(pending.m)
++  "skin":g._rig_skin(pending.m)
++  "umbrella":
 +   var entry={"m":pending.m}
 +   g.umbrellas.prepare(entry)
 +   pool[style]=entry
 +   body_rng=g.rng.state
++  _:
++   if task=="bodice":
++    pending.m=g._rig_base(Vector3.ZERO,0.,pending.p,g.rr(0,6))
++    pending.m.root.hide()
++    pending.tailor=Tailor.Cut.new()
++   pending.tailor.sew(g,pending.m,pending.p,task)
++   if task=="bodice" and not pending.m.has("cotton_pull"):pending.steps.erase("cotton")
++   if task=="arms":
++    Tailor.bind_watch(g,pending.m,pending.p)
++    g._rig_head(pending.m)
++    pending.erase("tailor")
 + pending.state=g.rng.state
 + g.rng.state=state
 + g.b=batch
 + var elapsed=Time.get_ticks_usec()-start
++ # Measure the largest slice of the old torso stage independently of
++ # face and limb work that might share its reporting window.
++ if pending.steps.size()-pending.part>=PARTS.size():lab_torso_us=maxi(lab_torso_us,elapsed)
 + if elapsed>=lab_part_us:
 +  lab_part_us=elapsed
-+  lab_part_name=PARTS[part]
++  lab_part_name=task
 + lab_parts+=1
 + pending.part+=1
 + pending.us+=elapsed
-+ if pending.part<PARTS.size():return -1
++ if pending.part<pending.steps.size():return -1
 + var total=pending.us
 + pending={}
 + return total
 
  func _allowed(g,point:Vector2)->bool:
   if not g.in_region(point.x,point.y,3.):return false
-@@ -237,16 +314,37 @@
+@@ -237,16 +337,37 @@
   var task=w.tasks[FootJobs.district_index(w,u)]
   return move_toward(task.from,task.dist,(u-task.start)*w.speed)
 
@@ -162,7 +185,7 @@
     _retire(g,w)
    elif not on_duty(w,g.mins):
     var at_end=w.phase>=w.tasks[FootJobs.district_index(w,w.phase)].arrival
-@@ -260,11 +358,23 @@
+@@ -260,11 +381,23 @@
      if w.active or w.mid.distance_to(p)>APPEAR+w.length*.5 or not on_duty(w,g.mins):continue
      var phase=w.phase+now-w.stamp
      var point=w.path.sample_baked(progress(w,phase))
@@ -189,7 +212,7 @@
 
  # Prefer an exact slot, then a compatible idle performer. If the requested
  # style is already in use, find another unused style in the same group.
-@@ -291,7 +401,19 @@
+@@ -291,7 +424,21 @@
   var frame=Engine.get_process_frames()
   if body_frame==frame:return -2
   body_frame=frame
@@ -206,11 +229,13 @@
 + if cost>=lab_build_us:
 +  lab_build_us=cost
 +  lab_last_id=w.social_id
-+  lab_last_distance=g.actor.position.distance_to(w.path.sample_baked(progress(w,w.phase+now-w.stamp)))
++  var point=w.path.sample_baked(progress(w,w.phase+now-w.stamp))
++  lab_last_distance=g.actor.position.distance_to(point)
++  if staged:lab_camera_distance=g.cam.global_position.distance_to(point)
   return style
 
  func _arrive(g,w,style):
-@@ -340,8 +462,20 @@
+@@ -340,8 +487,20 @@
   # The nearest residents have priority if the player jumps across the map.
   # Bound the cost of pose setup on entering a dense settlement.
   for i in mini(todo.size(),ACTORS.size() if entered else 3):

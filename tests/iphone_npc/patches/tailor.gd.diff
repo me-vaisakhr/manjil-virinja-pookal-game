@@ -1,0 +1,120 @@
+--- a/tailor.gd
++++ b/tailor.gd
+@@ -5,7 +5,10 @@
+
+ static func build(g,m,p):
+  var cut=Cut.new()
+- cut.dress(g,m,p)
++ for task in Cut.steps(p):cut.sew(g,m,p,task)
++ bind_watch(g,m,p)
++
++static func bind_watch(g,m,p):
+  if p.wrist in [1,4,5]:
+   var clock=g.get("village_clock") if g is Object else null
+   var time=g.get("mins") if g is Object else null
+@@ -105,7 +108,36 @@
+  func tint(col:Color,gain:float):
+   return Color(minf(col.r*gain,1.),minf(col.g*gain,1.),minf(col.b*gain,1.))
+
+- func dress(g,m,style):
++ # The ordinary builder runs this same sequence synchronously. A private
++ # district Cut can stop between steps, even with an unflushed bodice or
++ # a partly prepared set of blend shapes. No scene callbacks own the job.
++ var active_panel={}
++ const POSES=["Sway","Lift","Ripple","Seated","SwayLeft","Flutter"]
++
++ static func steps(style):
++  var tasks=["bodice","trim","cotton"]
++  if style.sari:
++   tasks.append_array(["mundani","sway","ripple","flutter"])
++  elif style.top==6 and style.get("dupatta",false):
++   tasks.append_array(["right","sway","ripple","flutter","left","sway","ripple","flutter"])
++  tasks.append("arms")
++  return tasks
++
++ func sew(g,m,style,task):
++  match task:
++   "bodice":bodice(g,m,style)
++   "trim":finish_bodice(m)
++   "cotton":
++    if m.has("cotton_pull"):cotton(m.bodice)
++   "mundani":free_end(m,0)
++   "right":free_end(m,-1)
++   "left":free_end(m,1)
++   "sway","ripple","flutter":add_poses()
++   "arms":
++    if p.towel:towel(m)
++    for j in [-1,1]:arms(m,j)
++
++ func bodice(g,m,style):
+   p=style
+   # Home attire is reserved for adult male profiles. Also guard callers
+   # outside the studio which might supply an inconsistent outfit.
+@@ -232,6 +264,9 @@
+    [1.528,neck*.612,neck*.682,neck*.649]],tint(skin,.935),0,24,false,true)
+   if p.top!=8:neckline()
+   if p.chain:necklace()
++
++ func finish_bodice(m):
++  var belt=.202*scale_waist
+   if p.sari:drape()
+   elif p.top==6:
+    var w=scale_waist
+@@ -257,15 +292,6 @@
+     [.91,belt*1.016,.184*scale_waist,.176*scale_waist],[.918,belt,.183*scale_waist,.174*scale_waist]],p.cloth,0,30)
+   m.bodice=b.flush(m.body)
+   m.bodice.name="Bodice"
+-  if m.has("cotton_pull"):cotton(m.bodice)
+-  if p.sari:
+-   free_end(m,0)
+-  elif p.top==6 and p.get("dupatta",false):
+-   free_end(m,-1)
+-   free_end(m,1)
+-  if p.towel:towel(m)
+-  for j in [-1,1]:
+-   arms(m,j)
+
+  # Cut the cotton on the bias. Keep the pattern and the pocket on the
+  # same surface as the shirt, and anchor both sides of the button band.
+@@ -887,13 +913,23 @@
+   m.drape_motion.append([Vector3.ZERO,Vector3.ZERO])
+   var original=panel_node.mesh
+   var arrays=original.surface_get_arrays(0)
+-  var verts=arrays[Mesh.ARRAY_VERTEX]
+-  var shapes=[]
+   var mesh=ArrayMesh.new()
+   # Normalised poses keep the shoulder normals stable. Relative normal
+   # offsets of zero can become unit vectors in packed mesh storage.
+   mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+-  for name in ["Sway","Lift","Ripple","Seated","SwayLeft","Flutter"]:
++  active_panel={"node":panel_node,"mesh":mesh,"arrays":arrays,"side":side,"hem":hem,"shapes":[]}
++
++ func add_poses():
++  var side:int=active_panel.side
++  var sari=side==0
++  var hem:float=active_panel.hem
++  var arrays=active_panel.arrays
++  var verts:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
++  var mesh=active_panel.mesh
++  var shapes=active_panel.shapes
++  var first=shapes.size()
++  for i in range(first,first+2):
++   var name=POSES[i]
+    mesh.add_blend_shape(name)
+    var blend=[]
+    blend.resize(Mesh.ARRAY_MAX)
+@@ -926,10 +962,13 @@
+    blend[Mesh.ARRAY_VERTEX]=delta
+    blend[Mesh.ARRAY_NORMAL]=n
+    shapes.append(blend)
++  if shapes.size()<POSES.size():return
++  var panel_node=active_panel.node
+   mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,shapes)
+-  mesh.surface_set_material(0,original.surface_get_material(0))
++  mesh.surface_set_material(0,panel_node.mesh.surface_get_material(0))
+   panel_node.mesh=mesh
+   panel_node.custom_aabb=mesh.get_aabb().grow(.43)
++  active_panel={}
+
+  func folded_cloth(grid,dyes,s,nested=false):
+   var prior=[]

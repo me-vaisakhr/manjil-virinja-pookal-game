@@ -112,10 +112,11 @@ func run():
     if sink.last.districtPartMs>0. and sink.last.sim!=prev:
      prev=sink.last.sim
      print("District steps ",sink.last.districtParts," slowest ",sink.last.districtPart," ",sink.last.districtPartMs," ms at ",prev)
-   print("Field encounter ",g.game_time," ",sink.last.get("districtId")," range ",sink.last.get("districtRange"))
+   print("Field encounter ",g.game_time," ",sink.last.get("districtId")," range ",sink.last.get("districtRange")," camera ",sink.last.get("districtCameraRange"))
    ok=ok and sink.last.districtBuilds==1 and sink.last.districtActive==1
    ok=ok and sink.last.get("districtId")=="district/112" and sink.last.get("districtRange",100.)<54.
-   ok=ok and sink.last.districtParts==g.district_life.PARTS.size() and sink.last.districtCancels==0
+   ok=ok and sink.last.districtParts==(19 if args.has("--lab-cut") else 8) and sink.last.districtCancels==0
+   ok=ok and minf(sink.last.get("districtCameraRange",200.),sink.last.districtRange)<=sink.last.districtRadius+.1
   else:ok=ok and sink.last.districtRadius==64.
  else:
   ok=ok and sink.last.districtBuilds>0 and sink.last.districtRadius==116.

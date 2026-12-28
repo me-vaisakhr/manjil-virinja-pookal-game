@@ -8,17 +8,20 @@ window.KadavuLab=(()=>{
     '--lab-close','--lab-roster','--lab-slate','--lab-buffers'];
   const flags={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school'],
     WARM:['--lab-district','--lab-school','--lab-field-sun'],
-    NEAR:['--lab-district','--lab-school','--lab-field-sun','--lab-near']};
-  const labels={BASE:'Phase 3 All',NPC:'NPC test',SCHOOL:'school test',WARM:'field test',NEAR:'district test'};
+    NEAR:['--lab-district','--lab-school','--lab-field-sun','--lab-near'],
+    CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut']};
+  const labels={BASE:'Phase 3 All',NPC:'NPC test',SCHOOL:'school test',WARM:'field test',NEAR:'district test',CUT:'clothing test'};
   const descriptions={
     BASE:'Use the original Phase 3 All settings on the same route.',
     NPC:'Load district villagers closer to you. Keep the original school models.',
     SCHOOL:'Walk past the school with lighter models for distant pupils and staff.',
     WARM:'Load field shaders before the walk. Keep the lighter school models and nearby villagers.',
-    NEAR:id('lab-description').textContent
+    NEAR:'Build each nearby villager in eight steps. After the walk, wait at the fields for the first villager.',
+    CUT:id('lab-description').textContent
   };
   const initial=(opts.get('variant')||'').toUpperCase();
-  let arm=Object.hasOwn(flags,initial)?initial:'NEAR';
+  let arm=Object.hasOwn(flags,initial)?initial:'CUT';
+  const staged=()=>arm==='NEAR'||arm==='CUT';
   const transfers=window.KadavuTransfers;
   const auto=id('lab-auto');
   auto.checked=opts.get('walk')!=='0';
@@ -28,15 +31,16 @@ window.KadavuLab=(()=>{
   live.hidden=true;
   live.setAttribute('aria-label','View performance report and copy results');
   document.body.appendChild(live);
-  let started=false, halted=false, playable=false, origin=0, readyAt, visibleAt, visibleMs=0, atStage='', last, frame, sampled=0;
+  let started=false, halted=false, playable=false, origin=0, readyAt, stoppedAt, visibleAt, visibleMs=0, atStage='', last, frame, sampled=0;
   let lastStore=-Infinity, lastUI=-Infinity, elapsedDraws=0, numFrames=0, highGap=0;
   let seenTime=-Infinity, runningRoute=false, count=0;
+  const excludedWindows={hidden:0,resume:0,startup:0,maxPeakMs:0};
   const log=[], events=[], peak={}, observed=[], checkpoints=[];
   const milestones=[3.5,8,15,19,27.9,29.1,35,37,38.5,39,44,46,60,65.4,69.3,71,74,77.8,80,90];
   let loaded=null, lastPaint=0, lastBody=0;
-  const now=()=>Math.round(performance.now()-origin);
+  const now=(at=stoppedAt??performance.now())=>Math.round(at-origin);
   const shaders=shaderMeter(now,()=>playable), stalls=[];
-  const foreground=()=>visibleMs+(visibleAt==null?0:performance.now()-visibleAt);
+  const foreground=(t=now())=>visibleMs+(visibleAt==null?0:t-now(visibleAt));
   const number=(v,suffix='')=>Number.isFinite(v)?v+suffix:'—';
   function getLast(){try{return sessionStorage.getItem(previousKey);}catch{return null;}}
   function persist(value){try{sessionStorage.setItem(previousKey,value);}catch{}}
@@ -52,7 +56,7 @@ window.KadavuLab=(()=>{
     id('play-now').textContent='Start '+labels[arm]+'  →';
     id('lab-description').textContent=descriptions[arm];
     id('entry-progress').textContent=auto.checked
-      ?(arm==='NEAR'?'Wait at the fields until Done ✓, then tap Results.':'Wait through each stop. Tap Results after Done ✓.')
+      ?(staged()?'Wait at the fields until Done ✓, then tap Results.':'Wait through each stop. Tap Results after Done ✓.')
       :'Explore freely for 90 seconds, then tap Results.';
   };
   auto.onchange=select;
@@ -167,28 +171,38 @@ window.KadavuLab=(()=>{
     observed.push(...transfers.observe(gl));
     shaders.observe(gl);
   }
+  function resetInterval(at){
+    visibleMs=foreground(now(at));
+    visibleAt=document.hidden?null:at;
+    // Keep lifetime GL totals, but never charge pending work to a later draw.
+    transfers.flush();
+    shaders.flush();
+    seenTime=lastUI=lastStore=-Infinity;
+    frame=undefined;
+    sampled=0;
+    display();
+  }
   function ready(){
     if(halted||playable)return;
     if(atStage!=='Controls enabled')splitBoot('Controls enabled');
     playable=true;
-    readyAt=now();
+    const at=performance.now();
+    readyAt=now(at);
     loaded=transfers.total();
-    shaders.flush();
-    if(!document.hidden)visibleAt=performance.now();
     live.hidden=false;
-    display();
+    resetInterval(at);
   }
   document.addEventListener('visibilitychange',()=>{
     if(!started||halted)return;
-    if(visibleAt!=null){visibleMs=foreground();visibleAt=null;}
-    if(playable&&!document.hidden)visibleAt=performance.now();
-    events.push([now(),document.hidden?'Hidden':'Foreground']);
-    seenTime=-Infinity;
+    const at=performance.now();
+    if(playable)resetInterval(at);
+    events.push([now(at),document.hidden?'Hidden':'Foreground']);
+    if(events.length>96)events.splice(1,1);
   });
   function display(){
-    // The walk stops at the same place in every variant. NEAR also
+    // The walk stops at the same place in every variant. The staged test also
     // observes the first scheduled arrival while the player stands still.
-    const waiting=arm==='NEAR'&&runningRoute&&frame?.walk==='done'&&!frame.districtBuilds;
+    const waiting=staged()&&runningRoute&&frame?.walk==='done'&&!frame.districtBuilds;
     const s=seconds(), complete=s>=90&&(!runningRoute||frame?.walk==='done')&&!waiting;
     const encounter=waiting?(frame.sim>=170?'No NPC':'Waiting for NPC'):(complete?'Done ✓':'Finishing');
     const status=s+'s'+(complete&&!runningRoute?' ✓':'');
@@ -202,7 +216,9 @@ window.KadavuLab=(()=>{
   function checkpoint(row){
     const {districtBuilds,districtDeferred,districtId,districtRange,districtMs}=row;
     const {districtParts=0,districtCancels=0,districtPartMs,districtPart}=row;
-    const work=arm==='NEAR'?{districtParts,districtCancels,districtPartMs,districtPart}:{};
+    const work=staged()?{districtParts,districtCancels,districtPartMs,districtPart,
+      districtTorsoMs:row.districtTorsoMs,districtCameraRange:row.districtCameraRange,
+      districtRadius:row.districtRadius,far:row.far}:{};
     const {campusLight,campusFull,campusUpgrades,campusParts,campusPartMs}=row;
     if(districtBuilds!==lastDistrict||districtDeferred!==lastDeferred||districtParts!==lastParts||districtCancels!==lastCancels){
       // The first encounter is the important one. Keep it even on long runs.
@@ -214,16 +230,16 @@ window.KadavuLab=(()=>{
       lastParts=districtParts;
       lastCancels=districtCancels;
     }
-    if(row.ms-row.dt>=readyAt-2){
-      slowFrames+=row.over150||0;
-      const section=segments[row.walk]??={frames:0,ms:0,peak:0,over150:0};
-      section.frames+=row.frames;
-      section.ms+=row.dt;
-      section.peak=Math.max(section.peak,row.peak);
-      section.over150+=row.over150||0;
-      section.fps=Math.round(10000*section.frames/section.ms)/10;
-    }
-    if(row.peak>=100 && row.ms-row.dt>=readyAt-2){
+    elapsedDraws+=row.dt;
+    numFrames+=row.frames;
+    slowFrames+=row.over150||0;
+    const section=segments[row.walk]??={frames:0,ms:0,peak:0,over150:0};
+    section.frames+=row.frames;
+    section.ms+=row.dt;
+    section.peak=Math.max(section.peak,row.peak);
+    section.over150+=row.over150||0;
+    section.fps=Math.round(10000*section.frames/section.ms)/10;
+    if(row.peak>=100){
       const {ms,sim,peak:gap,x,z,walk,campus,rigBuilds,schoolMs,householdsMs,boards,boardCreates,
              shaderMs,slowestGL,maxShaderMs,links,vehicle,buffers,wasmCapacityMiB}=row;
       stalls.push({ms,sim,gap,x,z,walk,districtBuilds,districtDeferred,districtId,districtRange,districtMs,...work,
@@ -245,15 +261,28 @@ window.KadavuLab=(()=>{
       lastBody=row.rigBuilds;
     }
   }
+  function includeSample(row,at){
+    // On iOS a draw can arrive before the foreground notification, or
+    // after it with a Godot window that started before the app returned.
+    const hidden=document.hidden||visibleAt==null;
+    if(row.event!=='window')return !hidden;
+    if(!hidden&&row.ready&&row.dt<=at-visibleAt)return true;
+    const reason=hidden?'hidden':now(visibleAt)===readyAt?'startup':'resume';
+    excludedWindows[reason]++;
+    excludedWindows.maxPeakMs=Math.max(excludedWindows.maxPeakMs,row.peak);
+    seenTime=-Infinity;
+    return false;
+  }
   function sample(json){
-    if(halted||document.hidden)return;
+    if(halted||(!playable&&document.hidden))return;
     try{
       const row=JSON.parse(json);
-      const t=now();
+      const at=performance.now(), t=now(at);
       row.ms=t;
       const {calls,...sizes}=transfers.flush();
       row.gl=calls;
       Object.assign(row,sizes,shaders.flush());
+      if(playable&&!includeSample(row,at))return;
       if(!playable){
         accountShaders(row);
         if(row.event==='paused-draw')splitBoot('First paused draw');
@@ -268,13 +297,12 @@ window.KadavuLab=(()=>{
       if(row.event!=='window')events.push([t,row.event,row.sim]);
       if(events.length>96)events.splice(1,1);
       if(!playable)return;
-      if(row.event==='window'&&row.ready){
+      if(row.event==='window'){
         if(row.walk!==frame?.walk)events.push([t,'route '+row.walk,row.sim]);
         frame=row;sampled=t;count++;
         checkpoint(row);
-        if(t-row.dt>=readyAt-2){elapsedDraws+=row.dt;numFrames+=row.frames;}
         if(row.districtPartMs>(peak.districtPartMs||0))peak.districtPart=row.districtPart;
-        for(const k of ['physics','process','schoolMs','householdsMs','peak','buffers','textures','vram','nodes','draws','prims','campus','pupils','wasmCapacityMiB','bufferBytes','textureBytes','reservedBytes','panels','staged','bikes','swaps','culled','deferred','stock','rigBuilds','boards','boardCreates','boardViews','radarDraws','radarReuse','maxShaderMs','districtBuilds','districtDeferred','districtMs','districtRange','districtActive','districtParts','districtCancels','districtPartMs',
+        for(const k of ['physics','process','schoolMs','householdsMs','peak','buffers','textures','vram','nodes','draws','prims','campus','pupils','wasmCapacityMiB','bufferBytes','textureBytes','reservedBytes','panels','staged','bikes','swaps','culled','deferred','stock','rigBuilds','boards','boardCreates','boardViews','radarDraws','radarReuse','maxShaderMs','districtBuilds','districtDeferred','districtMs','districtRange','districtActive','districtParts','districtCancels','districtPartMs','districtTorsoMs',
                         'campusLight','campusFull','campusUpgrades','campusParts','campusPartMs']){
           if(Number.isFinite(row[k]))peak[k]=Math.max(peak[k]||0,row[k]);
         }
@@ -283,7 +311,7 @@ window.KadavuLab=(()=>{
       if(t-lastStore>=2000){
         lastStore=t;
         // Keep only a compact checkpoint for hard tab exits.
-        persist(summary('Last checkpoint')+'\n'+JSON.stringify({peak,last,slowFrames,segments,districtEvents,startup:startup(false),stalls,checkpoints,transfers:transfers.total()}));
+        persist(summary('Last checkpoint')+'\n'+JSON.stringify({...timing(),peak,last,slowFrames,segments,districtEvents,startup:startup(false),stalls,checkpoints,transfers:transfers.total()}));
       }
     }catch{ /* A diagnostic must never interrupt play. */ }
   }
@@ -299,12 +327,17 @@ window.KadavuLab=(()=>{
       !screen&&'School steps '+number(peak.campusParts)+' · longest '+number(peak.campusPartMs,' ms')+' · light walkers '+number(last?.pupils),
       !screen&&'Household builds '+number(peak.rigBuilds)+' · boards created '+number(peak.boardCreates)+' · map reuses '+number(peak.radarReuse),
       'District NPCs · '+number(peak.districtBuilds)+' built · '+number(peak.districtDeferred)+' deferred · radius '+number(frame?.districtRadius,' m'),
-      ...(arm==='NEAR'?['NPC steps '+number(peak.districtParts)+' · longest '+number(peak.districtPartMs,' ms')+
+      ...(staged()?['NPC steps '+number(peak.districtParts)+' · longest '+number(peak.districtPartMs,' ms')+
         (peak.districtPart?' ('+peak.districtPart+')':'')+' · cancelled '+number(peak.districtCancels)]:[]),
-      'Longest NPC build '+number(peak.districtMs,' ms')+(arm==='NEAR'?' total':'')+' · frames over 150 ms '+slowFrames,
+      !screen&&staged()&&'Longest NPC torso step '+number(peak.districtTorsoMs,' ms'),
+      'Longest NPC build '+number(peak.districtMs,' ms')+(staged()?' total':'')+' · frames over 150 ms '+slowFrames,
       'Paused handover '+number(handover,' ms')+' · longest shader call in play '+number(peak.maxShaderMs||0,' ms'),
       'Sunlit rice links · '+shaders.fieldLinks.startup.riceSun+' during load · '+shaders.fieldLinks.play.riceSun+' during play',
       !screen&&'Game '+number(last?.sim,'s')+' · last draw sample '+number(sampled?now()-sampled:null,' ms ago')].filter(Boolean).join('\n');
+  }
+  function timing(){
+    const ms=now(),foregroundMs=foreground(ms);
+    return {ms,foregroundMs,controlsMs:readyAt,hiddenMs:playable?Math.max(0,ms-readyAt-foregroundMs):0,excludedWindows};
   }
   function report(reason,full=false){
     const c=id('canvas');
@@ -313,7 +346,7 @@ window.KadavuLab=(()=>{
     if(loaded)for(const k of ['bufferBytes','textureBytes','reservedBytes','unknown'])play[k]=total[k]-loaded[k];
     return summary(reason)+'\n'+(window.KadavuLoading?.report?.()||'')+'\n'+
       JSON.stringify({base:spec.base,baseline:spec.baseline,lab:spec.revision,variant:arm,autoWalk:runningRoute,reason,
-        ms:now(),foregroundMs:Math.round(foreground()),controlsMs:readyAt,canvas:[c.width,c.height],sampleWindows:count,
+        ...timing(),canvas:[c.width,c.height],sampleWindows:count,
         peak,slowFrames,segments,districtEvents,startup:startup(full),stalls,events:full?events:events.filter(e=>e.length>2).slice(-8),checkpoints,
         ...(full?{observed,loaded}:{}),glTotals:total.calls,transfers:{...total,calls:undefined},
         play,fieldLinks:shaders.fieldLinks,recentShaders:shaders.recent,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
@@ -330,7 +363,7 @@ window.KadavuLab=(()=>{
     const panel=id('graphics-lost');
     const msg=report('Live results');
     fullLog('Live results');
-    const awaiting=arm==='NEAR'&&runningRoute&&frame?.walk==='done'&&!frame.districtBuilds;
+    const awaiting=staged()&&runningRoute&&frame?.walk==='done'&&!frame.districtBuilds;
     panel.querySelector('small').textContent=awaiting
       ?(frame.sim<170?'Waiting at the fields for a district NPC.':'No district NPC arrived. Copy details for this run.')
       :'Test '+arm+' · '+(runningRoute?'Walk · '+(last?.walk||'waiting'):'Manual play');
@@ -352,7 +385,7 @@ window.KadavuLab=(()=>{
   };
   function interrupt(reason){
     halted=true;
-    if(visibleAt!=null){visibleMs=foreground();visibleAt=null;}
+    stoppedAt=performance.now();
     live.hidden=true;
     const panel=id('graphics-lost');
     const msg=report(reason);
