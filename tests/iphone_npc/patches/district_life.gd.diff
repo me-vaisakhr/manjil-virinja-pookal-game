@@ -1,0 +1,98 @@
+--- a/district_life.gd
++++ b/district_life.gd
+@@ -43,6 +43,18 @@
+ var deferred_bodies=false
+ var body_frame=-1
+ var body_rng=0
++
++# Only this test pack has the switch. A 32 m far plane can show a
++# pedestrian about 55 m away at the edge of a landscape iPhone screen.
++# Keep a margin for a moving camera and a second margin before recycling.
++var nearby_only=false
++var arrival_radius=APPEAR
++var retirement_radius=LEAVE
++var lab_deferred={}
++var lab_builds=0
++var lab_build_us=0
++var lab_last_distance=0.
++var lab_last_id=""
+
+ func build(g,report=Callable()):
+  seed.seed=22061984
+@@ -96,6 +108,7 @@
+  # Build the records above on every platform. Keep the desktop pool eager.
+  var args=OS.get_cmdline_user_args()
+  deferred_bodies=args.has("--phone") or args.has("--safe-gpu")
++ nearby_only=deferred_bodies and args.has("--iphone-start") and args.has("--lab-district")
+  body_rng=g.rng.state
+  if deferred_bodies:return
+  for style in ACTORS:
+@@ -240,13 +253,18 @@
+ func _scan(g,p):
+  last=p
+  timer=.24
++ if nearby_only:
++  # Stay stable while the adaptive camera moves between 24 and 32 m.
++  arrival_radius=clampf(1.75*g.distance_lod.outdoor_far+8.,64.,82.)
++  retirement_radius=arrival_radius+16.
+  todo.clear()
+  for w in present.duplicate():
+   # When a shift ends in view, finish the current leg of the walk.
+   # Farther away the resident can leave immediately.
+   var d2=w.m.root.position.distance_squared_to(p)
+   var tracked=g.journal.target.get("node")==w.m.root
+-  if d2>LEAVE*LEAVE and not tracked:
++  if nearby_only and w.m.root.has_meta(&"road_injury"):continue
++  if d2>retirement_radius*retirement_radius and not tracked:
+    _retire(g,w)
+   elif not on_duty(w,g.mins):
+    var at_end=w.phase>=w.tasks[FootJobs.district_index(w,w.phase)].arrival
+@@ -260,9 +278,15 @@
+     if w.active or w.mid.distance_to(p)>APPEAR+w.length*.5 or not on_duty(w,g.mins):continue
+     var phase=w.phase+now-w.stamp
+     var point=w.path.sample_baked(progress(w,phase))
+-    if point.distance_squared_to(p)>APPEAR*APPEAR:continue
+-    if point.distance_squared_to(p)<3. or not g.traffic_brain.cross_safe(point,point):continue
+-    w.priority=point.distance_squared_to(p)
++    var d2=point.distance_squared_to(p)
++    if d2>APPEAR*APPEAR:continue
++    if d2>arrival_radius*arrival_radius:
++     # Count distinct residents inside the former radius. No model, pose,
++     # traffic check or queue slot. The timetable continues via now/stamp.
++     lab_deferred[w.social_id]=true
++     continue
++    if d2<3. or not g.traffic_brain.cross_safe(point,point):continue
++    w.priority=d2
+     todo.append(w)
+  todo.sort_custom(func(a,b):return a.priority>b.priority)
+
+@@ -291,7 +315,14 @@
+  var frame=Engine.get_process_frames()
+  if body_frame==frame:return -2
+  body_frame=frame
++ var started=Time.get_ticks_usec()
+  _make_body(g,style)
++ lab_builds+=1
++ var cost=Time.get_ticks_usec()-started
++ if cost>=lab_build_us:
++  lab_build_us=cost
++  lab_last_id=w.social_id
++  lab_last_distance=g.actor.position.distance_to(w.path.sample_baked(progress(w,w.phase+now-w.stamp)))
+  return style
+
+ func _arrive(g,w,style):
+@@ -340,6 +371,14 @@
+  # The nearest residents have priority if the player jumps across the map.
+  # Bound the cost of pose setup on entering a dense settlement.
+  for i in mini(todo.size(),ACTORS.size() if entered else 3):
++  # A queued arrival can be several draws old. Recheck before building.
++  if nearby_only:
++   var candidate=todo.back()
++   var point=candidate.path.sample_baked(progress(candidate,candidate.phase+now-candidate.stamp))
++   var d2=point.distance_squared_to(player)
++   if d2>arrival_radius*arrival_radius or d2<3. or not g.traffic_brain.cross_safe(point,point):
++    todo.pop_back()
++    continue
+   var style=_slot(g,todo.back())
+   if style==-2:break # Keep the nearest pending resident for the next frame.
+   var newcomer=todo.pop_back()

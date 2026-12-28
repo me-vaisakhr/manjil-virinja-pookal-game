@@ -1,0 +1,146 @@
+--- a/phase_lab.gd
++++ b/phase_lab.gd
+@@ -10,6 +10,8 @@
+ var elapsed=0
+ var frames=0
+ var peak_us=0
++var over_150=0
++var pending_draw=false
+ var school_us=0
+ var households_us=0
+ var saves=0
+@@ -84,7 +86,7 @@
+  if g.frozen or g.help or g.show_map or g.dialogue!="" or g.mode!="foot":
+   _cancel_walk()
+   return
+- for code in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT]:
++ for code in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT,KEY_LEFT,KEY_RIGHT]:
+   if not held.has(code) and Input.is_key_pressed(code):
+    _cancel_walk()
+    return
+@@ -116,27 +118,83 @@
+   # movement keys. Steer by position so a long frame cannot skip a turn.
+   var p=g.actor.position
+   if p.z<=-35.:
+-   walk="done"
+-   set_physics_process(false)
+-   for code in held.duplicate():_key(code,false)
++   _stop_at(g,"office")
+    return
+   if g.game_time>51. or absf(p.x)>7.:
+    _cancel_walk()
+    return
+   var right=p.z<=-3. and (p.z>-14.9 or (p.z<=-16.9 and p.z>-30.6) or p.x<=-3.8)
+   if right!=held.has(KEY_D):_key(KEY_D,right)
++
++ # Keep the original school-road checkpoint. Replay the northern approach
++ # and a camera turn across the fields that used to require manual input.
++ if walk in ["office","bend","fields"]:
++  if g.actor.position.distance_squared_to(parked)>.64:
++   _cancel_walk()
++   return
++  if walk=="office":
++   if g.game_time<58.:return
++   _key(KEY_SHIFT,true)
++   _key(KEY_W,true)
++   walk="north"
++  elif walk=="bend":
++   if g.game_time<73.:return
++   walk="west"
++   _key(KEY_SHIFT,true)
++   _key(KEY_W,true)
++   _key(KEY_A,true)
++  elif walk=="fields":
++   if g.game_time<77.:return
++   walk="turn"
++   _key(KEY_LEFT,true)
++ if walk=="north":
++  var p=g.actor.position
++  if g.game_time>81. or absf(p.x)>23.:
++   _cancel_walk()
++   return
++  if p.z<=-81.:
++   _stop_at(g,"bend")
++   return
++  # Aim down the road with a small dead band to avoid rapidly changing
++  # direction. Respect actual collision, stamina and the current tick rate.
++  var aim=lerpf(-2.1,-11.4,clampf((-p.z-48.)/17.,0.,1.))
++  if p.z<-65.:aim=lerpf(-11.4,-10.3,clampf((-p.z-65.)/7.5,0.,1.))
++  if p.z<-72.5:aim=-10.3-(-p.z-72.5)*.72
++  if not held.has(KEY_D) and p.x<aim-.38:_key(KEY_D,true)
++  elif held.has(KEY_D) and p.x>aim+.38:_key(KEY_D,false)
++ if walk=="west":
++  var p=g.actor.position
++  if g.game_time>86. or absf(p.z+81.)>6.:
++   _cancel_walk()
++   return
++  if p.x<=-24.:
++   _stop_at(g,"fields")
++   return
++  var forward=p.z>-80. or (held.has(KEY_W) and p.z>-81.)
++  if held.has(KEY_W)!=forward:_key(KEY_W,forward)
++ if walk=="turn":
++  if g.yaw>=1.85 or g.game_time>89.:
++   _stop_at(g,"done")
++   set_physics_process(false)
++
++func _stop_at(g,label):
++ for code in held.duplicate():_key(code,false)
++ parked=g.actor.position
++ walk=label
+
+ func _clear(boundary=-1):
+  previous=boundary
+  elapsed=0
+  frames=0
+  peak_us=0
++ over_150=0
+  school_us=0
+  households_us=0
+  peaks.fill(0.)
+
+ func village_ready():
+  Paint.lab_peak_panels=0
++ pending_draw=get_tree().paused
+  _send("ready")
+  _clear()
+
+@@ -151,7 +209,11 @@
+  _send("save-end")
+
+ func _frame():
+- if foreground and output:capture(Time.get_ticks_usec())
++ if not foreground or not output:return
++ if pending_draw:
++  pending_draw=false
++  _send("paused-draw")
++ capture(Time.get_ticks_usec())
+
+ func capture(now:int):
+  # Godot updates a few monitors less frequently than draws. Report the
+@@ -167,6 +229,7 @@
+  previous=now
+  elapsed+=gap
+  peak_us=maxi(peak_us,gap)
++ if gap>150000:over_150+=1
+  frames+=1
+  if elapsed>=WINDOW_US:
+   _send("window")
+@@ -210,6 +273,17 @@
+   row.x=snappedf(g.actor.position.x,.1)
+   row.z=snappedf(g.actor.position.z,.1)
+  if kind=="window":
++  row.over150=over_150
++  var district=g.district_life
++  row.districtBuilds=district.lab_builds
++  row.districtDeferred=district.lab_deferred.size()
++  row.districtActive=district.present.size()
++  row.districtRadius=snappedf(district.arrival_radius,.1)
++  row.districtMs=snappedf(district.lab_build_us*.001,.01)
++  if district.lab_build_us:
++   row.districtId=district.lab_last_id
++   row.districtRange=snappedf(district.lab_last_distance,.1)
++  district.lab_build_us=0
+   row.frames=frames
+   row.dt=snappedf(elapsed*.001,.01)
+   row.fps=snappedf(frames*1000000./elapsed,.1)
