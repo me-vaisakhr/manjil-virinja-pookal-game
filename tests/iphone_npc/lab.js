@@ -6,16 +6,17 @@ window.KadavuLab=(()=>{
   const previousKey='kadavu.npc.last.'+spec.revision;
   const base=['--lab-paint','--lab-bikes','--lab-animation','--lab-world',
     '--lab-close','--lab-roster','--lab-slate','--lab-buffers'];
-  const flags={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school']};
-  const labels={BASE:'Phase 3 All',NPC:'NPC test',SCHOOL:'school test'};
+  const flags={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school'],
+    WARM:['--lab-district','--lab-school','--lab-field-sun']};
+  const labels={BASE:'Phase 3 All',NPC:'NPC test',SCHOOL:'school test',WARM:'field test'};
   const descriptions={
     BASE:'Use the original Phase 3 All settings on the same route.',
     NPC:'Load district villagers closer to you. Keep the original school models.',
-    SCHOOL:id('lab-description').textContent
+    SCHOOL:'Walk past the school with lighter models for distant pupils and staff.',
+    WARM:id('lab-description').textContent
   };
-  const shaders=shaderMeter(), stalls=[];
   const initial=(opts.get('variant')||'').toUpperCase();
-  let arm=Object.hasOwn(flags,initial)?initial:'SCHOOL';
+  let arm=Object.hasOwn(flags,initial)?initial:'WARM';
   const transfers=window.KadavuTransfers;
   const auto=id('lab-auto');
   auto.checked=opts.get('walk')!=='0';
@@ -32,6 +33,7 @@ window.KadavuLab=(()=>{
   const milestones=[3.5,8,15,19,27.9,29.1,35,37,38.5,39,44,46,60,65.4,69.3,71,74,77.8,80,90];
   let loaded=null, lastPaint=0, lastBody=0;
   const now=()=>Math.round(performance.now()-origin);
+  const shaders=shaderMeter(now,()=>playable), stalls=[];
   const foreground=()=>visibleMs+(visibleAt==null?0:performance.now()-visibleAt);
   const number=(v,suffix='')=>Number.isFinite(v)?v+suffix:'—';
   function getLast(){try{return sessionStorage.getItem(previousKey);}catch{return null;}}
@@ -286,6 +288,7 @@ window.KadavuLab=(()=>{
       'District NPCs · '+number(peak.districtBuilds)+' built · '+number(peak.districtDeferred)+' deferred · radius '+number(frame?.districtRadius,' m'),
       'Longest NPC build '+number(peak.districtMs,' ms')+' · frames over 150 ms '+slowFrames,
       'Paused handover '+number(handover,' ms')+' · longest shader call in play '+number(peak.maxShaderMs||0,' ms'),
+      'Sunlit rice links · '+shaders.fieldLinks.startup.riceSun+' during load · '+shaders.fieldLinks.play.riceSun+' during play',
       'Game '+number(last?.sim,'s')+' · last draw sample '+number(sampled?now()-sampled:null,' ms ago')].join('\n');
   }
   function report(reason,full=false){
@@ -298,7 +301,7 @@ window.KadavuLab=(()=>{
         ms:now(),foregroundMs:Math.round(foreground()),controlsMs:readyAt,canvas:[c.width,c.height],sampleWindows:count,
         peak,slowFrames,segments,districtEvents,startup:startup(full),stalls,events:full?events:events.filter(e=>e.length>2).slice(-8),checkpoints,
         ...(full?{observed,loaded}:{}),glTotals:total.calls,transfers:{...total,calls:undefined},
-        play,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
+        play,fieldLinks:shaders.fieldLinks,recentShaders:shaders.recent,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
         ...(full?{last30s:log}:{lastSamples:log.slice(-3)})});
   }
   function fullLog(reason){

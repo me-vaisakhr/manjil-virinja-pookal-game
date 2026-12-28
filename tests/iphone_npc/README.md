@@ -1,16 +1,27 @@
 # Kadavu · iPhone school and district residents
 
-[School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=0)
+[Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=0)
 
 Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. The checkmark requires both a completed route and 90 seconds in the foreground. Compare runs on the same phone under similar conditions.
 
-The builder checks the Phase 3 All pack against `e54666adab4ce222`. The three variants share the same gameplay flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
+The builder checks the Phase 3 All pack against `e54666adab4ce222`. The four variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
 
-| Variant | Character loading |
+| Variant | Changes |
 | --- | --- |
-| SCHOOL (default) | District range check and lighter models for the after-school team |
+| WARM (default) | SCHOOL plus a paused draw of sunlit rice and the paddy bank during loading |
+| SCHOOL | District range check and lighter models for the after-school team |
 | NPC | District range check with the original school models |
 | BASE | Phase 3 All with the original district and school models |
+
+## Field shaders on the school road
+
+Both NPC and SCHOOL lost WebGL at 39.067 game seconds on the iPhone, around (−2.42, −12.76). In SCHOOL, all twelve campus actors were light and the last window reported 7 ms of school work. The engine checked one shader for 178 ms with no link recorded in that window. A context loss can also interrupt a check that is already in progress. The timing alone cannot establish the cause.
+
+At 725 × 331, a local WebGL replay of SCHOOL at 24 Hz after the initial 30 Hz tick matched the sequence of 308 earlier program links. Five navigation programs and six paddy bank programs first linked around 38.5 s. Program 309 at 39.067 s drew 180 rice clumps with 42 indices each. The village already had an instanced crop program with local lighting, but this field uses sunlight without a nearby lamp.
+
+In WARM, `--lab-field-sun` briefly raises the paused camera above the local lights before the normal distance ramp. One small coloured instance uses the shared rice mesh and wind material. A small quad uses the existing bank material. The camera returns to its exact transform and both samples are freed before the ramp continues. This adds a loading frame. It leaves the field geometry, gameplay camera, character schedules and route unchanged.
+
+Compare WARM and SCHOOL. Look for **Sunlit rice links** in the report. On the tested route WARM should show one link during loading and zero during play. The counts record calls to link a program. The compact JSON includes `fieldLinks` and the last nine compile or link attempts in `recentShaders`, even if a frame stops before its next sample. Each attempt includes the status and check time when the engine requests it. These labels use source markers and can vary across renderers. The monitor retains no shader text and makes no extra graphics queries.
 
 ## School approach
 
@@ -48,6 +59,9 @@ check_residents() {
     --lab-trace --lab-campus --lab-pupils --lab-paint --lab-bikes --lab-animation \
     --lab-world --lab-close --lab-roster --lab-slate --lab-buffers "$@"
 }
+check_residents field_test --lab-field-sun
+check_residents field_test --iphone-start --lab-district --lab-school
+check_residents field_test --iphone-start --lab-district --lab-school --lab-field-sun
 check_residents district_test --iphone-start
 check_residents district_test --iphone-start --lab-district
 check_residents district_test --lab-district
@@ -58,6 +72,7 @@ check_residents route --iphone-start --lab-walk
 check_residents route --iphone-start --lab-walk --lab-district
 check_residents route --iphone-start --lab-walk --lab-district --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --test-school-path
+check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --test-school-path
 ```
 
 The route test checks movement and events with a synthetic draw clock. The optional `--test-school-path` flag holds the native simulation at 24 Hz after the first tick and checks the exact school checkpoint. The school test covers prefetch, a cancelled upgrade, a camera approach, retirement, equipment, joining a match, rain, departure and the next school day. The Phase 3 dining animation can emit an existing quaternion conversion error from `hunger.gd` in Godot debug builds. Compare the logs across variants and use the device report for performance.

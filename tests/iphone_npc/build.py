@@ -51,7 +51,7 @@ def make_pack(html):
                 (folder/name).write_bytes(original[start+offset:start+offset+size])
             subprocess.run(['patch', '-p1', '--fuzz=0', '--batch', '-i', str(patch)], cwd=tmp, check=True)
         files = {name: (folder/name).read_bytes() for name in touched}
-    expected = {'phase_lab', 'district_life', 'school_day', 'school_cast'}
+    expected = {'game', 'phase_lab', 'district_life', 'school_day', 'school_cast'}
     if {Path(name).stem for name in touched} != expected:
         raise ValueError(f'Unexpected iPhone NPC patch set: {touched}')
     files['school_distance.gd'] = (HERE/'school_distance.gd').read_bytes()
@@ -87,7 +87,7 @@ def make_pack(html):
 
 def page(html, meta):
     result = third.page(html, meta)
-    for name in ('intro.html', 'lab.js'):
+    for name in ('intro.html', 'shaders.js', 'lab.js'):
         result = third.second.first.replace(result, (THIRD/name).read_text(), (HERE/name).read_text())
     return result.replace('kadavu.phase3.', 'kadavu.npc.').replace('Kadavu · iPhone test 03', 'Kadavu · iPhone NPC test')
 

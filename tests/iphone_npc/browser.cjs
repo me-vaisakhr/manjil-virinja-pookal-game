@@ -15,7 +15,8 @@ assert.ok(!read('index.html').includes('KadavuLab'));
 const expected=process.argv[2]&&fs.readFileSync(process.argv[2]);
 const base=['--lab-paint','--lab-bikes','--lab-animation','--lab-world',
     '--lab-close','--lab-roster','--lab-slate','--lab-buffers'];
-const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school']};
+const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school'],
+    WARM:['--lab-district','--lab-school','--lab-field-sun']};
 assert.equal(spec.baseline,'e54666adab4ce222');
 for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
 async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
@@ -30,7 +31,9 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
       querySelector(sel){return children[sel]??=node()},querySelectorAll(sel){return id==='lab-options'?opts:[]},
       setAttribute(k,v){this[k]=v},getContext(){return gl},focus(){},select(){},animate(){return {pause(){},play(){},cancel(){}}}};
   }
-  const gl={getContextAttributes:()=>({}),isContextLost:()=>false,bufferData(){return 12},compileShader(){elapsed+=3;return 4},
+  const gl={COMPILE_STATUS:35713,LINK_STATUS:35714,VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,
+    createShader:()=>({}),getShaderParameter(){elapsed+=178;return false},
+    getContextAttributes:()=>({}),isContextLost:()=>false,bufferData(){return 12},compileShader(){elapsed+=3;return 4},
     shaderSource(){},attachShader(){},linkProgram(){elapsed+=5},getProgramParameter(){elapsed+=110;return 12}};
   const byId=id=>ctx[id]??=node(id);
   const opts=Object.keys(arms).map(k=>({...node(),dataset:{arm:k}}));
@@ -88,7 +91,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
     return;
   }
   assert.equal(byId('lab-auto').checked,auto);
-  const names={SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
+  const names={WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
   assert.equal(byId('play-now').textContent,names[arm]);
   assert.equal(opts.find(t=>t['aria-pressed']==='true').dataset.arm,arm);
   opts[0].onclick();
@@ -110,6 +113,17 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   const river={},water={};
   gl.shaderSource(river,'uniform float river_run;');
   gl.attachShader(water,river);gl.linkProgram(water);gl.getProgramParameter(water);
+  const crop='#define USE_INSTANCING\n#define BASE_PASS\n#define USE_SUN_SCATTER\nuniform sampler2D m_gust_tile; float m_lever;';
+  function drawField(nearLamp,source=crop){
+    const vertex=gl.createShader(gl.VERTEX_SHADER), field={};
+    gl.shaderSource(vertex,(nearLamp?'':'#define DISABLE_LIGHT_OMNI\n')+source);
+    gl.attachShader(field,vertex);
+    gl.linkProgram(field);
+  }
+  // Tree leaves share the gust tile and the renderer contains base_normal.
+  drawField(false,crop.replace('m_lever','base_normal'));
+  drawField(true);
+  if(arm==='WARM')drawField(false);
   elapsed=600;push({event:'paused-draw',sim:0});
   elapsed=1250;loader.progress('Opening the tea shop view',.998);
   elapsed=1550;loader.progress('Welcome to Kadavu',1);
@@ -120,7 +134,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   gl.attachShader(program,shader);gl.linkProgram(program);
   assert.equal(gl.getProgramParameter(program),12);
   assert.equal(gl.bufferData(34962,new Uint8Array(65536),35044,12,32),12);
-  const school=arm==='SCHOOL', nearby=arm!=='BASE';
+  const school=arm==='SCHOOL'||arm==='WARM', nearby=arm!=='BASE';
   for(let t=0;t<=364;t++){
     if(auto&&t===362)assert.equal(byId('lab-live').dataset.finish,'false');
     elapsed+=250;
@@ -138,19 +152,36 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   assert.ok(copied.includes('Live results'));
   byId('lab-close').onclick();
   assert.ok(byId('graphics-lost').hidden);
+  if(arm!=='WARM')drawField(false);
+  // The browser can stop after a compile check and before the next Godot window.
+  for(let i=0;i<10;i++){
+    const last=gl.createShader(i===9?gl.FRAGMENT_SHADER:gl.VERTEX_SHADER);
+    gl.shaderSource(last,'uniform float thatch;');
+    gl.compileShader(last);
+    assert.equal(gl.getShaderParameter(last,gl.COMPILE_STATUS),false);
+  }
   events.webglcontextlost({stopImmediatePropagation(){}});
   await byId('graphics-copy').onclick();
   assert.ok(copied.includes('WebGL context lost'));
   assert.ok(copied.includes('410'));
   const report=JSON.parse(copied.split('\n').at(-1));
   assert.equal(report.variant,arm);
-  assert.equal(report.glTotals.compileShader,1);
+  assert.equal(report.glTotals.compileShader,11);
+  assert.equal(report.sinceLastSample.calls.compileShader,10);
+  assert.equal(report.recentShaders.length,9);
+  assert.equal(report.recentShaders.at(-2).step,'vertex');
+  assert.deepEqual(report.recentShaders.at(-1),{ms:elapsed-178,step:'fragment',family:'bund',ok:false,checkMs:178});
+  assert.equal(report.fieldLinks.startup.riceSun,arm==='WARM'?1:0);
+  assert.equal(report.fieldLinks.play.riceSun,arm==='WARM'?0:1);
+  assert.ok(!copied.includes('uniform float'));
   assert.equal(report.stalls.length,1);
   assert.equal(report.slowFrames,1);
   assert.equal(report.segments[auto?'office':'off'].over150,1);
   const start=report.startup.find(b=>b.label==='Starting village life');
   assert.equal(start.ms,600);
   assert.equal(start.links.water,1);
+  assert.equal(start.links.rice,1);
+  assert.equal(start.links.riceSun,arm==='WARM'?1:undefined);
   assert.equal(start.maxShaderMs,110);
   assert.equal(report.startup.find(b=>b.label==='First paused draw').ms,650);
   assert.equal(report.districtEvents.length,1);
@@ -191,7 +222,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
 (async()=>{
   await run('desktop',true);
   for(const k of Object.keys(arms))await run(k,true,k==='NPC');
-  await run('SCHOOL',false,false,false,null);
+  await run('WARM',false,false,false,null);
   await run('NPC',false);
   await run('BASE',false,false,true);
 })().catch(e=>{console.error(e);process.exitCode=1});

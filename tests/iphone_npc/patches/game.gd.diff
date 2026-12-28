@@ -1,0 +1,54 @@
+--- a/game.gd
++++ b/game.gd
+@@ -52,6 +52,37 @@
+     await get_tree().process_frame
+     cam.far=reach
+
++# The tea shop lamps select a different WebGL program than open fields.
++# For one paused draw put the camera and two tiny samples above the lamps.
++# Keep the real sun, crop material and per-instance colour format.
++func _lab_field_sample():
++ if not distance_lod.iphone_start or not get_tree().paused:return null
++ if not OS.get_cmdline_user_args().has("--lab-field-sun") or paddy.crops.is_empty():return null
++ var sample=Node3D.new()
++ var rice=MultiMesh.new()
++ rice.transform_format=MultiMesh.TRANSFORM_3D
++ rice.use_colors=true
++ rice.mesh=paddy.crops[0]
++ rice.instance_count=1
++ rice.set_instance_transform(0,Transform3D.IDENTITY)
++ rice.set_instance_color(0,Color.WHITE)
++ var plant=MultiMeshInstance3D.new()
++ plant.multimesh=rice
++ plant.material_override=grass_shader
++ plant.scale=Vector3.ONE*.035
++ plant.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++ sample.add_child(plant)
++ var bank=MeshInstance3D.new()
++ bank.mesh=QuadMesh.new()
++ bank.mesh.size=Vector2(.006,.006)
++ bank.material_override=bund_shader
++ bank.position.x=.03
++ bank.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++ sample.add_child(bank)
++ sample.position=Vector3(0.,0.,-.36)
++ cam.add_child(sample)
++ return sample
++
+ # The village has just enabled 3D behind the loading screen. Compile the
+ # weather passes without submitting the entire district in the same frame.
+ func _prime_weather():
+@@ -64,6 +95,13 @@
+   # recompiling the weather later on the first unexpected shower.
+   await super._prime_weather()
+   if startup_progress.is_valid():await startup_progress.call("Drawing nearby buildings",.982)
++  var sample=_lab_field_sample()
++  if sample:
++   var view=cam.global_transform
++   cam.global_position+=Vector3.UP*128.
++   await RenderingServer.frame_post_draw
++   cam.global_transform=view
++   sample.free()
+   for distance in [3.,5.,8.,12.,18.,target]:
+    cam.far=minf(target,distance)
+    await RenderingServer.frame_post_draw
