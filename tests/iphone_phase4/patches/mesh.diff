@@ -1,0 +1,156 @@
+--- a/anatomy.gd
++++ b/anatomy.gd
+@@ -2,7 +2,9 @@
+ # Continuous skin over the existing gameplay rig. Three pose bones
+ # and one corrective bone per limb. The artwork follows the solved
+ # local joint frames and never drives gameplay IK.
+-const N=24
++# Keep all longitudinal profiles and joint weights. Fewer samples around
++# each limb also shrink the output buffers of each animated mesh instance.
++static var N=14 if OS.get_cmdline_user_args().has("--lab-mesh") else 24
+ const ARM=.284
+ const LEG=.355
+ static var material:StandardMaterial3D
+--- a/portrait.gd
++++ b/portrait.gd
+@@ -130,13 +130,20 @@
+ static func _facial_hair(p):
+  return p.hair_color.lerp(Color("bab3a7"),.69*smoothstep(35.,77.,p.age))
+ 
++# Use the same grids across every expression of a given surface.
++# The rings around the nose and lips and all animation channels stay intact.
++static var lab_mesh=OS.get_cmdline_user_args().has("--lab-mesh")
++static var orbit_steps=7 if lab_mesh else 11
++static var lip_steps=9 if lab_mesh else 12
++static var brow_steps=11 if lab_mesh else 17
++
+ static func _skinning(b,p):
+  var hair=_facial_hair(p)
+  var start=b.vertices.size()
+  var old=smoothstep(33.,76.,p.age)
+  var base=-.024+CHIN[p.face]
+  var rings=[base,base+.0016,base+.0048,base+.008,base+.013,.0002,.006,.014,.024,.034,.045,.053,.059,.065,.071,.077,.082,.087,.091,.095,.098,.101,.104,.107,.110,.113,.116,.12,.125,.13,.136,.143,.15,.157,.164,.170,.176,.182,.19,.20,.214,.23,.247,.263,.28,.292,.302,.31,.317,.321,.323]
+- var n=68
++ var n=44 if lab_mesh else 68
+  for row in rings.size():
+   var y=rings[row]
+   var s=_skull(p,y)
+@@ -286,8 +293,8 @@
+  for s in [-1.,1.]:
+   var lower=[]
+   var upper=[]
+-  for i in 23:
+-   var u=i/11.-1.
++  for i in 2*orbit_steps+1:
++   var u=float(i)/orbit_steps-1.
+    var arch=pow(maxf(.0001,1.-u*u),.72)
+    var x=s*(ex+w*u)
+    var y=EYE_Y-.008*youth(p)+tilt*u
+@@ -324,8 +331,8 @@
+  var tilt=EYE_SLOPE[p.eyes]
+  for s in [-1.,1.]:
+   var orbit=[]
+-  for i in 23:
+-   var u=i/11.-1.
++  for i in 2*orbit_steps+1:
++   var u=float(i)/orbit_steps-1.
+    var arch=pow(maxf(.0001,1.-u*u),.72)
+    var x=s*(ex+w*u)
+    var y=EYE_Y-.008*youth(p)+tilt*u
+@@ -374,8 +381,8 @@
+  for side in [-1.,1.]:
+   var points=[]
+   var tint=_tone(_facial_hair(p),.83).lerp(ink,.22)
+-  for j in 18:
+-   var t=j/17.
++  for j in brow_steps+1:
++   var t=float(j)/brow_steps
+    var x=side*(ex+lerpf(-.028,.035,t))
+    var arch=sin(PI*pow(t,1.26))
+    var y=.171-.003*youth(p)+arch*[.008,.007,.007,.013,.002][p.brow]*(1.-.36*youth(p))-.002*t-.002*old-.004*t*youth(p)
+@@ -446,8 +453,8 @@
+  var lower=_tone(lip,1.16)
+  var rows=[]
+  var young=youth(p)
+- for i in 25:
+-  var u=i/12.-1.
++ for i in 2*lip_steps+1:
++  var u=float(i)/lip_steps-1.
+   var a=absf(u)
+   var arch=pow(maxf(.0002,1.-u*u),.72)
+   var base=.064+.0015*young+(.0013+.002*young)*u*u
+--- a/craft.gd
++++ b/craft.gd
+@@ -7,8 +7,37 @@
+  normals.append(normal)
+  colors.append(col)
+ 
++# Keep flat end caps separate. The smooth sides can share their two
++# corner normals with the next segment, including at the closing seam.
++static var lab_mesh=OS.get_cmdline_user_args().has("--lab-mesh")
++func _profile_rod(a,b,r,col,top,sides):
++ var dir=(b-a).normalized()
++ var x=dir.cross(Vector3.FORWARD if absf(dir.z)<.95 else Vector3.UP).normalized()
++ var z=dir.cross(x)
++ var taper=(r-top)/maxf(.001,a.distance_to(b))
++ var centre=vertices.size()
++ _corner(a,-dir,col)
++ _corner(b,dir,col)
++ for i in sides:
++  var angle=i*TAU/sides
++  var v=x*cos(angle)+z*sin(angle)
++  var n=(v+dir*taper).normalized()
++  var start=vertices.size()
++  _corner(a+v*r,n,col)
++  _corner(b+v*top,n,col)
++  _corner(a+v*r,-dir,col)
++  _corner(b+v*top,dir,col)
++  var next=centre+2+4*((i+1)%sides)
++  indices.append_array(PackedInt32Array([start,next+1,next,start,start+1,next+1]))
++  if r>0.:indices.append_array(PackedInt32Array([centre,start+2,next+2]))
++  if top>0.:indices.append_array(PackedInt32Array([centre+1,next+3,start+3]))
++
+ func rod(a:Vector3,b:Vector3,r:float,col:Color,top=-1.0,sides=8):
+  if top<0:top=r
++ if lab_mesh and anatomical and sides>=3:
++  var width=maxf(r,top)
++  _profile_rod(a,b,r,col,top,mini(sides,6 if width<=.012 else 16))
++  return
+  if compact_vertices and not anatomical:
+   # Narrow trim, wires and posts. Keep the original end points and radii.
+   var widest=maxf(r,top)
+@@ -84,6 +113,14 @@
+   super.egg(p,s,col,count,loops)
+   return
+  var base=vertices.size()
++ if lab_mesh:
++  var radius=maxf(absf(s.x),maxf(absf(s.y),absf(s.z)))
++  if radius<=.02:
++   count=mini(count,8)
++   loops=mini(loops,4)
++  elif radius<=.06:
++   count=mini(count,12)
++   loops=mini(loops,7)
+  var stride=count+1
+  for j in range(loops+1):
+   var angle=(float(j)/loops-.5)*PI
+--- a/hair14.gd
++++ b/hair14.gd
+@@ -46,6 +46,7 @@
+ # strands join the underlying mass without looking like parallel ropes.
+ static func _lock(b,points:Array,radii:Array,col:Color,guide:Vector3,flat=.64,n=7):
+  var start=b.vertices.size()
++ if Portrait.lab_mesh:n=mini(n,5)
+  var last=guide
+  for i in points.size():
+   var u:float=float(i)/(points.size()-1)
+@@ -88,6 +89,9 @@
+  return ridge+.0025*sin(a*19.)+.002*cos(a*12.)
+ 
+ static func _cap(b,p,dye:Color,grey:float,steps=76,rows=19):
++ if Portrait.lab_mesh:
++  steps=mini(steps,56)
++  rows=mini(rows,14)
+  var style:int=p.hair
+  var start=b.vertices.size()
+  var loft=[.026,.034,.036,.009,.013,.016,.017,.029,.028][style]

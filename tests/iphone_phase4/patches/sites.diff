@@ -1,0 +1,143 @@
+--- a/christmas.gd
++++ b/christmas.gd
+@@ -21,6 +21,13 @@
+ var sites=[]
+ var staffed={}
+ var last_actor_frame=-1
++var lab_sites=OS.get_cmdline_user_args().has("--lab-sites")
++var lab_site_builds=0
++var lab_site_steps=0
++var lab_site_id=-1
++var lab_site_us=0
++var lab_site_frame=-1
++var lab_frame_us=0
+ var selected=-1
+ var scene_time=-1.
+ var saved={}
+@@ -190,13 +197,24 @@
+ # built during the approach, before the prayer cutoff.
+ # Saved arrivals and fast travel must also work on the first frame.
+ func _staff(i,immediate):
++ var frame=Engine.get_process_frames()
+  if not immediate:
+-  var frame=Engine.get_process_frames()
+-  if frame==last_actor_frame:return
++  if frame==last_actor_frame or (lab_sites and frame==g.lab_rig_frame):return
+   last_actor_frame=frame
+- while prayers.build_next(sites[i],i):
+-  if not immediate:return
+- staffed[i]=true
++ var start=Time.get_ticks_usec()
++ while true:
++  if not prayers.build_next(sites[i],i,lab_sites):
++   staffed[i]=true
++   break
++  lab_site_steps+=1
++  lab_site_id=i
++  if prayers.lab_pending==null:lab_site_builds+=1
++  if not immediate:break
++ if lab_site_frame!=frame:
++  lab_frame_us=0
++  lab_site_frame=frame
++ lab_frame_us+=Time.get_ticks_usec()-start
++ lab_site_us=maxi(lab_site_us,lab_frame_us)
+ 
+ var shoe_owner
+ var pair
+@@ -268,7 +286,15 @@
+   var site=sites[i]
+   Courts.update(site,i%3,g.mins,elapsed,g.raining,g.pos)
+   var d2=eye.distance_squared_to(site.global_position)
+-  if d2<110.*110. and not staffed.has(i):_staff(i,d2<80.*80.)
++  # The prayer controller hides every actor past 72 m. Use the last
++  # 16 m of approach to prepare hidden parts, and drain unfinished work
++  # on a direct arrival before any actor has to pose or interact.
++  if not staffed.has(i):
++   if lab_sites:
++    if d2<88.*88.:_staff(i,d2<=72.*72.)
++    elif d2>92.*92. and prayers.lab_pending and prayers.lab_pending.site==site:
++     prayers.lab_abandon()
++   elif d2<110.*110.:_staff(i,d2<80.*80.)
+   var near=d2<164.*164.
+   if near!=site.visible:site.visible=near
+  if church.visible:yard.animate(t)
+--- a/kadavu_prayer.gd
++++ b/kadavu_prayer.gd
+@@ -40,7 +40,15 @@
+  leaders.resize(sites.size())
+  people.resize(VISITORS.size())
+ 
+-func build_next(site,i):
++# Only one hidden actor is ever under construction. A teleport to
++# another site cannot inherit the previous site's unfinished profile.
++var lab_pending
++func lab_abandon():
++ lab_pending.m.root.free()
++ lab_pending=null
++
++func build_next(site,i,staged=false):
++ if lab_pending and lab_pending.site!=site:lab_abandon()
+  var k=i%3
+  var j=-1
+  if leaders[i]:
+@@ -53,23 +61,25 @@
+  var batch=host.b
+  host.b=Craft.new()
+  if j<0:
+-  var leader=_place(site,[Vector3(0,.05,-2.98),Vector3(-1.,.354,1.47),Vector3(0,.336,1.2)][k],k,[15,11,11][k],"fffbea","fcf3dc",true)
+-  leader.site_id=i
+-  leader.root.name=["Father","Poojari","Maulavi"][k]+str(i)
+-  leaders[i]=leader
++  var leader=_place(site,[Vector3(0,.05,-2.98),Vector3(-1.,.354,1.47),Vector3(0,.336,1.2)][k],k,[15,11,11][k],"fffbea","fcf3dc",true,staged)
++  if leader:
++   leader.site_id=i
++   leader.root.name=["Father","Poojari","Maulavi"][k]+str(i)
++   leaders[i]=leader
+  else:
+   var row=VISITORS[j]
+-  var m=_place(site,row[1],k,row[2],row[3],row[4])
+-  people[j]=m
+-  m.driver=j in [1,3,5]
+-  if m.driver:
+-   m.scooter=Fleet.mount(site,"scooter")
+-   m.scooter.visible=false
++  var m=_place(site,row[1],k,row[2],row[3],row[4],false,staged)
++  if m:
++   people[j]=m
++   m.driver=j in [1,3,5]
++   if m.driver:
++    m.scooter=Fleet.mount(site,"scooter")
++    m.scooter.visible=false
+  host.b=batch
+  host.rng.state=state
+  return true
+ 
+-func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="fcf3dc",leader=false):
++func _profile(prayer:Prayer,index:int,shirt:String,cloth:String,leader:bool):
+  var p=Identity.preset(index)
+  p.footwear=2
+  p.top=4 if p.female else 5
+@@ -100,9 +110,20 @@
+  elif prayer==Prayer.ROSARY and p.female:
+   p.hair=5
+  Identity.derive(p)
+- var m=host.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,p)
+- # These are site actors, outside the roaming NPC and dialogue lists.
+- host.cast.pop_back()
++ return p
++
++func _place(site:Node3D,at:Vector3,prayer:Prayer,index:int,shirt:String,cloth="fcf3dc",leader=false,staged=false):
++ var p=lab_pending.profile if lab_pending else _profile(prayer,index,shirt,cloth,leader)
++ var m
++ if staged:
++  if not lab_pending:lab_pending={"site":site,"profile":p,"phase":host.rr(0.,6.)}
++  if not host.lab_rig_part(lab_pending):return null
++  m=lab_pending.m
++  lab_pending=null
++ else:
++  m=host.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,p)
++  # These are site actors, outside the roaming NPC and dialogue lists.
++  host.cast.pop_back()
+  m.root.reparent(site,false)
+  m.root.name="Worshipper%d"%index
+  m.root.position=at

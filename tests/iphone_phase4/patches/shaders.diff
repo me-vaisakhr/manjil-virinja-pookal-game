@@ -1,0 +1,58 @@
+--- a/game.gd
++++ b/game.gd
+@@ -52,6 +52,45 @@
+     await get_tree().process_frame
+     cam.far=reach
+ 
++# Turning towards a field exposes the same surface shader as the river,
++# plus a raised earth bank and instanced rice. Draw just one small sample
++# per existing camera step under the loader. Reuse the actual materials
++# and leave the original plots, camera transform and gameplay untouched.
++func _lab_field_sample(distance):
++ if not distance_lod.iphone_start or not get_tree().paused or not OS.get_cmdline_user_args().has("--lab-shaders"):return null
++ var sample
++ match distance:
++  3.:
++   if floodbeds.is_empty():return null
++   sample=MeshInstance3D.new()
++   sample.mesh=floodbeds[0].mesh
++   sample.material_override=floodbeds[0].material_override
++   sample.rotation.x=PI*.5
++   sample.scale=Vector3.ONE*.0006
++  5.:
++   sample=MeshInstance3D.new()
++   sample.mesh=QuadMesh.new()
++   sample.mesh.size=Vector2(.006,.006)
++   sample.material_override=bund_shader
++  8.:
++   if paddy.crops.is_empty():return null
++   var rice=MultiMesh.new()
++   rice.transform_format=MultiMesh.TRANSFORM_3D
++   rice.use_colors=true
++   rice.mesh=paddy.crops[0]
++   rice.instance_count=1
++   rice.set_instance_transform(0,Transform3D.IDENTITY)
++   rice.set_instance_color(0,Color.WHITE)
++   sample=MultiMeshInstance3D.new()
++   sample.multimesh=rice
++   sample.material_override=grass_shader
++   sample.scale=Vector3.ONE*.035
++  _:return null
++ sample.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++ sample.position=Vector3(.03,0.,-.36)
++ cam.add_child(sample)
++ return sample
++
+ # The village has just enabled 3D behind the loading screen. Compile the
+ # weather passes without submitting the entire district in the same frame.
+ func _prime_weather():
+@@ -66,7 +105,9 @@
+   if startup_progress.is_valid():await startup_progress.call("Drawing nearby buildings",.982)
+   for distance in [3.,5.,8.,12.,18.,target]:
+    cam.far=minf(target,distance)
++   var sample=_lab_field_sample(distance)
+    await RenderingServer.frame_post_draw
++   if is_instance_valid(sample):sample.free()
+    if distance>=target:break
+   return
+  if not OS.has_feature("web"):

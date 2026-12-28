@@ -1,0 +1,328 @@
+// This script is embedded on the test URL only. One test per fresh document.
+window.KadavuLab=(()=>{
+  'use strict';
+  const id=k=>document.getElementById(k), spec=JSON.parse(id('lab-build').textContent);
+  const opts=new URL(location.href).searchParams, phone=window.KadavuGraphics.iphone;
+  const previousKey='kadavu.phase4.last.'+spec.revision;
+  const base=['--lab-paint','--lab-bikes','--lab-animation','--lab-world',
+    '--lab-close','--lab-roster','--lab-slate','--lab-buffers'];
+  const flags={BASE:[],R:['--lab-rigs'],C:['--lab-sites'],W:['--lab-shaders'],M:['--lab-mesh']};
+  flags.ALL=[...flags.R,...flags.C,...flags.W,...flags.M];
+  const shaders=shaderMeter(), stalls=[];
+  const initial=(opts.get('variant')||'ALL').toUpperCase();
+  let arm=Object.hasOwn(flags,initial)?initial:'ALL';
+  const transfers=window.KadavuTransfers;
+  const auto=id('lab-auto');
+  auto.checked=opts.get('walk')==='1';
+  const live=document.createElement('button');
+  live.id='lab-live';
+  live.type='button';
+  live.hidden=true;
+  live.setAttribute('aria-label','View performance report and copy results');
+  document.body.appendChild(live);
+  let started=false, halted=false, playable=false, origin=0, readyAt, visibleAt, visibleMs=0, atStage='', last, frame, sampled=0;
+  let lastStore=-Infinity, lastUI=-Infinity, elapsedDraws=0, numFrames=0, highGap=0;
+  let seenTime=-Infinity, runningRoute=false, count=0;
+  const log=[], events=[], peak={}, observed=[], checkpoints=[];
+  const milestones=[3.5,8,15,19,27.9,29.1,35,37,38.5,39,44,46,60,65.4,69.3,71,74,77.8,80,90];
+  let loaded=null, lastPaint=0, lastBody=0;
+  const now=()=>Math.round(performance.now()-origin);
+  const foreground=()=>visibleMs+(visibleAt==null?0:performance.now()-visibleAt);
+  const number=(v,suffix='')=>Number.isFinite(v)?v+suffix:'—';
+  function getLast(){try{return sessionStorage.getItem(previousKey);}catch{return null;}}
+  function persist(value){try{sessionStorage.setItem(previousKey,value);}catch{}}
+  async function copy(button,field,text){
+    try{await navigator.clipboard.writeText(text);button.textContent='Copied ✓';}
+    catch{field.hidden=false;field.value=text;field.focus();field.select();button.textContent='Select & copy';}
+  }
+  const select=()=>{
+    for(const el of id('lab-options').querySelectorAll('button')){
+      el.setAttribute('aria-pressed',String(el.dataset.arm===arm));
+      el.onclick=()=>{arm=el.dataset.arm;select();};
+    }
+    id('play-now').textContent=arm==='ALL'?'Start Phase 4  →':'Start test '+arm+'  →';
+    id('entry-progress').textContent=auto.checked
+      ?'Wait through the stops. Tap Results after the turn and 90s.'
+      :'Explore freely for 90 seconds, then tap Results.';
+  };
+  auto.onchange=select;
+  // The gallery initializes later in this document.
+  queueMicrotask(()=>{
+    if(!phone){
+      id('lab-controls').hidden=true;
+      id('lab-description').textContent='Open this field test in Chrome or Safari on your iPhone, then turn it sideways.';
+      id('lab-return').hidden=false;
+      return;
+    }
+    select();
+    id('play-now').disabled=false;
+    const previous=getLast();
+    if(previous){
+      const button=id('lab-previous');
+      button.hidden=false;
+      button.onclick=()=>copy(button,id('lab-old'),previous);
+    }
+  });
+  const seconds=()=>Math.floor(foreground()/1000);
+  // Preserve the startup trace independently of the rolling gameplay log.
+  // Mark the first paused draw separately from waiting for the next frame.
+  const boot=[], segments={};
+  let bucket, previousTick, slowFrames=0;
+  const heapMiB=()=>Math.round((KadavuGraphics.engine?.rtenv?.HEAPU8?.byteLength||0)/1048576);
+  function accountShaders(row){
+    if(!bucket||row.shaderMs==null)return;
+    bucket.shaderMs+=row.shaderMs;
+    if(row.maxShaderMs>(bucket.maxShaderMs||0)){
+      bucket.maxShaderMs=row.maxShaderMs;
+      bucket.slowestGL=row.slowestGL;
+    }
+    for(const [family,n] of Object.entries(row.links||{})){
+      bucket.links??={};
+      bucket.links[family]=(bucket.links[family]||0)+n;
+    }
+  }
+  function bootTick(){
+    if(playable||halted)return;
+    const t=now();
+    if(bucket&&!document.hidden){
+      bucket.frames++;
+      bucket.rafGap=Math.max(bucket.rafGap,t-previousTick);
+    }
+    previousTick=t;
+    requestAnimationFrame(bootTick);
+  }
+  function splitBoot(label){
+    const t=now(), calls=transfers.total().calls;
+    if(bucket){
+      accountShaders(shaders.flush());
+      bucket.ms=t-bucket.start;
+      bucket.rafGap=Math.max(bucket.rafGap,t-previousTick);
+      bucket.createBuffers=(calls.createBuffer||0)-bucket.createBuffers;
+      bucket.deleteBuffers=(calls.deleteBuffer||0)-bucket.deleteBuffers;
+      bucket.heapEnd=heapMiB();
+      bucket.shaderMs=Math.round(bucket.shaderMs*10)/10;
+      boot.push(bucket);
+    }
+    previousTick=t;
+    bucket={label,start:t,frames:0,rafGap:0,shaderMs:0,heapStart:heapMiB(),
+            createBuffers:calls.createBuffer||0,deleteBuffers:calls.deleteBuffer||0};
+  }
+  function startup(full){
+    if(full)return boot;
+    return boot.filter(b=>b.label==='Starting village life'||b.label==='First paused draw'||
+      b.label==='Opening the tea shop view'||b.ms>3000||b.maxShaderMs>150);
+  }
+  function stage(label){
+    if(!started||halted||!label||label===atStage)return;
+    atStage=label;
+    if(!playable)splitBoot(label);
+    events.push([now(),label]);
+    if(events.length>96)events.splice(1,1);
+    if(!playable)persist('Kadavu '+spec.revision+' · '+arm+' · last startup stage\n'+JSON.stringify(events));
+  }
+  function start(){
+    if(!phone||started||halted||!KadavuGraphics.args.includes('--iphone-start'))return false;
+    started=true;
+    origin=performance.now();
+    requestAnimationFrame(bootTick);
+    runningRoute=auto.checked;
+    KadavuGraphics.args.push('--lab-trace','--lab-campus','--lab-pupils',...base,...flags[arm]);
+    if(runningRoute)KadavuGraphics.args.push('--lab-walk');
+    return true;
+  }
+  async function append(pack){
+    // No second full game buffer. Append the changed scripts and the new
+    // directory in place, then point the Godot header at the new directory.
+    const bytes=Uint8Array.from(atob(spec.tail),ch=>ch.charCodeAt(0));
+    const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+    let cursor=spec.oldSize;
+    const view=new DataView(pack.buffer);
+    if(pack.length!==spec.size||view.getUint32(0)!==0x47445043||view.getUint32(4,true)!==4)throw Error('Unexpected base pack');
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      pack.set(value,cursor);
+      cursor+=value.length;
+    }
+    if(cursor!==spec.size||view.getUint32(36,true)!==0)throw Error('Incomplete test pack');
+    view.setUint32(32,spec.directory,true);
+    stage('Test pack ready');
+  }
+  function observe(canvas){
+    // Count uploads on the existing context only. Never call getError,
+    // finish, readPixels or request any additional GL state.
+    const gl=canvas.getContext('webgl2');
+    if(!gl)return;
+    observed.push(...transfers.observe(gl));
+    shaders.observe(gl);
+  }
+  function ready(){
+    if(halted||playable)return;
+    if(atStage!=='Controls enabled')splitBoot('Controls enabled');
+    playable=true;
+    readyAt=now();
+    loaded=transfers.total();
+    shaders.flush();
+    if(!document.hidden)visibleAt=performance.now();
+    live.hidden=false;
+    display();
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!started||halted)return;
+    if(visibleAt!=null){visibleMs=foreground();visibleAt=null;}
+    if(playable&&!document.hidden)visibleAt=performance.now();
+    events.push([now(),document.hidden?'Hidden':'Foreground']);
+    seenTime=-Infinity;
+  });
+  function display(){
+    const s=seconds(), status=s+'s'+(s>=90?' ✓':'');
+    live.dataset.finish=String(s>=90);
+    const phase=({traffic:'Waiting',school:'School',office:'Office',north:'North',bend:'Bend',
+      west:'West',fields:'Fields',turn:'Turn',done:'Done',cancelled:'Stopped'})[frame?.walk]||'';
+    live.textContent=(phase||arm)+' · '+status+' · '+number(frame?.fps,' FPS')+' · Results';
+  }
+  function checkpoint(row){
+    if(row.ms-row.dt>=readyAt-2){
+      slowFrames+=row.over150||0;
+      const section=segments[row.walk]??={frames:0,ms:0,peak:0,over150:0};
+      section.frames+=row.frames;
+      section.ms+=row.dt;
+      section.peak=Math.max(section.peak,row.peak);
+      section.over150+=row.over150||0;
+      section.fps=Math.round(10000*section.frames/section.ms)/10;
+    }
+    if(row.peak>=100 && row.ms-row.dt>=readyAt-2){
+      const {ms,sim,peak:gap,x,z,walk,campus,rigBuilds,schoolMs,householdsMs,boards,boardCreates,
+             shaderMs,slowestGL,maxShaderMs,links,vehicle,buffers,wasmCapacityMiB}=row;
+      stalls.push({ms,sim,gap,x,z,walk,siteMs:row.siteMs,siteId:row.siteId,siteBuilds:row.siteBuilds,
+                   rigPartMs:row.rigPartMs,rigParts:row.rigParts,rushes:row.rushes,campus,rigBuilds,schoolMs,householdsMs,boards,boardCreates,
+                   shaderMs,slowestGL,maxShaderMs,links,vehicle,buffers,wasmCapacityMiB});
+      stalls.sort((a,b)=>b.gap-a.gap);
+      stalls.length=Math.min(stalls.length,9);
+    }
+    if(row.sim>=milestones[checkpoints.length]){
+      const {sim,ms,frames,fps,peak:gap,draws,prims,buffers,rigBuilds,pupils,campus,boardCreates,radarReuse,x,z}=row;
+      checkpoints.push({sim,ms,frames,fps,gap,draws,prims,buffers,rigBuilds,pupils,campus,boardCreates,radarReuse,x,z,siteBuilds:row.siteBuilds,rigParts:row.rigParts});
+    }
+    if(row.paintChanges!==lastPaint||row.rigBuilds!==lastBody){
+      if(events.length>=96)events.splice(1,1);
+      events.push([row.ms,'scene',row.sim,row.vehicle,row.repaints,row.rigBuilds,row.panels]);
+      lastPaint=row.paintChanges;
+      lastBody=row.rigBuilds;
+    }
+  }
+  function sample(json){
+    if(halted||document.hidden)return;
+    try{
+      const row=JSON.parse(json);
+      const t=now();
+      row.ms=t;
+      const {calls,...sizes}=transfers.flush();
+      row.gl=calls;
+      Object.assign(row,sizes,shaders.flush());
+      if(!playable){
+        accountShaders(row);
+        if(row.event==='paused-draw')splitBoot('First paused draw');
+      }
+      const heap=KadavuGraphics.engine?.rtenv?.HEAPU8?.byteLength;
+      if(heap)row.wasmCapacityMiB=Math.round(heap/1048576);
+      if(playable&&Number.isFinite(seenTime))highGap=Math.max(highGap,t-seenTime);
+      seenTime=t;
+      last=row;
+      log.push(row);
+      while(log.length>160 || log[0].ms<t-30000)log.shift();
+      if(row.event!=='window')events.push([t,row.event,row.sim]);
+      if(events.length>96)events.splice(1,1);
+      if(!playable)return;
+      if(row.event==='window'&&row.ready){
+        if(row.walk!==frame?.walk)events.push([t,'route '+row.walk,row.sim]);
+        frame=row;sampled=t;count++;
+        checkpoint(row);
+        if(t-row.dt>=readyAt-2){elapsedDraws+=row.dt;numFrames+=row.frames;}
+        for(const k of ['physics','process','schoolMs','householdsMs','peak','buffers','textures','vram','nodes','draws','prims','campus','pupils','wasmCapacityMiB','bufferBytes','textureBytes','reservedBytes','panels','staged','bikes','swaps','culled','deferred','stock','rigBuilds','boards','boardCreates','boardViews','radarDraws','radarReuse','maxShaderMs','rigParts','rigPartMs','rushes','parked','siteBuilds','siteSteps','siteMs']){
+          if(Number.isFinite(row[k]))peak[k]=Math.max(peak[k]||0,row[k]);
+        }
+      }
+      if(t-lastUI>=480){lastUI=t;display();}
+      if(t-lastStore>=2000){
+        lastStore=t;
+        // Keep only a compact checkpoint for hard tab exits.
+        persist(summary('Last checkpoint')+'\n'+JSON.stringify({peak,last,slowFrames,segments,startup:startup(false),stalls,checkpoints,transfers:transfers.total()}));
+      }
+    }catch{ /* A diagnostic must never interrupt play. */ }
+  }
+  function summary(reason){
+    const handover=boot.filter(b=>['Starting village life','First paused draw'].includes(b.label)).reduce((n,b)=>n+b.ms,0);
+    return ['Kadavu 04 · '+arm+' · '+(runningRoute?'auto walk':'manual')+' · '+spec.revision,
+      reason+' · '+seconds()+'s foreground · controls '+number(readyAt,' ms'),
+      'FPS '+number(frame?.fps)+' · run avg '+number(elapsedDraws?Math.round(numFrames*10000/elapsedDraws)/10:null)+' · slowest '+number(peak.peak,' ms'),
+      'Peak MiB · graphics '+number(peak.vram)+' · buffers '+number(peak.buffers)+' · textures '+number(peak.textures),
+      'School rigs '+number(last?.campus)+' · light pupils '+number(last?.pupils)+' · route '+(last?.walk||'—'),
+      'Household builds '+number(peak.rigBuilds)+' · boards created '+number(peak.boardCreates)+' · map reuses '+number(peak.radarReuse),
+      'Frames over 150 ms '+slowFrames+' · courtyard actors '+number(peak.siteBuilds)+' · rig steps '+number(peak.rigParts),
+      'Paused handover '+number(handover,' ms')+' · longest shader call in play '+number(peak.maxShaderMs||0,' ms'),
+      'Game '+number(last?.sim,'s')+' · last draw sample '+number(sampled?now()-sampled:null,' ms ago')].join('\n');
+  }
+  function report(reason,full=false){
+    const c=id('canvas');
+    const total=transfers.total();
+    const play={};
+    if(loaded)for(const k of ['bufferBytes','textureBytes','reservedBytes','unknown'])play[k]=total[k]-loaded[k];
+    return summary(reason)+'\n'+(window.KadavuLoading?.report?.()||'')+'\n'+
+      JSON.stringify({base:spec.base,baseline:spec.baseline,lab:spec.revision,variant:arm,autoWalk:runningRoute,reason,
+        ms:now(),foregroundMs:Math.round(foreground()),controlsMs:readyAt,canvas:[c.width,c.height],sampleWindows:count,
+        peak,slowFrames,segments,startup:startup(full),stalls,events:full?events:events.filter(e=>e.length>2).slice(-8),checkpoints,
+        ...(full?{observed,loaded}:{}),glTotals:total.calls,transfers:{...total,calls:undefined},
+        play,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
+        ...(full?{last30s:log}:{lastSamples:log.slice(-3)})});
+  }
+  function fullLog(reason){
+    const btn=id('lab-raw'), data=report(reason,true);
+    btn.hidden=false;
+    btn.textContent='Full log';
+    btn.onclick=()=>copy(btn,id('graphics-details'),data);
+  }
+  live.onclick=()=>{
+    if(!playable||halted)return;
+    const panel=id('graphics-lost');
+    const msg=report('Live results');
+    fullLog('Live results');
+    panel.querySelector('small').textContent='Test '+arm+' · '+(runningRoute?'Walk · '+(last?.walk||'waiting'):'Manual play');
+    id('graphics-title').textContent='Test results';
+    panel.querySelector('p').textContent='Snapshot taken. The game continues behind this report.';
+    id('graphics-sample').textContent=summary('Running');
+    id('graphics-details').hidden=true;
+    panel.hidden=false;
+    id('graphics-copy').hidden=false;
+    id('graphics-copy').textContent='Copy details';
+    id('graphics-copy').onclick=()=>copy(id('graphics-copy'),id('graphics-details'),msg);
+    id('graphics-retry').textContent='New test';
+    id('graphics-retry').onclick=()=>{persist(msg);location.reload();};
+    const close=id('lab-close');
+    close.hidden=false;
+    close.onclick=()=>{panel.hidden=true;id('canvas').focus();};
+    window.dispatchEvent(new Event('kadavu-reset'));
+    persist(msg);
+  };
+  function interrupt(reason){
+    halted=true;
+    if(visibleAt!=null){visibleMs=foreground();visibleAt=null;}
+    live.hidden=true;
+    const panel=id('graphics-lost');
+    const msg=report(reason);
+    fullLog(reason);
+    persist(msg);
+    id('lab-close').hidden=true;
+    id('graphics-title').textContent='Test '+arm+' interrupted';
+    panel.querySelector('p').textContent='Copy the details before starting a new test.';
+    id('graphics-sample').textContent=summary(reason);
+    id('graphics-retry').textContent='New test';
+    id('graphics-retry').onclick=()=>location.reload();
+    id('graphics-copy').textContent='Copy details';
+    id('graphics-copy').hidden=false;
+    id('graphics-copy').onclick=()=>copy(id('graphics-copy'),id('graphics-details'),msg);
+    id('graphics-details').hidden=true;
+  }
+  function failed(){if(!halted)persist(report('Startup error'));halted=true;}
+  return {start,stage,sample,ready,observe,interrupt,failed,append,size:spec.size};
+})();

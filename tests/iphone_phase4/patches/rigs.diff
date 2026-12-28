@@ -1,0 +1,273 @@
+--- a/cast.gd
++++ b/cast.gd
+@@ -43,11 +43,60 @@
+  b.anatomical=false
+  return m
+ 
++# The phone lab can stop after any part. Keep the working mesh, random
++# sequence and unfinished actor private. Never register it as a live NPC.
++var lab_rigs=OS.get_cmdline_user_args().has("--lab-rigs")
++var lab_rig_frame=-1
++var lab_rig_parts=0
++var lab_rig_peak_us=0
++var lab_rig_rushes=0
++var lab_rig_parked=0
++
++func lab_rig_job(p):
++ var random=RandomNumberGenerator.new()
++ random.seed=p.seed
++ return {"profile":p,"phase":random.randf_range(0.,6.),"state":random.state}
++
++func lab_rig_part(job):
++ var start=Time.get_ticks_usec()
++ lab_rig_frame=Engine.get_process_frames()
++ var batch=b
++ var state=rng.state
++ if not job.has("batch"):job.batch=Craft.new()
++ b=job.batch
++ rng.state=job.get("state",state)
++ var p=job.profile
++ var part=job.get("part",0)
++ match part:
++  0:
++   job.m=person_upper(Vector3.ZERO,0.,p,job.phase)
++   job.m.root.hide()
++  1:preload("res://portrait.gd").build_skin(self,job.m,p)
++  2:preload("res://portrait.gd").build_eyes(self,job.m,p)
++  3:preload("res://portrait.gd").build_lips(self,job.m,p)
++  4:_rig_hair(job.m)
++  5:_rig_legs(job.m)
++  6:_rig_skin(job.m)
++ job.part=part+1
++ job.state=rng.state
++ b=batch
++ rng.state=state
++ lab_rig_parts+=1
++ lab_rig_peak_us=maxi(lab_rig_peak_us,Time.get_ticks_usec()-start)
++ return part==6
++
+ func person_lower(m):
++ _rig_hair(m)
++ _rig_legs(m)
++ _rig_skin(m)
++
++func _rig_hair(m):
++ b.anatomical=true
++ preload("res://hair14.gd").build(self,m,m.profile)
++
++func _rig_legs(m):
+  var torso=m.body
+  var p=m.profile
+- b.anatomical=true
+- preload("res://hair14.gd").build(self,m,p)
+  var skirt=p.cloth
+  var skin=p.skin
+  var bottom=p.bottom
+@@ -131,6 +180,8 @@
+  m.hips=b.flush(torso,UP*.79)
+  m.wrap=make_wrap(m.hips,p.shirt if m.tunic else skirt,long_form,p,wide)
+  b.anatomical=false
++
++func _rig_skin(m):
+  preload("res://anatomy.gd").build(m)
+  finish_clothes(m)
+  var budget=get("distance_lod")
+--- a/village_rig.gd
++++ b/village_rig.gd
+@@ -18,11 +18,26 @@
+   return d
+  return v
+ 
++# An unposed template needs the immutable mesh resources for cloning,
++# but no renderer-side blend-shape or skinning output of its own.
++static func park(g,m):
++ m.lab_meshes=[]
++ for node in m.root.find_children("*","MeshInstance3D",true,false):
++  if not node.mesh:continue
++  if node.get_blend_shape_count()==0 and node!=m.anatomy.surface:continue
++  m.lab_meshes.append([node,node.mesh])
++  node.mesh=null
++ g.lab_rig_parked+=m.lab_meshes.size()
++
+ static func clone(g,source):
+  var root=source.root.duplicate(0)
+  var nodes={}
+  _index(source.root,root,nodes)
+  var m=_copy(source,nodes)
++ if m.has("lab_meshes"):
++  # _copy resolved each node to its new private instance.
++  for item in m.lab_meshes:item[0].mesh=item[1]
++  m.erase("lab_meshes")
+  # duplicate(0) intentionally skips scripts. Reconnect the late pose
+  # sampler to the copied joints before the first frame of a new family
+  # member or pupil. Mesh and bind resources remain shared and immutable.
+--- a/school_cast.gd
++++ b/school_cast.gd
+@@ -64,7 +64,8 @@
+   g.add_child(anchor)
+   people.append({"root":anchor,"lap_mix":0.,"school_pose":"","unloaded":true})
+ 
+-func warm(g,roster=null)->bool:
++var lab_staff={}
++func warm(g,roster=null,staged=false)->bool:
+  var i=lab_builds
+  if i>=N:return true
+  if roster!=null:
+@@ -87,7 +88,10 @@
+   var variant=i%12
+   var key=100+variant
+   if not cast.templates.has(key):
+-   cast.templates[key]=cast._template(g,{"child":true,"variant":variant})
++   var style={"child":true,"variant":variant}
++   if g.lab_rigs:
++    if not cast.lab_prepare(g,style,not staged):return false
++   else:cast.templates[key]=cast._template(g,style)
+   m=Rig.clone(g,cast.templates[key])
+   _equipment(m)
+  elif copy:
+@@ -98,6 +102,14 @@
+   m.profile.seed=p.seed
+   m.root.scale=Vector3.ONE*p.height/178.
+   m.phase=p.seed%321*.013
++ elif g.lab_rigs and (staged or lab_staff.has(i)):
++  if staged and g.lab_rig_frame==Engine.get_process_frames():return false
++  if not lab_staff.has(i):lab_staff[i]=g.lab_rig_job(p)
++  var job=lab_staff[i]
++  while not g.lab_rig_part(job):
++   if staged:return false
++  m=job.m
++  lab_staff.erase(i)
+  else:
+   var state=g.rng.state
+   var batch=g.b
+--- a/school_day.gd
++++ b/school_day.gd
+@@ -632,6 +632,13 @@
+     # Thirteen draws plus a small margin at 24 Hz. Keep extra lead
+     # when arriving by vehicle, including fast passes through the gate.
+     reach=48.+clampf(absf(g.speed)*.65,3.,30.)
++   if g.lab_rigs:
++    # Allow for seven parts on each cold style. Keep the traffic stop
++    # clear. A car approaching at speed gets more lead than a walker.
++    var games=roster!=null and roster.size()<Cast.N
++    var lead=7. if games else 12.
++    if g.mode!="foot":lead=clampf(absf(g.speed)*(4. if games else 6.),lead,30.)
++    reach=48.+lead
+    if distance>=reach*reach:return
+   if Hours.at(g.day,g.mins)=="Closed" and Hours.at(g.day,g.mins+1.)=="Closed":
+    if near and (current_day!=g.day or stage!="Closed"):_bell(g,true)
+@@ -639,7 +646,7 @@
+   if web_runtime and not g.test:
+    if warm_frame!=Engine.get_process_frames():
+     warm_frame=Engine.get_process_frames()
+-    ready=people.warm(g,roster)
++    ready=people.warm(g,roster,g.lab_rigs)
+    if not ready:return
+   elif near:
+    people.build(g,roster)
+--- a/households.gd
++++ b/households.gd
+@@ -439,6 +439,17 @@
+   a.outdoors=outside
+   return
+  var lite=lab_pupils!=null and lab_pupils.wanted(g,a,task,distance)
++ if g.lab_rigs and not lite and (not a.m or a.m.has("lab_pupil")):
++  # Keep walkers moving in their existing representation during fitting.
++  # Contact, a new task and branch-specific poses need all joints now.
++  var walking=task in ["Walking home","Walking to school"]
++  var proxy=a.m and a.m.has("lab_pupil")
++  var urgent=distance<=2.75*2.75 or (proxy and (not walking or a.task!=task or
++    a.greet>0. or a.has("exchange") or g.incidents.recovery.records.has(a.id) or
++    g.incidents.people.reactions.has(a.m.root.get_instance_id())))
++  if not cast.lab_prepare(g,a,urgent):
++   if not proxy:return
++   lite=true
+  var old=null
+  if a.m and a.m.has("lab_pupil")!=lite:
+   # Upgrade close walkers before player contact. Retain ordinary per-frame
+--- a/hunger.gd
++++ b/hunger.gd
+@@ -249,7 +249,16 @@
+   var old=[]
+   for bone in bones:old.append(bone.basis)
+   Dining.rest_table(g,m,seat.plate)
+-  for i in bones.size():bones[i].basis=old[i].slerp(bones[i].basis,smoothstep(.17,.95,lower))
++  var amount=smoothstep(.17,.95,lower)
++  for i in bones.size():
++   var target=bones[i].basis
++   if g.lab_rigs:
++    # The wrist retains scale from its pose. Slerping scaled bases directly
++    # produces invalid quaternion errors as the guest reaches for the table.
++    var rotation=old[i].get_rotation_quaternion().slerp(target.get_rotation_quaternion(),amount)
++    var size=old[i].get_scale().lerp(target.get_scale(),amount)
++    bones[i].basis=Basis(rotation)*Basis.from_scale(size)
++   else:bones[i].basis=old[i].slerp(target,amount)
+  g.finish_clothes(m)
+  if w.meal_stage not in ["eat","rise"]:
+   var v=g.cast[1].root.global_position-m.root.global_position
+--- a/family_cast.gd
++++ b/family_cast.gd
+@@ -15,7 +15,28 @@
+ var templates={}
+ var tools={}
+ 
+-func _template(g,a):
++# Styles are shared by household members and their school counterparts.
++# Partial work stays private and can resume after leaving the street.
++var lab_pending={}
++static func _key(a):
++ return a.variant+100 if a.child else (a.preset+30 if a.elder or a.get("senior",false) else a.preset)
++
++func lab_prepare(g,a,urgent=false):
++ var key=_key(a)
++ if templates.has(key):return true
++ if not urgent and g.lab_rig_frame==Engine.get_process_frames():return false
++ if not lab_pending.has(key):lab_pending[key]=g.lab_rig_job(_profile(a))
++ var job=lab_pending[key]
++ if urgent:g.lab_rig_rushes+=1
++ while not g.lab_rig_part(job):
++  if not urgent:return false
++ var m=_finish(g,a,job.m)
++ Rig.park(g,m)
++ templates[key]=m
++ lab_pending.erase(key)
++ return true
++
++static func _profile(a):
+  var p
+  if a.child:
+   p=School._profile(a.variant)
+@@ -30,6 +51,10 @@
+    p.hair=0
+    p.hair_color=Color(Identity.HAIR[1])
+   p=Identity.derive(p)
++ return p
++
++func _template(g,a):
++ var p=_profile(a)
+  var state=g.rng.state
+  var batch=g.b
+  g.b=Craft.new()
+@@ -38,14 +63,20 @@
+  g.cast.pop_back()
+  g.b=batch
+  g.rng.state=state
++ return _finish(g,a,m)
++
++func _finish(g,a,m):
+  if a.child:g.school.people._sanji(m,a.variant)
+  m.root.name="Family clothing"
+  m.root.hide()
+  return m
+ 
+ func build(g,a):
+- var key=a.variant+100 if a.child else (a.preset+30 if a.elder or a.get("senior",false) else a.preset)
+- if not templates.has(key):templates[key]=_template(g,a)
++ var key=_key(a)
++ # Bus boarding and other direct handoffs require a finished actor now.
++ if not templates.has(key):
++  if g.lab_rigs:lab_prepare(g,a,true)
++  else:templates[key]=_template(g,a)
+  var m=Rig.clone(g,templates[key])
+  if a.pupil>=0:
+   var school=School._profile(a.pupil)
