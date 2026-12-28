@@ -113,6 +113,8 @@ func report(timing):
   if item:details.append(item)
  var resources=PackedStringArray(["3D %d%%"%roundi(viewport.scaling_3d_scale*100)])
  if draws>0.:resources.append("%d draws"%int(draws))
+ var primitives=Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+ if primitives>0.:resources.append("%dk primitives"%roundi(primitives*.001))
  for item in [
   reading("Static",Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.,"MiB"),
   reading("VRAM",Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)/1048576.,"MiB")

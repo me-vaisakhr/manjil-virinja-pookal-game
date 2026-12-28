@@ -1,4 +1,4 @@
-"""Run ten startup and open-world checks against the shipped web PCK.
+"""Run startup and open-world checks against the shipped web PCK.
 Requires Godot on PATH (or GODOT_BIN). Each check gets separate save storage.
 """
 from pathlib import Path
@@ -19,6 +19,7 @@ other = ['--stream-terrain', '--phone']
 cases = {
     'iphone-mesh-budget': phone,
     'iphone-start': phone,
+    'iphone-props': phone,
     'fleet_stream_check': phone,
     'market_stream_check': phone + ['--market-stress'],
     'table_recovery': phone + ['--restore-table'],

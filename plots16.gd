@@ -60,7 +60,7 @@ var pending_lots=[]
 var drawing_lot=false
 var last_eye=Vector2(INF,INF)
 var last_range=-1.
-var outstanding=false
+var preload_origin=Vector2(INF,INF)
 
 func setup(g):
  world=g
@@ -411,27 +411,27 @@ func draw_lot(lot):
  drawing_lot=false
  rng.state=state
 
-# Scan after moving a metre or changing view range. Render the whole horizon
-# in every direction, then build one extra lot per frame ahead of travel.
-# Only a jump beyond the prepared region needs synchronous catch-up.
+# The spawn buffer already covers turns in every direction. Don't start
+# filling a second ring of yards as soon as the player sees the tea shop.
+# Queue at most one extra visual for each metre of actual camera travel.
 func stream(eye:Vector3,reach:float,initial=false):
  var here=Vector2(eye.x,eye.z)
- if not initial and not outstanding and last_range==reach and last_eye.distance_squared_to(here)<1.:return
+ if not initial and last_range==reach and last_eye.distance_squared_to(here)<1.:return
+ var travelling=not initial and preload_origin.distance_squared_to(here)>=1.
+ if travelling or initial:preload_origin=here
  last_eye=here
  last_range=reach
  var next=null
  var best=INF
- outstanding=false
  for lot in pending_lots:
   var gap=here.distance_to(lot.center)-lot.radius-reach
   if lot.mesh!=null:
-   if gap>48.:
+   if gap>28.:
     lot.mesh.queue_free()
     lot.mesh=null
   elif gap<=(5. if initial else 1.5):
    draw_lot(lot)
-  elif gap<27.:
-   outstanding=true
+  elif travelling and gap<14.:
    if gap<best:
     best=gap
     next=lot

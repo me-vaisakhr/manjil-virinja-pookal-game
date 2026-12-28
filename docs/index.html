@@ -76,6 +76,9 @@ footer{bottom:max(4.7vh,20px)}
 #graphics-lost section{width:min(100%,30rem)}
 #graphics-lost h2{color:var(--gold);margin:0}
 #graphics-lost small{display:block;margin:10px 0 16px;color:#b4d8cd;font:500 13px/1.5 system-ui,sans-serif}
+#graphics-lost:has(#graphics-sample:not(:empty)) section{width:min(100%,38rem)}
+#graphics-lost:has(#graphics-sample:not(:empty)) p{max-width:60ch}
+#graphics-sample:not(:empty){margin:0 0 10px;white-space:pre-line;color:var(--paper);font:500 13px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #graphics-lost .actions{display:flex;gap:10px;flex-wrap:wrap}
 #graphics-lost button{width:auto;height:auto;min-height:44px;background:var(--gold);color:#092021;font:inherit;font-weight:700;border:none;border-radius:8px;padding:10px 14px;cursor:pointer}
 #graphics-lost #graphics-copy{background:transparent;border:1px solid #fff5dd54;color:var(--paper)}
@@ -125,6 +128,7 @@ footer{bottom:max(4.7vh,20px)}
 <section><h2 id="graphics-title">Graphics interrupted</h2>
 <p>Your browser lost its WebGL connection. Close other game tabs, then restart with lighter graphics. You can resume from the last save.</p>
 <small></small>
+<div id="graphics-sample"></div>
 <div class="actions">
  <button id="graphics-retry">Restart in compatibility mode</button>
  <button id="graphics-copy" hidden>Copy details</button>
@@ -273,6 +277,46 @@ window.KadavuLoading = (() => {
   }
   const phoneBoot = !!window.KadavuGraphics?.iphone;
   let checkingDraws=false, firstSample=0, samples=0;
+  // Godot reports completed draw windows roughly every two seconds. Time
+  // browser animation callbacks separately, including the unfinished gap
+  // when a loss arrives before the next callback. Neither measures GPU time.
+  let visibleSince=null, visibleMs=0, sampleAt=0, previousFrame=0, longestGap=0, frameId, snapshot='';
+  function foregroundTime() {
+    return visibleMs+(visibleSince===null ? 0 : performance.now()-visibleSince);
+  }
+  function noteGap() {
+    const now=performance.now();
+    longestGap=Math.max(longestGap,now-previousFrame);
+    previousFrame=now;
+  }
+  function browserFrame() {
+    if (stopped || visibleSince===null || document.hidden) return;
+    noteGap();
+    frameId=window.requestAnimationFrame(browserFrame);
+  }
+  function visibility() {
+    samples=0;
+    visibleMs=foregroundTime();
+    visibleSince=null;
+    window.cancelAnimationFrame?.(frameId);
+    if (playing && !stopped && !document.hidden) {
+      visibleSince=previousFrame=performance.now();
+      frameId=window.requestAnimationFrame?.(browserFrame);
+    }
+  }
+  function captureTiming() {
+    if (visibleSince!==null && !document.hidden && frameId!==undefined) noteGap();
+    const age=((foregroundTime()-sampleAt)/1000).toFixed(1);
+    const lines=[meter ? 'Last Godot sample '+age+'s ago in foreground (~2s windows)'
+                       : 'No completed Godot sample yet (~2s windows)'];
+    if (meter) lines.push(meter);
+    if (frameId!==undefined) lines.push('Longest foreground browser animation callback gap '+Math.round(longestGap)+' ms');
+    snapshot=lines.join('\n');
+    byId('graphics-sample').textContent=snapshot;
+    document.removeEventListener?.('visibilitychange',visibility);
+    window.cancelAnimationFrame?.(frameId);
+    visibleSince=null;
+  }
   if (phoneBoot) {
     // The export reports actual post-draw samples. A visible HTML overlay
     // or a running JS timer does not prove that the village is rendering.
@@ -280,12 +324,11 @@ window.KadavuLoading = (() => {
     window.KadavuMeter={paint(text) {
       if (stopped) return;
       visibleMeter?.paint(text);
-      if (playing && text && !document.hidden) {
-        if (!meter) mark('First draw sample');
-        meter=text;
-      }
+      if (!playing || !text || document.hidden || visibleSince===null) {samples=0; return;}
+      if (!meter) mark('First draw sample');
+      meter=text;
+      sampleAt=foregroundTime();
       if (!checkingDraws) return;
-      if (!text || document.hidden) {samples=0; return;}
       if (!samples++) firstSample=performance.now();
       if (samples >= 5 && performance.now()-firstSample >= 8000) {
         checkingDraws=false;
@@ -447,7 +490,8 @@ window.KadavuLoading = (() => {
     lastStage() {return phaseLabel || (playing ? 'In the village' : '');},
     report() {
       const lines=stages.map(s=>s.ms+' ms  '+s.label);
-      if (meter) lines.push('Latest gameplay sample',meter);
+      if (snapshot) lines.push(snapshot);
+      else if (meter) lines.push('Latest gameplay sample',meter);
       return lines.join('\n');
     },
     firstAction() {
@@ -462,6 +506,7 @@ window.KadavuLoading = (() => {
     },
     interrupt(reason) {
       if (stopped) return;
+      if (phoneBoot && playing) captureTiming();
       if (phoneBoot) record(phaseLabel || (playing ? 'In the village' : 'Starting the engine'));
       mark(reason);
       stopped=true;
@@ -502,6 +547,10 @@ window.KadavuLoading = (() => {
           window.addEventListener('keydown',input,true);
           checkingDraws=phoneBoot;
           samples=0;
+          if (phoneBoot) {
+            document.addEventListener?.('visibilitychange',visibility);
+            visibility();
+          }
           window.KadavuGraphics?.ready?.();
           if (window.KadavuVehicles) window.KadavuVehicles.playable=true;
           window.KadavuTouch?.start();
@@ -554,11 +603,11 @@ window.KadavuLoading = (() => {
 </script>
 <script src="index.js?v=8dfb66c2e71bcc35"></script>
 <script>
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":59972428,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":59975564,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const packSize = config.fileSizes['index.pck'];
-const packURL = 'assets-4df6f6cb46c3f3fc.bin';
+const packURL = 'assets-3969ac7c6454c98b.bin';
 config.fileSizes['index.wasm'] = Number('10114302');
-const compressedSize = Number('31612599');
+const compressedSize = Number('31613602');
 let engineBytes = 0, downloaded = 0, failed = false, lastProgress = -1;
 function update() {
   if (failed) return;

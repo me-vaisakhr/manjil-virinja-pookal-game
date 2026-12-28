@@ -29,6 +29,17 @@ func run():
  print("At spawn ",live," / ",lots.size()," courtyard meshes, ",count," wall shapes")
  check(live>0 and live<lots.size() and lots.size()==g.courts.size(),"Distant plots asleep")
  check(count==8593 and positions==3134216257,"Reference A10 collision count and layout")
+ for i in 30:yards.stream(g.cam.global_position,g.cam.far)
+ check(live==lots.filter(func(row):return row.mesh!=null).size(),"A stationary player does not start a second ring of visual uploads")
+ # Run, then backtrack at a vehicle pace. Every courtyard inside the
+ # current range must have a visual, even between prefetch updates.
+ for i in 120:
+  var eye=g.cam.global_position+Vector3(.12,0.,-.48)*mini(i,119-i)
+  var reach=32. if i<30 or i>=90 else 24.
+  yards.stream(eye,reach)
+  for lot in lots:
+   if Vector2(eye.x,eye.z).distance_to(lot.center)<=reach+lot.radius:
+    check(lot.mesh!=null,"No visible gap on the road "+str(i))
  # Visit plots around the map, then double back through previously released lots.
  var prev=null
  var expected={}

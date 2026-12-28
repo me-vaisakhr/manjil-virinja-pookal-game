@@ -216,7 +216,9 @@ func _ready():
   route[i].x=road(v.z)+v.x
   route[i].y=height_at(route[i].x,v.z)+.034
  if startup_progress.is_valid():await startup_progress.call("Meeting the villagers",.43)
- hero=people()
+ var staged_cast=staging_web and OS.get_cmdline_user_args().has("--iphone-start")
+ hero=await people(startup_progress if staged_cast else Callable())
+ if staged_cast:await startup_progress.call("Opening the market",.53)
  bazaar.setup(self)
  if startup_progress.is_valid():await startup_progress.call("Opening the depot",.55)
  vehicles()

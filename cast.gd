@@ -1062,7 +1062,7 @@ func reach_hand(m,i,grip,power_grip=false):
  arm.global_basis=Basis(Quaternion(Vector3.DOWN,(elbow-arm.global_position).normalized())).scaled(Vector3.ONE*size0)
  fore.global_basis=Basis(Quaternion(Vector3.DOWN,(grip-elbow).normalized())).scaled(Vector3.ONE*size0)
 
-func people():
+func people(progress=Callable()):
  var hero=person(Vector3(0,0,10),Color("276b71"),ivory,1)
  hero.avatar=true
  b.rod(Vector3(0,-.31,0),Vector3.ZERO,.117,Color("7c9893"))
@@ -1071,8 +1071,10 @@ func people():
  carry=b.flush(hero.fore[1],Vector3(0,-.33,-.04))
  carry.visible=false
  person(Vector3(-6.34,.32,5),ivory,teal,0,false,-PI/2)
+ if progress.is_valid():await progress.call("Meeting the villagers",.44)
  person(Vector3(13,.005,11.49),Color("7a322c"),Color("df9146"),1,true,-.2)
  person(Vector3(18.49,.005,12.48),Color("7a9b92"),ivory,0,false,1.9)
+ if progress.is_valid():await progress.call("Meeting the villagers",.455)
  person(Vector3(5.5,0,-4.6),ivory,Color("ece4ca"),2,false,1.27)
  person(Vector3(8,.32,STORE_Z+2.66),Color("c88334"),ivory,0,false,PI)
  person(Vector3(44.53,0,-28.95),ivory,teal,0,true,PI)
@@ -1087,6 +1089,9 @@ func people():
   [Vector3(40,0,-12.27),Vector3(6,0,-12.27)],
   [Vector3(42,0,-20),Vector3(42,0,-11),Vector3(43,0,15)]]:
   var i=walker.size()
+  # Hand the browser a frame between pairs, after the shared builder
+  # has been flushed. The roster and random draw order stay identical.
+  if progress.is_valid() and i%2==0:await progress.call("Meeting the villagers",.47+.006*i)
   for j in route.size():
    var pe=route[j]
    if i in [0,1,5]:

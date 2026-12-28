@@ -17,6 +17,8 @@ var previous_cap=0
 var outdoor_far=0.
 var desktop_safe=OS.get_cmdline_user_args().has("--desktop-safe")
 var iphone_start=OS.get_cmdline_user_args().has("--iphone-start")
+var page_hidden=false
+var visibility_callback
 var panel
 var settings_callback
 var preferences={}
@@ -56,11 +58,23 @@ func _settings_event(args,g):
   g.get_tree().paused=preview_state.paused
   preview_state.clear()
   # A settings visit isn't a slow frame.
-  previous_us=0
-  sample_time=0
-  stable=0
-  late=0
+  _reset_samples()
   next_fps=0
+
+func _reset_samples():
+ previous_us=0
+ sample_time=0
+ stable=0
+ late=0
+
+func _visibility_changed(_args,page):
+ # A tab can go away and come back without a single intervening tick.
+ page_hidden=page.hidden
+ _reset_samples()
+
+func _disconnect_visibility(page):
+ page.removeEventListener("visibilitychange",visibility_callback)
+ visibility_callback=null
 
 func _disconnect_settings():
  panel.disconnectEngine()
@@ -165,6 +179,12 @@ func setup(g):
  base_rate=Engine.physics_ticks_per_second
  base_steps=Engine.max_physics_steps_per_frame
  if iphone_start:
+  if OS.has_feature("web"):
+   var page=JavaScriptBridge.get_interface("document")
+   visibility_callback=JavaScriptBridge.create_callback(_visibility_changed.bind(page))
+   page.addEventListener("visibilitychange",visibility_callback)
+   _visibility_changed([],page)
+   g.tree_exiting.connect(_disconnect_visibility.bind(page),CONNECT_ONE_SHOT)
   # Never queue a burst of catch-up physics on the first expensive frames.
   previous_cap=Engine.max_fps
   Engine.max_physics_steps_per_frame=1
@@ -175,7 +195,7 @@ func setup(g):
 func restore_rate(leaving=false):
  if base_rate:
   Engine.physics_ticks_per_second=base_rate
-  Engine.max_physics_steps_per_frame=base_steps
+  Engine.max_physics_steps_per_frame=1 if iphone_start and not leaving else base_steps
   if iphone_start:
    if leaving:Engine.max_fps=previous_cap
    else:Engine.physics_ticks_per_second=mini(30,base_rate)
@@ -186,7 +206,8 @@ func sample(g,ms,now):
   stable=0
   late=0
   return
- stable=stable+1 if ms<29. else 0
+ # Allow sustained recovery near the iPhone cap of 33.3 ms per draw.
+ stable=stable+1 if ms<(36. if iphone_start else 29.) else 0
  late=late+1 if ms>40. else 0
  if now-last_change<2700:return
  var heavy=g.mode in ["jeep","drive","moto","ride","bus"] or g.chaya.busy or g.cafe.locked()
@@ -220,13 +241,18 @@ func tick(g,dt):
  super.tick(g,dt)
  if web:vehicles.tick(g,phone,safe,phone and preferences.get("mode")=="smooth")
  if not web or not (phone or safe):return
- var now=Time.get_ticks_msec()
+ _sample_window(g,Time.get_ticks_msec())
+
+func _sample_window(g,now,frame=-1):
+ if page_hidden:return
  var elapsed=now-sample_time
  if sample_time and elapsed<1000:return
- var frame=Engine.get_frames_drawn()
+ if frame<0:frame=Engine.get_frames_drawn()
  if sample_time:
-  if elapsed<2300 and frame>sample_frame:
-   sample(g,float(elapsed)/(frame-sample_frame),now)
+  # iPhone has an explicit tab-visibility signal. A multi-second stall
+  # in the foreground is overload, even if no draw has completed yet.
+  if (iphone_start and frame>=sample_frame) or (elapsed<2300 and frame>sample_frame):
+   sample(g,float(elapsed)/maxi(1,frame-sample_frame),now)
   else:
    # Browser suspension breaks consecutive overload and recovery windows.
    stable=0
