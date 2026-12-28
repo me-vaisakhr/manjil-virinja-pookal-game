@@ -13,6 +13,11 @@ uniform vec3 sun_dir=vec3(0.,1.,0.);
 uniform vec3 moon_dir=vec3(0.,-1.,0.);
 uniform float light=1.;
 uniform int water_detail=2;
+#ifdef KADAVU_FIXED_DETAIL
+#define SURFACE_QUALITY 0
+#else
+#define SURFACE_QUALITY water_detail
+#endif
 
 // XY = midspan, Z = underside elevation, W = deck half width across river.
 uniform vec4 bridge;
@@ -29,7 +34,7 @@ float bridge_mask(vec3 p, vec3 ray){
 }
 
 vec4 shoreline(vec3 p, vec3 ray, vec2 screen, vec2 lens, mat4 inv){
- return trace_reflection(p,ray,screen,lens,inv,water_detail,false);
+ return trace_reflection(p,ray,screen,lens,inv,SURFACE_QUALITY,false);
 }
 
 // Same sky cloud projection and drift used in atmosphere.gd.
@@ -37,7 +42,7 @@ vec4 shoreline(vec3 p, vec3 ray, vec2 screen, vec2 lens, mat4 inv){
 vec3 river_sky(vec3 r){
  float h=max(.0,r.y);
  vec3 sky=mix(sky_tint.rgb,zenith.rgb,sqrt(h));
- if(water_detail>0){
+ if(SURFACE_QUALITY>0){
   vec2 uv=r.xz*(.154/(.078+h))-vec2(drift,.24*drift);
   float body=texture(vapour,uv).r;
   float tall=texture(vapour,uv*.41+vec2(.13+drift*.038,.8)).r;

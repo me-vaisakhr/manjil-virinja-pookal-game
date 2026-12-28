@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "ground_noise.gdshaderinc"
-#include "ground_detail.gdshaderinc"
+#include "res://ground_noise.gdshaderinc"
+#include "res://ground_detail.gdshaderinc"
 varying vec3 world;
 varying vec3 base_n;
-#include "wet_road.gdshaderinc"
+#include "res://wet_road.gdshaderinc"
 uniform float road_film=0.;
 uniform sampler2D road_wear : filter_linear_mipmap, repeat_enable;
 uniform sampler2D thatch : filter_linear_mipmap, repeat_enable;
@@ -119,7 +119,7 @@ void fragment(){
  if(erosion*cut.g>.002){
   vec2 span=vec2(.946*sight.x-.325*sight.y,.325*sight.x+.946*sight.y)*(.024/8.)*erosion;
   vec2 wall=fault_uv-span*cut.g*min(.48,.00145/max(.0001,length(span)));
-  if(relief_mode==2){wall=first_hit(road_wear,fault_uv,span,fx,fy,true,cut.g,11);}
+  if(SURFACE_QUALITY==2){wall=first_hit(road_wear,fault_uv,span,fx,fy,true,cut.g,11);}
   cut=textureGrad(road_wear,wall,fx,fy);
  }
  float crack=(1.-cut.r)*exposed;

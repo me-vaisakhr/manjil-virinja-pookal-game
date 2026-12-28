@@ -52,9 +52,19 @@ var root
 var roofs=[]
 var local_solids=[]
 var site_index=0
+var compact_fences=OS.get_cmdline_user_args().has("--iphone-start")
+
+# Keep layout and collision permanent. A record is just the original parameters,
+# local RNG state and a mesh handle while in range. No serialized data changes.
+var pending_lots=[]
+var drawing_lot=false
+var last_eye=Vector2(INF,INF)
+var last_range=-1.
+var outstanding=false
 
 func setup(g):
  world=g
+ if compact_fences:world.phone_plots=self
  root=Node3D.new()
  root.name="Courtyards and palm thatch"
  world.add_child(root)
@@ -174,6 +184,7 @@ func hut_model(i):
  template.free()
 
 func blocker(pos:Vector3,size:Vector3,kind:String):
+ if drawing_lot:return
  world.solid(pos.x,pos.z,size.x,size.z,size.y,pos.y)
  var obj=world.walls.get_child(-1)
  obj.set_meta("property",kind)
@@ -225,52 +236,64 @@ func wall(a,b,style):
  for j in count:
   var next=ground(a+x*((j+1.)/count))
   var length=along.dot(next-previous)
-  if style in [0,3]:
-   var start_face=c.vertices.size()
-   rail(previous-U*.24,next-U*.24,.109,height+.24,shade*rng.randf_range(.91,1.04))
-   # Interpolate the splash line over the actual slope of the compound.
-   Finish.mark(c,start_face,Finish.LATERITE if style==0 else Finish.LIME,previous.y)
-   for i in range(start_face,c.vertices.size()):
-    var u=along.dot(c.vertices[i]-previous)/length
-    c.axis[i].y=lerpf(previous.y,next.y,u)
-    # Three hand-cut blocks per span. Keep continuous joints without
-    # floating strips on top of the wall or z fighting at a distance.
-    if style==0:c.bend[i]=Vector2(3.*(j+u),0.)
-   rail(previous+U*height,next+U*height,.133,.065,TEAK if style==0 else CLAY)
-   rail(previous+U*.02,next+U*.02,.118,.145,CLAY*.77)
-  elif style==1:
-   # Bamboo uprights with split rails lashed at the top and bottom.
-   for i in 8:
-    var p=previous.lerp(next,i*.125)
-    var q=p+U*rng.randf_range(.88,1.11)+along*rng.randf_range(-.04,.04)
-    var stick=OLA*rng.randf_range(.55,.95)
-    c.face(p-U*.14-along*.039,p-U*.14+along*.039,q+along*.032,q-along*.032,stick)
-    c.face(p-normal*.027,p+normal*.027,q+normal*.024,q-normal*.024,stick*.89)
-   for y in [.235,.758]:rail(previous+U*y,next+U*y,.032,.059,TEAK*1.32)
+  if compact_fences and not drawing_lot:
+   # Advance the local RNG just as drawing would. Later lots must get
+   # identical materials regardless of the order in which they appear.
+   for sample in [1,24,32,1][style]:rng.randf()
   else:
-   # Dried palm mats threaded over two horizontal braces.
-   rail(previous-U*.127,next-U*.127,.033,.993,shade*.71)
-   for k in range(8):
-    var o=(next-previous)/8.
-    var p=previous+k*o
-    for l in range(4):
-     var t=p+U*(l*.212)
-     var u=t+o*.976
-     var z=U*.202
-     var offset=normal*(.035 if (k+l)%2 else -.035)
-     var dye=OLA*rng.randf_range(.73,.99)
-     c.face(t+offset,u+offset,u+z+offset,t+z+offset,dye)
-     c.face(t-offset,u-offset,u+z-offset,t+z-offset,dye*.79)
-   rail(previous+U*.855,next+U*.855,.042,.064,TEAK)
-  if j>0:
    if style in [0,3]:
-    var pier=c.vertices.size()
-    c.box(previous+U*.432,Vector3(.25,1.07,.25),shade*.9)
-    Finish.mark(c,pier,Finish.PLINTH,previous.y)
+    var start_face=c.vertices.size()
+    rail(previous-U*.24,next-U*.24,.109,height+.24,shade*rng.randf_range(.91,1.04))
+    # Interpolate the splash line over the actual slope of the compound.
+    Finish.mark(c,start_face,Finish.LATERITE if style==0 else Finish.LIME,previous.y)
+    for i in range(start_face,c.vertices.size()):
+     var u=along.dot(c.vertices[i]-previous)/length
+     c.axis[i].y=lerpf(previous.y,next.y,u)
+     # Three hand-cut blocks per span. Keep continuous joints without
+     # floating strips on top of the wall or z fighting at a distance.
+     if style==0:c.bend[i]=Vector2(3.*(j+u),0.)
+    rail(previous+U*height,next+U*height,.133,.065,TEAK if style==0 else CLAY)
+    rail(previous+U*.02,next+U*.02,.118,.145,CLAY*.77)
+   elif style==1:
+    # Bamboo uprights with split rails lashed at the top and bottom.
+    for i in 8:
+     var p=previous.lerp(next,i*.125)
+     var q=p+U*rng.randf_range(.88,1.11)+along*rng.randf_range(-.04,.04)
+     var stick=OLA*rng.randf_range(.55,.95)
+     # Keep all eight random samples per span for deterministic layout.
+     if compact_fences and i%2:continue
+     c.face(p-U*.14-along*.039,p-U*.14+along*.039,q+along*.032,q-along*.032,stick)
+     c.face(p-normal*.027,p+normal*.027,q+normal*.024,q-normal*.024,stick*.89)
+    for y in [.235,.758]:rail(previous+U*y,next+U*y,.032,.059,TEAK*1.32)
    else:
-    c.box(previous+U*.447,Vector3(.106,1.271,.112),TEAK)
-    for y in [.263,.807]:
-     c.box(previous+U*y,Vector3(.13,.037,.13),ROPE)
+    # Dried palm mats threaded over two horizontal braces.
+    rail(previous-U*.127,next-U*.127,.033,.993,shade*.71)
+    for k in range(8):
+     var o=(next-previous)/8.
+     var p=previous+k*o
+     for l in range(4):
+      var t=p+U*(l*.212)
+      var u=t+o*.976
+      var z=U*.202
+      var offset=normal*(.035 if (k+l)%2 else -.035)
+      var dye=OLA*rng.randf_range(.73,.99)
+      # Carry the weave on the solid panel. Wider woven strips keep
+      # both sides covered without 64 separate patches on each span.
+      if compact_fences:
+       if l!=0:continue
+       z=U*.833
+      c.face(t+offset,u+offset,u+z+offset,t+z+offset,dye)
+      c.face(t-offset,u-offset,u+z-offset,t+z-offset,dye*.79)
+    rail(previous+U*.855,next+U*.855,.042,.064,TEAK)
+   if j>0:
+    if style in [0,3]:
+     var pier=c.vertices.size()
+     c.box(previous+U*.432,Vector3(.25,1.07,.25),shade*.9)
+     Finish.mark(c,pier,Finish.PLINTH,previous.y)
+    else:
+     c.box(previous+U*.447,Vector3(.106,1.271,.112),TEAK)
+     for y in [.263,.807]:
+      c.box(previous+U*y,Vector3(.13,.037,.13),ROPE)
   low=minf(low,next.y)
   high=maxf(high,next.y)
   if high-low>.32 or j+1==count:
@@ -293,26 +316,32 @@ func compound(a,angle,style,w,d,back,central=false):
  var gate=a+front*d
  var opening=1.6 if central else 1.52
  var low=style in [1,2]
+ var layout_only=compact_fences and not drawing_lot
+ if layout_only:
+  pending_lots.append({"center":Vector2(a.x,a.z),"radius":Vector2(w,maxf(d,back)).length()+1.,
+   "args":[a,angle,style,w,d,back,central],"state":rng.state,"mesh":null})
  wall(far-right*w,far+right*w,style)
  for signum in [-1.,1.]:
   var across=right*signum
   wall(far+across*w,gate+across*w,style)
   wall(gate+across*w,gate+across*opening,style)
   var p=ground(gate+across*opening)
-  if not low:
-   var pier=c.vertices.size()
-   c.box(p+U*.535,Vector3(.345,1.509,.345),LIME)
-   c.box(p+U*.167,Vector3(.388,.405,.388),CLAY)
-   c.box(p+U*1.222,Vector3(.384,.064,.384),TEAK)
-   c.box(p+U*1.296,Vector3(.427,.093,.427),CLAY)
-   c.box(p+U*1.361,Vector3(.337,.066,.337),CLAY*1.16)
-   Finish.mark(c,pier,Finish.PLINTH,p.y)
-   c.box(p+U*.998+front*.179,Vector3(.154,.091,.154)*right.abs()+U*.091+front.abs()*.024,TEAK)
-  else:
-   c.rod(p-U*.226,p+U*1.347,.097,TEAK,.078,7)
-   for i in range(3):
-    c.box(p+U*(1.03+i*.034),Vector3(.181,.022,.181),ROPE)
+  if not layout_only:
+   if not low:
+    var pier=c.vertices.size()
+    c.box(p+U*.535,Vector3(.345,1.509,.345),LIME)
+    c.box(p+U*.167,Vector3(.388,.405,.388),CLAY)
+    c.box(p+U*1.222,Vector3(.384,.064,.384),TEAK)
+    c.box(p+U*1.296,Vector3(.427,.093,.427),CLAY)
+    c.box(p+U*1.361,Vector3(.337,.066,.337),CLAY*1.16)
+    Finish.mark(c,pier,Finish.PLINTH,p.y)
+    c.box(p+U*.998+front*.179,Vector3(.154,.091,.154)*right.abs()+U*.091+front.abs()*.024,TEAK)
+   else:
+    c.rod(p-U*.226,p+U*1.347,.097,TEAK,.078,7)
+    for i in range(3):
+     c.box(p+U*(1.03+i*.034),Vector3(.181,.022,.181),ROPE)
   blocker(p-U*.19,Vector3(.35,1.51,.35) if not low else Vector3(.2,1.53,.2),"Gatepost")
+  if layout_only:continue
   for end in [far,gate]:
    var corner=ground(end+across*w)
    var wide=.172 if low else .302
@@ -320,16 +349,18 @@ func compound(a,angle,style,w,d,back,central=false):
    c.box(corner+U*.446,Vector3(wide,1.26,wide),TEAK if low else CLAY)
    c.box(corner+U*1.083,Vector3(wide+.056,.054,wide+.056),OLA if low else LIME)
    if not low:Finish.mark(c,corner_start,Finish.PLINTH,corner.y)
- var model=c.flush(root)
- model.name="Compound"
- # Slender rails already have individual timber and lime vertex colours.
- # Avoid projecting a wall texture across their tiny faces on WebGL.
- if not low:model.material_override=world.architecture
- elif world.plaster is StandardMaterial3D:
-  c.material.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
- else:model.material_override=world.plaster
- model.visibility_range_end=121. if not central else 152.
- model.visibility_range_end_margin=12.
+ if not layout_only:
+  var model=c.flush(root)
+  model.name="Compound"
+  # Slender rails already have individual timber and lime vertex colours.
+  # Avoid projecting a wall texture across their tiny faces on WebGL.
+  if not low:model.material_override=world.architecture
+  elif world.plaster is StandardMaterial3D:
+   c.material.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+  else:model.material_override=world.plaster
+  model.visibility_range_end=121. if not central else 152.
+  model.visibility_range_end_margin=12.
+  if drawing_lot:return model
  world.courts.append({"front":front,"right":right,"gate":ground(gate),"d":d,"half":opening,"style":style,"central":central,"center":a})
  return ground(gate+front*.61)
 
@@ -371,3 +402,37 @@ func local_buildings():
   hut(a,angle,world.hut_sites.size()%3)
   var entry=compound(a,angle,1+world.hut_sites.size()%2,4.46,4.36,4.21,true)
   add_frontage(a,angle,"hut",entry)
+
+func draw_lot(lot):
+ var state=rng.state
+ rng.state=lot.state
+ drawing_lot=true
+ lot.mesh=compound.callv(lot.args)
+ drawing_lot=false
+ rng.state=state
+
+# Scan after moving a metre or changing view range. Render the whole horizon
+# in every direction, then build one extra lot per frame ahead of travel.
+# Only a jump beyond the prepared region needs synchronous catch-up.
+func stream(eye:Vector3,reach:float,initial=false):
+ var here=Vector2(eye.x,eye.z)
+ if not initial and not outstanding and last_range==reach and last_eye.distance_squared_to(here)<1.:return
+ last_eye=here
+ last_range=reach
+ var next=null
+ var best=INF
+ outstanding=false
+ for lot in pending_lots:
+  var gap=here.distance_to(lot.center)-lot.radius-reach
+  if lot.mesh!=null:
+   if gap>48.:
+    lot.mesh.queue_free()
+    lot.mesh=null
+  elif gap<=(5. if initial else 1.5):
+   draw_lot(lot)
+  elif gap<27.:
+   outstanding=true
+   if gap<best:
+    best=gap
+    next=lot
+ if not initial and next!=null:draw_lot(next)

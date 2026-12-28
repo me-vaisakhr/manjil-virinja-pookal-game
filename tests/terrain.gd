@@ -86,7 +86,9 @@ func run():
   if not sample.is_equal_approx(expected):aligned=false
  check(aligned,"Road and bank lookup follows the actual survey")
  check(mat.get_shader_parameter("paths")!=null and mat.get_shader_parameter("hollows")!=null,"Existing path and depression maps bound")
- g.mins=959.
+ # Storm and subsequent clear spell in the long weather cycle.
+ g.day=3
+ g.mins=550.
  g.update_sky()
  g.update_life(.016)
  check(g.raining and mat.get_shader_parameter("storm")>0.,"Ground receives live rain")
@@ -118,7 +120,7 @@ func run():
   g.set_relief_mode(1)
   weather.tick(g,.016)
   check(mat.next_pass==pools and pools.get_shader_parameter("water_detail")==1,"Balanced reuses the reflection pass after switching")
-  g.mins=985.
+  g.mins=725.
   g.update_sky()
   weather.collect(0.,160.)
   weather.tick(g,.016)

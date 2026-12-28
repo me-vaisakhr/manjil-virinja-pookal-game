@@ -10,6 +10,7 @@ var indices=PackedInt32Array()
 var bend=PackedVector2Array()
 var axis=PackedVector2Array()
 var anatomical=false
+static var compact_vertices=OS.get_cmdline_user_args().has("--iphone-start")
 var material:StandardMaterial3D
 func _init():
  material=StandardMaterial3D.new()
@@ -17,7 +18,7 @@ func _init():
  material.cull_mode=BaseMaterial3D.CULL_DISABLED
  material.roughness=0.86
 
-func face(a:Vector3,b:Vector3,c:Vector3,d:Vector3,col:Color):
+func face(a:Vector3,b:Vector3,c:Vector3,d:Vector3,col:Color,draw_abc:bool=true,draw_acd:bool=true):
  var k=vertices.size()
  var n=(b-a).cross(c-a).normalized()
  if n.length_squared()<0.1: n=(c-a).cross(d-a).normalized()
@@ -28,12 +29,14 @@ func face(a:Vector3,b:Vector3,c:Vector3,d:Vector3,col:Color):
  for i in 4:
   normals.append(n)
   colors.append(col)
- indices.append(k)
- indices.append(k+2)
- indices.append(k+1)
- indices.append(k)
- indices.append(k+3)
- indices.append(k+2)
+ if draw_abc:
+  indices.append(k)
+  indices.append(k+2)
+  indices.append(k+1)
+ if draw_acd:
+  indices.append(k)
+  indices.append(k+3)
+  indices.append(k+2)
 
 func box(p:Vector3,size:Vector3,col:Color,basis=Basis.IDENTITY):
  var u=basis.x*size.x*0.5
@@ -77,7 +80,9 @@ func egg(p:Vector3,s:Vector3,col:Color,count=9,loops=5):
    var l=p+Vector3.UP*s.y*sin(a)
    var h=p+Vector3.UP*s.y*sin(b)
    var start=normals.size()
-   face(l+u*s*cos(a),h+u*s*cos(b),h+w*s*cos(b),l+w*s*cos(a),col)
+   # Keep all four corners for the normal and colour passes. At each
+   # pole the two corners on that latitude collapse to a single point.
+   face(l+u*s*cos(a),h+u*s*cos(b),h+w*s*cos(b),l+w*s*cos(a),col,j+1<loops,j>0)
    if anatomical:
     for axis in 4:
      normals[start+axis]=((vertices[start+axis]-p)/(s*s)).normalized()
@@ -105,7 +110,10 @@ func flush(parent:Node3D,at=Vector3.ZERO,ang=0.0):
   bend=PackedVector2Array()
   axis=PackedVector2Array()
  var mesh=ArrayMesh.new()
- mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+ # Quantize plain surfaces only. UV channels carry exact building
+ # tags and plant motion data, so keep those layouts at full precision.
+ var compact=compact_vertices and not anatomical and data[Mesh.ARRAY_TEX_UV]==null
+ mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{},Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if compact else 0)
  mesh.surface_set_material(0,material)
  var obj=MeshInstance3D.new()
  obj.mesh=mesh

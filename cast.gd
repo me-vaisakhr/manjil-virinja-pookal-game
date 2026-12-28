@@ -18,6 +18,15 @@ var bus_hubs=[]
 
 func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,spec=null):
  var p=preload("res://identity.gd").preset(cast.size()) if spec==null else spec.duplicate(true)
+ var m=person_upper(pos,ang,p,rr(0,6))
+ preload("res://portrait.gd").build(self,m,p)
+ person_lower(m)
+ cast.append(m)
+ return m
+
+# A counter keeper can be prepared out of view across several frames.
+# Each part flushes the shared builder before another actor can use it.
+func person_upper(pos,ang,p,phase):
  var root=Node3D.new()
  add_child(root)
  root.position=pos
@@ -25,13 +34,19 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
  root.scale=Vector3.ONE*(p.height/178.)
  var torso=Node3D.new()
  root.add_child(torso)
- var m={"root":root,"body":torso,"arms":[],"fore":[],"hands":[],"legs":[],"knees":[],"feet":[],"woman":p.female,"profile":p,"lap_mix":0.,"phase":rr(0,6)}
+ var m={"root":root,"body":torso,"arms":[],"fore":[],"hands":[],"legs":[],"knees":[],"feet":[],"woman":p.female,"profile":p,"lap_mix":0.,"phase":phase}
  b.anatomical=true
  preload("res://tailor.gd").build(self,m,p)
  m.head=Node3D.new()
  torso.add_child(m.head)
  m.head.position=UP*1.429
- preload("res://portrait.gd").build(self,m,p)
+ b.anatomical=false
+ return m
+
+func person_lower(m):
+ var torso=m.body
+ var p=m.profile
+ b.anatomical=true
  preload("res://hair14.gd").build(self,m,p)
  var skirt=p.cloth
  var skin=p.skin
@@ -120,8 +135,6 @@ func person(pos,_shirt:Color,_skirt:Color,_hair_style=0,_female=false,ang=0.0,sp
  finish_clothes(m)
  var budget=get("distance_lod")
  if budget:preload("res://crowd_lod.gd").install(m,budget)
- cast.append(m)
- return m
 
 func sew_leg(rows,dye,crease,waves=0.):
  # Fold highlights follow the longitudinal ridges. Rings are joined at

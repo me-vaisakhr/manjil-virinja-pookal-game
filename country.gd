@@ -485,9 +485,9 @@ func install_textures():
  }"""
  grass_shader.set_shader_parameter("gust_tile",gust_tile)
  ground_shader=ShaderMaterial.new()
- ground_shader.shader=preload("res://ground_surface.gdshader")
+ ground_shader.shader=preload("res://building_finish.gd").for_profile(preload("res://ground_surface.gdshader"))
  bund_shader=ShaderMaterial.new()
- bund_shader.shader=preload("res://bund.gdshader")
+ bund_shader.shader=preload("res://building_finish.gd").for_profile(preload("res://bund.gdshader"))
  # One set of mip chains for the whole village, including streamed chunks.
  var gravel=ImageTexture.create_from_image(preload("res://art/gravel.res"))
  var depth=ImageTexture.create_from_image(preload("res://art/gravel_depth.res"))
@@ -527,7 +527,7 @@ func bind_waves(mat:ShaderMaterial):
  mat.set_shader_parameter("chop",CHOP)
 
 func make_water():
- var sh=preload("res://river_surface.gdshader")
+ var sh=preload("res://building_finish.gd").for_profile(preload("res://river_surface.gdshader"))
  var mat=ShaderMaterial.new()
  mat.shader=sh
  var noise=FastNoiseLite.new()

@@ -10,8 +10,12 @@
       throw Error('Invalid vehicle file metadata');
     }
     const controller = new AbortController();
+    const launch = window.KadavuGraphics?.signal;
+    const cancel = () => controller.abort();
+    launch?.addEventListener('abort',cancel,{once:true});
     const timeout = setTimeout(() => controller.abort(), 45000);
     try {
+      if (launch?.aborted) throw Error('Renderer stopped');
       const response = await fetch(url, {cache:'force-cache', signal:controller.signal});
       if (!response.ok || !response.body) throw Error('Vehicle download failed (' + response.status + ')');
       const reader = response.body.pipeThrough(new DecompressionStream('gzip')).getReader();
@@ -35,6 +39,7 @@
       controller.abort();
       throw error;
     } finally {
+      launch?.removeEventListener('abort',cancel);
       clearTimeout(timeout);
     }
   }
@@ -42,7 +47,7 @@
   window.KadavuVehicles = {
     playable: false,
     request(key) {
-      if (pending || result || !files || !Object.hasOwn(files, key)) return false;
+      if (window.KadavuGraphics?.signal?.aborted || pending || result || !files || !Object.hasOwn(files, key)) return false;
       pending = true;
       stage(files[key]).then(() => {
         result = key;

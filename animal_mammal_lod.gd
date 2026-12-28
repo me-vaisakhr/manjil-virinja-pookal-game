@@ -59,10 +59,16 @@ func _select(r,canine,eye,forward,scale,force):
   e.proxy.visible=far
   e.far=far
  if not far:return
- # The proxy follows root motion directly. A change of scale, gait, age
- # or rest posture is carried by the same set of rigid joint transforms.
- for n in e.joints.size():
-  e.skeleton.set_bone_pose(n,e.joints[n].transform)
+ # The root carries world motion. Far animals often hold the same local
+ # pose for several draws, so only dirty bones that actually changed.
+ var joints:Array=e.joints
+ var previous:Array=e.last_pose
+ var skeleton:Skeleton3D=e.skeleton
+ for n in joints.size():
+  var pose:Transform3D=joints[n].transform
+  if previous[n]==pose:continue
+  previous[n]=pose
+  skeleton.set_bone_pose(n,pose)
 
 func _collect(node,e,tail):
  if node==tail or node.has_meta("a9_proxy") or node.has_meta("a9_contact"):return
@@ -79,6 +85,8 @@ func _make(r,canine):
  sk.set_meta("a9_proxy",true)
  r.root.add_child(sk)
  var mesh=_geometry(r,canine,e)
+ e.last_pose=[]
+ e.last_pose.resize(e.joints.size())
  var proxy=MeshInstance3D.new()
  proxy.material_override=coat
  proxy.name="DistantCoat"

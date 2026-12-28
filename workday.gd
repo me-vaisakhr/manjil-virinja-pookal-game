@@ -48,7 +48,7 @@ func search(g):
    consider(g,"school",i,g.school.Cast.NAMES[i],model.root,eyes,18.)
  for id in g.bazaar.sites:
   var s=g.bazaar.sites[id]
-  if s.open:consider(g,"keeper",id,g.bazaar.JOB[id][1],s.keeper.root,1.37,17.)
+  if s.open and s.has("keeper"):consider(g,"keeper",id,g.bazaar.JOB[id][1],s.keeper.root,1.37,17.)
  for w in g.walker:consider(g,"walker",w,w.who,w.m.root,1.25*w.m.root.scale.y,22.)
  for r in g.passengers.riders+g.passengers.calls:
   if r.state!="ride":consider(g,"guest",r,r.who,r.m.root,1.24,22.)

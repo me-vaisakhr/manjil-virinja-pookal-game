@@ -66,9 +66,11 @@ if extract:
   entries['damage_marks.gdshader']=pack('<QQ16sI',offset,len(shader),md5(shader).digest(),0)
  del out[base+start:]
  if manifest:out=vehicle_packs.restore(root/'docs',out,base,entries,manifest)
+ if manifest:out=vehicle_packs.menu_logo(root,out,base,entries,True)
 else:
  if '--web' in sys.argv:
   out,manifest=vehicle_packs.split(root,sys.argv[1],out,base,entries)
+  out=vehicle_packs.menu_logo(root,out,base,entries)
  for path in sorted((root/'perf').glob('*.gd')):
   name=path.name
   entries['original_'+name+'.remap']=entries.pop(name+'.remap')
@@ -77,14 +79,23 @@ else:
   add('vehicle_stream.json',json.dumps(manifest,separators=(',',':')).encode())
  # Reuse the mobile terrain, graphics and lobby. Overlays are appended
  # after the original data so that --extract-base still round-trips it.
- for stem in ('game','craft','cafe','dining','atlas','workday','hud','trading','traffic_brain'):
+ for stem in ('game','lobby','craft','cafe','dining','atlas','workday','hud','trading','traffic_brain'):
   add('shared_'+stem+'.gd',(root/(stem+'.gd')).read_bytes())
  # Paths are stable for this build. Keep gameplay and live traffic dynamic.
  import shutil,subprocess,tempfile
  if shutil.which('godot'):
   with tempfile.TemporaryDirectory() as folder:
    cache=Path(folder)/'lanes.bin'
-   subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True)
+   if not any((root/'.godot/imported').glob('NotoSansMalayalam*.fontdata')):
+    raise RuntimeError('Run godot --headless --import in this project before baking routes.')
+   # Godot may return zero when a dependency fails. Never publish routes
+   # sampled with missing terrain or scripts.
+   with (Path(folder)/'routes.log').open('w+') as log:
+    subprocess.run(['godot','--headless','--log-file',folder+'/bake.log','--script','res://web/bake_routes.gd','--quit-after','180','--',str(cache)],cwd=root,check=True,stdout=log,stderr=subprocess.STDOUT)
+    log.seek(0)
+    for line in log:
+     if 'ERROR:' in line:raise RuntimeError('Route generation failed: '+line)
+     if 'Baked routes' in line:print(line.rstrip())
    add('lanes.bin',cache.read_bytes())
  for stem in ('cart_lift','identity','inspection_checks','item_inspection','keepsake','shop_counter','shop_handover','exchange_goods','passing_lane','playback','road_aid','road_warrant','sky_checks','village_health',
               'soft_body','road_effects','combustion','combustion_cloud','cinema','aduppu','road_recovery','road_incidents','road_cases','garage_service','transport','atlas_route','impact_contact','pedestrian_response','police_station','damage','crumple','inertia','cab_driver','wheel_damage','riding','active_travel','monsoon','road_spray','eaves','rain_impacts','home_visit','presence','foot_traffic','walker_space','family_sleep','player_sleep','village_arrival','post_office','postal_art','post_ledger','post_round','post_carrier','post_visits','letter_editor','rain_reaction',
@@ -92,7 +103,7 @@ else:
               'market_beat','market_safety','market_haul','cart_route','bullock_cart','beat_cast','foot_detour','auto_stand','river_field','river_spray','river_disturbance','hull_motion','river_visits','wading','catches','river_shuttle','ferry_channel','ferry_seats','ferry_pass','swimming','bus_journey','commutes','market_travel','market_parcel','household_budget','neighbour_life','chatter','sand_run','sand_truck','sand_motion','sand_sites','sand_shift','driver_jobs','kerbside','well21','verge','village_circuits',
               'places','hire_meter','hire_meter_checks','vehicle_view','vehicle_finish','road_grime','reflection_field','reflection_points','district_life','workshop_parts','enamel','freight','vehicle_stream','circuits','village_trails','plantains','paddy_beds','paddy','road_dynamics','wheel_contact','staff_jobs','scenery','plots16','fleet','road_navigation','courts','separation','tailor','anatomy','route12','road_brain','road_life','cast','stepin','bus_steps','country','land','living','nilavilakku','loan','rider','river_fish','stride','sole_contact','sandals','commons','action_pose','village_birds','bus_contact','river_garden','veranda',
               'refreshments','waiter','shop_interior','shop_layout_checks','tea_house','tea_stall','stall_pull','sprint_recovery','tea_menu','hunger','foley','kitchen','kitchen_art','fauna',
-              'animal_bird_lod','animal_focus','animal_mammal_lod','animal_render','animal_routine','bird_routine','canine_legs','canine_shape','dispensary_care','dog_rig','dog_routine','egret_art','flight_feathers','pond_heron','fauna_art','small_mammals','bovine_detail','fauna_tail','perching_birds','produce_work','tabby_face','village_dog','wildlife',
+              'animal_bird_lod','animal_focus','animal_mammal_lod','animal_render','animal_routine','bird_routine','canine_legs','canine_shape','canine_shake','dispensary_care','dog_rig','dog_routine','egret_art','flight_feathers','pond_heron','fauna_art','small_mammals','bovine_detail','fauna_tail','perching_birds','produce_work','tabby_face','village_dog','wildlife',
               'plant_wind','groves','woodland','banana_foliage','coconut_foliage',
               'frame_meter','ground_contacts','porch_shade','porch_trim','building_finish','tiled_roof','atmosphere','air_volume','christmas','christmas_yard','christmas_tree','christmas_church','church_carving','christmas_crib',
               'road_voice','school_audio','campus_yard','village_rig','crowd_lod','domestic_water','domestic_kitchen','local_power','households','family_cast','family_work','family_home','family_day','family_needs','village_memory','house_windows','family_talk','street_talk','passengers','family_paths','courtyard_gates','house_rooms','home_time','home_power','switchboard','trading_checks',
@@ -146,7 +157,7 @@ if '--web' in sys.argv:
  files='window.KadavuVehicleFiles='+json.dumps(manifest,separators=(',',':'))+';'
  assert s.count('window.KadavuVehicleFiles=')==1
  s=re.sub(r'window.KadavuVehicleFiles=.*?;',files,s)
- for script in ('index.js','vehicle-stream.js','touch.js','touch.css','mobile-hud.js','slate.js','slate.css'):
+ for script in ('index.js','graphics.js','settings.js','vehicle-stream.js','touch.js','touch.css','mobile-hud.js','slate.js','slate.css'):
   digest=sha256((path.parent/script).read_bytes()).hexdigest()[:16]
   s=re.sub(re.escape(script)+r'\?v=[a-f0-9]+',script+'?v='+digest,s)
  chunk=(len(b)+2)//3

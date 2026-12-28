@@ -653,6 +653,11 @@ static func _skin_mesh(b,head):
  return obj
 
 static func build(g,m,p):
+ build_skin(g,m,p)
+ build_eyes(g,m,p)
+ build_lips(g,m,p)
+
+static func build_skin(g,m,p):
  var b=g.b
  var smooth=b.anatomical
  b.anatomical=true
@@ -665,10 +670,23 @@ static func build(g,m,p):
  face.name="Portrait"
  face.scale=proportions(p)
  face.position=mount(p)
+ b.anatomical=smooth
+
+static func build_eyes(g,m,p):
+ var b=g.b
+ var smooth=b.anatomical
+ b.anatomical=true
+ var face=m.head.get_node("Portrait")
  var controls=_eyes(b,face,p)
  controls.skin=face
- controls.mouth=_expression_mesh(b,face,p,"Lips",["Rest","Smile","Speak","Frown","Round","Spread","Sneer","Clench","Grin"])
  m.face_anim=controls
+ b.anatomical=smooth
+
+static func build_lips(g,m,p):
+ var b=g.b
+ var smooth=b.anatomical
+ b.anatomical=true
+ m.face_anim.mouth=_expression_mesh(b,m.face_anim.skin,p,"Lips",["Rest","Smile","Speak","Frown","Round","Spread","Sneer","Clench","Grin"])
  b.anatomical=smooth
 
 static func animate(m,blink:float,look:Vector2,smile:float,talk:float,brow:float,expression:Dictionary={}):

@@ -17,6 +17,13 @@ func visible_indices(b):
 
 func _initialize():
  for smooth in [false,true]:
+  # Flat and smooth shells keep both poles and all the original vertices.
+  # Each end band needs one triangle per slice, each inner band needs two.
+  var egg=Batch.new()
+  egg.anatomical=smooth
+  egg.egg(Vector3.ZERO,Vector3.ONE,Color.WHITE,9,5)
+  assert(egg.indices.size()==2*9*4*3)
+  assert(egg.vertices.size()==(60 if smooth else 180))
   var old=Original.new()
   var next=Batch.new()
   for b in [old,next]:

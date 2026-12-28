@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "river_light.gdshaderinc"
-#include "ground_noise.gdshaderinc"
-#include "ground_detail.gdshaderinc"
+#include "res://river_light.gdshaderinc"
+#include "res://ground_noise.gdshaderinc"
+#include "res://ground_detail.gdshaderinc"
 varying vec3 w;
 void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 void fragment(){

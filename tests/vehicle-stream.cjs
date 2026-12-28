@@ -14,9 +14,10 @@ const files = {
 }
 const writes = [], requests = []
 let respond, expire
+const stop = new AbortController()
 const window = {
   KadavuVehicleFiles: files,
-  KadavuGraphics: {engine:{copyToFS(path, bytes) {
+  KadavuGraphics: {signal:stop.signal, engine:{copyToFS(path, bytes) {
     writes.push({path, bytes})
   }}}
 }
@@ -88,6 +89,15 @@ async function test() {
   assert.equal(api.request('bus'), true)
   await waitForResult('bus')
   assert.equal(writes.length, 2)
+  respond = signal => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
+  assert.equal(api.request('jeep'), true)
+  stop.abort()
+  await waitForResult('!jeep')
+  assert.equal(api.request('bus'), false)
+  assert.equal(writes.length, 2)
+  console.log('PASS cancellation of vehicle download on graphics loss')
   console.log('PASS sequential vehicle loading, bounds, corruption, timeout and retry')
 }
 test().catch(error => {console.error(error); process.exitCode = 1})

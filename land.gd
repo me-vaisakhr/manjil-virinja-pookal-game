@@ -37,6 +37,10 @@ var arbor_shader:ShaderMaterial
 var wind_trees=[]
 var mango_sites=[]
 var plantains=preload("res://plantains.gd").new()
+# Bound batches independently of the camera and graphics tier. Keep world
+# coordinates for bent leaves so the wind phase is continuous between cells.
+const PALM_CELL=20.
+const GARDEN_CELL=16.
 var palm_cells={}
 var air_crowns=[]
 var env:Environment
@@ -120,7 +124,7 @@ func water(x,z,w,d,y):
  m.mesh=PlaneMesh.new()
  m.mesh.size=Vector2(w,d)
  m.mesh.subdivide_width=37 if d>30 else 26
- m.mesh.subdivide_depth=255 if d>30 else 30
+ m.mesh.subdivide_depth=63 if d>30 else 30
  if d>30:
   # Keep the moving surface inside the channel, including on the outside bends.
   var surfaces=m.mesh.surface_get_arrays(0)
@@ -233,7 +237,7 @@ func terrain(progress=Callable()):
  await add_rolling_ground(progress)
  regional_boundary()
  var shore=ShaderMaterial.new()
- shore.shader=preload("res://river_floor.gdshader")
+ shore.shader=Finish.for_profile(preload("res://river_floor.gdshader"))
  river_life.bed=shore
  shore.set_shader_parameter("gravel",ground_shader.get_shader_parameter("gravel"))
  shore.set_shader_parameter("silt",water_mat.get_shader_parameter("currents"))
@@ -258,7 +262,9 @@ func terrain(progress=Callable()):
     strip.name="RiverBed_%d_%d"%[k,first_row]
     strip.material_override=shore
     first_row=j+1
- for j in 12:water(CHANNEL_X,-935.+j*170.,48.,170.,-.225)
+ # Same 3072 row intervals and 38 cross-channel intervals. A visible
+ # bend no longer submits the other three quarters of a 170 m reach.
+ for j in 48:water(CHANNEL_X,-1020.+(j+.5)*42.5,48.,42.5,-.225)
  var paving=Craft.new()
  for mid in SPANS:
   solid(CHANNEL_X,mid,DECK_HALF*2.,7.70,.39,DECK-.39)
@@ -356,6 +362,19 @@ static func _parking_verge(p:Vector3,margin:float):
  var point=Vector2(p.x,p.z)
  return Rect2(-8.52,9.84,5.17,3.43).grow(margin).has_point(point) or Rect2(-5.17,5.9,1.96,9.68).grow(margin).has_point(point)
 
+static func _garden_patch(patches:Dictionary,p:Vector3):
+ var cell=Vector2i(floori(p.x/GARDEN_CELL),floori(p.z/GARDEN_CELL))
+ if not patches.has(cell):patches[cell]=Craft.new()
+ return patches[cell]
+
+func _finish_garden(patches:Dictionary,shader):
+ for patch in patches.values():
+  if patch.vertices.is_empty():continue
+  var plant=patch.flush(self)
+  plant.material_override=shader
+  plant.extra_cull_margin=.6
+ patches.clear()
+
 func trees():
  if not arbor_shader:arbor_shader=Woods.wind(gust_tile)
  var templates=[]
@@ -378,6 +397,7 @@ func trees():
  for spot in [[-18,30],[-16,33],[-19,36],[-18,39],[7,28],[10,30],[14,29],[16,26],[18,30],[18,-31],[14,-32],[15,-28],[10,-30],[-18,-30],[-19,-34],[57,7],[60,10],[58,15],[56,18]]:
   add_palm(templates,spot[0],spot[1])
  rng.state=before_palms
+ var patches={}
  for i in 620:
   var p=Vector3(rr(-35,58),0,rr(-48,46))
   if abs(p.x)<4.85 or abs(p.z+11)<4 or (p.x>4 and p.x<37 and p.z<24 and p.z>-9) or (p.x>21 and p.x<36):continue
@@ -393,14 +413,15 @@ func trees():
    for k in (53 if i%7==0 else 32):rr()
    continue
   p.y=height_at(p.x,p.z)
+  var patch=_garden_patch(patches,p)
   for j in 8:
    var off=Vector3(rr(-.28,.28),rr(.17,.6),rr(-.28,.28))
-   Woods.grass(b,p-UP*.028,off,leaf*rr(.64,1.3))
+   Woods.grass(patch,p-UP*.028,off,leaf*rr(.64,1.3))
   if i%7==0:
    ixora_sites.append(p)
    # Preserve the former seven 3D offsets in the seeded village sequence.
    for k in 21:rr()
- b.flush(self).material_override=grass_shader
+ _finish_garden(patches,grass_shader)
  banyan()
 
 func add_palm(templates,x,z):
@@ -414,10 +435,10 @@ func add_palm(templates,x,z):
   var local=(Vector2(x,z)-Vector2(site[0],site[1])).rotated(site[2]*PI*.5)
   if local.y>3. and local.y<10. and absf(local.x)<1.75:return
  var p=Vector3(x,height_at(x,z),z)
- var cell=Vector2i(roundi(x/64.),roundi(z/64.))
+ var cell=Vector2i(roundi(x/PALM_CELL),roundi(z/PALM_CELL))
  if not palm_cells.has(cell):palm_cells[cell]={}
  if not palm_cells[cell].has(mesh):palm_cells[cell][mesh]=[]
- palm_cells[cell][mesh].append(Transform3D(Basis(UP,turn),p-Vector3(cell.x*64,0,cell.y*64)))
+ palm_cells[cell][mesh].append(Transform3D(Basis(UP,turn),p-Vector3(cell.x*PALM_CELL,0,cell.y*PALM_CELL)))
  var bounds=mesh.get_aabb()
  air_crowns.append(Vector4(p.x,p.y+bounds.end.y-1.35,p.z,maxf(2.5,bounds.size.x*.48)))
  solid(x,z,.56,.56,4,p.y)
@@ -434,7 +455,8 @@ func finish_palms():
    var stand=MultiMeshInstance3D.new()
    stand.multimesh=mm
    stand.material_override=arbor_shader
-   stand.position=Vector3(cell.x*64,0,cell.y*64)
+   stand.extra_cull_margin=.7
+   stand.position=Vector3(cell.x*PALM_CELL,0,cell.y*PALM_CELL)
    stand.visibility_range_end=112.
    stand.visibility_range_end_margin=6.
    add_child(stand)
@@ -664,6 +686,7 @@ func _plant_ixora():
 
 func gardens():
  _plant_ixora()
+ var patches={}
  # Banana leaves with folded midribs and natural splits.
  # Both front plants belong behind the two-wheeler bay. Clearing the tea
  # shop alone used to shift their trunks into the Chetak and its reset slot.
@@ -681,10 +704,10 @@ func gardens():
     else:base.z+=signf(d.y)*(3.05-gap.y)
   base.y=height_at(base.x,base.z)
   var crown=base+Vector3(rr(-.2,.2),rr(1.68,2.81),rr(-.13,.13))
-  preload("res://banana_foliage.gd").grow(b,base,crown,rng,false,_parking_verge(base,2.6))
+  preload("res://banana_foliage.gd").grow(_garden_patch(patches,base),base,crown,rng,false,_parking_verge(base,2.6))
   plantains.add(crown,rr()*TAU)
  plantains.setup(self)
- b.flush(self).material_override=arbor_shader if arbor_shader else grass_shader
+ _finish_garden(patches,arbor_shader if arbor_shader else grass_shader)
  for i in 440:
   var x=rr(4.17,5.03)*(1 if rr()>.5 else -1)
   var z=rr(-40,39)
@@ -694,13 +717,14 @@ func gardens():
   # Still consume grass random draws to preserve the village seed.
   var seat_gap=(Vector2(p.x,p.z)-Vector2(-4.91,-.2)).abs()-Vector2(.26,1.355)
   var keep_clear=maxf(seat_gap.x,seat_gap.y)<.75 or _parking_verge(p,.65) or preload("res://plots16.gd").on_lane(p.x,p.z,1.4)
+  var patch=_garden_patch(patches,p) if not keep_clear else null
   if not keep_clear and i%5==0 and not near_building(p.x,p.z,.65) and not in_field(p.x,p.z):
-   Verge.patch(b,p,i)
+   Verge.patch(patch,p,i)
   for j in 8:
    var tip=p+Vector3(rr(-.2,.2),rr(.1,.51),rr(-.2,.2))
    var tint=leaf*rr(.56,1.28)
-   if not keep_clear:Woods.grass(b,p-UP*.018,tip-p,tint)
- if not b.vertices.is_empty():b.flush(self).material_override=grass_shader
+   if not keep_clear:Woods.grass(patch,p-UP*.018,tip-p,tint)
+ _finish_garden(patches,grass_shader)
  for i in 64:
   var inset=rr(1.47,2.23)
   var z=rr(-40,40)

@@ -60,9 +60,13 @@ func egg(p:Vector3,s:Vector3,col:Color,count=9,loops=5):
    _corner(point,((point-p)/(s*s)).normalized(),col)
    if i==0 or j==0:continue
    var k=base+(j-1)*stride+i-1
-   indices.append(k)
-   indices.append(k+stride+1)
-   indices.append(k+stride)
-   indices.append(k)
-   indices.append(k+1)
-   indices.append(k+stride+1)
+   # Retain the full vertex grid for skinning, but skip triangles with
+   # two coincident corners on the first or last latitude.
+   if j<loops:
+    indices.append(k)
+    indices.append(k+stride+1)
+    indices.append(k+stride)
+   if j>1:
+    indices.append(k)
+    indices.append(k+1)
+    indices.append(k+stride+1)

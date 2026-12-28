@@ -1,7 +1,7 @@
 extends Control
 
 var art:Texture2D
-const LOGO = preload("res://branding/manjil-virinja-pookal.png")
+var logo:Texture2D
 const WORLD = "res://village.tscn"
 const CREAM = Color("ffefce")
 const GOLD = Color("ffca70")
@@ -26,7 +26,7 @@ var buttons: Array[Rect2] = []
 var web_loader
 var gallery
 var loading_started: int
-var story:Button
+var story:Button=Button.new()
 
 func _ready():
  if OS.get_cmdline_user_args().has("--test"):
@@ -35,12 +35,8 @@ func _ready():
   return
  if OS.has_feature("web"):
   web_loader = JavaScriptBridge.get_interface("KadavuLoading")
- # The web shell supplies the same WebP already used by the slideshow.
- if OS.has_feature("web") and FileAccess.file_exists("/lobby.webp"):
-  art=ImageTexture.create_from_image(Image.load_from_file("/lobby.webp"))
- else:
-  art=load("res://branding/chayakada.webp")
- story = Button.new()
+ # Defer textures even when the engine finishes before the player chooses.
+ # The first frame of a direct launch is covered by the browser overlay.
  story.name = "StoryMode"
  story.text = "Story Mode"
  story.disabled = true
@@ -87,6 +83,21 @@ func _process(delta):
 func text_at(p, label, px, tint=CREAM, strong=false):
  draw_string(bold if strong else font, p, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tint)
 
+func _menu_textures():
+ if logo:return
+ logo=load("res://branding/manjil-virinja-pookal.png")
+ if FileAccess.file_exists("/lobby.webp"):
+  var image=Image.load_from_file("/lobby.webp")
+  if image and not image.is_empty():art=ImageTexture.create_from_image(image)
+ elif not OS.has_feature("web") and ResourceLoader.exists("res://branding/chayakada.webp"):
+  art=load("res://branding/chayakada.webp")
+ # Direct launch can return to this menu after a failed scene load, when
+ # the title image is available but the background was never requested.
+ if not art:
+  var plain=Image.create(2,2,false,Image.FORMAT_RGB8)
+  plain.fill(INK)
+  art=ImageTexture.create_from_image(plain)
+
 func _draw():
  buttons.clear()
  if busy:
@@ -96,6 +107,11 @@ func _draw():
   else:
    draw_rect(Rect2(Vector2.ZERO,size),INK)
   return
+ if OS.has_feature("web") and web_loader and web_loader.waiting():
+  story.hide()
+  draw_rect(Rect2(Vector2.ZERO,size),INK)
+  return
+ _menu_textures()
  var wide = size.x / size.y
  var portrait = wide < 1.1
  var image_size = art.get_size()
@@ -133,9 +149,9 @@ func _draw():
    text_at(Vector2(199,220+i*52),KEYS[i][1],22)
   menu_button(0,709,"Back",left,top,scale_ui)
   return
- draw_texture_rect(LOGO,Rect2(39,80,438,292),false)
+ draw_texture_rect(logo,Rect2(39,80,438,292),false)
  draw_line(Vector2(71,412),Vector2(128,412),GOLD,1.5)
- text_at(Vector2(149,419),"K E R A L A    /    1 9 8 4",18,GOLD,true)
+ text_at(Vector2(149,419),"K A D A V U  /  K E R A L A",18,GOLD,true)
  draw_line(Vector2(386,412),Vector2(442,412),GOLD,1.5)
  menu_button(0,462,"Continue" if returning else "Start Game",left,top,scale_ui)
  menu_button(1,626,"Controls",left,top,scale_ui)
@@ -216,6 +232,9 @@ func failed(message):
 func start_game():
  if busy:return
  busy = true
+ if web_loader:
+  art=null
+  logo=null
  story.hide()
  loading_started = Time.get_ticks_msec()
  if web_loader:

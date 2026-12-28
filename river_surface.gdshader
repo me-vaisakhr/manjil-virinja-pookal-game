@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
-#include "river_optics.gdshaderinc"
-#include "river_contacts.gdshaderinc"
-#include "river_waves.gdshaderinc"
-#include "river_response.gdshaderinc"
+#include "res://river_optics.gdshaderinc"
+#include "res://river_contacts.gdshaderinc"
+#include "res://river_waves.gdshaderinc"
+#include "res://river_response.gdshaderinc"
  uniform float rain=0.;
  float oar_ring(vec2 uv0,vec3 event0,float t){
   float age=t-event0.z;
@@ -27,7 +27,7 @@ render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
   w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
   vec3 delta=vec3(0.);
   vec2 slope=vec2(0.);
-  // Vertex attributes follow the banks and meet across all 12 strips.
+  // Vertex attributes follow the banks and meet across adjacent strips.
   channel=vec3(vec2((COLOR.r*255.-128.)/63.,1.)*COLOR.g,COLOR.b*2.)*(1.-pond);
   if(pond<.5){
    swell(w.xz,delta,slope);
@@ -61,7 +61,7 @@ render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
   vec2 b=texture(facets,(base-channel.xy*((other-.5)*4.))*.139).rg;
   vec2 waves=mix(a,b,abs(phase*2.-1.))-.5;
   vec2 breeze=vec2(0.);
-  if(water_detail>0){
+  if(SURFACE_QUALITY>0){
    // Map the second set into an oblique wind frame and rotate back.
    mat2 axis=mat2(vec2(.8,.6),vec2(-.6,.8));
    breeze=(texture(facets,(axis*uv)*.289+vec2(.02,-.046)*t+waves*.037).rg-.5)*axis;
@@ -152,7 +152,7 @@ render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
   }else{
    vec4 hit=shoreline(VERTEX,mat3(VIEW_MATRIX)*reflected,SCREEN_UV,lens,INV_PROJECTION_MATRIX);
    float cover=hit.a*smoothstep(-.034,.044,reflected.y);
-   vec3 environment_image=village_reflection(w,reflected,.16+rain*.25,water_detail,sky,.12+.88*light);
+   vec3 environment_image=village_reflection(w,reflected,.16+rain*.25,SURFACE_QUALITY,sky,.12+.88*light);
    vec3 mirror=mix(environment_image,hit.rgb,cover);
    // Screen-space searches can miss the underside of a horizontal deck.
    // Use the same five deck footprints as the collision geometry to close

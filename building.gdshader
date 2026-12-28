@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "patina.gdshaderinc"
+#include "res://patina.gdshaderinc"
 
 uniform sampler2D clay : filter_linear_mipmap, repeat_enable;
 uniform sampler2D finish : filter_linear_mipmap, repeat_enable;
@@ -8,6 +8,11 @@ uniform float storm = 0.;
 uniform float roof_flow=0.;
 uniform float rain_time=0.;
 uniform int relief_mode = 2;
+#ifdef KADAVU_FIXED_DETAIL
+#define SURFACE_QUALITY 0
+#else
+#define SURFACE_QUALITY relief_mode
+#endif
 varying vec2 plane;
 varying float height;
 varying vec3 uphill;
@@ -40,21 +45,21 @@ void fragment() {
  vec3 n=FRONT_FACING ? NORMAL : -NORMAL;
  float near_detail=1.-smoothstep(11.,38.,-VERTEX.z);
  int kind=int(UV2.x+.5);
- float detail=relief_mode==2 ? near_detail : 0.;
- float close=relief_mode>0 ? near_detail : 0.;
+ float detail=SURFACE_QUALITY==2 ? near_detail : 0.;
+ float close=SURFACE_QUALITY>0 ? near_detail : 0.;
 
  if (kind==1) {
-  vec4 pan=texture(clay,UV,relief_mode==2 ? -.68 : 0.);
+  vec4 pan=texture(clay,UV,SURFACE_QUALITY==2 ? -.68 : 0.);
   vec4 patina=vec4(.5);
-  if (relief_mode>0) { patina=texture(finish,plane*vec2(.176,.237)); }
-  if (relief_mode==2) {
+  if (SURFACE_QUALITY>0) { patina=texture(finish,plane*vec2(.176,.237)); }
+  if (SURFACE_QUALITY==2) {
    vec4 alternate=texture(clay,UV+vec2(.375,.5),-.68);
    pan=mix(pan,alternate,smoothstep(.24,.78,patina.a));
   }
   float soot=pan.a;
   float colony=0.;
   float channel=0.;
-  if (relief_mode>0) {
+  if (SURFACE_QUALITY>0) {
    vec2 xy=(pan.gb*2.-1.)*near_detail;
    vec3 along=normalize(cross(uphill,n));
    vec3 rise=cross(n,along);
@@ -90,7 +95,7 @@ void fragment() {
  } else if (kind==2 || kind==10) {
   vec4 age=texture(finish,plane*vec2(.256,.274));
   vec4 scar=vec4(.5,0.,0.,.5);
-  if (relief_mode>0) { scar=texture(patina_map,plane*vec2(.48,.53)+.029*age.ar); }
+  if (SURFACE_QUALITY>0) { scar=texture(patina_map,plane*vec2(.48,.53)+.029*age.ar); }
   float track=smoothstep(.5,.86,age.g);
   float pit=1.-smoothstep(.14,.39,scar.a);
   float toe=height+.34*(age.a-.5)+.19*(scar.r-.5);
@@ -112,7 +117,7 @@ void fragment() {
    sill=below*(.46*(1.-smoothstep(1.,1.24,side))+.67*corner);
    recess=corner*(1.-smoothstep(.57,.81,abs(UV.y-.68)))*step(.001,side);
   }
-  if (relief_mode==2) {
+  if (SURFACE_QUALITY==2) {
    vec4 fleck=texture(finish,plane*1.34);
    wear+=.48*(fleck.a-.5);
    albedo*=1.+(fleck.r-.52)*.49*near_detail;
@@ -145,12 +150,12 @@ void fragment() {
   vec2 board=kind==3 ? plane : plane.yx;
   vec4 grain=texture(finish,board*vec2(1.69,.47));
   albedo*=.74+.58*grain.b;
-  if (relief_mode==2) {
+  if (SURFACE_QUALITY==2) {
    float pores=texture(finish,board*vec2(4.1,1.38)).b;
    albedo*=1.+(pores-.49)*.36*near_detail;
   }
   float peeled=0.;
-  if (relief_mode>0) {
+  if (SURFACE_QUALITY>0) {
    vec4 chip=texture(patina_map,board*vec2(2.28,1.29)+variation);
    float edge=rim(UV,half_span,.022);
    float lip=max(UV2.y,0.);
@@ -169,7 +174,7 @@ void fragment() {
  } else if (kind==5) {
   vec4 oxide=texture(finish,plane*.53);
   albedo*=.76+.27*oxide.a+.17*oxide.r;
-  if (relief_mode>0) {
+  if (SURFACE_QUALITY>0) {
    vec4 chip=texture(patina_map,plane*.45);
    float scrub=smoothstep(.68,.84,.44*oxide.a+.56*chip.r);
    albedo=mix(albedo,vec3(.66,.51,.372)*(.81+.3*chip.a),scrub*.57*close);
@@ -184,7 +189,7 @@ void fragment() {
   vec2 brick=vec2(UV.x,(height-.17)/.245);
   vec2 width=max(fwidth(brick),vec2(.006));
   vec4 erosion=vec4(.5,0.,0.,.5);
-  if (relief_mode>0) {
+  if (SURFACE_QUALITY>0) {
    erosion=texture(patina_map,plane*.72);
    brick+=(rock.ar-.5)*vec2(.035,.092)+(erosion.ar-.5)*vec2(.04,.063);
   }
@@ -206,7 +211,7 @@ void fragment() {
  } else if (kind==7) {
   // Solid brass takes a dull green-brown tarnish, never orange iron rust.
   float tarnish=0.;
-  if (relief_mode==2) { tarnish=smoothstep(.5,.85,texture(patina_map,plane*2.49).r)*detail; }
+  if (SURFACE_QUALITY==2) { tarnish=smoothstep(.5,.85,texture(patina_map,plane*2.49).r)*detail; }
   albedo*=mix(vec3(1.),vec3(.41,.54,.47),tarnish);
   rough=.34+.38*tarnish;
   shine=.67-.34*tarnish;
@@ -216,7 +221,7 @@ void fragment() {
   // Independent corrosion on each slope, continuous across the cap.
   vec2 sheet=vec2(plane.x,-abs(plane.y));
   vec2 offset=vec2(.419,.27)*smoothstep(-.08,.08,plane.y);
-  if (relief_mode>0) {
+  if (SURFACE_QUALITY>0) {
    // Stagger the scars along the rails. A row of thin pickets otherwise
    // samples nearly the same point in each repeat at the weld.
    vec2 steel=plane*vec2(1.68,1.36)+vec2(.18*plane.y,.32*plane.x)+variation;
@@ -231,7 +236,7 @@ void fragment() {
    float valley=1.-smoothstep(.03,.17,abs(rib-.16));
    amount+=.108*valley+.192*lap+.124*eave;
    albedo*=.86+.23*scars.a-.17*valley-.24*lap;
-   if (relief_mode==2) {
+   if (SURFACE_QUALITY==2) {
     // Weathered fasteners on every second rib and their runoff tails.
     vec2 bolt=vec2(fract(sheet.x/.378+.5)-.5,fract((-sheet.y-.19)/.86+.5)-.5)*vec2(.378,.86);
     float dist=length(bolt);
@@ -259,7 +264,7 @@ void fragment() {
   // Hand-formed ridge caps have no flat pan profile. Keep their curved
   // normals and let the same lichen creep across the overlaps.
   albedo*=.86;
-  if (relief_mode>0) {
+  if (SURFACE_QUALITY>0) {
    vec4 cap=texture(patina_map,plane*.684);
    float lichen=smoothstep(.66,.87,cap.r+.13*cap.g);
    albedo*=.77+.35*cap.a-.21*cap.g;

@@ -7,7 +7,7 @@
   const presets = [...control('presets').querySelectorAll('[data-preset]')];
   const preview = control('preview');
   const ranges = ['scale', 'distance'], switches = ['shadows', 'adaptive', 'fps'];
-  let safe, phone, desktopSafe, key, saved, draft, send, changeTimer, messageTimer;
+  let safe, phone, desktopSafe, iphoneStart, key, saved, draft, send, changeTimer, messageTimer;
   let scene = 'loading', paused = false, editing = false;
   const descriptions = {
     auto: 'Adjusts to your screen and frame rate.',
@@ -23,6 +23,13 @@
     const budget = desktopSafe ? 1160000 : safe ? 340000 : phone ? 700000 : 1640000;
     const max = Number(control('scale').max);
     const auto = Math.min(max, Math.max(50, Math.round(100 * Math.sqrt(budget / Math.max(pixels,1)))));
+    if (iphoneStart) {
+      const retry = window.KadavuGraphics.recovering;
+      const [scale, distance] = {
+        auto:[60,32], smooth:retry ? [52,22] : [60,32], balanced:[65,36], high:[72,42]
+      }[mode];
+      return {mode,scale,distance,shadows:false,adaptive:true,fps:counter};
+    }
     const [scale,distance,shadows,adaptive] = {
       auto: [auto, safe ? 72 : phone ? 118 : 178, !safe && !phone, true],
       smooth: [safe && !phone ? 55 : 65, safe ? 50 : 80, false, true],
@@ -41,10 +48,12 @@
     safe = args.includes('--safe-gpu');
     phone = window.KadavuGraphics.phone || args.includes('--phone');
     desktopSafe = args.includes('--desktop-safe');
-    control('scale').max = safe ? (desktopSafe ? 85 : 82) : 100;
-    control('distance').max = safe ? 72 : phone ? 140 : 200;
+    iphoneStart = args.includes('--iphone-start');
+    if (iphoneStart) control('distance').min = 22;
+    control('scale').max = iphoneStart ? 72 : safe ? (desktopSafe ? 85 : 82) : 100;
+    control('distance').max = iphoneStart ? 42 : safe ? 72 : phone ? 140 : 200;
     control('shadows').disabled = control('adaptive').disabled = safe;
-    key = 'kadavu.graphics.v1.' + (desktopSafe ? 'desktop-safe' : safe ? 'safe' : phone ? 'phone' : 'desktop');
+    key = 'kadavu.graphics.v1.' + (iphoneStart ? 'iphone' : desktopSafe ? 'desktop-safe' : safe ? 'safe' : phone ? 'phone' : 'desktop');
     saved = defaults();
     // Honor a lighter retry for this launch even if High was previously
     // saved in compatibility mode. Leave the player's preference intact.

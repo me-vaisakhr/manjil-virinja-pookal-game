@@ -25,12 +25,25 @@ func make_plaster(_code):
 
 # Keep the terrain streaming and camera ramp from the mobile base when
 # loading the shared game script instead of the older compiled game.gdc.
+var phone_spawn_far=0.
 func finish_terrain(staging_web):
  await survey.stream(self,startup_progress)
  stream_terrain=survey.streaming
  if staging_web:
   var far_plane=cam.far
   var gradual=distance_lod.phone or distance_lod.safe
+  if distance_lod.iphone_start:
+   # Compile the sky and the empty viewport first. Shadows, road,
+   # vehicles and skinning should not all arrive on this first frame.
+   phone_spawn_far=far_plane
+   var layers=cam.cull_mask
+   cam.cull_mask=0
+   cam.far=minf(.85,far_plane)
+   get_viewport().disable_3d=false
+   await RenderingServer.frame_post_draw
+   cam.cull_mask=layers
+   await RenderingServer.frame_post_draw
+   return
   if gradual:cam.far=20.
   get_viewport().disable_3d=false
   if gradual:
@@ -42,6 +55,20 @@ func finish_terrain(staging_web):
 # The village has just enabled 3D behind the loading screen. Compile the
 # weather passes without submitting the entire district in the same frame.
 func _prime_weather():
+ if DisplayServer.get_name()=="headless":return
+ if distance_lod.iphone_start:
+  var target=phone_spawn_far if phone_spawn_far>0. else cam.far
+  phone_spawn_far=0.
+  cam.far=minf(target,1.5)
+  # Prime rain at the same time of day as the saved game. Avoid
+  # recompiling the weather later on the first unexpected shower.
+  await super._prime_weather()
+  if startup_progress.is_valid():await startup_progress.call("Drawing nearby buildings",.982)
+  for distance in [3.,5.,8.,12.,18.,target]:
+   cam.far=minf(target,distance)
+   await RenderingServer.frame_post_draw
+   if distance>=target:break
+  return
  if not OS.has_feature("web"):
   await super._prime_weather()
   return

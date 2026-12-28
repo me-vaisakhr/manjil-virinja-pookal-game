@@ -65,3 +65,31 @@ def restore(docs, data, base, entries, manifest):
         assert len(full) == size
         replacements['fleet/'+name+'.res'] = full
     return replace_resources(data, base, entries, replacements)
+
+
+# The original web export embeds a full-size transparent splash with every mip
+# level. The menu only draws a 438x292 image. Reuse the same 780x520 title
+# already shipped in docs, wrapped in the original Godot 4 GST2 WebP container.
+# Retain the *exact* export outside docs/ for --extract-base and future builds.
+def menu_logo(root, data, base, entries, restoring=False):
+    key, = [k for k in entries if k.startswith('.godot/imported/manjil-virinja-pookal.png-') and k.endswith('.ctex')]
+    offset, size = unpack_from('<QQ', entries[key])
+    image = bytes(data[base+offset:base+offset+size])
+    full = root / 'perf' / 'original-title.ctex.bin'
+    if restoring:
+        if image[:4] != b'GST2' or unpack_from('<II', image, 8) != (780, 520):
+            return data   # A10 and earlier
+        original = full.read_bytes()
+        assert original[:4] == b'GST2' and len(original) == 2822014
+        return replace_resources(data, base, entries, {key:original})
+    assert image[:4] == b'GST2' and unpack_from('<III', image,4)==(1,1536,1024)
+    assert unpack_from('<I', image,36)[0]==2 and image[56:60]==b'RIFF'
+    title = (root / 'docs/title.webp').read_bytes()
+    assert title[8:16]==b'WEBPVP8X' and [1+int.from_bytes(title[i:i+3], 'little') for i in (24,27)]==[780,520]
+    if not full.exists():
+        full.write_bytes(image)
+    assert full.read_bytes()==image
+    # No mipmaps for the 2D menu. Reuse the original RGBA8 format field.
+    header = image[:8] + pack('<IIIi',780,520,0,-1) + bytes(12)
+    small = header + pack('<IHHIII',2,780,520,0,5,len(title)) + title
+    return replace_resources(data, base, entries, {key:small})

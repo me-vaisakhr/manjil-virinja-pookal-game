@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "ground_detail.gdshaderinc"
-#include "ground_noise.gdshaderinc"
+#include "res://ground_detail.gdshaderinc"
+#include "res://ground_noise.gdshaderinc"
 uniform sampler2D thatch : filter_linear_mipmap, repeat_enable;
 varying vec3 world;
 

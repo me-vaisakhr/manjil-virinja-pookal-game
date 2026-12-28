@@ -40,7 +40,7 @@ func start(g,id,k,paid,before):
   if not site:
    length=0.
    return
- else:site=g.bazaar.sites[id]
+ else:site=g.bazaar.counter(g,id)
  keeper=site.keeper
  previous=before
  wearer=before

@@ -149,6 +149,9 @@ func tick(g,dt,where,playing,invited,fed):
   state="run"
   dest=g.dog_target
   pace=4.6
+ elif rig.shake.busy():
+  state="shake"
+  following=false
  elif plan:
   state=plan.state
   dest=plan.dest

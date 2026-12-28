@@ -25,11 +25,16 @@ vec3 river_sand(float y, float silt0, vec4 granules) {
 // 0 recovery, 1 single height offset, 2 parallax occlusion mapping.
 // All profiles use the same material so graphics previews need no recompile.
 uniform int relief_mode = 0;
+#ifdef KADAVU_FIXED_DETAIL
+#define SURFACE_QUALITY 0
+#else
+#define SURFACE_QUALITY relief_mode
+#endif
 uniform sampler2D gravel_depth : filter_linear_mipmap, repeat_enable;
 
 float relief_range(float metres){
- if(relief_mode==0){return 0.;}
- return relief_mode==1 ? 1.-smoothstep(1.2,3.65,metres) : 1.-smoothstep(2.8,7.5,metres);
+ if(SURFACE_QUALITY==0){return 0.;}
+ return SURFACE_QUALITY==1 ? 1.-smoothstep(1.2,3.65,metres) : 1.-smoothstep(2.8,7.5,metres);
 }
 
 // View slope in metres of horizontal travel per metre of surface relief.
@@ -78,7 +83,7 @@ vec3 stone_hit(vec2 base, vec2 slope, float amplitude, vec2 dx, vec2 dy){
  vec2 span=slope*(11./512.)*amplitude;
  vec2 hit;
  float light;
- if(relief_mode==1){
+ if(SURFACE_QUALITY==1){
   vec2 data=textureGrad(gravel_depth,base,dx,dy).rg;
   // Bound the offset to about one texel on a grazing, untraced ray.
   hit=base+span*(data.r-.26)*min(.5,.006/max(.001,length(span)));

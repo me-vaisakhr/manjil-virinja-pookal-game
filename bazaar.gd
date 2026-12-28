@@ -18,6 +18,7 @@ const TIN=Color("b3c3c1")
 const RED=Color("bd422b")
 const BLUE=Color("365075")
 const Counter=preload("res://counter_service.gd")
+const Portrait=preload("res://portrait.gd")
 const FRONT=1.5
 const HALF=2.15
 const BAY=Vector3(-77,0.,2.)
@@ -54,6 +55,17 @@ var font_ml
 var last_tick=-1.
 var c=Craft.new()
 var opal:StandardMaterial3D
+# Keep the signs, masonry, shutters, collision and schedules in the world.
+# The iPhone starts with a 32 m camera. Stock and staff begin to arrive
+# before that range, and survive a U-turn, a bus ride or a trip for tea.
+const PREPARE=38.
+const RELEASE=104.
+const SERVE=6.
+const ARRIVAL=20.
+var stream=OS.get_cmdline_user_args().has("--iphone-start")
+var last_frame=-1
+var last_pos=Vector3.INF
+enum Part {STOCK, CLOTHES, FACE, EYES, LIPS, FINISH, READY}
 
 static func title(id:String)->String:
  return ROW[id][0] if ROW.has(id) else ""
@@ -107,32 +119,101 @@ func setup(g):
   s.wall=g.walls.get_child(-1)
   s.wall.set_meta("bazaar",id)
   _frame(g,id,s)
-  _display(g,id,s)
-  _keeper(g,row,s)
+  # Sample the phase in the same row order on every visit. Constructing
+  # a body later must never consume the live world's random stream.
+  s.phase=g.rr(0,6)
+  s.part=Part.STOCK
   s.arrival={}
-  _workpiece(id,s)
+  s.duty=Duty.CLOSED
   s.shutter.visible=not s.open
-  s.goods.visible=s.open
   s.lamp.visible=s.open
-  s.keeper.root.visible=s.open
+  if not stream:counter(g,id)
  _directions(g,street,-8.15,-5.25,.2,"WEST BAZAAR     50 m")
  _directions(g,street,-40.,-5.1,PI*.5,"BAZAAR     13 m")
  _forecourt(street)
  g.rng.state=state
 
+# Called immediately for loaded positions and exchanges, including a
+# same-frame trip to a counter before the next physics tick.
+func counter(g,id):
+ var s=sites[id]
+ for part in range(s.part,Part.READY):_prepare(g,id,s)
+ return s
+
+func _prepare(g,id,s):
+ match s.part:
+  Part.STOCK:
+   if id=="watches":g.village_clock.sync(g.mins)
+   _display(g,id,s)
+   s.goods.visible=s.open
+  Part.CLOTHES:
+   var m=g.person_upper(s.base+Y*.146-Z*.29,0.,_profile(ROW[id]),s.phase)
+   m.root.hide()
+   m.root.name="Keeper"
+   m.root.reparent(s.shell,true)
+   s.pending=m
+  Part.FACE:Portrait.build_skin(g,s.pending,s.pending.profile)
+  Part.EYES:Portrait.build_eyes(g,s.pending,s.pending.profile)
+  Part.LIPS:Portrait.build_lips(g,s.pending,s.pending.profile)
+  Part.FINISH:
+   var m=s.pending
+   g.person_lower(m)
+   g.pose(m,0.,0.)
+   g.finish_clothes(m)
+   s.keeper=m
+   s.erase("pending")
+   _workpiece(id,s)
+   m.root.reset_physics_interpolation()
+   m.root.visible=s.open
+ s.part+=1
+
+func _release(g,id,s):
+ # The hands on a wall clock and a keeper's wrist are owned by this
+ # shop. Remove their bindings even when the village minute has not changed.
+ var faces=g.village_clock.faces
+ for i in range(faces.size()-1,-1,-1):
+  var hour=faces[i].hour
+  if not is_instance_valid(hour) or s.shell.is_ancestor_of(hour):faces.remove_at(i)
+ if id=="watches":clock_hands.clear()
+ s.goods.free()
+ if s.has("pending"):s.pending.root.free()
+ if s.has("keeper"):s.keeper.root.free()
+ for key in ["goods","display","pending","keeper","sample","prop","stock_piece"]:s.erase(key)
+ s.arrival.clear()
+ s.duty=Duty.CLOSED
+ s.part=Part.STOCK
+
 func tick(g):
  var dt=clampf(g.game_time-last_tick,0.,.08)
  last_tick=g.game_time
  var pos=g.actor.position
+ var jump=stream and pos.distance_squared_to(last_pos)>SERVE*SERVE
+ last_pos=pos
+ var frame=Engine.get_process_frames()
+ var closest=PREPARE*PREPARE
+ var next=""
+ var distant=""
  for id in sites:
   var s=sites[id]
   var opened=is_open(id,g.mins)
   if opened!=s.open:
    s.open=opened
    s.shutter.visible=not opened
-   s.goods.visible=opened
+   if s.has("goods"):s.goods.visible=opened
    s.lamp.visible=opened
   var d=pos.distance_squared_to(s.point)
+  if stream:
+   # The exchange owns the keeper's pose and props until the hands part.
+   if d>RELEASE*RELEASE and s.part!=Part.STOCK and not s.shell.has_node("Exchange"):distant=id
+   if s.part!=Part.READY:
+    if d<=SERVE*SERVE or (jump and d<=ARRIVAL*ARRIVAL):
+     counter(g,id)
+     last_frame=frame
+    else:
+     if d<closest and (opened or is_open(id,g.mins+15.)):
+      closest=d
+      next=id
+     continue
   var m=s.keeper
   m.root.visible=opened and d<54.*54.
   if not opened or d>17.*17.:
@@ -140,6 +221,7 @@ func tick(g):
     if s.has("sample"):s.sample.hide()
     s.arrival.clear()
    if s.prop.visible:s.prop.hide()
+   s.duty=Duty.CLOSED
    continue
   g.pose(m,dt,0.)
   var guest=d<7. and absf(s.point.x-pos.x)<1.93 and pos.z<s.base.z-FRONT
@@ -151,6 +233,12 @@ func tick(g):
   _work(g,id,s,dt)
   if visit>=0. or s.has("sample"):Counter.sales(g,id,s,visit)
   g.finish_clothes(m)
+ # A slow frame can contain several physics ticks. Never start a second
+ # speculative job in that frame. Re-evaluate distance after each move.
+ if stream and frame!=last_frame and (next!="" or distant!=""):
+  if next!="":_prepare(g,next,sites[next])
+  else:_release(g,distant,sites[distant])
+  last_frame=frame
 
 static func _duty(id,mins):
  var t=fposmod(mins,1440.)
@@ -271,22 +359,14 @@ func _work(g,id,s,dt):
    elif not inspect:grip+=Vector3(-.034,.046,.019)*twist
   g.grasp(m,j,m.root.to_global(grip),s.effort)
 
-func _keeper(g,row,s):
- # These are counter staff. Keep them out of the roaming pedestrian list,
- # whose indices are also used for dialogue and saved errands.
+func _profile(row):
  var p=Looks.preset(row[6])
  p.seed+=4951
  p.face=(p.face+3)%6
  p.hair_color=Color("47352a") if p.age>58 else Color("211b15")
  p.shirt=[MILK,Color("9c4b37"),Color("477672"),Color("bb8449"),BLUE][row[6]%5]
  if p.female:p.cloth=row[5].lightened(.17)
- var m=g.person(s.base+Y*.146-Z*.29,p.shirt,p.cloth,0,p.female,0.,Looks.derive(p))
- g.cast.pop_back()
- m.root.name="Keeper"
- m.root.reparent(s.shell,true)
- g.pose(m,0.,0.)
- g.finish_clothes(m)
- s.keeper=m
+ return Looks.derive(p)
 
 func _label(g,node,at,words,height,tint=MILK):
  var board=g.text3(node,at,words,height/48.,0.,tint)

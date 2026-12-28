@@ -4,9 +4,22 @@ extends RefCounted
 # Roof planes use UV1 for clay courses and carry tag 1 in tiled_roof.gd.
 enum { PLAIN, TILE, LIME, TEAK, RAIL, OXIDE, LATERITE, BRASS, IRON, SHEET, PLINTH, RIDGE }
 
+# Safe iPhone mode fixes relief and water quality at zero for the session.
+# Give the WebGL compiler that constant up front, so it can eliminate the
+# unused parallax and screen trace branches on the first material draw.
+# No variation across frames and no change to weather or surface maps.
+static var phone_variants={}
+static func for_profile(source:Shader)->Shader:
+ if not OS.get_cmdline_user_args().has("--iphone-start"):return source
+ if not phone_variants.has(source):
+  var variant=Shader.new()
+  variant.code="#define KADAVU_FIXED_DETAIL\n"+source.code
+  phone_variants[source]=variant
+ return phone_variants[source]
+
 static func material():
  var mat=ShaderMaterial.new()
- mat.shader=preload("res://building.gdshader")
+ mat.shader=for_profile(preload("res://building.gdshader"))
  mat.set_shader_parameter("clay",ImageTexture.create_from_image(preload("res://art/roof_tiles.res")))
  mat.set_shader_parameter("finish",ImageTexture.create_from_image(preload("res://art/finishes.res")))
  mat.set_shader_parameter("patina_map",ImageTexture.create_from_image(preload("res://art/patina.res")))

@@ -32,9 +32,12 @@ func run():
   error=maxf(error,absf(level-g.wave_height(Vector3(point.x,0.,point.y),t)))
  if error>.00025:return fail("Floating object separated from wave by %s metres"%error)
  print("PASS 1200 wave samples, maximum analytic height error ",error," m")
- for minute in [725.,959.,1439.]:
+ # Use an actual daylight storm in the slower weather cycle.
+ g.day=3
+ for minute in [550.,725.,1439.]:
   g.mins=minute
   g.update_sky()
+  if (minute==550.)!=g.raining:return fail("Missing daytime storm or unexpected rain")
   g.river_life.update(g)
   if g.river_life.lilies.get_shader_parameter("swell_a")!=waves[0] or g.river_life.lilies.get_shader_parameter("clock_s")!=g.water_clock:
    return fail("Lily motion drift")
@@ -52,6 +55,7 @@ func run():
  var strips=0
  var samples=0
  var joins=0
+ var intervals=0
  var end_rows={}
  var turns=Vector2.ZERO
  var peak=0.
@@ -61,6 +65,9 @@ func run():
   strips+=1
   var data=strip.mesh.surface_get_arrays(0)
   var vertices:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+  if vertices.size()!=65*39 or data[Mesh.ARRAY_INDEX].size()!=64*38*6:
+   return fail("River resolution changed")
+  intervals+=64
   var flow=data[Mesh.ARRAY_COLOR]
   if flow==null or flow.size()!=vertices.size():return fail("Missing flow map")
   var length_z=strip.mesh.get_aabb().size.z
@@ -86,7 +93,7 @@ func run():
    turns.x=minf(turns.x,velocity.x)
    turns.y=maxf(turns.y,velocity.x)
    samples+=1
- if strips!=12 or joins!=11*39:return fail("Incomplete river strips or edge rows")
+ if strips!=48 or intervals!=3072 or joins!=47*39:return fail("Incomplete river strips or edge rows")
  if turns.x>-.2 or turns.y<.2 or peak<.99 or deepest<1.96:return fail("Flow map lost bends, midstream speed or depth")
  print("PASS ",samples," surveyed flow and depth samples, ",joins," matched edge vertices across ",strips," strips")
  quit()

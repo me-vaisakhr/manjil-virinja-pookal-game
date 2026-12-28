@@ -38,7 +38,30 @@ func run():
  g.trees()
  check(g.rng.state==-7770838461514086403,"planting moved subsequent seeded locations")
  g.river_country()
+ # The headless dummy renderer does not store MultiMesh transforms.
+ # Retain the actual upload arrays for it and check GPU readback on GL.
+ var uploads=[]
+ for group in g.palm_cells.values():uploads.append_array(group.values())
+ var first_stand=g.get_child_count()
  g.finish_palms()
+ # The wind/collision survey stores the original world positions before
+ # batching. Match every rendered palm, including cells west of the origin.
+ var crowns=g.air_crowns.duplicate()
+ for i in range(first_stand,g.get_child_count()):
+  var stand=g.get_child(i)
+  var batch=stand.multimesh
+  var upload=uploads[i-first_stand]
+  check(upload.size()==batch.instance_count,"palm batch lost a tree")
+  for j in batch.instance_count:
+   var local=upload[j].origin
+   if DisplayServer.get_name()!="headless":
+    check(batch.get_instance_transform(j).is_equal_approx(upload[j]),"palm transform changed on upload")
+   check(maxf(absf(local.x),absf(local.z))<=10.001,"oversized palm batch")
+   var world=stand.transform*local
+   var index=crowns.find_custom(func(q):return Vector2(q.x-world.x,q.z-world.z).length_squared()<.000001)
+   check(index!=-1,"palm displaced from its survey point")
+   if index!=-1:crowns.remove_at(index)
+ check(crowns.is_empty() and g.air_crowns.size()>50,"missing palm instances")
  preload("res://scenery.gd").new().build(g)
  var water=Water.new()
  water.setup(g)
@@ -77,15 +100,21 @@ func run():
  # Check the actual grass and banana meshes too. At the old centre the
  # previous 1.64 m shrub extended almost through the Chetak footboard.
  var count=0
+ var local_beds=0
  for i in g.get_child_count():
   var n=g.get_child(i)
   if not n is MeshInstance3D:continue
   if n.material_override!=g.grass_shader and i<before:continue
+  if i>=before and n.material_override in [g.grass_shader,g.arbor_shader]:
+   var span=n.mesh.get_aabb().size
+   check(maxf(span.x,span.z)<23. and n.extra_cull_margin>=.5,"oversized planting or missing wind clearance")
+   local_beds+=1
   for v in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
    var p=n.transform*v
    if p.x< -9. or p.x> -3. or p.z<5.5 or p.z>16.:continue
    count+=1
    check(not parked(p),"foliage over parked vehicle "+str(p))
+ check(local_beds>5,"garden cannot be culled locally")
  check(count>0,"no nearby foliage checked")
  print("Yard planting problems ",problems,", ",plants.instance_count," shrubs, ",triangles," triangles shared, ",count," nearby vertices, spread ",spread)
  quit(int(problems>0))

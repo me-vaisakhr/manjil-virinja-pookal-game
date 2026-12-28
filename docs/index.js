@@ -115,30 +115,31 @@ const Features = {
 
 const Preloader = /** @constructor */ function () { // eslint-disable-line no-unused-vars
 	function getTrackedResponse(response, load_status) {
-		function onloadprogress(reader, controller) {
-			return reader.read().then(function (result) {
-				if (load_status.done) {
-					return Promise.resolve();
-				}
-				if (result.value) {
-					controller.enqueue(result.value);
-					load_status.loaded += result.value.length;
-				}
-				if (!result.done) {
-					return onloadprogress(reader, controller);
-				}
-				load_status.done = true;
-				return Promise.resolve();
-			});
-		}
+		// Let the inflater pull the next chunk. Never queue an entire engine
+		// download while the browser is still compiling earlier chunks.
 		const reader = response.body.getReader();
-		return new Response(new ReadableStream({
-			start: function (controller) {
-				onloadprogress(reader, controller).then(function () {
-					controller.close();
-				});
+		const tracked = new ReadableStream({
+			async pull(controller) {
+				try {
+					const {done, value} = await reader.read();
+					if (done) {
+						load_status.done = true;
+						controller.close();
+						return;
+					}
+					load_status.loaded += value.byteLength;
+					controller.enqueue(value);
+				} catch (error) {
+					load_status.done = true;
+					controller.error(error);
+				}
 			},
-		}), { headers: response.headers });
+			cancel(reason) {
+				load_status.done = true;
+				return reader.cancel(reason);
+			},
+		});
+		return new Response(tracked, { headers: response.headers });
 	}
 
 	function loadFetch(file, tracker, fileSize, raw) {
@@ -148,7 +149,11 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 			done: false,
 		};
 		const packedWasm = file === 'index.wasm';
-return fetch(packedWasm ? 'engine-098af07bbeff35b6.bin' : file).then(function (response) {
+		// The engine URL carries its content hash. Reuse a cached binary on
+		// a manual restart when the browser still has the response.
+		const request = packedWasm && window.KadavuGraphics?.fetchAsset;
+		return (request || fetch)(packedWasm ? 'engine-098af07bbeff35b6.bin' : file,
+			packedWasm ? {cache: 'force-cache'} : undefined).then(function (response) {
 			if (!response.ok) {
 				return Promise.reject(new Error(`Failed loading file '${file}'`));
 			}
@@ -165,7 +170,7 @@ return fetch(packedWasm ? 'engine-098af07bbeff35b6.bin' : file).then(function (r
 
 	function retry(func, attempts = 1) {
 		function onerror(err) {
-			if (attempts <= 1) {
+			if (attempts <= 1 || window.KadavuGraphics?.signal?.aborted || err?.name === 'TimeoutError') {
 				return Promise.reject(err);
 			}
 			return new Promise(function (resolve, reject) {
@@ -220,7 +225,10 @@ return fetch(packedWasm ? 'engine-098af07bbeff35b6.bin' : file).then(function (r
 	};
 
 	this.loadPromise = function (file, fileSize, raw = false) {
-		return retry(loadFetch.bind(null, file, loadingFiles, fileSize, raw), DOWNLOAD_ATTEMPTS_MAX);
+		return retry(loadFetch.bind(null, file, loadingFiles, fileSize, raw), DOWNLOAD_ATTEMPTS_MAX).catch(function (error) {
+			loadingFiles[file].done = true;
+			throw error;
+		});
 	};
 
 	this.preloadedFiles = [];
@@ -534,7 +542,7 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 	 * @param {string} loadPath
 	 * @param {Response} response
 	 */
-	Config.prototype.getModuleConfig = function (loadPath, response) {
+	Config.prototype.getModuleConfig = function (loadPath, response, onError) {
 		let r = response;
 		const gdext = this.gdextensionLibs;
 		return {
@@ -545,17 +553,13 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
 			'dynamicLibraries': [`${loadPath}.side.wasm`].concat(this.gdextensionLibs),
 			'emscriptenPoolSize': this.emscriptenPoolSize,
 			'instantiateWasm': function (imports, onSuccess) {
-				function done(result) {
-					onSuccess(result['instance'], result['module']);
-				}
-				if (typeof (WebAssembly.instantiateStreaming) !== 'undefined') {
-					WebAssembly.instantiateStreaming(Promise.resolve(r), imports).then(done);
-				} else {
-					r.arrayBuffer().then(function (buffer) {
-						WebAssembly.instantiate(buffer, imports).then(done);
-					});
-				}
+				// Emscripten waits for a callback. Reject the outer Engine.init
+				// promise too if streaming, fallback or that callback fails.
+				const task = typeof WebAssembly.instantiateStreaming === 'function'
+					? WebAssembly.instantiateStreaming(Promise.resolve(r), imports)
+					: r.arrayBuffer().then(buffer => WebAssembly.instantiate(buffer, imports));
 				r = null;
+				task.then(result => onSuccess(result.instance, result.module)).catch(onError);
 				return {};
 			},
 			'locateFile': function (path) {
@@ -719,23 +723,21 @@ const Engine = (function () {
 				}
 				const me = this;
 				function doInit(promise) {
-					// Care! Promise chaining is bogus with old emscripten versions.
-					// This caused a regression with the Mono build (which uses an older emscripten version).
-					// Make sure to test that when refactoring.
 					return new Promise(function (resolve, reject) {
 						promise.then(function (response) {
-							const cloned = new Response(response.clone().body, { 'headers': [['content-type', 'application/wasm']] });
-							Godot(me.config.getModuleConfig(loadPath, cloned)).then(function (module) {
-								const paths = me.config.persistentPaths;
-								module['initFS'](paths).then(function (err) {
-									me.rtenv = module;
-									if (me.config.unloadAfterInit) {
-										Engine.unload();
-									}
-									resolve();
-								});
-							});
-						});
+							// In single-use mode a clone leaves an unconsumed
+							// branch holding the entire decompressed Wasm stream.
+							const body = me.config.unloadAfterInit ? response.body : response.clone().body;
+							const wasm = new Response(body, {headers: {'Content-Type': 'application/wasm'}});
+							return Godot(me.config.getModuleConfig(loadPath, wasm, reject));
+						}).then(async function (module) {
+							// Godot can resolve with an IndexedDB warning and
+							// continue in memory. A true rejection must propagate.
+							await module.initFS(me.config.persistentPaths);
+							me.rtenv = module;
+							if (me.config.unloadAfterInit) Engine.unload();
+							resolve();
+						}).catch(reject);
 					});
 				}
 				preloader.setProgressFunc(this.config.onProgress);

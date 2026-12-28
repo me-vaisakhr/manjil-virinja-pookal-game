@@ -1,5 +1,7 @@
 extends "res://original_distance_lod.gd"
 
+const Enamel=preload("res://enamel.gd")
+
 # Use the rendered frame counter: tick() runs at physics frequency, so its
 # own interval can't distinguish a 30 fps browser from a 60 fps browser.
 var tier=0
@@ -11,8 +13,10 @@ var smoothed_ms=0.
 var last_change=0
 var base_rate=0
 var base_steps=0
+var previous_cap=0
 var outdoor_far=0.
 var desktop_safe=OS.get_cmdline_user_args().has("--desktop-safe")
+var iphone_start=OS.get_cmdline_user_args().has("--iphone-start")
 var panel
 var settings_callback
 var preferences={}
@@ -69,7 +73,7 @@ func cafe_view(g):
  if not web or outdoor_far<=0.:return
  var distance=outdoor_far
  if g.cafe.watching(g):distance=12.
- elif g.cafe.seated:distance=32.
+ elif g.cafe.seated:distance=18. if iphone_start else 32.
  if g.cam.far!=distance:g.cam.far=distance
 
 func web_budget(g,low):
@@ -94,7 +98,7 @@ func web_budget(g,low):
   var level=tier if phone or safe else int(low)
   if not safe and not preferences.get("adaptive",true):level=0
   var scale=clampf(preferences.get("scale",100.)/100.,.5,1.)
-  var distance=clampf(preferences.get("distance",118.),50.,140. if phone else 200.)
+  var distance=clampf(preferences.get("distance",118.),22. if iphone_start else 50.,140. if phone else 200.)
   if safe:
    scale=minf(scale,.85 if desktop_safe else .82)
    distance=minf(distance,72.)
@@ -110,6 +114,9 @@ func web_budget(g,low):
    else:
     scale=maxf(.5,scale*sqrt([1.,.74,.54][level]))
     distance=minf(distance,[118.,96.,76.][level] if phone or safe else 118.)
+  if iphone_start:
+   distance=minf(distance,[42.,30.,24.][level])
+   scale=minf(scale,.72)
   g.get_viewport().scaling_3d_scale=scale
   g.sun.shadow_enabled=not safe and level==0 and preferences.get("shadows",false)
   outdoor_far=distance
@@ -127,6 +134,7 @@ func web_budget(g,low):
  light_mode=true
  g.sun.shadow_enabled=false
  outdoor_far=[72.,48.,38.][tier] if recovery_view else (72. if safe else [118.,96.,76.][tier])
+ if iphone_start:outdoor_far=[32.,28.,24.][tier]
  cafe_view(g)
  var v=g.get_viewport()
  var pixels=maxf(1.,v.size.x*v.size.y)
@@ -137,7 +145,7 @@ func web_budget(g,low):
  # tonemapping shader for every visible material. Keep one render path
  # across tiers, even on small phone viewports that fit the full budget.
  var ceiling=(.85 if desktop_safe else .82) if safe else .995
- v.scaling_3d_scale=clampf(sqrt(target/pixels),.5,ceiling)
+ v.scaling_3d_scale=.6 if iphone_start else clampf(sqrt(target/pixels),.5,ceiling)
 
 func setup(g):
  if OS.has_feature("web") and not panel:
@@ -149,15 +157,28 @@ func setup(g):
    preferences=JSON.parse_string(panel.connectEngine(settings_callback))
    g.tree_exiting.connect(_disconnect_settings,CONNECT_ONE_SHOT)
  super.setup(g)
+ # Register before the save restores garage liveries. Off-camera cars can
+ # keep their paint choices without ever copying an ArrayMesh at startup.
+ if web and safe and not desktop_safe:
+  for item in entries:item.car.art.set_meta(&"paint_tier",Enamel.Finish.FACTORY)
  if not web or not (phone or safe) or base_rate!=0:return
  base_rate=Engine.physics_ticks_per_second
  base_steps=Engine.max_physics_steps_per_frame
- g.tree_exiting.connect(restore_rate,CONNECT_ONE_SHOT)
+ if iphone_start:
+  # Never queue a burst of catch-up physics on the first expensive frames.
+  previous_cap=Engine.max_fps
+  Engine.max_physics_steps_per_frame=1
+  Engine.physics_ticks_per_second=mini(30,base_rate)
+  Engine.max_fps=30
+ g.tree_exiting.connect(restore_rate.bind(true),CONNECT_ONE_SHOT)
 
-func restore_rate():
+func restore_rate(leaving=false):
  if base_rate:
   Engine.physics_ticks_per_second=base_rate
   Engine.max_physics_steps_per_frame=base_steps
+  if iphone_start:
+   if leaving:Engine.max_fps=previous_cap
+   else:Engine.physics_ticks_per_second=mini(30,base_rate)
 
 func sample(g,ms,now):
  smoothed_ms=ms
@@ -223,14 +244,32 @@ func select_meshes(g):
  var eye=g.cam.global_position
  full_count=0
  var radius=12. if tier<2 else 9.
+ var preheated=false
+ var reach=maxf(outdoor_far,g.cam.far)
  for item in entries:
   var c=item.car
   if not c.body.visible:
    item.d2=INF
+   if compact:Enamel.set_tier(c.art,c.model,Enamel.Finish.FACTORY)
    continue
   item.d2=c.art.global_position.distance_squared_to(eye)
   var threshold=radius+(2.5 if item.near else 0.)
   var live=item.d2<threshold*threshold or c==g.ride or c.get("borrowed",false) or c.get("clearing",false) or (c==g.hailed and item.d2<1024.) or g.board.get("art")==c.art
+  if compact:
+   # Prepare approaching cars one at a time. The guard around the far
+   # plane includes the length of the vehicle. Retain both finishes a
+   # little longer on departure to avoid churn around a corner.
+   var before=c.art.get_meta(&"paint_tier")
+   var desired=Enamel.Finish.FACTORY
+   if live or (before==Enamel.Finish.FULL and item.d2<(radius+9.)*(radius+9.)):
+    desired=Enamel.Finish.FULL
+   elif item.d2<(reach+5.)*(reach+5.) or (before!=Enamel.Finish.FACTORY and item.d2<(reach+16.)*(reach+16.)):
+    desired=Enamel.Finish.SHELL
+   if not preheated and g.ready_to_play:
+    if item.d2<(radius+5.)*(radius+5.):desired=Enamel.Finish.FULL
+    elif item.d2<(reach+10.)*(reach+10.):desired=maxi(desired,Enamel.Finish.SHELL)
+    if desired>before:preheated=true
+   if desired!=before:Enamel.set_tier(c.art,c.model,desired)
   if live:full_count+=1
   if live==item.near:continue
   item.near=live

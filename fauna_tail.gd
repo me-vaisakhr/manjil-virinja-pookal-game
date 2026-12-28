@@ -174,6 +174,9 @@ static func pose(g,r,t,stand):
    if r.cat:
     pitch=lerpf(CAT_DOWN[i],CAT_UP[i],r.tail_up)+.11*u*wave
     yaw=(.17+.43*u)*wave+.11*u*sin(t*3.61-i*.64)
+    var sit=r.get("wash_sit",0.)
+    pitch=lerpf(pitch,CURL[i],sit)
+    yaw=lerpf(yaw,-WRAP[i]+.17*u*u*wave,sit)
    else:
     # The plume stays aloft even when the animal rises onto its haunches.
     var twitch=smoothstep(.66,.96,sin(t*3.3))*sin(t*20.-i*.38)

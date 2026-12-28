@@ -29,6 +29,7 @@ func run():
  var dog=g.village_dog.rig
  for r in g.fauna.herd:r.root.hide()
  for b in g.wildlife.village.flock:b.body.hide()
+ for b in g.egret_flock:b.body.hide()
  dog.root.show()
  dog.root.position=place
  g.canine.position=place

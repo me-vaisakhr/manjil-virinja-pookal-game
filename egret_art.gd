@@ -16,6 +16,10 @@ const TUCK=Vector3(0,.218,-.093)
 const TILT=.72
 var neck_mesh:ArrayMesh
 var folded_legs:ArrayMesh
+var head_mesh:ArrayMesh
+var fry_mesh:ArrayMesh
+var body_mesh:ArrayMesh
+var wing_meshes=[]
 
 # Rings are (height, aft, half-breadth, half-depth, optional lateral offset).
 # Build the curved surface in one piece. Shared normals keep the crown,
@@ -69,6 +73,7 @@ func _plume(b,start,end,normal,width,bow,color,slim=false):
     b.indices.append_array(PackedInt32Array([a,a+3,a+1,a+1,a+3,a+4]))
 
 func _head(b):
+ if head_mesh:return head_mesh
  _loft(b,[
   [-.004,-.078,.004,.006],[.001,-.064,.022,.022],[.003,-.050,.032,.033],
   [.005,-.032,.042,.044],[.005,-.009,.046,.050],[.003,.018,.045,.048],
@@ -79,10 +84,12 @@ func _head(b):
   [-.013,-.206,.0004,.0005],[-.008,-.176,.004,.0035],
   [-.003,-.125,.007,.007],[.001,-.084,.011,.011],[.003,-.061,.016,.014],[.003,-.043,.020,.014]
  ],9,SLATE,INK)
+ var lower=b.vertices.size()
  _loft(b,[
   [-.014,-.200,.0004,.0005],[-.013,-.165,.003,.002],[-.012,-.103,.007,.004],
   [-.010,-.064,.012,.007],[-.008,-.045,.018,.009]
  ],8,INK,Color("485254"))
+ var end=b.vertices.size()
  for side in [-1.,1.]:
   var x=X*side
   var lore=Color("949b74")
@@ -97,6 +104,43 @@ func _head(b):
   b.egg(eye+x*.0069+Y*.0024-Z*.0024,Vector3.ONE*.0015,WHITE,5,3)
   _plume(b,x*.008+Z*.003+Y*.039,x*.029+Z*(.216+.024*side)-Y*.026,x+Y,.0035,Y*.028,PEARL)
   _plume(b,x*.012+Z*.012+Y*.034,x*.037+Z*.116-Y*.008,x+Y,.004,Y*.016,WHITE,true)
+ # Hinge only the lower bill, keeping the eye and the lores fixed.
+ var base=_take(b)
+ var points=base[Mesh.ARRAY_VERTEX].duplicate()
+ var normals=base[Mesh.ARRAY_NORMAL].duplicate()
+ var hinge=Vector3(0.,-.008,-.045)
+ for i in range(lower,end):
+  points[i]=hinge+(points[i]-hinge).rotated(X,-.44)
+  normals[i]=normals[i].rotated(X,-.44)
+ var gape=[]
+ gape.resize(Mesh.ARRAY_MAX)
+ gape[Mesh.ARRAY_VERTEX]=points
+ gape[Mesh.ARRAY_NORMAL]=normals
+ head_mesh=_morph(b.material,"Open bill",base,gape)
+ return head_mesh
+
+# A single school fish, 12 cm from snout to tail at village scale. The
+# origin sits just behind its gills where the tip of the bill clamps down.
+func _fry(b):
+ if fry_mesh:return fry_mesh
+ _loft(b,[
+  [-.106,0.,.004,.006],[-.082,0.,.007,.010],[-.048,0.,.011,.022],
+  [-.015,0.,.013,.026],[.017,0.,.013,.025],[.038,0.,.010,.015],[.049,0.,.002,.004]
+ ],10,Color("488181"),Color("f0f4cf"),true)
+ for side in [-1.,1.]:
+  var tip=Z*side
+  var fin=Color("e39036")
+  b.face(-Y*.097,-Y*.105+tip*.006,-Y*.142+tip*.032,-Y*.129,fin)
+  b.face(-Y*.091+tip*.007,-Y*.025+tip*.023,-Y*.055+tip*.032,-Y*.077+tip*.018,fin)
+  var eye=X*.010*side+Y*.029
+  b.egg(eye,Vector3(.002,.005,.005),GOLD,6,3)
+  b.egg(eye+X*.002*side,Vector3(.001,.003,.003),INK,6,3)
+  var flank=X*.012*side
+  b.face(flank+Y*.006,flank-Z*.022-Y*.033,flank-Y*.037,flank-Y*.01,Color("edab53"))
+ var scales=b.material.duplicate()
+ scales.roughness=.29
+ fry_mesh=_surface(b,scales)
+ return fry_mesh
 
 # The mid-neck folds under the head in flight. Interpolating a second
 # profile rather than scaling a straight tube retains the curved silhouette.
@@ -154,16 +198,29 @@ func _throat(b):
  neck_mesh=_morph(b.material,"Folded throat",base,_take(b,false))
  return neck_mesh
 
-func torso(b,u):
+func _neck(b,u):
  var neck=Node3D.new()
  neck.position=ROOT
  u.add_child(neck)
- _head(b)
- b.flush(neck,SKULL)
+ var head=MeshInstance3D.new()
+ head.mesh=_head(b)
+ head.position=SKULL
+ neck.add_child(head)
+ var fish=MeshInstance3D.new()
+ fish.name="Paddy fish"
+ fish.mesh=_fry(b)
+ fish.material_override=fish.mesh.surface_get_material(0)
+ fish.visibility_range_end=14.
+ fish.hide()
+ head.add_child(fish)
  var throat=MeshInstance3D.new()
  throat.mesh=_throat(b)
  throat.custom_aabb=AABB(Vector3(-.15,-.16,-.26),Vector3(.30,.8,.47))
  neck.add_child(throat)
+ return neck
+
+func torso(b,u):
+ var neck=_neck(b,u)
  _loft(b,[
   [.031,-.252,.008,.016],[.023,-.236,.050,.064],[.017,-.206,.078,.096],
   [.010,-.156,.101,.126],[.003,-.086,.110,.140],[.002,-.011,.110,.136],
@@ -197,6 +254,36 @@ func torso(b,u):
    _plume(b,origin,end,x*.84-Z,.012,x*.010-Z*(.041+.008*t),WHITE)
   _plume(b,x*.032+Z*.101+Y*.076,x*.052+Z*.394-Y*.070,x+Y,.008,Y*.028,WHITE)
  return neck
+
+func _surface(b,material):
+ var mesh=ArrayMesh.new()
+ mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_take(b))
+ mesh.surface_set_material(0,material)
+ return mesh
+
+# Every egret has its own pivots and blend weights. Build each surface once
+# per flock, including the expensive folded and extended wing profiles.
+func make(b,u):
+ var neck=_neck(b,u) if body_mesh else torso(b,u)
+ var body=MeshInstance3D.new()
+ if not body_mesh:body_mesh=_surface(b,b.material)
+ body.mesh=body_mesh
+ u.add_child(body)
+ var feet=legs(b,u)
+ var wings=[]
+ for i in 2:
+  var side=i*2.-1.
+  var w=MeshInstance3D.new()
+  if wing_meshes.size()<=i:
+   wing(b,side)
+   var surface=_surface(b,b.material)
+   wing_meshes.append(preload("res://flight_feathers.gd").joint(surface,.974,side))
+  w.mesh=wing_meshes[i]
+  w.position=side*X*.05+Y*.05
+  w.hide()
+  u.add_child(w)
+  wings.append(w)
+ return {"torso":body,"legs":feet,"neck":neck,"wings":wings}
 
 func legs(b,u):
  if not folded_legs:folded_legs=_leg_mesh(b)
@@ -268,14 +355,81 @@ func wing(b,side):
   _plume(b,start,tip,Y,.049,Y*.029,WHITE,true)
 
 func pose(r,flight,dip):
- r.legs.set_blend_shape_value(0,smoothstep(.09,.77,flight))
+ var head=_posture(r,flight,dip,-.064-.574*dip-r.body.rotation.x,0.)
+ head.get_child(0).hide()
+
+# Only dirty a morph when its weight changes. Fishing moves the neck
+# pivot but keeps the throat and toes in their unfolded shape.
+func _weight(node:MeshInstance3D,value:float):
+ if node.get_blend_shape_value(0)!=value:node.set_blend_shape_value(0,value)
+
+func _posture(r,flight,dip,pitch,opening):
+ _weight(r.legs,smoothstep(.09,.77,flight))
  var neck=r.neck
  var head=neck.get_child(0)
  var throat=neck.get_child(1)
+ _weight(head,opening)
  r.torso.rotation.x=-.28*dip
  neck.position=ROOT.rotated(X,r.torso.rotation.x)
  neck.rotation.x=-2.035*dip-TILT*flight
  if r.flight>0. or flight>0.:neck.rotation.y=0.
  head.position=SKULL.lerp(TUCK,flight)
- head.rotation.x=-.064-.574*dip-neck.rotation.x-r.body.rotation.x
- throat.set_blend_shape_value(0,flight)
+ head.rotation.x=pitch-neck.rotation.x
+ _weight(throat,flight)
+ return head
+
+# A successful fishing pass needs a flooded patch in reach of the bill.
+# Keep the strike on the bird's own clock so pausing and LOD don't skip it.
+func fish_paddy(g,r,dt):
+ if r.activity not in ["feed","watch"] or r.wait<=0. or r.alarm_in>=0.:
+  r.erase("hunt")
+  return false
+ if not r.has("hunt"):
+  if r.activity!="feed" or not "farm_level" in g or not "monsoon" in g:return false
+  var spot=r.body.to_global(Vector3(0.,-.53,-.71))
+  var delay=.86*absf(sin(r.phase))
+  var flooded=g.farm_level>.022 and g.monsoon.paddy(g,spot) and g.surface_height(spot.x,spot.z)<g.farm_level
+  r.hunt=-delay if flooded and r.wait>3.95+delay else 4.
+ if r.hunt>=3.95:
+  if r.activity=="watch":r.erase("hunt")
+  return false
+ var last=r.hunt
+ var t=last+dt
+ r.hunt=t
+ if t<0.:
+  pose(r,0.,0.)
+  return true
+ # Watch the target, straighten rapidly, then lift the fish clear and
+ # turn it head first before tipping the bill up to swallow.
+ var aim=smoothstep(0.,.83,t)
+ var strike=smoothstep(.88,1.1,t)
+ var draw=smoothstep(1.16,1.91,t)
+ var turn=smoothstep(2.36,2.82,t)
+ var tilt=smoothstep(2.71,3.02,t)-smoothstep(3.31,3.92,t)
+ var swallow=smoothstep(2.90,3.29,t)
+ var seize=strike-draw
+ var lift=draw-smoothstep(2.53,2.89,t)
+ var height=(g.farm_level-r.body.position.y)/r.body.scale.y
+ var depth=clampf(-.53-height,-.154,0.)
+ var dip=.37*(aim-strike)+(.976+.92*depth)*seize+.105*lift
+ r.neck.rotation.y*=1.-smoothstep(0.,.7,t)+smoothstep(3.39,3.95,t)
+ var pitch=-.064-.64*(aim-strike)-1.13*seize-.08*lift+.98*tilt
+ var opening=smoothstep(.87,1.06,t)-smoothstep(1.07,1.16,t)*.51
+ opening+=.51*smoothstep(2.51,2.81,t)-smoothstep(3.18,3.42,t)
+ var head=_posture(r,0.,dip,pitch,opening)
+ var fish=head.get_child(0)
+ if last<1.10 and t>=1.10:
+  var contact=head.to_global(Vector3(0.,-.015,-.194))
+  if not g.monsoon.paddy(g,contact) or g.surface_height(contact.x,contact.z)>=g.farm_level:
+   fish.hide()
+   r.hunt=4.
+   return true
+  if "floodbeds" in g and not g.floodbeds.is_empty():g.monsoon.ring(g,contact,true)
+ fish.visible=t>=1.10 and t<3.29 and r.torso.layers!=0
+ if not fish.visible:return true
+ var flick=(.34*sin(22.*t)+.16*sin(39.*t))*(1.-turn)
+ fish.rotation=Vector3(lerpf(-pitch+flick,PI*.5,turn),0.,.27*sin(19.*t)*(1.-turn))
+ fish.position=Vector3(0.,-.025+.019*swallow,-.172+.068*turn+.119*swallow)
+ # The remaining exposed length vanishes into the throat behind the gape.
+ fish.scale=Vector3.ONE*(1.-.97*smoothstep(3.05,3.29,t))
+ return true

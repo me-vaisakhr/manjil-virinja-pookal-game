@@ -2,7 +2,6 @@ extends RefCounted
 const Feathers=preload("res://flight_feathers.gd")
 const U=Vector3.UP
 const F=Vector3.FORWARD
-const X=Vector3.RIGHT
 const TYPES=["House crow","Common myna","Little egret","Rock pigeon","Kuyil"]
 var plumes=preload("res://perching_birds.gd").new()
 var egret=preload("res://egret_art.gd").new()
@@ -18,7 +17,7 @@ func setup(g):
  var sites=[
   [Vector2(-4.1,4.),Vector2(-5.,11.),Vector2(4.,-4.),Vector2(-45.,5.)],
   [Vector2(-4.,2.3),Vector2(7.,11.6),Vector2(15.,12.),Vector2(-4.,16.)],
-  [Vector2(9.,6.),Vector2(17.,17.),Vector2(13.,5.),Vector2(17.,7.),Vector2(7.5,15.2),Vector2(14.8,20.),Vector2(7.,8.4)],
+  [Vector2(8.8,9.35),Vector2(17.,17.),Vector2(13.,5.),Vector2(17.,7.),Vector2(7.5,15.2),Vector2(14.8,20.),Vector2(7.,8.4)],
   [Vector2(-5.4,6.),Vector2(-5.,20.),Vector2(-5.,-33.),Vector2(-48.,5.4)],
   [Vector2(-4.9,15.),Vector2(6.,-3.),Vector2(19.,24.),Vector2(15.,-4.)]]
  for kind in TYPES.size():
@@ -26,21 +25,7 @@ func setup(g):
    var u=Node3D.new()
    g.add_child(u)
    u.name=TYPES[kind]
-   var bird={}
-   if kind==2:
-    var neck=egret.torso(b,u)
-    var torso=b.flush(u)
-    var legs=egret.legs(b,u)
-    var wings=[]
-    for side in [-1.,1.]:
-     egret.wing(b,side)
-     var w=b.flush(u,side*X*.05+U*.05)
-     w.mesh=Feathers.joint(w.mesh,.974,side)
-     w.hide()
-     wings.append(w)
-    bird={"torso":torso,"legs":legs,"neck":neck,"wings":wings}
-   else:
-    bird=plumes.make(u,kind)
+   var bird=egret.make(b,u) if kind==2 else plumes.make(u,kind)
    var size=[1.14,.82,.65,.96,1.06][kind]
    u.scale=Vector3.ONE*size
    bird.merge({"body":u,"beat":rng.randf()*TAU,"kind":kind,"feet":size*(.53 if kind==2 else .15),"sites":sites[kind],"wait":rng.randf_range(2.,13.),"flight":0.,"phase":rng.randf()*TAU,"site":i})
@@ -94,7 +79,7 @@ func tick(g,dt,player,t):
    if r.neck:
     var dip=pow(maxf(0.,cos(t*1.69+r.phase)),6.)*appetite
     r.neck.rotation.y=.34*sin(t*1.23+r.phase)
-    egret.pose(r,0.,dip)
+    if not egret.fish_paddy(g,r,dt):egret.pose(r,0.,dip)
    else:
     var dip=0. if r.get("wire",false) else pow(peck,6)
     plumes.pose(r,t,dip,0.)

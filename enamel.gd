@@ -3,6 +3,7 @@ extends RefCounted
 # overlapping meshes can have different finishes and still share all of their
 # factory resources. Never modify Fleet.cache or the shared grain materials.
 const ORDER=["body","roof","rims","seat","trim"]
+enum Finish { FACTORY, SHELL, FULL }
 static var _index:Dictionary={}
 static var _response:PackedByteArray
 
@@ -67,7 +68,28 @@ static func apply(art,key,scheme,changing_detail=false):
  _ensure()
  if not is_instance_valid(art) or not _index.has(key):return
  if art.get_meta(&"fleet_key","")!=key:return
- if not changing_detail and art.is_in_group("stream_vehicle"):art.set_meta("stream_paint",scheme.duplicate())
+ # Remember the original palette even while this car only has shared
+ # geometry. The garage can also replace or reset a parked car's colours.
+ if not changing_detail and (art.is_in_group("stream_vehicle") or art.has_meta(&"paint_tier")):
+  art.set_meta(&"stream_paint",scheme.duplicate())
+ var tier=art.get_meta(&"paint_tier",Finish.FULL)
+ if tier==Finish.FACTORY:return
+ _apply_meshes(art,key,scheme,not changing_detail and art.has_meta(&"distant_skin"),tier==Finish.FULL)
+
+# Only traffic with an existing distance shell participates. The shell is
+# kept through the near/far handoff so its colour never needs to be rebuilt
+# on a small camera movement. Empty palettes restore shared factory meshes.
+static func set_tier(art,key,tier):
+ var previous=art.get_meta(&"paint_tier")
+ if previous==tier:return
+ art.set_meta(&"paint_tier",tier)
+ var scheme=art.get_meta(&"stream_paint",{})
+ if scheme.is_empty():return
+ var shell=previous==Finish.FACTORY or tier==Finish.FACTORY
+ var body=previous==Finish.FULL or tier==Finish.FULL
+ _apply_meshes(art,key,scheme if tier>previous else {},shell,body)
+
+static func _apply_meshes(art,key,scheme,shell,body):
  var bare=art.get_meta(&"bare_bed",false)
  if bare:preload("res://freight.gd").bed(art,key,false)
  var parts:Dictionary=art.get_meta(&"paint_parts",{})
@@ -82,8 +104,11 @@ static func apply(art,key,scheme,changing_detail=false):
     delta[zone]=col-entry.defaults[zone]
  # The next preview always starts with the unmodified source mesh. The
  # cached active colours skip costly rebuilds of completely untouched layers.
- if not changing_detail and art.has_meta(&"distant_skin"):
-  _distant(art,key,delta)
+ if shell:_distant(art,key,delta)
+ if body:_panels(entry,parts,wear,delta,key)
+ if bare:preload("res://freight.gd").bed(art,key,true)
+
+static func _panels(entry,parts,wear,delta,key):
  for path in entry.layers:
   if not parts.has(path):continue
   var obj:MeshInstance3D=parts[path]
@@ -106,7 +131,6 @@ static func apply(art,key,scheme,changing_detail=false):
   obj.set_meta(&"factory_mesh",original)
   obj.set_meta(&"enamel_delta",needed)
   obj.mesh=_paint(original,layer[1],needed,wear)
- if bare:preload("res://freight.gd").bed(art,key,true)
 
 
 # Use the corresponding original vertex response to carry the five paint

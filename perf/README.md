@@ -1,6 +1,7 @@
-These scripts extend the existing Godot 4.7.2 mobile export. Run from the repository root with Python 3, Godot 4.7.2 and Node 22 or newer. The build takes the gameplay scripts and river and cycling shaders from the repository root, retaining the mobile streaming, HUD and graphics overrides. The baseline must be the original export, before applying the overrides.
+These scripts extend the existing Godot 4.7.2 mobile export. Run from the repository root with Python 3, Godot 4.7.2 and Node 22 or newer. The build takes the gameplay scripts and river and cycling shaders from the repository root, retaining the mobile streaming, HUD and graphics overrides. The baseline must be the original export, before applying the overrides. Keep the matching perf/original-title.ctex.bin with the source to recover the original title when extracting that export. Run the import first so the route baker has the Malayalam font.
 
 ```sh
+godot --headless --import
 python3 perf/build.py --extract-base /tmp/mobile-base.pck
 python3 perf/build.py /tmp/mobile-base.pck /tmp/mobile.pck --web
 node tests/launch.cjs

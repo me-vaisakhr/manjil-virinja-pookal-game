@@ -152,6 +152,10 @@ static func _cat(r,b,rng):
  b.egg(Vector3(0,-.012,-.049),Vector3(.084,.043,.081),MILK,10,6)
  r.jaw=b.flush(r.head,Vector3(0,-.079,-.159))
 
+ b.egg(Vector3(0.,-.012,-.036),Vector3(.033,.014,.058),Color("de7880"),10,5)
+ r.tongue=b.flush(r.jaw,Vector3(0.,.015,-.093))
+ r.tongue.hide()
+
 static func _palm(r,b,rng):
  _hide(r,b,rng,PALM_HEAD)
  b.egg(Vector3(0,.001,-.329),Vector3(.036,.023,.023),Color("653d37"),10,6)
@@ -315,3 +319,67 @@ static func sync(g,r,stand):
   foot.rotation.x=leg.grade-r.body.rotation.x
  for i in range(1,r.pivots.size()):
   r.limb_rig.set_bone_pose(i,r.pivots[i].transform)
+
+# Fit the wash to a natural pause, leaving the route timer and herd RNG
+# untouched. Give way early to a visitor, passing dog, rain or a meal.
+static func groom_clock(g,r,dt,allowed):
+ var s=r.needs
+ var quiet=allowed and r.nap<.01 and r.chew<=0. and r.calm<=0. and r.alarm<=0. and r.walk<.01
+ quiet=quiet and not s.interested and s.wet<=0. and s.hunger<.7 and r.root.position.distance_squared_to(r.target)<.002
+ s.wash_delay=maxf(0.,s.get("wash_delay",0.)-dt)
+ s.wash_wait=s.get("wash_wait",0.)+dt if quiet and s.wash_delay<=0. else 0.
+ if s.wash_wait>=.55:
+  if s.get("wash_weight",0.)<=0.:
+   var pause=4.3 if s.activity=="Watch" else minf(4.3,r.timer)
+   if pause<3.:return
+   # Do not balance on three paws over a ledge or a steep bank.
+   for local in [Vector3(-.13,0.,-.86),Vector3(.13,0.,-.42),Vector3(0.,0.,.4)]:
+    var at=r.root.to_global(local)
+    if absf(g.surface_height(at.x,at.z)-at.y)>r.height*.19:
+     s.wash_wait=0.
+     return
+   s.wash_rate=4.3/pause
+  s.wash_time=(s.wash_wait-.55)*s.wash_rate
+  s.wash_weight=1.
+  if s.wash_time<4.3:return
+  s.wash_wait=0.
+ if s.get("wash_weight",0.)>0.:
+  s.wash_weight=maxf(0.,s.wash_weight-dt*5.)
+  s.wash_delay=19.+fposmod(r.clock,11.)
+
+# Keep the muzzle and the raised forepaw in the same frame. The kitten's
+# head scale then changes the arc of the paw automatically as she grows.
+static func groom_pose(r):
+ r.tongue.hide()
+ r.wash_sit=0.
+ r.wash_lift=0.
+ var s=r.get("needs",{})
+ var blend=s.get("wash_weight",0.)
+ if blend<=0.:return
+ var t=s.wash_time
+ var sit=smoothstep(0.,.59,t)*(1.-smoothstep(3.71,4.3,t))*blend
+ var lift=smoothstep(.45,.96,t)*(1.-smoothstep(3.32,3.79,t))*blend
+ var stroke=fposmod(t-1.,1.1)
+ var rub=smoothstep(.29,.61,stroke)*(1.-smoothstep(.61,1.08,stroke)) if t>=1. and t<3.2 else 0.
+ var lick=(1.-smoothstep(.025,.17,absf(stroke-.147))) if t>=1. and t<3.2 else 0.
+ r.wash_sit=sit
+ r.wash_lift=lift
+ r.body.position.y-=.115*sit
+ r.body.rotation.x=(.846+.033*rub)*sit
+ r.neck.rotation.y=lerpf(r.neck.rotation.y,.14,sit)
+ r.neck.rotation.x=lerpf(r.neck.rotation.x,-.66-.106*lick,sit)
+ r.head.rotation.y=lerpf(r.head.rotation.y,.13-.22*rub,sit)
+ r.head.rotation.z+=lift*(.12+.45*rub)
+ r.head.rotation.x=lerpf(r.head.rotation.x,-.43-.265*lift-.137*lick,sit)
+ r.ears[0].rotation.x+=rub*.49*lift
+ r.jaw.rotation.x-=lick*.32*lift
+ if lick*lift>.1:
+  r.tongue.show()
+  r.tongue.scale.z=lick*lift
+ for eye in r.eyes:eye.scale.y=lerpf(eye.scale.y,.046,lift)
+ var contact=Vector3(-.053,-.138,-.321).lerp(Vector3(-.205,.152,-.143),rub)
+ contact.z-=.062*sin(PI*rub)
+ r.wash_pitch=1.91+.47*rub
+ var pad=Vector3(0.,-.063,-.078)
+ var aim=r.body.to_local(r.head.to_global(contact))
+ r.wash_target=aim-Basis(X,r.wash_pitch-r.body.rotation.x)*pad

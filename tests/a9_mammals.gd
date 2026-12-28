@@ -78,14 +78,19 @@ func run():
  g.village_dog.petting=true
  lod.update(g,440.)
  check(not lod.is_far(dog.root) and not lod.is_far(subjects[1]),"visits keep all details")
+ # A joint can change while its proxy is hidden. It must already match
+ # on the first distant draw, even without a new simulation step.
+ var pose=lod.entries[dog.root]
+ var bone=pose.joints.find(dog.legs[2].paw)
+ dog.legs[2].paw.position.y+=.08
  g.fauna.handling={}
  g.village_dog.petting=false
  lod.update(g,440.)
  check(lod.entries[dog.root].proxy==proxy and proxy.visible,"reuse")
+ check(pose.skeleton.get_bone_pose(bone).is_equal_approx(dog.legs[2].paw.transform),"first frame after a visit")
+ dog.legs[2].paw.position.y-=.08
  dog.pose(g,.04,1.,2.,"run",.13,0.,false)
  lod.update(g,440.)
- var pose=lod.entries[dog.root]
- var bone=pose.joints.find(dog.legs[2].paw)
  check((dog.root.global_transform*pose.skeleton.get_bone_global_pose(bone)).is_equal_approx(dog.legs[2].paw.global_transform),"live planted paw")
  start=Time.get_ticks_usec()
  for i in 120:lod.update(g,440.)

@@ -8,7 +8,10 @@ const F=Vector3.FORWARD
 const U=Vector3.UP
 const INK=Color("18202a")
 const WHITE=Color("f4f5ef")
-const LENGTH=[.56,.49,1.24,.52,.66]
+# Pond herons are stored separately from the village flock. Their skull
+# and neck are siblings and their brown mantle stays on the torso in flight.
+const POND=5
+const LENGTH=[.56,.49,1.24,.52,.66,.77]
 const WING=[Color("25304a"),Color("70442d"),WHITE,Color("b1bbca"),Color("202e42")]
 const Perched=preload("res://perching_birds.gd")
 const IRIS=[Color("090b0c"),Color("ffc732"),Color("efd165"),Color("c35025"),Color("c53522")]
@@ -27,7 +30,11 @@ func update(g,pixels_per_meter_at_unit_distance:float):
  var birds=g.wildlife.village
  if not birds or not "flock" in birds:return
  var camera=g.cam.global_transform
- for r in birds.flock:
+ _flock(birds.flock,false,camera,pixels_per_meter_at_unit_distance)
+ if "egret_flock" in g:_flock(g.egret_flock,true,camera,pixels_per_meter_at_unit_distance)
+
+func _flock(flock,pond,camera,pixels_per_meter_at_unit_distance):
+ for r in flock:
   if not r is Dictionary:continue
   var body=r.get("body")
   if not is_instance_valid(body) or not body.visible:continue
@@ -38,11 +45,14 @@ func update(g,pixels_per_meter_at_unit_distance:float):
   if depth< -1.6:continue
   var state=r.get("a9_bird")
   if state==null:
-   if not r.has_all(["torso","legs","wings","kind","neck"]) or r.kind<0 or r.kind>=LENGTH.size():continue
-   var extent=body.scale.y*LENGTH[r.kind]
-   var enter=65. if r.kind==2 else 41.
+   if not r.has_all(["torso","legs","wings","neck"]):continue
+   if pond and not r.has("head"):continue
+   var kind=POND if pond else r.get("kind",-1)
+   if kind<0 or (not pond and kind>=POND):continue
+   var extent=body.scale.y*LENGTH[kind]
+   var enter=65. if kind==2 else 41.
    if depth*enter<=extent*pixels_per_meter_at_unit_distance:continue
-   state=_build(r)
+   state=_build(r,kind)
    r.a9_bird=state
   if state.is_empty():continue
   var limit=state.exit if state.far else state.enter
@@ -66,7 +76,17 @@ func _sync(r,s):
    var wing=r.wings[index]
    rig.set_bone_pose(2+index,wing.transform if wing.visible else FOLDED)
   s.open=open
- if r.neck:
+ if s.pond:
+  # The head moves during both flight and the feeding strike. Fit the
+  # low neck from its shoulder to that same socket, including the yaw.
+  var neck=r.neck.transform
+  var end=neck.affine_inverse()*r.head.position
+  var turn=atan2(end.z,end.y)-atan2(-.136,.18)
+  var stretch=end.length()/Vector3(0.,.18,-.136).length()
+  neck.basis=neck.basis*Basis(X,turn).scaled_local(Vector3(1.,stretch,stretch))
+  rig.set_bone_pose(4,neck)
+  rig.set_bone_pose(5,r.head.transform)
+ elif r.neck:
   # Match the flight fold even though the near bird uses a blend shape.
   # Map the relaxed neck's upper endpoint onto the live skull attachment.
   var neck=r.neck.transform
@@ -84,13 +104,16 @@ func _sync(r,s):
   rig.set_bone_pose(4,r.torso.transform*r.gaze.get_bone_pose(1) if r.has("gaze") else r.torso.transform)
   rig.set_bone_pose(5,FOLDED if open else r.torso.transform)
 
-func _build(r):
+func _build(r,kind):
  # Retain the full bird if its skeleton has been replaced by a different
  # layout. Newer or independently authored rigs should not lose their parts.
- var wader=r.kind==2
+ var wader=kind==2
+ var pond=kind==POND
  if r.wings.size()!=2:return {}
  var parts=[r.torso,r.legs,r.wings[0],r.wings[1]]
- if wader:
+ if pond:
+  parts.append_array([r.neck,r.head])
+ elif wader:
   if not r.neck or r.neck.get_child_count()!=2:return {}
   parts.append_array(r.neck.get_children())
  elif r.neck:return {}
@@ -98,28 +121,28 @@ func _build(r):
  for part in parts:
   if not part is MeshInstance3D:return {}
   masks.append(part.layers)
- if r.body.get_child_count()!= (5 if wader else 4):return {}
+ if r.body.get_child_count()!= (6 if pond else (5 if wader else 4)):return {}
  var skeleton=Skeleton3D.new()
  skeleton.name="A9 distant bird"
  skeleton.set_meta("a9_proxy",true)
  for i in (7 if wader else 6):skeleton.add_bone("Part%d"%i)
- if not shapes.has(r.kind):shapes[r.kind]=_shape(r.kind)
+ if not shapes.has(kind):shapes[kind]=_shape(kind)
  var proxy=MeshInstance3D.new()
  proxy.material_override=coat
  proxy.name="A9 flock silhouette"
  proxy.set_meta("a9_proxy",true)
  proxy.layers=r.torso.layers
- proxy.mesh=shapes[r.kind]
+ proxy.mesh=shapes[kind]
  proxy.skin=skeleton.create_skin_from_rest_transforms()
  proxy.skeleton=NodePath("..")
- var bound=1.17 if wader else .49
+ var bound=1.17 if wader else (.57 if pond else .49)
  proxy.custom_aabb=AABB(Vector3.ONE*-bound,Vector3.ONE*bound*2.)
  proxy.hide()
  skeleton.add_child(proxy)
  r.body.add_child(skeleton)
  return {"parts":parts,"masks":masks,"rig":skeleton,"proxy":proxy,"open":true,"far":false,
   "head":r.neck.get_child(0) if wader else null,
-  "extent":r.body.scale.y*LENGTH[r.kind],
+  "pond":pond,"extent":r.body.scale.y*LENGTH[kind],
   "enter":65. if wader else 41.,"exit":80. if wader else 52.}
 
 # A closed tapered shaft without caps. The shafts end inside plumage or
@@ -277,6 +300,37 @@ func _wing(b,kind,out):
   a=leading
   z=trailing
 
+func _pond_part(b,part):
+ var ochre=Color("c88d56")
+ var olive=Color("92813b")
+ var cream=Color("f0d9ae")
+ var brown=Color("87503d")
+ match part:
+  0:
+   _contour(b,[[-.098,0.,0.,0.,WHITE],[-.064,-.116,.12,.073,cream,WHITE],
+    [0.,-.188,.247,.104,cream,brown],[.067,-.141,.202,.079,ochre,brown],
+    [.091,-.04,-.04,0.,brown]])
+  1:
+   for side in [-1.,1.]:
+    var ankle=Vector3(.032*side,-.15,.041)
+    var toe=Vector3(.036*side,-.28,.012)
+    _shaft(b,X*side*.027,ankle,.011,.007,olive,3)
+    _shaft(b,ankle,toe,.007,.005,olive,3)
+    _shaft(b,toe,toe+F*.074,.008,.003,olive,3)
+  2,3:
+   # Both species use the same primary feather profile. The live transform
+   # includes the shorter span of a pond heron.
+   _wing(b,2,X*(-1. if part==2 else 1.))
+  4:
+   _contour(b,[[-.04,0.,0.,0.,cream],[0.,-.087,.05,.047,cream,ochre],
+    [.048,-.12,-.043,.038,cream,ochre],[.117,-.094,-.04,.026,cream,ochre],
+    [.162,-.111,-.06,.024,cream,ochre],[.18,-.158,-.09,.027,ochre],[.18,-.136,-.136,0.,ochre]],6)
+  5:
+   _contour(b,[[-.035,0.,0.,0.,cream],[0.,-.057,.059,.037,cream,ochre],
+    [.029,-.034,.036,.023,ochre],[.038,0.,0.,0.,ochre]],6)
+   _shaft(b,F*.031,F*.109-U*.012,.013,.006,Color("f2ac38"))
+   _shaft(b,F*.109-U*.012,F*.155-U*.018,.006,.001,INK)
+
 func _shape(kind):
  var b=Craft.new()
  var bones=PackedInt32Array()
@@ -285,6 +339,9 @@ func _shape(kind):
  var starts=[]
  for part in (7 if wader else 6):
   starts.append(b.vertices.size())
+  if kind==POND:
+   _pond_part(b,part)
+   continue
   if part>=4 and not wader:
    if part==5:
     for side in [-1.,1.]:_cover(b,side,kind)
@@ -312,7 +369,7 @@ func _shape(kind):
   for j in range(starts[part],starts[part+1]):
    bones[j*4]=part
    weights[j*4]=1.
-   if part==0 and not wader:
+   if part==0 and not wader and kind!=POND:
     var p=b.vertices[j]
     var turn=smoothstep(.052,Perched.EYE[kind].y-.018,p.y)*smoothstep(.018,.091,-p.z)
     bones[j*4+1]=4

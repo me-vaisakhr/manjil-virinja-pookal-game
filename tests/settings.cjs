@@ -163,3 +163,13 @@ blocked.control('apply').onclick()
 assert.match(blocked.elements['graphics-feedback'].textContent,/session only/)
 assert.equal(blocked.connect().mode,'balanced')
 console.log('Passed graphics presets, reload, preview, rollback, FPS, defaults, mobile caps, context loss and blocked storage')
+
+const iosFlags=['--','--safe-gpu','--iphone-start']
+const ios=load(iosFlags,store,{phone:true})
+assert.deepEqual(ios.connect(),{...safeDefault,scale:60,distance:32})
+assert.equal(ios.control('distance').min,22)
+assert.equal(ios.control('distance').max,42)
+assert.equal(ios.control('scale').max,72)
+const iosRetry=load(iosFlags,store,{phone:true,recovering:true})
+assert.deepEqual(iosRetry.connect(),{...safeDefault,scale:52,distance:22})
+console.log('PASS iPhone first launch and lighter recovery')

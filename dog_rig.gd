@@ -9,6 +9,7 @@ const COAT=Color("b46530")
 const TAN=Color("d88a42")
 const CREAM=Color("f7e3b8")
 var form=preload("res://canine_shape.gd").new()
+var shake=preload("res://canine_shake.gd").new()
 var growing=false
 var youth=0.
 var b=preload("res://craft.gd").new()
@@ -204,4 +205,5 @@ func pose(g,dt,t,speed,state,gaze,bark,scared):
   else:
    tail[i].rotation.x=lerpf(-.27+.32*afraid,-.063,rest)
    tail[i].rotation.y=.21*wag*swing+.213*rest
+ if not growing:shake.advance(g,self,dt,state,scared)
  feet(g,moving)

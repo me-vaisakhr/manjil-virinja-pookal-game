@@ -306,6 +306,7 @@ func update(g,r,dt):
  elif r.timer<=0.:
   choose_point(g,r,here)
   r.timer=rng.randf_range(8.,16.) if r.target!=here else 1.
+ if r.cat:Artist.Small.groom_clock(g,r,dt,not night and handling!=r and g.mins<1020.)
  var delta=Hull.flat(r.target-here)
  var active=delta.length()>.046
  var speed=(.53 if r.bovine else (.65 if r.cat else .84))*(1.63 if r.alarm>0. else 1.)
@@ -385,6 +386,7 @@ func update(g,r,dt):
 # only while its matching distance is travelled by the body. The shorter
 # swing interval is eased, with clearance over the grass at mid-swing.
 func legs(g,r,stand,bound):
+ var sit=r.get("wash_sit",0.)
  for i in 4:
   var leg=r.legs[i]
   var phase=fposmod(r.stride+([.0,.5,.22,.72][i] if not r.squirrel else [0.,.04,.45,.49][i]),1.)
@@ -416,6 +418,15 @@ func legs(g,r,stand,bound):
   var y=.1+lift+bound*.52*sin(PI*swing)
   if not leg.rear:y+=stand*.61
   foot.y=(y-r.body.position.y+angle*foot.z)/cos_pitch
+  if sit>0.:
+   # Hold the supporting forepaw fixed as the chest rises. Gather the
+   # hind paws one at a time, then sample the new terrain under each.
+   if leg.rear:
+    var tuck=smoothstep(.0,.7,sit) if i==2 else smoothstep(.3,1.,sit)
+    foot.z=lerpf(foot.z,.05,tuck)
+    foot.x*=1.+.36*tuck
+    y+=.071*sin(PI*tuck)
+   foot=r.body.transform.affine_inverse()*Vector3(foot.x,y,foot.z)
   # Keep a world-space support point through direction changes. The
   # limb eases out before lift-off, and cannot pin a teleported animal.
   var spot=r.body.to_global(foot)
@@ -434,13 +445,15 @@ func legs(g,r,stand,bound):
   # Adjust along world up. Using the pitched body's local Y also
   # moves the hoof fore and aft whenever the shoulder dips.
   foot+=r.body.basis.inverse()*UP*((leg.floor_y-r.root.position.y)/r.height)
+  var raise_paw=r.wash_lift if sit>0. and i==0 else 0.
+  if raise_paw>0.:foot=foot.lerp(r.wash_target,raise_paw)
   var target=foot
   var reach=.596 if r.bovine else (.511 if r.cat else .353)
   var pole=Z
   if leg.rear:
    var heel=.197 if r.bovine else (.146 if r.cat else .119)
    var fold=.19+.35*sin(swing*PI)*r.walk+.24*stand
-   fold=lerpf(fold,1.44,r.nap)
+   fold=lerpf(fold,1.44,maxf(r.nap,sit))
    target+=r.body.basis.inverse()*Vector3(0,cos(fold),sin(fold))*heel
    extend(leg.hock,target,foot,.204)
    reach+=.049-heel
@@ -450,6 +463,10 @@ func legs(g,r,stand,bound):
   var side=signf(leg.origin.x)
   pole=r.body.basis.inverse()*pole
   pole=pole.lerp(Vector3(side*.73,-.21,1. if not leg.rear else -1.),r.nap)
+  if sit>0. and leg.rear:
+   pole=pole.lerp(r.body.basis.inverse()*Vector3(side*.58,0.,-1.),sit)
+  elif raise_paw>0.:
+   pole=pole.lerp(r.body.basis.inverse()*Vector3(-.7,-1.,.12),raise_paw)
   var length0=maxf(reach,leg.origin.distance_to(target)+.002)
   var knee=g.limb_joint(leg.origin,target,pole,length0*.536,length0*.464)
   var world_knee=r.body.to_global(knee)
@@ -460,6 +477,7 @@ func legs(g,r,stand,bound):
   extend(leg.lower,knee,target,.321)
   leg.foot.position=foot
   leg.foot.rotation.x=-r.body.rotation.x-.26*sin(swing*TAU)*r.walk
+  if raise_paw>0.:leg.foot.rotation.x+=raise_paw*r.wash_pitch
   if r.squirrel and not leg.rear:leg.foot.rotation.x+=stand*.82
 
 func extend(part,a,b,length0):
@@ -503,6 +521,7 @@ func pose(g,r,_dt):
   var flick=smoothstep(.85,1.,sin(t*2.37+i*1.96))*lively
   r.ears[i].rotation.x=-.17*flick
   r.ears[i].rotation.y=-r.look*.4+flick*.54*sin(t*18.)
+ if r.cat:Artist.Small.groom_pose(r)
  if r.bovine:Artist.Cattle.weight(r,t)
  preload("res://fauna_tail.gd").pose(g,r,t,stand)
  legs(g,r,stand,bound)

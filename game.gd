@@ -178,6 +178,7 @@ var lantern:OmniLight3D
 
 signal village_loaded
 var startup_progress: Callable
+var phone_plots
 var intro_pending=false
 var arrival=preload("res://village_arrival.gd").new()
 var bedtime=preload("res://player_sleep.gd").new()
@@ -353,6 +354,7 @@ func _ready():
  # Select the actual camera's fleet before the first playable draw. Finish
  # the particle warm-up while the loader still owns the screen and input.
  if not test:distance_lod.select_meshes(self)
+ if phone_plots:phone_plots.stream(cam.global_position,cam.far,true)
  await finish_terrain(staging_web)
  if staging_web:await startup_progress.call("Preparing the sky and rain",.981)
  await _prime_weather()
@@ -518,6 +520,7 @@ func clear_old_position(p):
 var rain_pose_elapsed=0.
 func _process(_dt):
  if ready_to_play:
+  if phone_plots:phone_plots.stream(cam.global_position,cam.far)
   atmosphere.air.present(self)
   combustion.present(self)
   damage.effects.present(self)
@@ -534,7 +537,20 @@ func _process(_dt):
 # Keep the key that started a movement paired with its physical release.
 # A key repeat after switching windows must not start a new walk.
 var movement_keys={}
+var first_control_pending=true
+func _report_first_control():
+ first_control_pending=false
+ var loader=JavaScriptBridge.get_interface("KadavuLoading")
+ if not loader or not loader.hasOwnProperty("firstAction"):return
+ loader.firstAction()
+ # This is a submitted frame. Only a visual test can confirm the result.
+ await RenderingServer.frame_post_draw
+ if loader.hasOwnProperty("actionDrawn"):loader.actionDrawn()
+
 func _input(e):
+ if first_control_pending and ready_to_play and OS.has_feature("web") and not startup_progress.is_valid():
+  if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_E,KEY_X,KEY_M,KEY_SPACE,KEY_V,KEY_I,KEY_ENTER]:
+   _report_first_control()
  if not e is InputEventKey or e.echo:return
  var source=e.physical_keycode if e.physical_keycode!=0 else e.keycode
  if not e.pressed:
@@ -3809,19 +3825,27 @@ func attend(m,point,dt,weight=1.):
  head.rotation.y=lerp_angle(head.rotation.y,y*weight,f)
  head.rotation.x=lerp_angle(head.rotation.x,pitch0*weight,f)
 
+# Advance once per visual pass. Sampling the physics clock here can starve
+# whole groups at 15/30 FPS, or when a replay advances several poses at once.
+var _people_phase=0
 func finish_people(dt):
- var phase=Engine.get_physics_frames()
+ _people_phase=(_people_phase+1)%4
+ var web=OS.has_feature("web")
+ var hero_position=hero.root.global_position
  for m in cast:
-  if m!=hero and (not m.root.visible or (m.root.position.distance_squared_to(pos)>2500. and (m.root.get_instance_id()+phase)%4!=0)):continue
-  if OS.has_feature("web") and m!=hero and not m.get("ride_active",false) and m.root.global_position.distance_squared_to(pos)>100.:
-   if (m.root.get_instance_id()+phase)%4!=0 and not cam.is_position_in_frustum(m.root.global_position+UP):continue
+  var player=is_same(m,hero)
+  if not player:
+   if not m.root.is_visible_in_tree():continue
+   if (m.root.get_instance_id()+_people_phase)%4!=0:
+    if m.root.position.distance_squared_to(pos)>2500.:continue
+    if web and not m.get("ride_active",false) and m.root.global_position.distance_squared_to(pos)>100. and not cam.is_position_in_frustum(m.root.global_position+UP):continue
   # The inspector's gaze and balance are keyed to the bend. A visual
   # pass doesn't run on every physics step, so layering a second head
   # target or idle sway here makes the pose alternate during catch-up.
   var inspecting=m.get("field_inspection",false)
-  if not inspecting and m.has("head") and not m.get("ride_active",false) and (m!=hero or (board.is_empty() and mode!="ferry")):
+  if not inspecting and m.has("head") and not m.get("ride_active",false) and (not player or (board.is_empty() and mode!="ferry")):
    var v=pos-m.root.position
-   if m==hero:
+   if player:
     var target=Vector3.ZERO
     var r=passengers.chosen if passengers.chosen else passengers.candidate()
     if switches.homes.motion:target=switches.homes.motion.pivot
@@ -3836,13 +3860,13 @@ func finish_people(dt):
     attend(m,hero.head.global_position,dt,near*m.get("attention",1.))
    elif m.lap_mix<.3:attend(m,m.head.global_position-m.root.global_basis.z,dt,0.)
   if not m.root.visible:continue
-  var distance=m.root.global_position.distance_to(hero.root.global_position)
-  var detail_dt=preload("res://crowd_lod.gd").detail_step(self,m,dt) if distance<42. or m==hero else 0.
+  var distance=m.root.global_position.distance_to(hero_position)
+  var detail_dt=preload("res://crowd_lod.gd").detail_step(self,m,dt) if distance<42. or player else 0.
   if detail_dt>0.:
-   var engaged=distance<2.85 and m!=hero and m.get("attention",1.)>.25
+   var engaged=distance<2.85 and not player and m.get("attention",1.)>.25
    var talking0=m.get("replying",false)
-   var free_idle=not groves.busy() and groves.recovery<=0. and not well.busy and not village_dog.petting and paddy.action.is_empty() and not cafe.locked() and mode=="foot" and not tea and hand_anim<=0. and call_gesture<=0. and board.is_empty() if m==hero else (m.get("pedestrian",false) and not raining and distance>1.6)
-   if m==hero:engaged=active=="Driver" or talk_clock>0.
+   var free_idle=not groves.busy() and groves.recovery<=0. and not well.busy and not village_dog.petting and paddy.action.is_empty() and not cafe.locked() and mode=="foot" and not tea and hand_anim<=0. and call_gesture<=0. and board.is_empty() if player else (m.get("pedestrian",false) and not raining and distance>1.6)
+   if player:engaged=active=="Driver" or talk_clock>0.
    elif m.get("passenger",false):
     for r in passengers.riders+passengers.calls:
      if r.m.root==m.root:
@@ -3859,14 +3883,14 @@ func finish_people(dt):
    var point=m.root.global_position
    var exposure=1.
    if inside(point) or room_for(point)!="":exposure=0.
-   elif m.get("enclosed",false) or (m==hero and mode in ["bus","ride","jeep"]):exposure=.14
+   elif m.get("enclosed",false) or (player and mode in ["bus","ride","jeep"]):exposure=.14
    elif m.get("ride_active",false):exposure=.33
    var relative=Vector3.ZERO
-   if m==hero and mode in ["foot","bike","moto","boat"]:relative=-m.root.global_basis.orthonormalized().z*speed
+   if player and mode in ["foot","bike","moto","boat"]:relative=-m.root.global_basis.orthonormalized().z*speed
    Air.update(m,water_clock,weather_amount,exposure,detail_dt,relative)
-   var bend=winded.amount(self,m,free_idle and not engaged) if m==hero else 0.
+   var bend=winded.amount(self,m,free_idle and not engaged) if player else 0.
    small_motion(m,detail_dt,engaged,talking0,free_idle and bend<=0.)
-   if m==hero and free_idle and bend<=0.:health.pose(self,m)
+   if player and free_idle and bend<=0.:health.pose(self,m)
    if bend>0.:winded.brace(self,m,bend)
   umbrellas.apply(self,m,dt)
   finish_clothes(m)

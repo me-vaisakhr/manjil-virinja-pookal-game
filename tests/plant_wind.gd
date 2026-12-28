@@ -91,11 +91,13 @@ func run():
  # Exercise the real daylight and rain controls, independently of the
  # controlled gust used by the comparison reel.
  g.game_time=12.
- g.mins=725.
+ # The long weather cycle has a full storm at 09:10 on day three.
+ g.day=3
+ g.mins=430.
  g.update_sky()
  g.update_life(.016)
  var calm=rice.get_shader_parameter("breeze")
- g.mins=959.
+ g.mins=550.
  g.update_sky()
  g.update_life(.016)
  var wet=trees.get_shader_parameter("breeze")

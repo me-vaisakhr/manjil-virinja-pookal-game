@@ -1,4 +1,4 @@
-extends "res://original_lobby.gd"
+extends "res://shared_lobby.gd"
 
 func _process(delta):
  if OS.has_feature("web") and web_loader and not busy and web_loader.quickPlay():
@@ -26,7 +26,11 @@ func stage(label:String,fraction:float):
  if web_loader and label=="Starting village life" and get_tree().paused:
   for child in get_tree().root.get_children():
    if child.has_method("boarding_pose") and child.ready_to_play:
-    if child.distance_lod.safe:
+    if child.distance_lod.iphone_start:
+     # The actual spawn camera has already drawn. Keep the scene still and
+     # let the existing physics + post-draw handover run on this view.
+     await super.stage("Opening the tea shop view",.998)
+    elif child.distance_lod.safe:
      await prime_street(child)
     elif child.distance_lod.phone and not child.distance_lod.safe:
      await prime_views(child)

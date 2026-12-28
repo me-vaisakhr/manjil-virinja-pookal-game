@@ -25,7 +25,10 @@ static func bed(art,key,bare):
   if not part:continue
   var source=part.mesh
   if source.has_meta(&"bare"):
-   if not bare:part.mesh=part.get_meta(&"laden")
+   if not bare:
+    part.mesh=part.get_meta(&"laden")
+    # A later paint eviction must also release this old cargo variant.
+    part.remove_meta(&"laden")
    continue
   if not bare:continue
   if not source.has_meta(&"unladen"):

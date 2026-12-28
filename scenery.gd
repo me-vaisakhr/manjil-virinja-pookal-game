@@ -116,12 +116,16 @@ func _save(key,mat=null):
  root.remove_child(old)
  old.free()
 func _place(key,p,angle=0.,scale=1.):
- var id=Vector2i(floori(p.x/lot_size),floori(p.z/lot_size))
+ # Keep the rural lots coarse. Near the village, combine small plants
+ # only with neighbours. The key is the actual centre used on both paths.
+ var size=lot_size
+ if key is String and key in ["grass","fern"] and absf(p.x)<lot_size and absf(p.z)<lot_size:size=16.
+ var id=Vector3(floorf(p.x/size)+.5,0,floorf(p.z/size)+.5)*size
  if not batches.has(id):batches[id]={}
  var zone=batches[id]
  if not zone.has(key):zone[key]=[]
  var base=Basis(U,angle).scaled(Vector3.ONE*scale)
- zone[key].append(Transform3D(base,p-Vector3(id.x+.5,0,id.y+.5)*lot_size))
+ zone[key].append(Transform3D(base,p-id))
 func _flush():
  root.set_meta("orchards",orchards)
  for id in batches:
@@ -134,7 +138,7 @@ func _flush():
    mm.instance_count=transforms.size()
    for i in transforms.size():mm.set_instance_transform(i,transforms[i])
    obj.multimesh=mm
-   obj.position=Vector3(id.x+.5,0,id.y+.5)*lot_size
+   obj.position=id
    obj.visibility_range_end=208. if key is String and key=="grass" else 302.
    obj.visibility_range_end_margin=14.
    if key is String and key in ["grass","fern"]:obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

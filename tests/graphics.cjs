@@ -13,7 +13,7 @@ const session = {
   setItem: (key, value) => storage.set(key, value),
   removeItem: key => storage.delete(key),
 }
-function boot(href, phone = false, sessionStorage = session, attempts = ['ok'], screen = [760,798,3]) {
+function boot(href, phone = false, sessionStorage = session, attempts = ['ok'], screen = [760,798,3], userAgent = '') {
   const [innerWidth, innerHeight, devicePixelRatio] = screen
   const requests = [], delays = []
   function createCanvas() {
@@ -64,7 +64,7 @@ function boot(href, phone = false, sessionStorage = session, attempts = ['ok'], 
     queueMicrotask: fn => tasks.push(fn), console: {error() {}, warn() {}},
     setTimeout(fn, ms) {delays.push(ms); fn()},
     URL, window, document: {getElementById: id => elements[id]},
-    navigator: {maxTouchPoints: phone ? 5 : 0}, matchMedia: () => ({matches: phone}),
+    navigator: {userAgent, maxTouchPoints: phone ? 5 : 0}, matchMedia: () => ({matches: phone}),
     innerWidth, innerHeight, sessionStorage,
     location: {href, reload() {state.next = href}, replace(url) {state.next = url}}
   })
@@ -273,3 +273,24 @@ async function test() {
   console.log('Desktop text, canvas reuse, bounded graphics retries, disabled WebGL, pixel budgets, loss and table recovery passed.')
 }
 test().catch(error => { console.error(error); process.exitCode = 1 })
+
+{
+  const iPhone=(url, data)=>boot(url,true,data,['ok'],[852,393,3],'Mozilla/5.0 (iPhone; CPU iPhone OS) CriOS')
+  const items=new Map()
+  const session={setItem:(k,v)=>items.set(k,v),getItem:k=>items.get(k),removeItem:k=>items.delete(k)}
+  const phone=iPhone(start,session)
+  assert.deepEqual(phone.args,['--','--safe-gpu','--iphone-start'])
+  assert.deepEqual(phone.size({mode:'smooth'}),[852,393])
+  assert.equal(phone.recovering,false)
+  phone.interrupt()
+  assert.equal(phone.retry.textContent,'Choose lighter settings')
+  phone.retry.onclick()
+  const recovery=iPhone(phone.next,session)
+  assert.equal(recovery.recovering,true)
+  assert.ok(recovery.args.includes('--restore-table'))
+  recovery.ready()
+  recovery.interrupt()
+  assert.equal(recovery.retry.textContent,'Return to start')
+  assert.deepEqual(iPhone(start+'&graphics=standard',session).args,['--','--phone'])
+  console.log('PASS iPhone graphics default, explicit table recovery, repeated loss, comparison mode')
+}

@@ -51,7 +51,9 @@ func setup(g):
  var b=g.traffic_brain
  b.observe(g,g.actor.position,false)
  for c in g.traffic:
-  if c.body.position.distance_to(g.actor.position)<120.:paint(g,c.art,c.model)
+  # On compact web each car keeps its palette, and only visible geometry is
+  # tinted. Generate it once, independent of how often the player returns.
+  if c.art.has_meta(&"paint_tier") or c.body.position.distance_to(g.actor.position)<120.:paint(g,c.art,c.model)
   else:queue.append(c)
  paint(g,g.bus_art,"bus")
  paint(g,g.canoe.get_node("Canoe"),"canoe")
