@@ -51,9 +51,10 @@ def make_pack(html):
                 (folder/name).write_bytes(original[start+offset:start+offset+size])
             subprocess.run(['patch', '-p1', '--fuzz=0', '--batch', '-i', str(patch)], cwd=tmp, check=True)
         files = {name: (folder/name).read_bytes() for name in touched}
-    expected = {'phase_lab', 'district_life'}
+    expected = {'phase_lab', 'district_life', 'school_day', 'school_cast'}
     if {Path(name).stem for name in touched} != expected:
         raise ValueError(f'Unexpected iPhone NPC patch set: {touched}')
+    files['school_distance.gd'] = (HERE/'school_distance.gd').read_bytes()
     # Start at the normal pack boundary. Write each replacement once, even
     # when earlier phases edit the same script. No third PCK on the device.
     size = meta['oldSize']

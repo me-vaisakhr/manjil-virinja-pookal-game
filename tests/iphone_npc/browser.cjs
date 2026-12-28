@@ -15,11 +15,13 @@ assert.ok(!read('index.html').includes('KadavuLab'));
 const expected=process.argv[2]&&fs.readFileSync(process.argv[2]);
 const base=['--lab-paint','--lab-bikes','--lab-animation','--lab-world',
     '--lab-close','--lab-roster','--lab-slate','--lab-buffers'];
-const arms={BASE:[],NPC:['--lab-district']};
+const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school']};
 assert.equal(spec.baseline,'e54666adab4ce222');
 for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
-async function run(arm,auto,denyStorage=false,failBoot=false){
+async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm){
   const desktop=arm==='desktop', ctx={}, events={}, store=new Map(), requests=[], calls=[];
+  const query=new URLSearchParams({walk:auto?'1':'0'});
+  if(variant)query.set('variant',variant);
   let copied='',elapsed=0,canvas,overlay,clickReload=0;
   function node(id=''){
     const children={};
@@ -42,7 +44,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false){
     setTimeout,clearTimeout,clearInterval,queueMicrotask,AbortController,console:{error(){},warn(){}},
     performance:{now:()=>elapsed},navigator:{userAgent:desktop?'Desktop':'iPhone CriOS',maxTouchPoints:desktop?0:5,
        clipboard:{async writeText(t){copied=t}}},
-    sessionStorage:s,localStorage:s,location:{href:'https://example.org/game/iphone-npc/?variant='+arm+'&walk='+(auto?'1':'0'),reload(){clickReload++}},
+    sessionStorage:s,localStorage:s,location:{href:'https://example.org/game/iphone-npc/?'+query,reload(){clickReload++}},
     document:{body:node(),getElementById:byId,documentElement:{dataset:{}},createElement:()=>node(),
       addEventListener(){},removeEventListener(){}},addEventListener(){}, removeEventListener(){},dispatchEvent(){},Event:class{},
     matchMedia(){return {matches:true}},requestAnimationFrame(){return 1},cancelAnimationFrame(){},
@@ -86,7 +88,9 @@ async function run(arm,auto,denyStorage=false,failBoot=false){
     return;
   }
   assert.equal(byId('lab-auto').checked,auto);
-  assert.equal(byId('play-now').textContent,arm==='NPC'?'Start NPC test  →':'Start Phase 3 All  →');
+  const names={SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
+  assert.equal(byId('play-now').textContent,names[arm]);
+  assert.equal(opts.find(t=>t['aria-pressed']==='true').dataset.arm,arm);
   opts[0].onclick();
   opts.find(t=>t.dataset.arm===arm).onclick();
   byId('play-now').onclick();byId('play-now').onclick();
@@ -116,12 +120,16 @@ async function run(arm,auto,denyStorage=false,failBoot=false){
   gl.attachShader(program,shader);gl.linkProgram(program);
   assert.equal(gl.getProgramParameter(program),12);
   assert.equal(gl.bufferData(34962,new Uint8Array(65536),35044,12,32),12);
+  const school=arm==='SCHOOL', nearby=arm!=='BASE';
   for(let t=0;t<=364;t++){
     if(auto&&t===362)assert.equal(byId('lab-live').dataset.finish,'false');
     elapsed+=250;
-    push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:arm==='NPC'?0:1,districtDeferred:arm==='NPC'?1:0,
+    const campusUpgrades=school&&t>=240?2:0;
+    const campusLight=school?13-campusUpgrades:0;
+    push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:nearby?0:1,districtDeferred:nearby?1:0,
       districtMs:t===0&&arm==='BASE'?121:0,districtRange:t===0&&arm==='BASE'?115:undefined,
-      districtRadius:arm==='NPC'?64:116,rigBuilds:6,boardCreates:0,radarReuse:t,walk:auto?(t<362?'office':'done'):'off',campus:0,pupils:16,vram:410,draws:492});
+      campus:13,campusFull:13-campusLight,campusLight,campusUpgrades,campusParts:school?13+campusUpgrades*5:0,campusPartMs:school&&t===0?12.5:0,
+      districtRadius:nearby?64:116,rigBuilds:6,boardCreates:0,radarReuse:t,walk:auto?(t<362?'office':'done'):'off',pupils:16,vram:410,draws:492});
   }
   assert.ok(byId('lab-live').textContent.includes(auto?'Done ✓':'91s ✓'));
   byId('lab-live').onclick();
@@ -146,10 +154,18 @@ async function run(arm,auto,denyStorage=false,failBoot=false){
   assert.equal(start.maxShaderMs,110);
   assert.equal(report.startup.find(b=>b.label==='First paused draw').ms,650);
   assert.equal(report.districtEvents.length,1);
-  assert.equal(report.districtEvents[0].districtDeferred,arm==='NPC'?1:0);
-  assert.equal(report.peak.districtBuilds,arm==='NPC'?0:1);
-  assert.equal(report.stalls[0].districtMs,arm==='NPC'?0:121);
-  assert.equal(report.peak.districtRange,arm==='NPC'?undefined:115);
+  assert.equal(report.districtEvents[0].districtDeferred,nearby?1:0);
+  assert.equal(report.peak.districtBuilds,nearby?0:1);
+  assert.equal(report.stalls[0].districtMs,nearby?0:121);
+  assert.equal(report.peak.districtRange,nearby?undefined:115);
+  assert.equal(report.peak.campusLight,school?13:0);
+  assert.equal(report.peak.campusFull,school?2:13);
+  assert.equal(report.peak.campusUpgrades,school?2:0);
+  assert.equal(report.peak.campusParts,school?23:0);
+  assert.equal(report.peak.campusPartMs,school?12.5:0);
+  assert.equal(report.stalls[0].campusPartMs,report.peak.campusPartMs);
+  assert.equal(report.checkpoints.at(-1).campusFull,report.peak.campusFull);
+  if(school)assert.ok(copied.includes('11 light · 2 full · 2 upgraded'));
   assert.equal(report.stalls[0].links.vehicle,1);
   assert.equal(report.stalls[0].shaderMs,118);
   assert.equal(report.stalls[0].slowestGL,'getProgramParameter/vehicle');
@@ -175,6 +191,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false){
 (async()=>{
   await run('desktop',true);
   for(const k of Object.keys(arms))await run(k,true,k==='NPC');
+  await run('SCHOOL',false,false,false,null);
   await run('NPC',false);
   await run('BASE',false,false,true);
 })().catch(e=>{console.error(e);process.exitCode=1});

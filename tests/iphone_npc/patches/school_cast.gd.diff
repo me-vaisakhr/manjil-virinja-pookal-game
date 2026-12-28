@@ -1,0 +1,39 @@
+--- a/school_cast.gd
++++ b/school_cast.gd
+@@ -19,6 +19,9 @@
+  "Janaki","Ravi","Omana","Thomas","Naseema"]
+ var people=[]
+ var lab_builds=0
++var lab_light=0
++var phone_school
++var lab_school="--iphone-start" in OS.get_cmdline_user_args() and "--lab-school" in OS.get_cmdline_user_args()
+ var village
+ # FamilyCast builds its child profiles here. Resolve its hand solver after
+ # both scripts have loaded, keeping one wrist-contact implementation.
+@@ -82,7 +85,16 @@
+  var m
+  var shared=roster!=null and i<PUPILS
+  var copy=i>=12 and i<PUPILS
+- if shared:
++ var light=lab_school and roster!=null and roster.size()==13
++ if light:
++  if not phone_school:phone_school=preload("res://school_distance.gd").new()
++  # Use the same twelve school styles and individual heights as Phase 3.
++  m=phone_school.build(g,_profile(i%12) if shared else p)
++  lab_light+=1
++  if shared:
++   _sanji(m,i%12)
++   _equipment(m)
++ elif shared:
+   var cast=g.households.cast
+   var variant=i%12
+   var key=100+variant
+@@ -98,7 +110,7 @@
+   m.profile.seed=p.seed
+   m.root.scale=Vector3.ONE*p.height/178.
+   m.phase=p.seed%321*.013
+- else:
++ elif not light:
+   var state=g.rng.state
+   var batch=g.b
+   g.b=Craft.new()

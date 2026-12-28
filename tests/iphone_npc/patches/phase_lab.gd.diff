@@ -126,11 +126,19 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -210,6 +273,17 @@
+@@ -210,6 +273,25 @@
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
   if kind=="window":
 +  row.over150=over_150
++  var school=g.school.people
++  row.campusLight=school.lab_light
++  row.campusFull=school.lab_builds-school.lab_light
++  var detail=school.phone_school
++  row.campusUpgrades=detail.upgrades if detail else 0
++  row.campusParts=detail.parts if detail else 0
++  row.campusPartMs=snappedf(detail.peak_us*.001,.01) if detail else 0.
++  if detail:detail.peak_us=0
 +  var district=g.district_life
 +  row.districtBuilds=district.lab_builds
 +  row.districtDeferred=district.lab_deferred.size()

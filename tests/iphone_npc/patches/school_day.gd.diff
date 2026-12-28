@@ -1,0 +1,18 @@
+--- a/school_day.gd
++++ b/school_day.gd
+@@ -605,6 +605,7 @@
+     break
+
+ func _leave_campus():
++ if people.phone_school and nearby:people.phone_school.update(people.village,people,true)
+  if nearby:
+   visitor.leave()
+   chats.clear()
+@@ -653,6 +654,7 @@
+  clock+=dt
+  if jump:chats.clear()
+  _bell(g,jump)
++ if people.phone_school:people.phone_school.update(g,people)
+  visitor.tick(g,self,dt,jump)
+  actions.tick(g,self,dt,jump)
+  if stage=="Games" and not shelter:
