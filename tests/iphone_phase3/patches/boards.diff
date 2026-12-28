@@ -1,0 +1,144 @@
+--- a/chalk_board.gd
++++ b/chalk_board.gd
+@@ -19,6 +19,7 @@
+ var strokes
+ var width=4.43
+ var title=""
++var dirty=false
+ 
+ class Surface extends Node2D:
+  var board
+@@ -39,30 +40,66 @@
+  face.hide()
+  root.add_child(face)
+ 
++func _allocate():
++ viewport=SubViewport.new()
++ viewport.disable_3d=true
++ viewport.gui_disable_input=true
++ viewport.size=Vector2i(size)
++ viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
++ face.add_child(viewport)
++ strokes=Surface.new()
++ strokes.board=self
++ viewport.add_child(strokes)
++ face.texture=viewport.get_texture()
++ face.show()
++ dirty=false
++
++func release_surface():
++ face.hide()
++ face.texture=null
++ viewport.queue_free()
++ viewport=null
++ strokes=null
++
+ func distance_update(at):
+  var d=at.distance_squared_to(face.global_position)
+  if viewport:
+-  if d>16.*16.:
+-   face.hide()
+-   face.texture=null
+-   viewport.queue_free()
+-   viewport=null
+-   strokes=null
++  if d>16.*16.:release_surface()
+  elif d<12.*12.:
+-  viewport=SubViewport.new()
+-  viewport.disable_3d=true
+-  viewport.gui_disable_input=true
+-  viewport.size=Vector2i(size)
+-  viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+-  face.add_child(viewport)
+-  strokes=Surface.new()
+-  strokes.board=self
+-  viewport.add_child(strokes)
+-  face.texture=viewport.get_texture()
++  _allocate()
++
++# The frame and backing remain in the room. Only the chalk surface needs
++# a viewport. Include the room entrance and its interaction area. Avoid
++# creating a texture just because the player crossed the nearby road.
++func _readable(at,cam):
++ var center=face.global_position
++ var d=at.distance_squared_to(center)
++ if d<=3.5*3.5:return true
++ var limit=10. if face.visible else 8.
++ if d>limit*limit:return false
++ var axes=face.global_basis
++ if axes.z.dot(cam.global_position-center)<=0.:return false
++ # Intersect the full panel, including clipped edges, with a small
++ # margin so a glance at the edge of the camera doesn't pop the text.
++ var half=Vector2(width,HEIGHT*face.pixel_size)*.5
++ for plane in cam.get_frustum():
++  var span=absf(plane.normal.dot(axes.x))*half.x+absf(plane.normal.dot(axes.y))*half.y
++  if plane.distance_to(center)>span+.35:return false
++ return true
++
++func update_surface(at,cam):
++ if not _readable(at,cam):
++  if face.visible:face.hide()
++ elif not viewport:
++  _allocate()
++ elif not face.visible:
+   face.show()
++  if dirty:refresh()
+ 
+ func refresh():
+- if viewport:
++ if not viewport:return
++ dirty=not face.visible
++ if not dirty:
+   strokes.queue_redraw()
+   viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+ 
+--- a/school_slates.gd
++++ b/school_slates.gd
+@@ -7,6 +7,11 @@
+ var boards=[]
+ var pending={}
+ var index=-1
++var lab_slate=OS.get_cmdline_user_args().has("--lab-slate")
++var lab_creates=0
++var lab_views=0
++var lab_shown=0
++var lab_last=-1
+ 
+ func setup(g):
+  boards=g.school.rooms.boards.duplicate()
+@@ -29,15 +34,34 @@
+  for i in boards.size():boards[i].restore(data.get(str(i),{}))
+ 
+ func tick(g):
++ lab_shown=0
++ var last_hidden=null
+  for i in boards.size():
+   var b=boards[i]
+-  b.distance_update(g.pos)
++  var had_target=b.viewport!=null
++  var shown=b.face.visible
++  if lab_slate:b.update_surface(g.pos,g.cam)
++  else:b.distance_update(g.pos)
++  if b.viewport and not had_target:lab_creates+=1
++  if b.face.visible:
++   lab_shown+=1
++   if not shown:
++    lab_views+=1
++    lab_last=i
++  elif lab_slate and shown:
++   last_hidden=b
+   if b.written<0 or b.written>=g.day:continue
+   # A class actually in view runs the duster animation when its teacher
+   # arrives. Resolve missed mornings even after a sleep, save or weekend.
+   var due=b.due_day()
+   if g.day>due or (g.day==due and (g.mins>=610. or (g.mins>=565. and (i>=OFFICE or not g.school.nearby)))):
+    b.cleaned()
++ # Keep just the most recently hidden board for a return visit or camera
++ # turn. Resolve this after all views so a board reopening in the same
++ # tick never has to allocate again.
++ if last_hidden:
++  for b in boards:
++   if b!=last_hidden and b.viewport and not b.face.visible:b.release_surface()
+ 
+ func prompt(g):
+  index=-1

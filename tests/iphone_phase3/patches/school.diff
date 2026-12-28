@@ -1,0 +1,202 @@
+--- a/school_cast.gd
++++ b/school_cast.gd
+@@ -18,6 +18,7 @@
+  "Ramesh","Beena","Nandu","Rema","Anwar","Anju","Ajith","Reena",
+  "Janaki","Ravi","Omana","Thomas","Naseema"]
+ var people=[]
++var lab_builds=0
+ var village
+ # FamilyCast builds its child profiles here. Resolve its hand solver after
+ # both scripts have loaded, keeping one wrist-contact implementation.
+@@ -53,15 +54,45 @@
+   if i==PUPILS+1:p.bottom=1
+  return Identity.derive(p)
+ 
+-func warm(g)->bool:
+- var i=people.size()
++# Shared systems (the journal, foot traffic, audio) use fixed school IDs.
++# Give unneeded slots a hidden anchor without any meshes or skeleton.
++func _slots(g):
++ if not people.is_empty():return
++ for i in N:
++  var anchor=Node3D.new()
++  anchor.hide()
++  g.add_child(anchor)
++  people.append({"root":anchor,"lap_mix":0.,"school_pose":"","unloaded":true})
++
++func warm(g,roster=null)->bool:
++ var i=lab_builds
+  if i>=N:return true
++ if roster!=null:
++  _slots(g)
++  # Never clone a live school animation. Household templates have the
++  # same 12 school appearances, a private bag and no active pose.
++  i=-1
++  for id in roster:
++   if people[id].has("unloaded"):
++    i=id
++    break
++  if i<0:return true
+  village=g
+  var p=_profile(i)
+  var m
++ var shared=roster!=null and i<PUPILS
+  var copy=i>=12 and i<PUPILS
+- if copy:
++ if shared:
++  var cast=g.households.cast
++  var variant=i%12
++  var key=100+variant
++  if not cast.templates.has(key):
++   cast.templates[key]=cast._template(g,{"child":true,"variant":variant})
++  m=Rig.clone(g,cast.templates[key])
++  _equipment(m)
++ elif copy:
+   m=Rig.clone(g,people[i%12])
++ if shared or copy:
+   m.profile.height=p.height
+   m.profile.age=p.age
+   m.profile.seed=p.seed
+@@ -85,7 +116,7 @@
+  m.joints=[m.body,m.head]+m.legs+m.knees+m.feet+m.arms+m.fore+m.hands
+  m.previous=[]
+  m.mix=1.
+- if i<PUPILS and not copy:
++ if i<PUPILS and not copy and not shared:
+   _equipment(m)
+   _sanji(m,i)
+   # Share identical geometry only. Skin, joints and the cloth shader
+@@ -114,11 +145,18 @@
+    m.root.add_child(m.chalk)
+   m.chalk.hide()
+   props.setup(m)
+- people.append(m)
+- return people.size()==N
+-
+-func build(g):
+- while people.size()<N:warm(g)
++ lab_builds+=1
++ if roster==null:
++  people.append(m)
++  return lab_builds==N
++ people[i].root.queue_free()
++ people[i]=m
++ for id in roster:
++  if people[id].has("unloaded"):return false
++ return true
++
++func build(g,roster=null):
++ while not warm(g,roster):pass
+ 
+ func _sanji(m,i):
+  var index=i%5
+--- a/school_day.gd
++++ b/school_day.gd
+@@ -50,6 +50,9 @@
+ var warm_frame=-1
+ var web_runtime=OS.has_feature("web")
+ var lab_campus=OS.get_cmdline_user_args().has("--lab-campus")
++var lab_roster=OS.get_cmdline_user_args().has("--lab-roster")
++var roster=null
++var roster_day=-1
+ var assembling=false
+ var hop_time=0.
+ var close_view=0.
+@@ -69,9 +72,10 @@
+ # loading screen for those saves only. Approach from elsewhere is streamed.
+ func resume_nearby(g):
+  if g.pos.distance_squared_to(CAMPUS)>=48.*48. or stage=="Closed":return
++ _plan_roster(g)
+  while not ready:
+-  await g.startup_progress.call("Opening Kadavu school",.985+people.people.size()*.00007)
+-  ready=people.warm(g)
++  await g.startup_progress.call("Opening Kadavu school",.985+people.lab_builds*.00007)
++  ready=people.warm(g,roster)
+  tick(g,0.)
+ 
+ func _bell(g,snap):
+@@ -570,12 +574,51 @@
+ func board_disturbed(room:int):
+  if room>=0 and room<STAFF:visitor.last_board=room
+ 
++# During dismissal some pupils are still walking from their classroom to
++# the gate. Only use the smaller roster once those transfers are over.
++# A wet pitch sends the same twelve players and coach to shelter.
++func _plan_roster(g):
++ if not lab_roster or people.lab_builds==Cast.N:return
++ var period=Hours.at(g.day,g.mins)
++ if period=="Closed":
++  period=Hours.at(g.day,g.mins+1.)
++  if period=="Closed":return
++ var field=(period=="Games" or period=="Home")
++ if field and Hours.weekday(g.day) and g.mins<Hours.DISMISSAL+11.:
++  for i in FIRST:
++   if not Hours.plays(g.day,i) and g.mins<Hours.dismissal(g.day,i):
++    field=false
++    break
++ if roster_day==g.day and (roster.size()<Cast.N)==field:return
++ roster_day=g.day
++ if field:
++  roster=[FIRST]
++  for j in 12:roster.append(Hours.player(g.day,j))
++ else:roster=range(Cast.N)
++ if ready:
++  # A day change or a rewind to class can bring new faces into view.
++  # Rebuild missing slots over successive draws before resuming routines.
++  for i in roster:
++   if people.people[i].has("unloaded"):
++    _leave_campus()
++    ready=false
++    break
++
++func _leave_campus():
++ if nearby:
++  visitor.leave()
++  chats.clear()
++  for i in Cast.N:people.hide_person(i)
++  _clear_match()
++ nearby=false
++
+ func tick(g,dt):
+  yard.tick(g,dt)
+  rooms.tick(dt)
+  bell_delay=maxf(0.,bell_delay-dt)
+  var distance=g.pos.distance_squared_to(CAMPUS)
+  var near=playing or distance<48.*48.
++ if near or distance<78.*78.:_plan_roster(g)
+  # Warm one actor per rendered frame on approach. A saved game can
+  # also open directly on the pitch. Hold play until the lineup is ready.
+  if not ready and (near or distance<78.*78.):
+@@ -585,6 +628,10 @@
+   # expand back to the original prefetch radius for fast vehicles.
+   if lab_campus and not near:
+    var reach=48.+clampf(absf(g.speed)*2.,9.5,30.)
++   if roster!=null and roster.size()<Cast.N:
++    # Thirteen draws plus a small margin at 24 Hz. Keep extra lead
++    # when arriving by vehicle, including fast passes through the gate.
++    reach=48.+clampf(absf(g.speed)*.65,3.,30.)
+    if distance>=reach*reach:return
+   if Hours.at(g.day,g.mins)=="Closed" and Hours.at(g.day,g.mins+1.)=="Closed":
+    if near and (current_day!=g.day or stage!="Closed"):_bell(g,true)
+@@ -592,18 +639,13 @@
+   if web_runtime and not g.test:
+    if warm_frame!=Engine.get_process_frames():
+     warm_frame=Engine.get_process_frames()
+-    ready=people.warm(g)
++    ready=people.warm(g,roster)
+    if not ready:return
+   elif near:
+-   people.build(g)
++   people.build(g,roster)
+    ready=true
+  if not near:
+-  if nearby:
+-   visitor.leave()
+-   chats.clear()
+-   for i in Cast.N:people.hide_person(i)
+-   _clear_match()
+-  nearby=false
++  _leave_campus()
+   return
+  var jump=not nearby or current_day!=g.day or g.mins<last_minute or g.mins-last_minute>2.
+  nearby=true

@@ -1,0 +1,21 @@
+--- a/phase_pupils.gd
++++ b/phase_pupils.gd
+@@ -4,6 +4,7 @@
+ # pedestrian registry. Only the model for distant walkers changes.
+ const Craft=preload("res://craft.gd")
+ const School=preload("res://school_cast.gd")
++var lab_close=OS.get_cmdline_user_args().has("--lab-close")
+ var parts={}
+ var riders={}
+ 
+@@ -17,7 +18,9 @@
+  if a.greet>0. or a.has("exchange") or g.incidents.recovery.records.has(a.id):return false
+  if a.m and g.incidents.people.reactions.has(a.m.root.get_instance_id()):return false
+  # The player and camera may be on opposite sides of the street.
+- var threshold=10. if a.m and a.m.has("lab_pupil") else 12.
++ var light=a.m and a.m.has("lab_pupil")
++ var threshold=10. if light else 12.
++ if lab_close:threshold=5. if light else 7.
+  return distance>threshold*threshold and g.cam.global_position.distance_squared_to(a.world)>threshold*threshold
+ 
+ func _shapes(p):

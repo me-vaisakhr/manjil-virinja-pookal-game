@@ -1,0 +1,65 @@
+--- a/phase_lab.gd
++++ b/phase_lab.gd
+@@ -27,6 +27,7 @@
+ var peaks=PackedFloat64Array()
+ var walk="off"
+ var held=[]
++var parked=Vector3.ZERO
+ 
+ func _ready():
+  if OS.get_cmdline_user_args().has("--lab-walk"):walk="waiting"
+@@ -100,8 +101,30 @@
+  if walk=="forward" and t>=2.83:
+   _key(KEY_W,false)
+   _key(KEY_SHIFT,false)
+-  walk="done"
+-  set_physics_process(false)
++  parked=g.actor.position
++  walk="traffic"
++ if walk=="traffic":
++  if g.actor.position.distance_squared_to(parked)>.64:
++   _cancel_walk()
++   return
++  if g.game_time<36.58:return
++  walk="school"
++  _key(KEY_SHIFT,true)
++  _key(KEY_W,true)
++ if walk=="school":
++  # Repeat the turn from the tea shop towards the office using only
++  # movement keys. Steer by position so a long frame cannot skip a turn.
++  var p=g.actor.position
++  if p.z<=-35.:
++   walk="done"
++   set_physics_process(false)
++   for code in held.duplicate():_key(code,false)
++   return
++  if g.game_time>51. or absf(p.x)>7.:
++   _cancel_walk()
++   return
++  var right=p.z<=-3. and (p.z>-14.9 or (p.z<=-16.9 and p.z>-30.6) or p.x<=-3.8)
++  if right!=held.has(KEY_D):_key(KEY_D,right)
+ 
+ func _clear(boundary=-1):
+  previous=boundary
+@@ -157,7 +180,7 @@
+   "mins":snappedf(g.mins,.001),"tier":g.distance_lod.get("tier"),
+   "far":snappedf(g.cam.far,.01) if is_instance_valid(g.cam) else 0.,
+   "scale":roundi(get_viewport().scaling_3d_scale*100.),
+-  "campus":g.school.people.people.size(),"pupils":g.households.lab_pupil_count,
++  "campus":g.school.people.lab_builds,"pupils":g.households.lab_pupil_count,
+   "pupilBuilds":g.households.lab_pupil_builds,"rigBuilds":g.households.lab_rig_builds,
+   "paintChanges":Paint.lab_paint_changes,"repaints":Paint.lab_repaints,
+   "saves":saves,"saveMs":save_ms,"saveOk":save_ok,"walk":walk,"frames":0,"dt":0}
+@@ -174,6 +197,12 @@
+    row.culled=birds.lab_skipped
+    row.birdHeads=birds.lab_gazes
+    row.birdProxies=birds.far_count
++  row.boards=g.slates.lab_shown
++  row.boardCreates=g.slates.lab_creates
++  row.boardViews=g.slates.lab_views
++  row.lastBoard=g.slates.lab_last
++  row.radarDraws=g.hud.atlas.lab_draws
++  row.radarReuse=g.hud.atlas.lab_retained
+   row.panels=Paint.lab_peak_panels
+   row.staged=Paint.lab_staged
+   row.vehicle=Paint.lab_last_finish

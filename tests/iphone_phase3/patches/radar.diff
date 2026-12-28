@@ -1,0 +1,99 @@
+--- a/atlas.gd
++++ b/atlas.gd
+@@ -1 +1,55 @@
+ extends "res://shared_atlas.gd"
++
++# Keep unchanged radar polygons on their own CanvasItem across HUD redraws.
++# The touch renderer still needs the compass label in each browser batch.
++class Disc extends Node2D:
++ var body
++ func compact():return true
++ func line_text(_x,_y,_text,_sz,_colour,_font,_centre):pass
++
++var lab_disc
++var lab_used=false
++var lab_key=[]
++var lab_alert
++var lab_retained=0
++var lab_draws=0
++
++func install_disc(h):
++ lab_disc=Disc.new()
++ lab_disc.show_behind_parent=true
++ lab_disc.hide()
++ lab_disc.draw.connect(_draw_disc)
++ h.add_child(lab_disc)
++
++func _draw_disc():
++ if lab_used:
++  lab_draws+=1
++  super._radar(lab_disc,radar_centre,radar_radius,lab_alert)
++
++func _radar(h,origin,radius,a):
++ # Fall back to the original order if another graphic could be underneath
++ # the disc, or if the officer/jeep needs to be tracked.
++ if (not lab_disc or not h.touch or not h.compact() or g.mode!="foot" or
++  a.stars>0 or not g.journal.target.is_empty() or origin.y-radius<160. or
++  h.lab_marker.distance_to(origin)<radius+110.):
++  super._radar(h,origin,radius,a)
++  return
++ lab_used=true
++ lab_alert=a
++ radar_centre=origin
++ radar_radius=radius
++ var key=[origin,radius,planar(g.pos),g.yaw]
++ if navigator.visible_hint:
++  var n=navigator
++  # Snapshot just the polyline consumed by shared_atlas._radar.
++  key.append_array([n.destination,n.arrived,n.heading,n.on_road,n.segment,route.route.size(),
++   route.route.slice(maxi(0,n.segment-8),n.segment+33)])
++ if not lab_disc.visible or key!=lab_key:
++  lab_key=key
++  lab_disc.show()
++  lab_disc.queue_redraw()
++ else:lab_retained+=1
++ var north=Vector2.UP.rotated(g.yaw)
++ if north.y<.87:
++  var compass=origin+north*(radius-5.)
++  h.line_text(compass.x,compass.y+7.,"N",20,CREAM,h.body,true)
+--- a/hud.gd
++++ b/hud.gd
+@@ -54,6 +54,8 @@
+   elif browser.hasOwnProperty("KadavuType"):
+    typography=browser.KadavuType
+ 
++ if touch and OS.get_cmdline_user_args().has("--lab-buffers"):atlas.install_disc(self)
++
+ func _measure_inset():
+  # Keep the full-width world. Only move the task and follow cards, with
+  # enough room left for the centred navigation panel on narrower screens.
+@@ -66,7 +68,18 @@
+ func desktop_label(x,y,value,sz,color,anchor):
+  labels.append([snappedf(x,.1),snappedf(y,.1),str(value),snappedf(sz,.1),color.to_html(),anchor])
+ 
++var lab_marker=Vector2.INF
++
+ func _draw():
++ if not atlas.lab_disc:
++  _draw_hud()
++  return
++ lab_marker=Vector2.INF
++ atlas.lab_used=false
++ _draw_hud()
++ if not atlas.lab_used:atlas.lab_disc.hide()
++
++func _draw_hud():
+  # The studio owns the full canvas, including the browser controls' usual
+  # hit targets. Opening and closing it both request a redraw, even on pause.
+  if g and g.ready_to_play and studio_open!=(g.wardrobe!=null):
+@@ -240,7 +253,9 @@
+  return clampf(x,504.+safe_x,size.x-356.)
+ 
+ func diamond(p,r,col):
+- if touch:p.x=marker_x(p.x,p.y)
++ if touch:
++  p.x=marker_x(p.x,p.y)
++  lab_marker=p
+  super.diamond(p,r,col)
+ 
+ func box(rect,color=panel,rad=15):
