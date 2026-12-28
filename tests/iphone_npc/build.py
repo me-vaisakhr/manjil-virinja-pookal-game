@@ -51,7 +51,7 @@ def make_pack(html):
                 (folder/name).write_bytes(original[start+offset:start+offset+size])
             subprocess.run(['patch', '-p1', '--fuzz=0', '--batch', '-i', str(patch)], cwd=tmp, check=True)
         files = {name: (folder/name).read_bytes() for name in touched}
-    expected = {'game', 'phase_lab', 'district_life', 'cast', 'tailor', 'school_day', 'school_cast', 'households', 'phase_pupils', 'family_cast'}
+    expected = {'game', 'phase_lab', 'district_life', 'cast', 'tailor', 'school_day', 'school_cast', 'households', 'phase_pupils', 'family_cast', 'crumple', 'atlas'}
     if {Path(name).stem for name in touched} != expected:
         raise ValueError(f'Unexpected iPhone NPC patch set: {touched}')
     files['school_distance.gd'] = (HERE/'school_distance.gd').read_bytes()
@@ -88,6 +88,15 @@ def make_pack(html):
 
 def page(html, meta):
     result = third.page(html, meta)
+    # Count the 7 x 60 RGBA half-float grid independently of the bounded
+    # shape table. Reuse the transfer observer, without another GL hook.
+    result = third.second.first.replace(result, "'nullTexels','pboBytes','unknown'];",
+                                        "'nullTexels','pboBytes','unknown','latticeUploads'];")
+    header = 'function textureShape(w,h,d,format,type,source,bytes){'
+    result = third.second.first.replace(result, header, header + """
+    if(w===7&&h===60&&d===1&&format===0x1908&&(type===0x140b||type===0x8d61)&&source==='client'){
+      counters.latticeUploads++;
+    }""")
     for name in ('intro.html', 'shaders.js', 'lab.js'):
         result = third.second.first.replace(result, (THIRD/name).read_text(), (HERE/name).read_text())
     return result.replace('kadavu.phase3.', 'kadavu.npc.').replace('Kadavu · iPhone test 03', 'Kadavu · iPhone NPC test')

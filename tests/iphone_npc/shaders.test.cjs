@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-let t=0;
+let t=0,playing=false,checks=0;
 const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,
   createShader:()=>({}),shaderSource(){},attachShader(){},compileShader(){},linkProgram(){},
-  getProgramParameter(){t+=602;return true}};
-const meter=vm.runInNewContext(fs.readFileSync(__dirname+'/shaders.js','utf8')+'\nshaderMeter', {performance:{now:()=>t}})(()=>t,()=>true);
+  getProgramParameter(){checks++;t+=602;return true}};
+const meter=vm.runInNewContext(fs.readFileSync(__dirname+'/shaders.js','utf8')+'\nshaderMeter', {performance:{now:()=>t}})(()=>t,()=>playing);
 meter.observe(gl);
 function program(fragment){
  const vert=gl.createShader(1),frag=gl.createShader(2),p={};
@@ -24,4 +24,27 @@ assert.notEqual(a.shaderKey,c.shaderKey);
 assert.ok(a.shaderDefines.includes('USE_NORMAL_MAP'));
 assert.equal(meter.recent.at(-1).key,c.shaderKey);
 assert.equal(meter.flush().shaderKey,undefined);
-console.log('PASS stable shader fingerprints, variant differentiation, stall association and no extra GL calls');
+const paint=program('uniform float finish_wet;');
+assert.equal(paint.slowestGL,'getProgramParameter/vehicle');
+assert.match(paint.shaderKey,/^[a-f0-9]{8}\/[a-f0-9]{8}$/);
+assert.equal(meter.recent.at(-1).key,paint.shaderKey);
+assert.equal(meter.shaderLinks.startup.vehicle,1);
+assert.equal(meter.shaderLinks.play.vehicle,0);
+const bike=program('uniform vec3 knee_l;');
+assert.equal(bike.slowestGL,'getProgramParameter/cycling');
+assert.equal(meter.shaderLinks.startup.cycling,1);
+playing=true;
+assert.equal(program('uniform vec3 knee_l;').shaderKey,bike.shaderKey);
+assert.notEqual(program('uniform float rubber_wear;').shaderKey,paint.shaderKey);
+assert.equal(meter.shaderLinks.play.cycling,1);
+assert.equal(meter.shaderLinks.play.vehicle,1);
+assert.equal(meter.shaderLinks.startup.vehicle,1);
+assert.equal(program('uniform vec4 m_pushes[3]; uniform vec4 m_transfer[3];').slowestGL,'getProgramParameter/damageMarks');
+assert.equal(program('float m_scrape = m_random_cell(uv);').slowestGL,'getProgramParameter/damageMarks');
+assert.equal(program('uniform vec4 m_pushes[3]; uniform float m_finish_wet;').slowestGL,'getProgramParameter/vehicle');
+assert.equal(program('float m_transfer;').slowestGL,'getProgramParameter/other');
+assert.equal(meter.shaderLinks.play.damageMarks,2);
+assert.equal(meter.shaderLinks.play.vehicle,2);
+assert.equal(checks,11);
+assert.ok(!JSON.stringify(meter.recent).includes('uniform'));
+console.log('PASS stable fingerprints, shader family links across controls, stall association and no extra GL calls');

@@ -10,15 +10,18 @@
  </div>
  <div id="lab-controls">
   <div class="lab-label">iPhone tests</div>
-  <div id="lab-options" role="group" aria-label="Choose a test" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-   <button data-arm="HOME" style="grid-column:1/-1"><b>A</b>Household steps</button>
-   <button data-arm="LANE">School walkers (control)</button>
-   <button data-arm="CUT"><b>B</b>Clothing</button>
-   <button data-arm="NEAR"><b>C</b>NPC steps</button>
-   <button data-arm="WARM"><b>D</b>Fields</button>
-   <button data-arm="SCHOOL"><b>E</b>School</button>
-   <button data-arm="NPC"><b>F</b>Nearby</button>
-   <button data-arm="BASE"><b>G</b>Phase 3 All</button>
+  <div id="lab-options" role="group" aria-label="Choose a test" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+   <button data-arm="SHADER" style="grid-column:span 2">Shader warm-up</button>
+   <button data-arm="GUARD">Guard</button>
+   <button data-arm="RADAR">Radar</button>
+   <button data-arm="HOME">Homes</button>
+   <button data-arm="LANE">Walkers</button>
+   <button data-arm="CUT">Clothing</button>
+   <button data-arm="NEAR">District</button>
+   <button data-arm="WARM">Fields</button>
+   <button data-arm="SCHOOL">School</button>
+   <button data-arm="NPC">Nearby</button>
+   <button data-arm="BASE">Phase 3</button>
   </div>
   <label id="lab-walk"><input type="checkbox" id="lab-auto">Auto walk to the fields</label>
   <small id="entry-progress"></small>

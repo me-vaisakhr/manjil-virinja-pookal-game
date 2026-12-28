@@ -4,11 +4,14 @@
 
 Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In LANE, CUT and NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
 
-The builder checks the Phase 3 All pack against `e54666adab4ce222`. The eight variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
+The builder checks the Phase 3 All pack against `e54666adab4ce222`. The eleven variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
 
 | Variant | Changes |
 | --- | --- |
-| HOME (default) | LANE plus staged adult household template builds and shader fingerprints |
+| SHADER (default) | HOME plus paused cycling, dent, scrape and riverside shader samples |
+| GUARD | SHADER with dent and scuff rendering disabled, retaining physical damage and repairs |
+| RADAR | SHADER with the retained map enabled while cycling |
+| HOME | LANE plus staged adult household template builds and shader fingerprints |
 | LANE | CUT with jointed walking pupils and at most two close-ups on the street |
 | CUT | NEAR with separate steps for the upper body, including each pair of cloth poses |
 | NEAR | WARM plus a camera-dependent district radius and eight steps for each new district model |
@@ -17,11 +20,25 @@ The builder checks the Phase 3 All pack against `e54666adab4ce222`. The eight va
 | NPC | District range check with the original school models |
 | BASE | Phase 3 All with the original district and school models |
 
+## WebGL loss during manual cycling
+
+[Guard](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=GUARD&walk=0) · [Radar](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=RADAR&walk=0) · [Shader control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SHADER&walk=0) · [Homes control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=HOME&walk=0)
+
+Open one link at a time in landscape. Keep auto walk off. Mount the bicycle by the tea shop, take the same route with similar impacts and camera turns, then stop briefly while still mounted. Copy **Results → Copy details** after a loss or at least 90 foreground seconds. Copy each report before starting the next test. The automatic route stays on foot and misses this sequence.
+
+Two HOME losses occurred after 77.4 s and 19.8 s of foreground play. The longest shader checks were 877 ms and 19 ms. Both logs show the bicycle spawn followed by new vehicle programs. Peak graphics memory differed by about 53 MiB. The logs alone identify neither a memory limit nor a specific failing draw.
+
+* SHADER draws the ride materials with sun and then a local lamp during paused loading. It also primes reeds and lilies outdoors. This can increase load time. Compare startup and play counts in `shaderLinks` against HOME.
+* GUARD skips the deformation texture, dent and paint transfer passes including their warm-up. It keeps the mechanical impact records, rebound, damaged wheels, glass and hinges. Compare `lastHit`, `bikeDamage`, `damagePanels`, `dentGrids` and `play.latticeUploads`. The latter counts uploads matching the 7 × 60 RGBA half-float texture shape. Other textures with that shape would also count.
+* RADAR retains the 46 m map for the bicycle, rebuilding when position, heading or route geometry changes. Existing alert, marker and target exclusions still apply. Compare `radarReuse` and buffer creates/deletes while stopped on the bike. Continual motion may still cause redraws.
+
+GUARD and RADAR branch independently from SHADER. Compare either to SHADER to vary one feature at a time. A single completed ride cannot establish a fix. The short loss report includes up to five seconds of recent windows in `crashWindows` and the browser status message when available. `mode` identifies the player's actual movement. `vehicle` tracks the last fleet repaint.
+
 ## Reading foreground results
 
 The NEAR phone trace reported 7.7 FPS and a 342,120 ms peak. Two trips away from the page took 372,846 ms. They overlapped two timing windows in the final segment. The automatic route through the turn was unaffected and covered 2,075 frames in 85.246 seconds (24.3 FPS).
 
-All eight variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
+All eleven variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
 
 ## HOME: adult household construction
 
@@ -142,6 +159,17 @@ check_residents route --iphone-start --lab-walk --lab-district --lab-school --la
 cut="--iphone-start --lab-district --lab-school --lab-field-sun --lab-near --lab-cut"
 check_residents lane_test $cut --lab-lane
 check_residents home_test $cut --lab-lane --lab-home
+ride="$cut --lab-lane --lab-home --lab-shader"
+check_residents ride_test $cut --lab-lane --lab-home
+check_residents ride_test $ride
+check_residents ride_test $ride --lab-guard
+check_residents ride_test $ride --lab-radar
+check_residents guard_test --lab-guard
+check_residents guard_test $ride
+check_residents guard_test $ride --lab-guard
+check_residents radar_test $ride
+check_residents radar_test $ride --lab-radar
+check_residents route $ride --lab-walk --test-school-path
 check_residents route $cut --lab-walk --test-traffic-path
 check_residents route $cut --lab-lane --lab-walk --test-traffic-path
 check_residents route $cut --lab-lane --lab-walk --test-school-path

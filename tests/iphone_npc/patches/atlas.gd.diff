@@ -1,0 +1,25 @@
+--- a/atlas.gd
++++ b/atlas.gd
+@@ -13,8 +13,11 @@
+ var lab_alert
+ var lab_retained=0
+ var lab_draws=0
++var lab_bicycle=false
+
+ func install_disc(h):
++ var args=OS.get_cmdline_user_args()
++ lab_bicycle=args.has("--iphone-start") and args.has("--lab-radar")
+  lab_disc=Disc.new()
+  lab_disc.show_behind_parent=true
+  lab_disc.hide()
+@@ -29,7 +32,9 @@
+ func _radar(h,origin,radius,a):
+  # Fall back to the original order if another graphic could be underneath
+  # the disc, or if the officer/jeep needs to be tracked.
+- if (not lab_disc or not h.touch or not h.compact() or g.mode!="foot" or
++ # Walking and cycling share the 46 m projection and the same map key.
++ var supported=g.mode=="foot" or (lab_bicycle and g.mode=="bike")
++ if (not lab_disc or not h.touch or not h.compact() or not supported or
+   a.stars>0 or not g.journal.target.is_empty() or origin.y-radius<160. or
+   h.lab_marker.distance_to(origin)<radius+110.):
+   super._radar(h,origin,radius,a)

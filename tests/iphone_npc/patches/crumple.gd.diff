@@ -1,0 +1,35 @@
+--- a/crumple.gd
++++ b/crumple.gd
+@@ -239,8 +239,13 @@
+  var socket=ROUND_LAMPS.get(art.get_meta("fleet_key",""),Vector4.ZERO)
+  var onset=.04 if animate else 1.
+  var item={"art":art,"nodes":[],"materials":[],"hinges":[],"dark":[],"age":0. if animate else 4.}
+- item.lattice=Lattice.new()
+- item.bounds=item.lattice.bind(d.sites,animate)
++ # Isolate dent rendering on the phone. Keep the same impact record,
++ # rebound, hinges, glass, tyres and repair path in both arms.
++ var args=OS.get_cmdline_user_args()
++ var guard=args.has("--iphone-start") and args.has("--lab-guard")
++ if not guard:
++  item.lattice=Lattice.new()
++  item.bounds=item.lattice.bind(d.sites,animate)
+  if d.parts.has("windscreen"):
+   _glass(art,item,d.parts,1. if before.has("windscreen") else onset)
+  var newest=d.sites[0]
+@@ -263,6 +268,7 @@
+   if not is_instance_valid(obj):continue
+   var hinge=(group=="Bonnet" and d.parts.has("bonnet")) or (group=="FrontL" and d.parts.has("door_l")) or (group=="FrontR" and d.parts.has("door_r"))
+   if hinge:item.hinges.append([obj,obj.transform,group])
++  if guard:continue
+   var kind=path.get_slice("/",1)
+   if kind not in FINISHES or obj.material_override or obj.material_overlay:continue
+   var pivot=obj.get_parent().position
+@@ -307,7 +313,7 @@
+ # Move the sheet around its factory pivot independently of normal opening
+ # controls. A sprung latch must never permanently lock out driving or exit.
+ static func animate(item,dt):
+- item.lattice.tick(dt)
++ if item.has("lattice"):item.lattice.tick(dt)
+  var t=item.age
+  item.age+=dt
+  if t<.095 or item.has("rest"):

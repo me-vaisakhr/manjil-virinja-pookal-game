@@ -12,7 +12,10 @@ window.KadavuLab=(()=>{
     CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut']};
   flags.LANE=[...flags.CUT,'--lab-lane'];
   flags.HOME=[...flags.LANE,'--lab-home'];
-  const labels={BASE:'Phase 3 All',NPC:'NPC test',SCHOOL:'school test',WARM:'field test',NEAR:'district test',CUT:'clothing test',LANE:'school walkers test',HOME:'household steps test'};
+  flags.SHADER=[...flags.HOME,'--lab-shader'];
+  flags.GUARD=[...flags.SHADER,'--lab-guard'];
+  flags.RADAR=[...flags.SHADER,'--lab-radar'];
+  const labels={BASE:'Phase 3 All',NPC:'NPC test',SCHOOL:'school test',WARM:'field test',NEAR:'district test',CUT:'clothing test',LANE:'school walkers test',HOME:'household steps test',SHADER:'shader test',GUARD:'guard test',RADAR:'radar test'};
   const descriptions={
     BASE:'Use the original Phase 3 All settings on the same route.',
     NPC:'Load district villagers closer to you. Keep the original school models.',
@@ -21,10 +24,13 @@ window.KadavuLab=(()=>{
     NEAR:'Build each nearby villager in eight steps. After the walk, wait at the fields for the first villager.',
     CUT:'Build clothing in smaller steps. After the walk, wait at the fields for the first villager.',
     LANE:id('lab-description').textContent,
-    HOME:'Build adult household clothing across draws. Walk the same route, then explore the western homes.'
+    HOME:'Build adult household clothing across draws. Walk the same route, then explore the western homes.',
+    SHADER:'Prepare vehicle and cycling shaders during loading. Compare the same route with Homes.',
+    GUARD:'Use the shader warm-up but hide dents and scuffs. Collisions still affect the vehicle.',
+    RADAR:'Use the shader warm-up and reuse the minimap while riding a bike.'
   };
   const initial=(opts.get('variant')||'').toUpperCase();
-  let arm=Object.hasOwn(flags,initial)?initial:'HOME';
+  let arm=Object.hasOwn(flags,initial)?initial:'SHADER';
   const staged=()=>flags[arm].includes('--lab-near');
   const transfers=window.KadavuTransfers;
   const auto=id('lab-auto');
@@ -81,6 +87,14 @@ window.KadavuLab=(()=>{
       button.onclick=()=>copy(button,id('lab-old'),previous);
     }
   });
+  // The existing canvas handler stops propagation. Capture the message
+  // first, including after a retry replaces the initial canvas.
+  let statusMessage;
+  document.addEventListener('webglcontextlost',event=>{
+    if(event.target===id('canvas')&&typeof event.statusMessage==='string'){
+      statusMessage=event.statusMessage.slice(0,160).trim()||undefined;
+    }
+  },true);
   const seconds=()=>Math.floor(foreground()/1000);
   // Preserve the startup trace independently of the rolling gameplay log.
   // Mark the first paused draw separately from waiting for the next frame.
@@ -94,6 +108,8 @@ window.KadavuLab=(()=>{
     if(row.maxShaderMs>(bucket.maxShaderMs||0)){
       bucket.maxShaderMs=row.maxShaderMs;
       bucket.slowestGL=row.slowestGL;
+      bucket.shaderKey=row.shaderKey;
+      bucket.shaderDefines=row.shaderDefines;
     }
     for(const [family,n] of Object.entries(row.links||{})){
       bucket.links??={};
@@ -221,7 +237,7 @@ window.KadavuLab=(()=>{
     return flags[arm].includes('--lab-lane')?{laneBuilt,laneActive,laneFull,laneTemplates,laneMs}:{};
   }
   function home({homeParts,homeBuilt,homeSync,homePending,homePartMs,homePart}){
-    return arm==='HOME'?{homeParts,homeBuilt,homeSync,homePending,homePartMs,homePart}:{};
+    return flags[arm].includes('--lab-home')?{homeParts,homeBuilt,homeSync,homePending,homePartMs,homePart}:{};
   }
   function checkpoint(row){
     const {districtBuilds,districtDeferred,districtId,districtRange,districtMs}=row;
@@ -323,13 +339,14 @@ window.KadavuLab=(()=>{
       if(t-lastStore>=2000){
         lastStore=t;
         // Keep only a compact checkpoint for hard tab exits.
-        persist(summary('Last checkpoint')+'\n'+JSON.stringify({...timing(),peak,last,slowFrames,segments,districtEvents,startup:startup(false),stalls,checkpoints,transfers:transfers.total()}));
+        persist(summary('Last checkpoint')+'\n'+JSON.stringify({...timing(),peak,last,slowFrames,segments,districtEvents,startup:startup(false),stalls,checkpoints,shaderLinks:shaders.shaderLinks,transfers:transfers.total()}));
       }
     }catch{ /* A diagnostic must never interrupt play. */ }
   }
   // Keep the action buttons within the short landscape viewport. Both
   // clipboard options still include the complete text summary.
   function summary(reason,screen=false){
+    const links=key=>shaders.shaderLinks.startup[key]+'/'+shaders.shaderLinks.play[key];
     const handover=boot.filter(b=>['Starting village life','First paused draw'].includes(b.label)).reduce((n,b)=>n+b.ms,0);
     return ['Kadavu NPC test · '+arm+' · '+(runningRoute?'auto walk':'manual')+' · '+spec.revision,
       reason+' · '+seconds()+'s foreground · controls '+number(readyAt,' ms'),
@@ -339,31 +356,45 @@ window.KadavuLab=(()=>{
       !screen&&'School steps '+number(peak.campusParts)+' · longest '+number(peak.campusPartMs,' ms')+' · light walkers '+number(last?.pupils),
       !screen&&'Household builds '+number(peak.rigBuilds)+' · boards created '+number(peak.boardCreates)+' · map reuses '+number(peak.radarReuse),
       !screen&&flags[arm].includes('--lab-lane')&&'School walkers · '+number(peak.laneBuilt)+' built · peak '+number(peak.laneActive)+' articulated · '+number(peak.laneFull)+' full · '+number(peak.laneTemplates)+' templates · longest '+number(peak.laneMs,' ms'),
-      !screen&&arm==='HOME'&&'Household steps · '+number(peak.homeBuilt)+' staged templates · '+number(peak.homeSync)+' synchronous misses · '+number(peak.homeParts)+' steps · longest '+number(peak.homePartMs,' ms')+(peak.homePart?' ('+peak.homePart+')':''),
+      !screen&&flags[arm].includes('--lab-home')&&'Household steps · '+number(peak.homeBuilt)+' staged templates · '+number(peak.homeSync)+' synchronous misses · '+number(peak.homeParts)+' steps · longest '+number(peak.homePartMs,' ms')+(peak.homePart?' ('+peak.homePart+')':''),
       'District NPCs · '+number(peak.districtBuilds)+' built · '+number(peak.districtDeferred)+' deferred · radius '+number(frame?.districtRadius,' m'),
       ...(staged()?['NPC steps '+number(peak.districtParts)+' · longest '+number(peak.districtPartMs,' ms')+
         (peak.districtPart?' ('+peak.districtPart+')':'')+' · cancelled '+number(peak.districtCancels)]:[]),
       !screen&&staged()&&'Longest NPC torso step '+number(peak.districtTorsoMs,' ms'),
       'Longest NPC build '+number(peak.districtMs,' ms')+(staged()?' total':'')+' · frames over 150 ms '+slowFrames,
       'Paused handover '+number(handover,' ms')+' · longest shader call in play '+number(peak.maxShaderMs||0,' ms'),
-      'Sunlit rice links · '+shaders.fieldLinks.startup.riceSun+' during load · '+shaders.fieldLinks.play.riceSun+' during play',
+      'Links (load/play) · vehicle '+links('vehicle')+' · cycling '+links('cycling')+' · damage '+links('damageMarks'),
+      'Sunlit rice links · '+shaders.fieldLinks.startup.riceSun+' load · '+shaders.fieldLinks.play.riceSun+' play',
       !screen&&'Game '+number(last?.sim,'s')+' · last draw sample '+number(sampled?now()-sampled:null,' ms ago')].filter(Boolean).join('\n');
   }
   function timing(){
     const ms=now(),foregroundMs=foreground(ms);
     return {ms,foregroundMs,controlsMs:readyAt,hiddenMs:playable?Math.max(0,ms-readyAt-foregroundMs):0,excludedWindows};
   }
+  // Reuse the existing log. Only compress a short history when the game
+  // stops. A slow final frame can delay the loss notification by seconds.
+  function crashWindows(){
+    const fields=['ms','sim','x','z','peak','mode','speed','travelView','mirrors','lastHit','damagePanels','dentGrids','bikeDamage','incident',
+      'radarDraws','radarReuse','buffers','vram','wasmCapacityMiB','bufferBytes','textureBytes','reservedBytes','latticeUploads','shaderMs'];
+    const calls=['createBuffer','deleteBuffer','createVertexArray','deleteVertexArray','createTexture','deleteTexture',
+      'bufferData','texImage2D','linkProgram'];
+    const windows=log.filter(row=>row.event==='window'&&row.ms>=readyAt&&row.ms>sampled-5000&&row.ms<=sampled).slice(-20);
+    return {columns:[...fields,...calls],rows:windows.map(row=>[
+      ...fields.map(key=>row[key]),...calls.map(key=>row.gl[key]||0)
+    ])};
+  }
   function report(reason,full=false){
     const c=id('canvas');
     const total=transfers.total();
     const play={};
-    if(loaded)for(const k of ['bufferBytes','textureBytes','reservedBytes','unknown'])play[k]=total[k]-loaded[k];
+    if(loaded)for(const k of ['bufferBytes','textureBytes','reservedBytes','latticeUploads','unknown'])play[k]=total[k]-loaded[k];
     return summary(reason)+'\n'+(window.KadavuLoading?.report?.()||'')+'\n'+
-      JSON.stringify({base:spec.base,baseline:spec.baseline,lab:spec.revision,variant:arm,autoWalk:runningRoute,reason,
+      JSON.stringify({base:spec.base,baseline:spec.baseline,lab:spec.revision,variant:arm,autoWalk:runningRoute,reason,statusMessage,
         ...timing(),canvas:[c.width,c.height],sampleWindows:count,
         peak,slowFrames,segments,districtEvents,startup:startup(full),stalls,events:full?events:events.filter(e=>e.length>2).slice(-8),checkpoints,
         ...(full?{observed,loaded}:{}),glTotals:total.calls,transfers:{...total,calls:undefined},
-        play,fieldLinks:shaders.fieldLinks,recentShaders:shaders.recent,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
+        play,fieldLinks:shaders.fieldLinks,shaderLinks:shaders.shaderLinks,recentShaders:shaders.recent,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
+        ...(!full&&halted&&frame?{crashWindows:crashWindows()}:{}),
         ...(full?{last30s:log}:{lastSamples:log.slice(-3)})});
   }
   function fullLog(reason){

@@ -21,6 +21,9 @@ const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-schoo
     CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut'],
     LANE:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut','--lab-lane']};
 arms.HOME=[...arms.LANE,'--lab-home'];
+arms.SHADER=[...arms.HOME,'--lab-shader'];
+arms.GUARD=[...arms.SHADER,'--lab-guard'];
+arms.RADAR=[...arms.SHADER,'--lab-radar'];
 assert.equal(spec.baseline,'e54666adab4ce222');
 for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
 async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=false){
@@ -28,7 +31,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   const visibility=new Set();
   const query=new URLSearchParams({walk:auto?'1':'0'});
   if(variant)query.set('variant',variant);
-  let copied='',elapsed=0,canvas,overlay,clickReload=0;
+  let copied='',elapsed=0,captureLoss,clickReload=0;
   function node(id=''){
     const children={};
     return {id,dataset:{},style:{setProperty(){}},classList:{add(){},toggle(){},remove(){}},
@@ -37,7 +40,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
       setAttribute(k,v){this[k]=v},getContext(){return gl},focus(){},select(){},animate(){return {pause(){},play(){},cancel(){}}}};
   }
   const gl={COMPILE_STATUS:35713,LINK_STATUS:35714,VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,
-    createShader:()=>({}),getShaderParameter(){elapsed+=178;return false},
+    createBuffer:()=>({}),deleteBuffer(){},texImage2D(){},createShader:()=>({}),getShaderParameter(){elapsed+=178;return false},
     getContextAttributes:()=>({}),isContextLost:()=>false,bufferData(){return 12},compileShader(){elapsed+=3;return 4},
     shaderSource(){},attachShader(){},linkProgram(){elapsed+=5},getProgramParameter(){elapsed+=110;return 12}};
   const byId=id=>ctx[id]??=node(id);
@@ -54,7 +57,10 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
        clipboard:{async writeText(t){copied=t}}},
     sessionStorage:s,localStorage:s,location:{href:'https://example.org/game/iphone-npc/?'+query,reload(){clickReload++}},
     document:{body:node(),getElementById:byId,documentElement:{dataset:{}},createElement:()=>node(),
-      hidden:false,addEventListener(type,fn){if(type==='visibilitychange')visibility.add(fn)},
+      hidden:false,addEventListener(type,fn,capture){
+        if(type==='visibilitychange')visibility.add(fn);
+        if(type==='webglcontextlost'&&capture===true)captureLoss=fn;
+      },
       removeEventListener(type,fn){if(type==='visibilitychange')visibility.delete(fn)}},
     addEventListener(){}, removeEventListener(){},dispatchEvent(){},Event:class{},
     matchMedia(){return {matches:true}},requestAnimationFrame(){return 1},cancelAnimationFrame(){},
@@ -98,7 +104,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     return;
   }
   assert.equal(byId('lab-auto').checked,auto);
-  const names={HOME:'Start household steps test  →',LANE:'Start school walkers test  →',CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
+  const names={GUARD:'Start guard test  →',RADAR:'Start radar test  →',SHADER:'Start shader test  →',HOME:'Start household steps test  →',LANE:'Start school walkers test  →',CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
   assert.equal(byId('play-now').textContent,names[arm]);
   assert.equal(opts.find(t=>t['aria-pressed']==='true').dataset.arm,arm);
   opts[0].onclick();
@@ -130,9 +136,18 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   // Tree leaves share the gust tile and the renderer contains base_normal.
   drawField(false,crop.replace('m_lever','base_normal'));
   drawField(true);
-  const lane=arm==='LANE'||arm==='HOME',cut=lane||arm==='CUT',parts=cut?19:8;
+  const home=arms[arm].includes('--lab-home'),shaderWarm=arms[arm].includes('--lab-shader');
+  const guard=arms[arm].includes('--lab-guard');
+  const lane=arm==='LANE'||home,cut=lane||arm==='CUT',parts=cut?19:8;
   const near=arm==='NEAR'||cut, warm=near||arm==='WARM';
   if(warm)drawField(false);
+  if(shaderWarm){
+    drawField(false,'uniform vec3 knee_l;');
+    if(!guard){
+      drawField(false,'uniform float finish_wet;');
+      drawField(false,'uniform vec4 m_pushes[3]; uniform vec4 m_transfer[3];');
+    }
+  }
   elapsed=600;push({event:'paused-draw',sim:0});
   elapsed=1250;loader.progress('Opening the tea shop view',.998);
   elapsed=1550;loader.progress('Welcome to Kadavu',1);
@@ -208,7 +223,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   elapsed=2000;loader.hide();
   // A ready draw can include part of the paused handover.
   push({event:'window',ready:true,sim:0,dt:250,frames:1,fps:4,peak:250,over150:1});
-  const shader={},program={};
+  const shader=gl.createShader(gl.FRAGMENT_SHADER),program={};
   gl.shaderSource(shader,'uniform float finish_wet;');
   assert.equal(gl.compileShader(shader),4);
   gl.attachShader(program,shader);gl.linkProgram(program);
@@ -224,11 +239,16 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
       assert.equal(byId('lab-live').dataset.finish,'false');
     }
     elapsed+=250;
+    if(t===350){
+      gl.deleteBuffer(gl.createBuffer());
+      if(!guard)gl.texImage2D(0x0de1,0,0x881a,7,60,0,0x1908,0x140b,new Uint16Array(1680));
+    }
     const campusUpgrades=school&&t>=240?2:0;
     const campusLight=school?13-campusUpgrades:0;
     push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:nearby&&!(near&&t===364)?0:1,districtDeferred:nearby?1:0,
       ...(lane?(t===0?firstWalkers:laterWalkers):{}),
-      ...(arm==='HOME'?{homeParts:15,homeBuilt:1,homeSync:2,homePending:0,homePartMs:28.5,homePart:'eyes'}:{}),
+      ...(t===350?{mode:'bike',speed:29.1,travelView:true,mirrors:false,lastHit:'taxi',damagePanels:4,dentGrids:guard?0:1,bikeDamage:true,incident:'impact',radarDraws:46}:{}),
+      ...(home?{homeParts:15,homeBuilt:1,homeSync:2,homePending:0,homePartMs:28.5,homePart:'eyes'}:{}),
       districtMs:t===0&&arm==='BASE'?121:near&&t===364?220:0,districtRange:t===0&&arm==='BASE'?115:near&&t===364?49.5:undefined,
       ...(near&&t>=362?{districtParts:t===364?parts:4,districtCameraRange:t===364?47.1:undefined,far:24,districtTorsoMs:t===362?21:undefined,districtCancels:0,districtPartMs:t===362?68:20,districtPart:t===362?'eyes':'legs'}:{}),
       campus:13,campusFull:13-campusLight,campusLight,campusUpgrades,campusParts:school?13+campusUpgrades*5:0,campusPartMs:school&&t===0?12.5:0,
@@ -239,10 +259,12 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(byId('graphics-lost').hidden,false);
   await byId('graphics-copy').onclick();
   assert.ok(copied.includes('Live results'));
+  assert.ok(!copied.includes('crashWindows'));
+  assert.ok(copied.length<14000);
   assert.ok(copied.includes('Household builds'));
   assert.ok(!byId('graphics-sample').textContent.includes('Household builds'));
   assert.equal(copied.includes('School walkers ·'),lane);
-  assert.equal(copied.includes('Household steps ·'),arm==='HOME');
+  assert.equal(copied.includes('Household steps ·'),home);
   assert.ok(!byId('graphics-sample').textContent.includes('School walkers ·'));
   if(near)assert.ok(byId('graphics-sample').textContent.includes('NPC steps '+parts));
   byId('lab-close').onclick();
@@ -255,7 +277,11 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     gl.compileShader(last);
     assert.equal(gl.getShaderParameter(last,gl.COMPILE_STATUS),false);
   }
-  events.webglcontextlost({stopImmediatePropagation(){}});
+  const statusMessage=shaderWarm?'GPU reset '+'x'.repeat(200):undefined;
+  const loss={target:byId('canvas'),statusMessage,stopImmediatePropagation(){}};
+  captureLoss({target:node(),statusMessage:'unrelated canvas'});
+  if(statusMessage)captureLoss(loss);
+  events.webglcontextlost(loss);
   await byId('graphics-copy').onclick();
   assert.ok(copied.includes('WebGL context lost'));
   assert.ok(copied.includes('410'));
@@ -269,7 +295,13 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(report.sinceLastSample.calls.compileShader,10);
   assert.equal(report.recentShaders.length,9);
   assert.equal(report.recentShaders.at(-2).step,'vertex');
-  assert.deepEqual(report.recentShaders.at(-1),{ms:elapsed-178,step:'fragment',family:'bund',ok:false,checkMs:178});
+  const {key,...attempt}=report.recentShaders.at(-1);
+  assert.match(key,/^[0-9a-f]{8}$/);
+  assert.deepEqual(attempt,{ms:elapsed-178,step:'fragment',family:'bund',ok:false,checkMs:178});
+  const warmLinks=shaderWarm?1:0,damageLinks=guard?0:warmLinks;
+  assert.deepEqual(report.shaderLinks.startup,{vehicle:damageLinks,cycling:warmLinks,damageMarks:damageLinks,reeds:0,lilies:0});
+  assert.deepEqual(report.shaderLinks.play,{vehicle:1,cycling:0,damageMarks:0,reeds:0,lilies:0});
+  assert.ok(copied.includes('vehicle '+damageLinks+'/1 · cycling '+warmLinks+'/0'));
   assert.equal(report.fieldLinks.startup.riceSun,warm?1:0);
   assert.equal(report.fieldLinks.play.riceSun,warm?0:1);
   assert.ok(!copied.includes('uniform float'));
@@ -319,16 +351,37 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(report.stalls[0].shaderMs,118);
   assert.equal(report.stalls[0].slowestGL,'getProgramParameter/vehicle');
   assert.equal(report.peak.maxShaderMs,110);
-  if(arm==='HOME'){assert.equal(report.peak.homePartMs,28.5);assert.equal(report.peak.homeSync,2);assert.equal(report.peak.homePart,'eyes');}
+  assert.match(report.stalls[0].shaderKey,/^-\/[0-9a-f]{8}$/);
+  if(home){
+    assert.equal(report.peak.homePartMs,28.5);
+    assert.equal(report.peak.homeSync,2);
+    assert.equal(report.peak.homePart,'eyes');
+    assert.equal(report.stalls[0].homePart,'eyes');
+  }
   assert.equal(report.peak.radarReuse,364);
   assert.ok(report.lastSamples.every(sample=>sample.shaderMs===undefined));
   assert.equal(report.glTotals.bufferData,1);
   assert.equal(report.lastSamples.length,3);
   assert.equal(report.play.bufferBytes,32);
+  assert.equal(report.play.latticeUploads,guard?0:1);
+  assert.equal(report.play.textureBytes,guard?0:3360);
+  assert.equal(report.sinceLastSample.latticeUploads,0);
   assert.equal(report.sinceLastSample.bufferBytes,0);
   assert.equal(report.checkpoints.length,20);
-  assert.ok(copied.length<14000);
+  assert.equal(report.statusMessage,statusMessage?.slice(0,160));
+  const {columns,rows}=report.crashWindows;
+  assert.equal(rows.length,20);
+  assert.equal(rows[0][columns.indexOf('sim')],345/4);
+  assert.equal(rows.at(-1)[columns.indexOf('sim')],364/4);
+  const snapshot=Object.fromEntries(columns.map((k,i)=>[k,rows[5][i]]));
+  for(const [k,v] of Object.entries({mode:'bike',speed:29.1,travelView:true,mirrors:false,lastHit:'taxi',damagePanels:4,
+      dentGrids:guard?0:1,bikeDamage:true,incident:'impact',latticeUploads:guard?0:1,texImage2D:guard?0:1,radarDraws:46,radarReuse:350,createBuffer:1,deleteBuffer:1,linkProgram:0})){
+    assert.equal(snapshot[k],v);
+  }
+  assert.ok(JSON.stringify(report.crashWindows).length<3000);
+  assert.ok(copied.length<17300);
   await byId('lab-raw').onclick();
+  assert.equal(JSON.parse(copied.split('\n').at(-1)).statusMessage,report.statusMessage);
   assert.equal(JSON.parse(copied.split('\n').at(-1)).last30s.length,121);
   assert.equal(report.controlsMs,2000);
   assert.ok(byId('lab-live').hidden);
@@ -342,7 +395,10 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   await run('desktop',true);
   for(const test of ['switches','hidden'])await run('NEAR',true,false,false,'NEAR',test);
   for(const k of Object.keys(arms))await run(k,true,k==='NPC');
-  await run('HOME',false,false,false,null);
+  await run('SHADER',false,false,false,null);
+  await run('GUARD',false);
+  await run('RADAR',false);
+  await run('HOME',false);
   await run('LANE',false);
   await run('CUT',false);
   await run('NEAR',false);

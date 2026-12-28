@@ -32,7 +32,7 @@
 @@ -126,17 +126,75 @@
    var right=p.z<=-3. and (p.z>-14.9 or (p.z<=-16.9 and p.z>-30.6) or p.x<=-3.8)
    if right!=held.has(KEY_D):_key(KEY_D,right)
- 
+
 + # Keep the original school-road checkpoint. Replay the northern approach
 + # and a camera turn across the fields that used to require manual input.
 + if walk in ["office","bend","fields"]:
@@ -98,16 +98,16 @@
   school_us=0
   households_us=0
   peaks.fill(0.)
- 
+
  func village_ready():
   Paint.lab_peak_panels=0
 + pending_draw=get_tree().paused
   _send("ready")
   _clear()
- 
+
 @@ -151,7 +209,11 @@
   _send("save-end")
- 
+
  func _frame():
 - if foreground and output:capture(Time.get_ticks_usec())
 + if not foreground or not output:return
@@ -115,7 +115,7 @@
 +  pending_draw=false
 +  _send("paused-draw")
 + capture(Time.get_ticks_usec())
- 
+
  func capture(now:int):
   # Godot updates a few monitors less frequently than draws. Report the
 @@ -167,6 +229,7 @@
@@ -126,9 +126,22 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -210,6 +273,54 @@
+@@ -209,7 +272,67 @@
+   if kind=="window":Paint.lab_peak_panels=0
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
++  # The paint counter tracks fleet work, independent of the player's ride.
++  row.mode=g.mode
++  row.speed=snappedf(g.speed,.01)
++  row.travelView=g.travel_view
++  row.mirrors=g.mirrors.enabled
++  row.lastHit=g.damage.last_hit
++  row.damagePanels=g.damage.panels.size()
++  row.bikeDamage=g.damage.records.has("bike")
++  row.incident=g.incidents.last.get("reason","")
++  row.dentGrids=0
++  for panel in g.damage.panels.values():
++   if panel.has("lattice"):row.dentGrids+=1
   if kind=="window":
 +  row.over150=over_150
 +  var lane=g.households.lane

@@ -1,6 +1,6 @@
 --- a/game.gd
 +++ b/game.gd
-@@ -52,6 +52,37 @@
+@@ -52,6 +52,93 @@
      await get_tree().process_frame
      cam.far=reach
 
@@ -35,12 +35,70 @@
 + cam.add_child(sample)
 + return sample
 +
++# Warm only the programs used on a first ride. Keep the generated skin
++# material alive so its shader can be shared with rider.gd after loading.
++var _lab_cycle_skin
++func _lab_ride_materials():
++ var args=OS.get_cmdline_user_args()
++ if not distance_lod.iphone_start or not get_tree().paused or not args.has("--lab-shader"):return []
++ var cloth=ShaderMaterial.new()
++ cloth.shader=preload("res://cycling_mundu.gdshader")
++ cloth.set_shader_parameter("belt",Basis.IDENTITY)
++ cloth.set_shader_parameter("knee_l",Vector3(-.1,-.1,-.33))
++ cloth.set_shader_parameter("knee_r",Vector3(.1,-.1,-.33))
++ _lab_cycle_skin=StandardMaterial3D.new()
++ _lab_cycle_skin.roughness=.86
++ _lab_cycle_skin.cull_mode=BaseMaterial3D.CULL_DISABLED
++ var rides=[cloth,_lab_cycle_skin]
++ if not args.has("--lab-guard"):
++  # count defaults to zero. No collision, lattice or save mutation.
++  for shader in [preload("res://crumple.gd").SKIN,preload("res://crumple.gd").SCUFF]:
++   var finish=ShaderMaterial.new()
++   finish.shader=shader
++   rides.append(finish)
++ return rides
++
++func _lab_prime_rides():
++ var rides=_lab_ride_materials()
++ if rides.is_empty():return
++ if startup_progress.is_valid():await startup_progress.call("Preparing bicycles",.9815)
++ var view=cam.global_transform
++ cam.global_position+=Vector3.UP*128.
++ var sample=MeshInstance3D.new()
++ sample.mesh=QuadMesh.new()
++ sample.scale=Vector3.ONE*.015
++ sample.position=Vector3(0.,0.,-.36)
++ sample.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++ cam.add_child(sample)
++ # One material per draw. Outdoor sun and local lamps select different
++ # variants. Limit the lamp's range to the temporary sample.
++ var lamp=OmniLight3D.new()
++ lamp.position=Vector3(0.,0.,-.21)
++ lamp.omni_range=.5
++ lamp.shadow_enabled=false
++ lamp.visible=false
++ cam.add_child(lamp)
++ for lit in [false,true]:
++  lamp.visible=lit
++  for mat in rides:
++   sample.material_override=mat
++   await RenderingServer.frame_post_draw
++ lamp.free()
++ for mat in [river_life.lilies,river_life.reeds]:
++  if mat.shader:
++   sample.material_override=mat
++   await RenderingServer.frame_post_draw
++ sample.free()
++ cam.global_transform=view
++
  # The village has just enabled 3D behind the loading screen. Compile the
  # weather passes without submitting the entire district in the same frame.
  func _prime_weather():
-@@ -64,6 +95,13 @@
+@@ -63,7 +150,15 @@
+   # Prime rain at the same time of day as the saved game. Avoid
    # recompiling the weather later on the first unexpected shower.
    await super._prime_weather()
++  await _lab_prime_rides()
    if startup_progress.is_valid():await startup_progress.call("Drawing nearby buildings",.982)
 +  var sample=_lab_field_sample()
 +  if sample:
