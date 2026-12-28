@@ -1,14 +1,15 @@
 # Kadavu · iPhone school and district residents
 
-[Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=0)
+[District walk](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=1) · [Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=0)
 
-Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. The checkmark requires both a completed route and 90 seconds in the foreground. Compare runs on the same phone under similar conditions.
+Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
 
-The builder checks the Phase 3 All pack against `e54666adab4ce222`. The four variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
+The builder checks the Phase 3 All pack against `e54666adab4ce222`. The five variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
 
 | Variant | Changes |
 | --- | --- |
-| WARM (default) | SCHOOL plus a paused draw of sunlit rice and the paddy bank during loading |
+| NEAR (default) | WARM plus a camera-dependent district radius and eight steps for each new district model |
+| WARM | SCHOOL plus a paused draw of sunlit rice and the paddy bank during loading |
 | SCHOOL | District range check and lighter models for the after-school team |
 | NPC | District range check with the original school models |
 | BASE | Phase 3 All with the original district and school models |
@@ -33,9 +34,19 @@ Look for `campusLight` and `campusFull` at the school checkpoint. The counts inc
 
 ## District approach
 
-The original district system builds a character model within 116 m. The test keeps the timetable and identity but waits until 64 m at the default camera settings. That gives the camera room to see across the screen diagonally. The radius increases for longer view distances. Another 16 m separates the arrival and retirement thresholds to avoid repeated activation. The game checks distance again before using a queued slot and preserves tracked residents and road incident participants.
+WARM on iPhone reached the fields and ran for 239 foreground seconds with one sunlit rice link during loading and none in play. During manual exploration at 181.633 game seconds, a 366 ms frame included 320 ms building district/112 at 63.7 m. The camera far plane was 24 m. At 61° vertical field of view and 725 × 331, the farthest corner was about 42 m away. Five longer stalls coincided with program checks, including an 838 ms riverbed call. NEAR leaves those shaders unchanged so the district change can be measured separately.
 
-On the standard walk, expect one deferred district resident with no new district body. In the control, look for a cold build at roughly 115 m on the north road. The report includes a bounded list of district events, cumulative builds, unique residents ever deferred, the active count, and the largest measured build cost in each sample window with its distance and resident ID. The deferred count includes residents that may later approach. Build time covers model creation. Rendering and shader work can extend the frame. A first visit closer to a resident can still trigger synchronous work.
+BASE loads a resident within 116 m. NPC, SCHOOL and WARM use a minimum of 64 m. NEAR requires all three switches `--iphone-start`, `--lab-district` and `--lab-near`. It estimates the far corner from the outdoor distance setting, field of view and viewport aspect ratio. It adds 8 m for movement during construction, rounds up and clamps the result to 50–116 m. The two tested outdoor settings of 24 m and 32 m give 50 m and 64 m. Inside the normal district search area, either the player or the camera can bring a resident into range. A further 16 m separates arrival and retirement. Tracked or injured residents keep their bodies.
+
+NEAR still advances each timetable without a body. When a resident approaches and no compatible model is available, it assembles one hidden model over eight draws. The steps cover the upper body, facial skin, eyes, mouth, hair, lower body, fitted clothing and skin, and umbrella. Each step restores the shared builder and random state. Only the complete model joins the cast. A resident who leaves range, goes off duty or loses a safe arrival point abandons the job. The game can also reuse a newly freed model. Multiple physics ticks cannot advance construction twice in a single drawn frame.
+
+During the walk to the fields, expect one deferred resident and no district construction. Leave the player there for the first scheduled arrival. The compact report records the following measurements.
+
+- `districtDeferred` counts distinct residents delayed at least once. They can still arrive later.
+- `districtParts` counts completed steps, including steps in abandoned jobs. `districtCancels` counts abandoned jobs.
+- `districtPartMs` and `districtPart` identify the most expensive step. Compare this with the frame gap in `districtEvents`.
+- `districtMs` measures total construction time for the most expensive completed model in a sample window. In NEAR this sums work across draws and excludes the waits between them. Rendering, initial pose and shader work can extend a frame.
+- `districtRange` is the distance from the player at completion. `districtBuilds` counts new models, excluding pool reuse.
 
 ## Reproduce
 
@@ -62,6 +73,10 @@ check_residents() {
 check_residents field_test --lab-field-sun
 check_residents field_test --iphone-start --lab-district --lab-school
 check_residents field_test --iphone-start --lab-district --lab-school --lab-field-sun
+check_residents near_test --lab-district --lab-near
+check_residents near_test --iphone-start --lab-near
+check_residents near_test --iphone-start --lab-district --lab-school --lab-field-sun
+check_residents near_test --iphone-start --lab-district --lab-school --lab-field-sun --lab-near
 check_residents district_test --iphone-start
 check_residents district_test --iphone-start --lab-district
 check_residents district_test --lab-district
@@ -73,6 +88,7 @@ check_residents route --iphone-start --lab-walk --lab-district
 check_residents route --iphone-start --lab-walk --lab-district --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --test-school-path
+check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --lab-near --test-school-path
 ```
 
-The route test checks movement and events with a synthetic draw clock. The optional `--test-school-path` flag holds the native simulation at 24 Hz after the first tick and checks the exact school checkpoint. The school test covers prefetch, a cancelled upgrade, a camera approach, retirement, equipment, joining a match, rain, departure and the next school day. The Phase 3 dining animation can emit an existing quaternion conversion error from `hunger.gd` in Godot debug builds. Compare the logs across variants and use the device report for performance.
+The near test replays the 63.7 m crossing and a nearer approach with cancellations, catch-up ticks, identity and equipment checks, retirement and reuse. The route test checks movement and events with a synthetic draw clock. The optional `--test-school-path` flag holds the native simulation at 24 Hz after the first tick and checks the exact school checkpoint. The school test covers prefetch, a cancelled upgrade, a camera approach, retirement, equipment, joining a match, rain, departure and the next school day. The Phase 3 dining animation can emit an existing quaternion conversion error from `hunger.gd` in Godot debug builds. Compare the logs across variants and use the device report for performance.

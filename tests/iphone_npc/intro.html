@@ -2,8 +2,8 @@
  <div id="lab-intro">
   <img src="title.webp" alt="Manjil Virinja Pookal">
   <div class="lab-label">Kadavu &nbsp; / &nbsp; iPhone test</div>
-  <h1>The school road</h1>
-  <p id="lab-description">Load field shaders before the walk. Keep the lighter school models and nearby villagers.</p>
+  <h1>The district walk</h1>
+  <p id="lab-description">Build each nearby villager over several frames. After the walk, wait at the fields for a villager to approach.</p>
   <small id="lab-note">Your regular save stays separate.</small>
   <button id="lab-previous" hidden>Copy last result</button>
   <textarea id="lab-old" aria-label="Previous result" hidden readonly></textarea>
@@ -11,10 +11,11 @@
  <div id="lab-controls">
   <div class="lab-label">iPhone tests</div>
   <div id="lab-options" role="group" aria-label="Choose a test">
-   <button data-arm="WARM"><b>A</b>School + fields</button>
-   <button data-arm="SCHOOL"><b>B</b>Light school</button>
-   <button data-arm="NPC"><b>C</b>Nearby NPCs</button>
-   <button data-arm="BASE"><b>D</b>Phase 3 All</button>
+   <button data-arm="NEAR" style="grid-column:1/-1"><b>A</b>Nearby villagers in steps</button>
+   <button data-arm="WARM"><b>B</b>School + fields</button>
+   <button data-arm="SCHOOL"><b>C</b>Light school</button>
+   <button data-arm="NPC"><b>D</b>Nearby NPCs</button>
+   <button data-arm="BASE"><b>E</b>Phase 3 All</button>
   </div>
   <label id="lab-walk"><input type="checkbox" id="lab-auto">Auto walk to the fields</label>
   <small id="entry-progress"></small>

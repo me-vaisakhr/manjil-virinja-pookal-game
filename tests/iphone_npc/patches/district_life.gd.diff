@@ -1,6 +1,6 @@
 --- a/district_life.gd
 +++ b/district_life.gd
-@@ -43,6 +43,18 @@
+@@ -43,6 +43,25 @@
  var deferred_bodies=false
  var body_frame=-1
  var body_rng=0
@@ -16,30 +16,145 @@
 +var lab_build_us=0
 +var lab_last_distance=0.
 +var lab_last_id=""
++var staged=false
++var pending={}
++var lab_parts=0
++var lab_cancels=0
++var lab_part_us=0
++var lab_part_name=""
++const PARTS=["torso","face","eyes","mouth","hair","legs","skin","umbrella"]
 
  func build(g,report=Callable()):
   seed.seed=22061984
-@@ -96,6 +108,7 @@
+@@ -96,6 +115,8 @@
   # Build the records above on every platform. Keep the desktop pool eager.
   var args=OS.get_cmdline_user_args()
   deferred_bodies=args.has("--phone") or args.has("--safe-gpu")
 + nearby_only=deferred_bodies and args.has("--iphone-start") and args.has("--lab-district")
++ staged=nearby_only and args.has("--lab-near")
   body_rng=g.rng.state
   if deferred_bodies:return
   for style in ACTORS:
-@@ -240,13 +253,18 @@
+@@ -103,10 +124,7 @@
+    await report.call("Waking up the neighbourhood",.85+.11*pool.size()/ACTORS.size())
+   _make_body(g,style)
+
+-func _make_body(g,style):
+- # The order in which districts come into view must not affect other jobs.
+- var state=g.rng.state
+- g.rng.state=body_rng
++func _profile(style):
+  var p=Looks.preset(style)
+  # Regional variants keep the established garment and stature while
+  # differentiating them from principal characters back at the shop.
+@@ -118,7 +136,14 @@
+   if p.bottom not in [0,1,4]:p.cloth=Color(Looks.CLOTH[(style+5)%10])
+   p.hair=[5,6,7,8][style%4] if p.female else [0,1,2,3,4,8][(style+2)%6]
+   if not p.female:p.beard=[0,1,2,5,7][style%5]
+- var m=g.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,Looks.derive(p))
++ return Looks.derive(p)
++
++func _make_body(g,style):
++ # The order in which districts come into view must not affect other jobs.
++ var state=g.rng.state
++ g.rng.state=body_rng
++ var p=_profile(style)
++ var m=g.person(Vector3.ZERO,p.shirt,p.cloth,0,p.female,0.,p)
+  g.cast.pop_back()
+  m.root.hide()
+  var w={"m":m}
+@@ -126,6 +151,58 @@
+  pool[style]=w
+  body_rng=g.rng.state
+  g.rng.state=state
++
++func _cancel():
++ if pending.is_empty():return
++ pending.m.root.queue_free()
++ pending={}
++ lab_cancels+=1
++
++# The normal cast builder is synchronous. Keep the same operations in
++# order, with a separate mesh batch and random stream between draws.
++# A cancellation never commits a phase draw or registers a partial body.
++func _step(g,w,style):
++ var start=Time.get_ticks_usec()
++ var batch=g.b
++ var state=g.rng.state
++ if not pending.is_empty() and (pending.id!=w.social_id or pending.style!=style):_cancel()
++ if pending.is_empty():
++  var craft=preload("res://craft.gd").new()
++  craft.material=batch.material
++  pending={"id":w.social_id,"style":style,"p":_profile(style),"part":0,
++   "us":0,"batch":craft,"state":body_rng}
++ g.b=pending.batch
++ g.rng.state=pending.state
++ var part=pending.part
++ match part:
++  0:
++   pending.m=g.person_upper(Vector3.ZERO,0.,pending.p,g.rr(0,6))
++   pending.m.root.hide()
++  1:preload("res://portrait.gd").build_skin(g,pending.m,pending.p)
++  2:preload("res://portrait.gd").build_eyes(g,pending.m,pending.p)
++  3:preload("res://portrait.gd").build_lips(g,pending.m,pending.p)
++  4:g._rig_hair(pending.m)
++  5:g._rig_legs(pending.m)
++  6:g._rig_skin(pending.m)
++  7:
++   var entry={"m":pending.m}
++   g.umbrellas.prepare(entry)
++   pool[style]=entry
++   body_rng=g.rng.state
++ pending.state=g.rng.state
++ g.rng.state=state
++ g.b=batch
++ var elapsed=Time.get_ticks_usec()-start
++ if elapsed>=lab_part_us:
++  lab_part_us=elapsed
++  lab_part_name=PARTS[part]
++ lab_parts+=1
++ pending.part+=1
++ pending.us+=elapsed
++ if pending.part<PARTS.size():return -1
++ var total=pending.us
++ pending={}
++ return total
+
+ func _allowed(g,point:Vector2)->bool:
+  if not g.in_region(point.x,point.y,3.):return false
+@@ -237,16 +314,37 @@
+  var task=w.tasks[FootJobs.district_index(w,u)]
+  return move_toward(task.from,task.dist,(u-task.start)*w.speed)
+
++# A perspective far plane is a rectangle. Its corners can be much
++# farther away than its centre on a wide phone. Leave 8 m of lead
++# for the scan interval, camera movement and staged construction.
++func _near_radius(g):
++ var size=g.cam.get_viewport().get_visible_rect().size
++ var aspect=size.aspect() if size.x>0 and size.y>0 else 2.2
++ var other=aspect if g.cam.keep_aspect==Camera3D.KEEP_HEIGHT else 1./aspect
++ var half=tan(deg_to_rad(g.cam.fov)*.5)
++ var corner=g.distance_lod.outdoor_far*sqrt(1.+half*half*(1.+other*other))
++ return clampf(ceilf(corner+8.),50.,APPEAR)
++
++func _range_squared(g,point,player):
++ var d2=point.distance_squared_to(player)
++ if staged:d2=minf(d2,point.distance_squared_to(g.cam.global_position))
++ return d2
++
  func _scan(g,p):
   last=p
   timer=.24
 + if nearby_only:
 +  # Stay stable while the adaptive camera moves between 24 and 32 m.
-+  arrival_radius=clampf(1.75*g.distance_lod.outdoor_far+8.,64.,82.)
++  arrival_radius=_near_radius(g) if staged else clampf(1.75*g.distance_lod.outdoor_far+8.,64.,82.)
 +  retirement_radius=arrival_radius+16.
   todo.clear()
   for w in present.duplicate():
    # When a shift ends in view, finish the current leg of the walk.
    # Farther away the resident can leave immediately.
-   var d2=w.m.root.position.distance_squared_to(p)
+-  var d2=w.m.root.position.distance_squared_to(p)
++  var d2=_range_squared(g,w.m.root.position,p)
    var tracked=g.journal.target.get("node")==w.m.root
 -  if d2>LEAVE*LEAVE and not tracked:
 +  if nearby_only and w.m.root.has_meta(&"road_injury"):continue
@@ -47,7 +162,7 @@
     _retire(g,w)
    elif not on_duty(w,g.mins):
     var at_end=w.phase>=w.tasks[FootJobs.district_index(w,w.phase)].arrival
-@@ -260,9 +278,15 @@
+@@ -260,11 +358,23 @@
      if w.active or w.mid.distance_to(p)>APPEAR+w.length*.5 or not on_duty(w,g.mins):continue
      var phase=w.phase+now-w.stamp
      var point=w.path.sample_baked(progress(w,phase))
@@ -56,7 +171,7 @@
 -    w.priority=point.distance_squared_to(p)
 +    var d2=point.distance_squared_to(p)
 +    if d2>APPEAR*APPEAR:continue
-+    if d2>arrival_radius*arrival_radius:
++    if _range_squared(g,point,p)>arrival_radius*arrival_radius:
 +     # Count distinct residents inside the former radius. No model, pose,
 +     # traffic check or queue slot. The timetable continues via now/stamp.
 +     lab_deferred[w.social_id]=true
@@ -65,15 +180,29 @@
 +    w.priority=d2
      todo.append(w)
   todo.sort_custom(func(a,b):return a.priority>b.priority)
++ # A periodic rescan must neither orphan a hidden root nor restart its
++ # construction every time two pedestrians trade places in the queue.
++ if not pending.is_empty():
++  var index=todo.find_custom(func(w):return w.social_id==pending.id)
++  if index<0:_cancel()
++  else:todo.append(todo.pop_at(index))
 
-@@ -291,7 +315,14 @@
+ # Prefer an exact slot, then a compatible idle performer. If the requested
+ # style is already in use, find another unused style in the same group.
+@@ -291,7 +401,19 @@
   var frame=Engine.get_process_frames()
   if body_frame==frame:return -2
   body_frame=frame
-+ var started=Time.get_ticks_usec()
-  _make_body(g,style)
+- _make_body(g,style)
++ var cost
++ if staged:
++  cost=_step(g,w,style)
++  if cost<0:return -2
++ else:
++  var started=Time.get_ticks_usec()
++  _make_body(g,style)
++  cost=Time.get_ticks_usec()-started
 + lab_builds+=1
-+ var cost=Time.get_ticks_usec()-started
 + if cost>=lab_build_us:
 +  lab_build_us=cost
 +  lab_last_id=w.social_id
@@ -81,7 +210,7 @@
   return style
 
  func _arrive(g,w,style):
-@@ -340,6 +371,14 @@
+@@ -340,8 +462,20 @@
   # The nearest residents have priority if the player jumps across the map.
   # Bound the cost of pose setup on entering a dense settlement.
   for i in mini(todo.size(),ACTORS.size() if entered else 3):
@@ -90,9 +219,15 @@
 +   var candidate=todo.back()
 +   var point=candidate.path.sample_baked(progress(candidate,candidate.phase+now-candidate.stamp))
 +   var d2=point.distance_squared_to(player)
-+   if d2>arrival_radius*arrival_radius or d2<3. or not g.traffic_brain.cross_safe(point,point):
++   var invalid=staged and (candidate.active or not on_duty(candidate,g.mins))
++   if invalid or _range_squared(g,point,player)>arrival_radius*arrival_radius or d2<3. or not g.traffic_brain.cross_safe(point,point):
++    if staged:_cancel()
 +    todo.pop_back()
 +    continue
    var style=_slot(g,todo.back())
    if style==-2:break # Keep the nearest pending resident for the next frame.
++  # A compatible pool slot may have become free during construction.
++  if staged and not pending.is_empty():_cancel()
    var newcomer=todo.pop_back()
+   if style>=0:_arrive(g,newcomer,style)
+  for w in present:

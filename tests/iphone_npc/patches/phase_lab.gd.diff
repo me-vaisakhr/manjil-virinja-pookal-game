@@ -126,7 +126,7 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -210,6 +273,25 @@
+@@ -210,6 +273,31 @@
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
   if kind=="window":
@@ -145,6 +145,12 @@
 +  row.districtActive=district.present.size()
 +  row.districtRadius=snappedf(district.arrival_radius,.1)
 +  row.districtMs=snappedf(district.lab_build_us*.001,.01)
++  if district.staged:
++   row.districtParts=district.lab_parts
++   row.districtCancels=district.lab_cancels
++   row.districtPartMs=snappedf(district.lab_part_us*.001,.01)
++   if district.lab_part_us:row.districtPart=district.lab_part_name
++   district.lab_part_us=0
 +  if district.lab_build_us:
 +   row.districtId=district.lab_last_id
 +   row.districtRange=snappedf(district.lab_last_distance,.1)

@@ -1,0 +1,31 @@
+--- a/cast.gd
++++ b/cast.gd
+@@ -44,10 +44,17 @@
+  return m
+
+ func person_lower(m):
++ _rig_hair(m)
++ _rig_legs(m)
++ _rig_skin(m)
++
++func _rig_hair(m):
++ b.anatomical=true
++ preload("res://hair14.gd").build(self,m,m.profile)
++
++func _rig_legs(m):
+  var torso=m.body
+  var p=m.profile
+- b.anatomical=true
+- preload("res://hair14.gd").build(self,m,p)
+  var skirt=p.cloth
+  var skin=p.skin
+  var bottom=p.bottom
+@@ -131,6 +138,8 @@
+  m.hips=b.flush(torso,UP*.79)
+  m.wrap=make_wrap(m.hips,p.shirt if m.tunic else skirt,long_form,p,wide)
+  b.anatomical=false
++
++func _rig_skin(m):
+  preload("res://anatomy.gd").build(m)
+  finish_clothes(m)
+  var budget=get("distance_lod")

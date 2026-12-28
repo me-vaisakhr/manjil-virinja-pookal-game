@@ -2,7 +2,10 @@
 extends SceneTree
 class Sink:
  var last={}
- func sample(payload):last=JSON.parse_string(payload)
+ func sample(payload):
+  # A save event can arrive between two performance windows.
+  var row=JSON.parse_string(payload)
+  if row.event=="window":last=row
 func _initialize():run.call_deferred()
 
 # Count distinct geometry, excluding any templates already present before
@@ -98,7 +101,22 @@ func run():
  ok=ok and vehicles>0 and skipped>0 and sink.last.staged>0
  if args.has("--lab-district"):
   ok=ok and sink.last.districtBuilds==0 and sink.last.districtDeferred>0
-  ok=ok and sink.last.districtRadius==64.
+  if args.has("--lab-near"):
+   ok=ok and sink.last.districtRadius==50. and sink.last.districtParts==0
+   # Let a real resident reach the fields on her own timetable.
+   while g.game_time<170. and steps<8200 and sink.last.districtBuilds==0:
+    await physics_frame
+    steps+=1
+    l.select_meshes(g)
+    lab.capture(steps*33000)
+    if sink.last.districtPartMs>0. and sink.last.sim!=prev:
+     prev=sink.last.sim
+     print("District steps ",sink.last.districtParts," slowest ",sink.last.districtPart," ",sink.last.districtPartMs," ms at ",prev)
+   print("Field encounter ",g.game_time," ",sink.last.get("districtId")," range ",sink.last.get("districtRange"))
+   ok=ok and sink.last.districtBuilds==1 and sink.last.districtActive==1
+   ok=ok and sink.last.get("districtId")=="district/112" and sink.last.get("districtRange",100.)<54.
+   ok=ok and sink.last.districtParts==g.district_life.PARTS.size() and sink.last.districtCancels==0
+  else:ok=ok and sink.last.districtRadius==64.
  else:
   ok=ok and sink.last.districtBuilds>0 and sink.last.districtRadius==116.
  print("route ",ok," ",stages," ",sink.last)
