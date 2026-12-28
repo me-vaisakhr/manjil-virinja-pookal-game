@@ -1,0 +1,58 @@
+--- a/households.gd
++++ b/households.gd
+@@ -37,6 +37,7 @@
+ var last_day=-1
+ var warmed=-1
+ var lab_pupils=preload("res://phase_pupils.gd").new() if OS.get_cmdline_user_args().has("--lab-pupils") else null
++var lane
+ var lab_pupil_count=0
+ var lab_pupil_builds=0
+ var lab_rig_builds=0
+@@ -131,6 +132,9 @@
+  travel.setup(g)
+  commutes.setup(g)
+  if lab_pupils:lab_pupils.setup(commutes)
++ var args=OS.get_cmdline_user_args()
++ if lab_pupils and lab_pupils.lab_close and args.has("--iphone-start") and args.has("--lab-lane"):
++  lane=preload("res://lane_walkers.gd").new()
+
+ # Bucket the roads as well as the houses. A walker remains visible when
+ # followed around a bend after their home has streamed out of view.
+@@ -153,6 +157,7 @@
+ func _release(a):
+  if not a.m:return
+  if a.m.has("lab_pupil"):lab_pupil_count-=1
++ if lane and lane.active.has(a.pupil):lane.release(a.pupil)
+  encounters.interrupt(a)
+  a.m.root.hide()
+  a.m.root.queue_free()
+@@ -439,8 +444,11 @@
+   a.outdoors=outside
+   return
+  var lite=lab_pupils!=null and lab_pupils.wanted(g,a,task,distance)
++ var jointed=lane!=null and lab_pupils.walker(a,task)
++ var in_lane=lane!=null and lane.active.has(a.pupil)
++ if in_lane and lane._pinned(g,a.m):lite=false
+  var old=null
+- if a.m and a.m.has("lab_pupil")!=lite:
++ if a.m and (a.m.has("lab_pupil")!=lite or (in_lane and not jointed)):
+   # Upgrade close walkers before player contact. Retain ordinary per-frame
+   # throttling while they remain safely distant, without dropping a walker.
+   if warmed==Engine.get_process_frames() and distance>36. and task==a.task and not g.test:
+@@ -456,6 +464,8 @@
+    lab_pupils.build(g,a)
+    lab_pupil_count+=1
+    lab_pupil_builds+=1
++  elif jointed:
++   lane.prepare(g,a,lab_pupils.profile(a))
+   else:
+    cast.build(g,a)
+    lab_rig_builds+=1
+@@ -513,6 +523,7 @@
+   _prepare(g,families[prepared])
+   prepared+=1
+  if scan_streets:_watch(g)
++ if lane:lane.tick(g)
+  visible.clear()
+  visible.append_array(visiting)
+  travel.draw(g,dt)

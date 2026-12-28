@@ -1,0 +1,35 @@
+--- a/phase_pupils.gd
++++ b/phase_pupils.gd
+@@ -13,8 +13,11 @@
+  for r in commutes.trips:
+   if r.a.pupil>=0:riders[r.a.pupil]=true
+
++func walker(a,task):
++ return a.pupil>=0 and not riders.has(a.pupil) and task in ["Walking home","Walking to school"]
++
+ func wanted(g,a,task,distance):
+- if a.pupil<0 or riders.has(a.pupil) or task not in ["Walking home","Walking to school"]:return false
++ if not walker(a,task):return false
+  if a.greet>0. or a.has("exchange") or g.incidents.recovery.records.has(a.id):return false
+  if a.m and g.incidents.people.reactions.has(a.m.root.get_instance_id()):return false
+  # The player and camera may be on opposite sides of the street.
+@@ -63,7 +66,7 @@
+  node.position=position
+  return node
+
+-func build(g,a):
++func profile(a):
+  # Match FamilyCast's shared appearance and each pupil's individual
+  # height, age and personality. Never allocate a full rig to make a proxy.
+  var p=School._profile(a.variant)
+@@ -71,6 +74,10 @@
+  p.height=actual.height
+  p.age=actual.age
+  p.seed=actual.seed
++ return p
++
++func build(g,a):
++ var p=profile(a)
+  if not parts.has(a.variant):parts[a.variant]=_shapes(p)
+  var meshes=parts[a.variant]
+  var root=Node3D.new()

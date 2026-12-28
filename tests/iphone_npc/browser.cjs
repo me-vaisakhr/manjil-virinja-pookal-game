@@ -18,7 +18,8 @@ const base=['--lab-paint','--lab-bikes','--lab-animation','--lab-world',
 const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-school'],
     WARM:['--lab-district','--lab-school','--lab-field-sun'],
     NEAR:['--lab-district','--lab-school','--lab-field-sun','--lab-near'],
-    CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut']};
+    CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut'],
+    LANE:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut','--lab-lane']};
 assert.equal(spec.baseline,'e54666adab4ce222');
 for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
 async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=false){
@@ -96,7 +97,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     return;
   }
   assert.equal(byId('lab-auto').checked,auto);
-  const names={CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
+  const names={LANE:'Start school walkers test  →',CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
   assert.equal(byId('play-now').textContent,names[arm]);
   assert.equal(opts.find(t=>t['aria-pressed']==='true').dataset.arm,arm);
   opts[0].onclick();
@@ -128,8 +129,8 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   // Tree leaves share the gust tile and the renderer contains base_normal.
   drawField(false,crop.replace('m_lever','base_normal'));
   drawField(true);
-  const parts=arm==='CUT'?19:8;
-  const near=arm==='NEAR'||arm==='CUT', warm=near||arm==='WARM';
+  const lane=arm==='LANE',cut=lane||arm==='CUT',parts=cut?19:8;
+  const near=arm==='NEAR'||cut, warm=near||arm==='WARM';
   if(warm)drawField(false);
   elapsed=600;push({event:'paused-draw',sim:0});
   elapsed=1250;loader.progress('Opening the tea shop view',.998);
@@ -213,6 +214,8 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(gl.getProgramParameter(program),12);
   assert.equal(gl.bufferData(34962,new Uint8Array(65536),35044,12,32),12);
   const school=arm==='SCHOOL'||warm, nearby=arm!=='BASE';
+  const firstWalkers={laneBuilt:1,laneActive:1,laneFull:0,laneTemplates:0,laneMs:11.7};
+  const laterWalkers={laneBuilt:9,laneActive:4,laneFull:1,laneTemplates:2,laneMs:3.1};
   for(let t=0;t<=364;t++){
     if(auto&&t===362)assert.equal(byId('lab-live').dataset.finish,'false');
     if(auto&&near&&t===364){
@@ -223,6 +226,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     const campusUpgrades=school&&t>=240?2:0;
     const campusLight=school?13-campusUpgrades:0;
     push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:nearby&&!(near&&t===364)?0:1,districtDeferred:nearby?1:0,
+      ...(lane?(t===0?firstWalkers:laterWalkers):{}),
       districtMs:t===0&&arm==='BASE'?121:near&&t===364?220:0,districtRange:t===0&&arm==='BASE'?115:near&&t===364?49.5:undefined,
       ...(near&&t>=362?{districtParts:t===364?parts:4,districtCameraRange:t===364?47.1:undefined,far:24,districtTorsoMs:t===362?21:undefined,districtCancels:0,districtPartMs:t===362?68:20,districtPart:t===362?'eyes':'legs'}:{}),
       campus:13,campusFull:13-campusLight,campusLight,campusUpgrades,campusParts:school?13+campusUpgrades*5:0,campusPartMs:school&&t===0?12.5:0,
@@ -235,6 +239,8 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.ok(copied.includes('Live results'));
   assert.ok(copied.includes('Household builds'));
   assert.ok(!byId('graphics-sample').textContent.includes('Household builds'));
+  assert.equal(copied.includes('School walkers ·'),lane);
+  assert.ok(!byId('graphics-sample').textContent.includes('School walkers ·'));
   if(near)assert.ok(byId('graphics-sample').textContent.includes('NPC steps '+parts));
   byId('lab-close').onclick();
   assert.ok(byId('graphics-lost').hidden);
@@ -265,6 +271,12 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(report.fieldLinks.play.riceSun,warm?0:1);
   assert.ok(!copied.includes('uniform float'));
   assert.equal(report.stalls.length,1);
+  for(const key of Object.keys(firstWalkers)){
+    assert.equal(report.stalls[0][key],lane?firstWalkers[key]:undefined);
+    assert.equal(report.checkpoints[0][key],lane?laterWalkers[key]:undefined);
+    assert.equal(report.peak[key],lane?Math.max(firstWalkers[key],laterWalkers[key]):undefined);
+  }
+  if(lane)assert.ok(copied.includes('School walkers · 9 built · peak 4 articulated · 1 full · 2 templates · longest 11.7 ms'));
   assert.equal(report.slowFrames,1);
   assert.equal(report.segments[auto?'office':'off'].over150,1);
   const start=report.startup.find(b=>b.label==='Starting village life');
@@ -326,7 +338,8 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   await run('desktop',true);
   for(const test of ['switches','hidden'])await run('NEAR',true,false,false,'NEAR',test);
   for(const k of Object.keys(arms))await run(k,true,k==='NPC');
-  await run('CUT',false,false,false,null);
+  await run('LANE',false,false,false,null);
+  await run('CUT',false);
   await run('NEAR',false);
   await run('WARM',false);
   await run('NPC',false);

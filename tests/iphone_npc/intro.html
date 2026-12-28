@@ -3,20 +3,21 @@
   <img src="title.webp" alt="Manjil Virinja Pookal">
   <div class="lab-label">Kadavu &nbsp; / &nbsp; iPhone test</div>
   <h1>The district walk</h1>
-  <p id="lab-description">Build clothing in smaller steps. After the walk, wait at the fields for the first villager.</p>
+  <p id="lab-description">Keep walkers animated near traffic. Wait at the fields for the first villager.</p>
   <small id="lab-note">Your regular save stays separate.</small>
   <button id="lab-previous" hidden>Copy last result</button>
   <textarea id="lab-old" aria-label="Previous result" hidden readonly></textarea>
  </div>
  <div id="lab-controls">
   <div class="lab-label">iPhone tests</div>
-  <div id="lab-options" role="group" aria-label="Choose a test">
-   <button data-arm="CUT"><b>A</b>Clothing steps</button>
-   <button data-arm="NEAR"><b>B</b>NPC steps</button>
-   <button data-arm="WARM"><b>C</b>School + fields</button>
-   <button data-arm="SCHOOL"><b>D</b>Light school</button>
-   <button data-arm="NPC"><b>E</b>Nearby NPCs</button>
-   <button data-arm="BASE"><b>F</b>Phase 3 All</button>
+  <div id="lab-options" role="group" aria-label="Choose a test" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+   <button data-arm="LANE" style="grid-column:1/-1"><b>A</b>School walkers</button>
+   <button data-arm="CUT"><b>B</b>Clothing</button>
+   <button data-arm="NEAR"><b>C</b>NPC steps</button>
+   <button data-arm="WARM"><b>D</b>Fields</button>
+   <button data-arm="SCHOOL"><b>E</b>School</button>
+   <button data-arm="NPC"><b>F</b>Nearby</button>
+   <button data-arm="BASE"><b>G</b>Phase 3 All</button>
   </div>
   <label id="lab-walk"><input type="checkbox" id="lab-auto">Auto walk to the fields</label>
   <small id="entry-progress"></small>

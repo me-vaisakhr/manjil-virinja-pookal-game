@@ -97,7 +97,7 @@ func _swap(cast,i,m):
  m.root=old.root
  m.profile=old.profile
  # Both variants use the same skeleton proportions and foot contacts.
- for key in ["phase","rest","stride","pace","footwork","lap_mix","heels","face_cue"]:
+ for key in ["phase","rest","stride","pace","footwork","lap_mix","heels","face_cue","family_reaction"]:
   if old.has(key):m[key]=old[key]
   else:m.erase(key)
  m.pedestrian=true
@@ -138,34 +138,34 @@ func _retire(cast,i):
  compact.erase(i)
  cast.lab_light+=1
 
-func update(g,cast,leaving=false):
+func update(g,cast,leaving=false,enter=ENTER,exit_radius=EXIT,limit=MAX_DETAIL):
  if not leaving and frame==Engine.get_process_frames():return
  frame=Engine.get_process_frames()
  for i in compact.keys():
   var m=cast.people[i]
-  if _pinned(g,m) or (not leaving and _range(g,m)<EXIT*EXIT):continue
+  if _pinned(g,m) or (not leaving and _range(g,m)<exit_radius*exit_radius):continue
   _retire(cast,i)
  if leaving:
   _cancel()
   return
  if pending:
   var current=cast.people[pending.id]
-  if _range(g,current)>=EXIT*EXIT or _pinned(g,current):_cancel()
+  if _range(g,current)>=exit_radius*exit_radius or _pinned(g,current):_cancel()
  if not pending:
   var chosen=-1
   # When the pool is full, reserve replacement work for close interactions.
-  var full=compact.size()>=MAX_DETAIL
-  var closest=2.5*2.5 if full else ENTER*ENTER
+  var full=compact.size()>=limit
+  var closest=2.5*2.5 if full else enter*enter
   for i in cast.people.size():
    var m=cast.people[i]
-   if not m.has("school_light"):continue
+   if not m or not m.has("school_light"):continue
    var distance=_range(g,m)
    if distance<closest and not _pinned(g,m):
     closest=distance
     chosen=i
   if chosen<0:return
   if full:
-   var farthest=ENTER*ENTER
+   var farthest=enter*enter
    var replace_id=-1
    for i in compact:
     var m=cast.people[i]

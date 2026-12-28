@@ -126,11 +126,21 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -210,6 +273,35 @@
+@@ -210,6 +273,45 @@
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
   if kind=="window":
 +  row.over150=over_150
++  var lane=g.households.lane
++  if lane:
++   row.laneBuilt=lane.built
++   row.laneActive=lane.active.size()
++   row.laneFull=lane.compact.size()
++   row.laneTemplates=0
++   for key in g.households.cast.templates:
++    if key>=100:row.laneTemplates+=1
++   row.laneMs=snappedf(lane.peak_us*.001,.01)
++   lane.peak_us=0
 +  var school=g.school.people
 +  row.campusLight=school.lab_light
 +  row.campusFull=school.lab_builds-school.lab_light

@@ -19,6 +19,33 @@ func vertices(person,seen):
   for j in mesh.get_surface_count():total+=mesh.surface_get_array_len(j)
  return total
 
+# Capture the same crowd that was present in the last good iPhone sample.
+# Include hidden child templates and count shared meshes just once.
+func traffic_sample(g,lane):
+ var h=g.households
+ var seen={}
+ var count=0
+ var cached=0
+ var ids=[]
+ for key in h.cast.templates:
+  if key>=100:
+   cached+=1
+   count+=vertices(h.cast.templates[key],seen)
+ for a in h.visible:
+  if a.pupil>=0 and a.m and a.m.root.is_visible_in_tree():
+   ids.append(a.pupil)
+   count+=vertices(a.m,seen)
+ ids.sort()
+ print("Traffic checkpoint ",g.game_time," at ",g.pos," household ",h.lab_rig_builds,
+  " child templates ",cached," unique child vertices ",count," pupils ",ids)
+ if absf(g.game_time-25.558)>.001 or g.pos.distance_to(Vector3(-1.52,0.,-3.53))>.05:return false
+ # Sabu is a bus passenger. Keep him and all 24 walkers in the scene.
+ if count<=0 or ids!=[1,2,4,6,7,8,9,11,13,14,16,18,22,23,25,27,28,29,30,32,34,35,36,37,39]:return false
+ if lane:
+  print("Lane walkers ",h.lane.built," active ",h.lane.active.size()," close-ups ",h.lane.upgrades)
+  return h.lab_rig_builds==5 and cached==1 and h.lane.built==12 and h.lane.compact.is_empty() and count<70000
+ return not h.lane and h.lab_rig_builds==17 and cached==10
+
 func run():
  root.size=Vector2i(725,331)
  var args=OS.get_cmdline_user_args()
@@ -42,6 +69,8 @@ func run():
  var skipped=0
  var prev=-1
  var stages=[]
+ var traffic=args.has("--test-traffic-path")
+ var lane=args.has("--lab-lane") and args.has("--iphone-start")
  var replay=args.has("--test-school-path")
  var school=args.has("--iphone-start") and args.has("--lab-school")
  var checked=false
@@ -49,9 +78,9 @@ func run():
  while g.game_time<91. and steps<5800:
   await physics_frame
   steps+=1
-  if replay:
-   # Recreate the reported 24 Hz approach after the first 30 Hz tick.
-   if g.game_time>=.03 and l.tier!=2:
+  if replay or traffic:
+   # CUT reached 24 Hz after two 30 Hz ticks. The earlier walk took one.
+   if g.game_time>=(.066 if traffic else .03) and l.tier!=2:
     l.tier=2
     l.web_budget(g,true)
     Engine.physics_ticks_per_second=24
@@ -62,6 +91,16 @@ func run():
   skipped=maxi(skipped,g.contact_light.animals.birds.lab_skipped)
   lab.capture(steps*33000)
   if not stages.has(lab.walk):stages.append(lab.walk)
+  if traffic and lane:
+   var walkers=g.households.lane
+   ok=ok and walkers.compact.size()+int(not walkers.pending.is_empty())<=2
+   if walkers.pending.get("part")==1:
+    var a=walkers.active[walkers.pending.id]
+    print("Detail request ",g.game_time," pupil ",a.pupil," route ",a.world.distance_to(g.pos),
+     " actual ",a.m.root.global_position.distance_to(g.pos)," camera ",a.m.root.global_position.distance_to(g.cam.global_position))
+  if traffic and not checked and g.game_time>=25.558:
+   checked=true
+   ok=traffic_sample(g,lane) and ok
   if replay and not checked:
    var cast=g.school.people
    if cast.lab_builds==0:templates=g.households.cast.templates.duplicate()
@@ -89,7 +128,12 @@ func run():
   if g.game_time>=30. and g.game_time<31.:
    ok=ok and g.school.people.lab_builds==0
    if args.has("--lab-close"):ok=ok and g.households.lab_rig_builds<26
- if replay:ok=ok and checked
+ if replay or traffic:ok=ok and checked
+ if traffic and lane:
+  var job=g.households.lane
+  print("After traffic ",job.built," walkers, ",job.upgrades," close-ups, ",job.active.size()," remaining")
+  ok=ok and job.upgrades>0 and job.active.is_empty() and job.compact.is_empty() and job.pending.is_empty()
+  ok=ok and sink.last.laneBuilt==job.built and sink.last.laneActive==0 and sink.last.laneTemplates==1
  if school:
   ok=ok and sink.last.campusFull<=3 and sink.last.campusUpgrades>0
   ok=ok and sink.last.campusLight+sink.last.campusFull==13

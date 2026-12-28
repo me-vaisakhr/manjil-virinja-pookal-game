@@ -1,14 +1,15 @@
 # Kadavu · iPhone school and district residents
 
-[Clothing steps](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=CUT&walk=1) · [District walk](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=1) · [Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=CUT&walk=0)
+[School walkers](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=LANE&walk=1) · [Clothing steps](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=CUT&walk=1) · [District walk](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NEAR&walk=1) · [Field warm-up](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=WARM&walk=1) · [School road](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SCHOOL&walk=1) · [District only](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=NPC&walk=1) · [Phase 3 All control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=BASE&walk=1) · [Manual](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=LANE&walk=0)
 
-Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In CUT and NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
+Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In LANE, CUT and NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
 
-The builder checks the Phase 3 All pack against `e54666adab4ce222`. The six variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
+The builder checks the Phase 3 All pack against `e54666adab4ce222`. The seven variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
 
 | Variant | Changes |
 | --- | --- |
-| CUT (default) | NEAR with separate steps for the upper body, including each pair of cloth poses |
+| LANE (default) | CUT with jointed walking pupils and at most two close-ups on the street |
+| CUT | NEAR with separate steps for the upper body, including each pair of cloth poses |
 | NEAR | WARM plus a camera-dependent district radius and eight steps for each new district model |
 | WARM | SCHOOL plus a paused draw of sunlit rice and the paddy bank during loading |
 | SCHOOL | District range check and lighter models for the after-school team |
@@ -19,7 +20,26 @@ The builder checks the Phase 3 All pack against `e54666adab4ce222`. The six vari
 
 The NEAR phone trace reported 7.7 FPS and a 342,120 ms peak. Two trips away from the page took 372,846 ms. They overlapped two timing windows in the final segment. The automatic route through the turn was unaffected and covered 2,075 frames in 85.246 seconds (24.3 FPS).
 
-All six variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
+All seven variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
+
+## School walkers at the traffic stop
+
+CUT on iPhone lost WebGL in the traffic segment. At the last sample, 25.558 game seconds, neither the campus roster nor any district residents had started building. Between 8.058 s and 25.558 s, household builds rose from 4 to 17 and graphics buffers rose from 324.4 to 367.6 MiB. All nine of the longest reported stalls included 167–211 ms of household work. The report does not establish why WebGL stopped.
+
+The native replay reproduced the stop near (−1.52, −3.53) when requesting 24 Hz after two initial 30 Hz ticks. Requesting it after one tick reproduced the earlier stop near (−3.36, −1.97). The small difference puts many scheduled walking routes within 5 m of the player. CUT creates a full body at that threshold and keeps a hidden template for every new style.
+
+LANE adds `--lab-lane` to CUT. It keeps the same controls, routes, school timetable and bus riders. Distant pupils still use shared meshes. Walking pupils now get an articulated model at the usual transition. If the player or camera comes within 3.5 m, a five-step job builds a detailed body without caching a template. This check uses actual positions after pedestrians have made room for traffic. Two detailed street slots are available, including unfinished work. Moving 5.5 m away releases detail when safe. The swap preserves the same root, school bag, stride and conversation. Road reactions and recovery can postpone the swap.
+
+In the native traffic replay, two pupils stepped closer while avoiding obstacles. Both temporary close-ups were released before the 25.558 s checkpoint.
+
+| Measurement | CUT | LANE |
+| --- | ---: | ---: |
+| Pupils present, same IDs | 25 | 25 |
+| Cumulative full household builds | 17 | 5 |
+| Cached child templates | 10 | 1 |
+| Unique vertices in pupil meshes and cached child templates | 341,387 | 59,815 |
+
+This count includes hidden templates and counts shared meshes once. It does not predict iPhone graphics memory or FPS. Compare the position, `rigBuilds`, `buffers` and frame gaps during traffic. The LANE report also includes the cumulative number of articulated walkers created (`laneBuilt`), current number present (`laneActive`), current number with full detail (`laneFull`), cached child templates (`laneTemplates`) and the longest individual walker build or upgrade step (`laneMs`). The summary shows peak values.
 
 ## Field shaders on the school road
 
@@ -59,7 +79,7 @@ During the walk to the fields, expect one deferred resident and no district cons
 - `districtParts` counts completed steps, including steps in abandoned jobs. `districtCancels` counts abandoned jobs.
 - `districtPartMs` and `districtPart` identify the most expensive step. Compare this with the frame gap in `districtEvents`.
 - `districtTorsoMs` measures the longest individual upper-body step. Compare it with 137 ms on the original NEAR walk.
-- `districtMs` measures total construction time for the most expensive completed model in a sample window. In NEAR and CUT this sums work across draws and excludes the waits between them. Rendering, initial pose and shader work can extend a frame.
+- `districtMs` measures total construction time for the most expensive completed model in a sample window. In NEAR, CUT and LANE this sums work across draws and excludes the waits between them. Rendering, initial pose and shader work can extend a frame.
 - `districtRange` is the distance from the player at completion. The staged tests also record `districtCameraRange` from the camera, and include `districtRadius` and `far` in the corresponding event. `districtBuilds` counts new models, excluding pool reuse.
 
 ## Reproduce
@@ -107,6 +127,13 @@ check_residents route --iphone-start --lab-walk --lab-district --lab-school --te
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --lab-near --test-school-path
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --lab-near --lab-cut --test-school-path
+cut="--iphone-start --lab-district --lab-school --lab-field-sun --lab-near --lab-cut"
+check_residents lane_test $cut --lab-lane
+check_residents route $cut --lab-walk --test-traffic-path
+check_residents route $cut --lab-lane --lab-walk --test-traffic-path
+check_residents route $cut --lab-lane --lab-walk --test-school-path
 ```
+
+The lane test checks camera and player approaches, a conversation, cancelling a partial build, the two-slot limit and bag handoff. The optional `--test-traffic-path` flag replays the two-tick approach and checks the same 25 pupil IDs at the iPhone checkpoint. Both approaches use the actual walk inputs and collision system.
 
 The near test replays the 63.7 m crossing and a nearer approach with cancellations, catch-up ticks, identity and equipment checks, retirement and reuse. The route test checks movement and events with a synthetic draw clock. The optional `--test-school-path` flag holds the native simulation at 24 Hz after the first tick and checks the exact school checkpoint. The school test covers prefetch, a cancelled upgrade, a camera approach, retirement, equipment, joining a match, rain, departure and the next school day. The Phase 3 dining animation can emit an existing quaternion conversion error from `hunger.gd` in Godot debug builds. Compare the logs across variants and use the device report for performance.
