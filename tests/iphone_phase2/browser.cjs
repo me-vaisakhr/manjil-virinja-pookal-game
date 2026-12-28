@@ -1,0 +1,144 @@
+// Node 22+ test of the assembled lab page, using its real compressed PCKs.
+// Only the document, rendering context, clocks and engine boundary are fakes.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {createHash}=require('node:crypto');
+const docs=path.join(__dirname,'../../docs');
+const read=name=>fs.readFileSync(path.join(docs,name));
+const html=read('iphone-phase2/index.html').toString();
+const code=id=>html.split('<script id="'+id+'">')[1].split('</script>')[0];
+const tag=id=>html.split('<script id="'+id+'" type="application/json">')[1].split('</script>')[0];
+const bootstrap=html.split('<script>').find(s=>s.includes('const packURL =')).split('</script>')[0];
+const spec=JSON.parse(tag('lab-build'));
+assert.ok(html.includes('<base href="../">'));
+assert.ok(!read('index.html').includes('KadavuLab'));
+const expected=process.argv[2]&&fs.readFileSync(process.argv[2]);
+const arms={D:[],E:['--lab-paint'],F:['--lab-bikes'],G:['--lab-animation'],H:['--lab-world'],ALL:['--lab-paint','--lab-bikes','--lab-animation','--lab-world']};
+assert.equal(spec.baseline,'b0dca7e0b91dd031');
+for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
+async function run(arm,auto,denyStorage=false,failBoot=false){
+  const desktop=arm==='desktop', ctx={}, events={}, store=new Map(), requests=[], calls=[];
+  let copied='',elapsed=0,canvas,overlay,clickReload=0;
+  function node(id=''){
+    const children={};
+    return {id,dataset:{},style:{setProperty(){}},classList:{add(){},toggle(){},remove(){}},
+      addEventListener(type,fn){events[type]=fn},removeEventListener(){},appendChild(child){if(child.id)ctx[child.id]=child},
+      querySelector(sel){return children[sel]??=node()},querySelectorAll(sel){return id==='lab-options'?opts:[]},
+      setAttribute(k,v){this[k]=v},getContext(){return gl},focus(){},select(){},animate(){return {pause(){},play(){},cancel(){}}}};
+  }
+  const gl={getContextAttributes:()=>({}),isContextLost:()=>false,bufferData(){return 12},compileShader(){}};
+  const byId=id=>ctx[id]??=node(id);
+  const opts=Object.keys(arms).map(k=>({...node(),dataset:{arm:k}}));
+  for(const id of ['features','lab-build'])byId(id).textContent=tag(id);
+  const s={getItem(k){if(denyStorage)throw Error('denied');return store.get(k)},
+    setItem(k,v){if(denyStorage)throw Error('denied');store.set(k,v)},removeItem(k){if(denyStorage)throw Error('denied'); store.delete(k)}};
+  store.set('kadavu.pendingStart','previous normal play');
+  store.set('kadavu.graphicsRetry','1');
+  store.set('kadavu.graphics.v1.iphone','existing');
+  const fakeWindow={URL,Blob,atob,ArrayBuffer,Uint8Array,DataView,Response,TransformStream,ReadableStream,DecompressionStream,
+    setTimeout,clearTimeout,clearInterval,queueMicrotask,AbortController,console:{error(){},warn(){}},
+    performance:{now:()=>elapsed},navigator:{userAgent:desktop?'Desktop':'iPhone CriOS',maxTouchPoints:desktop?0:5,
+       clipboard:{async writeText(t){copied=t}}},
+    sessionStorage:s,localStorage:s,location:{href:'https://example.org/game/iphone-phase2/?variant='+arm+'&walk='+(auto?'1':'0'),reload(){clickReload++}},
+    document:{body:node(),getElementById:byId,documentElement:{dataset:{}},createElement:()=>node(),
+      addEventListener(){},removeEventListener(){}},addEventListener(){}, removeEventListener(){},dispatchEvent(){},Event:class{},
+    matchMedia(){return {matches:true}},requestAnimationFrame(){return 1},cancelAnimationFrame(){},
+    innerWidth:725,innerHeight:331, KadavuTouch:{start(){},stop(){}},
+    async fetch(url){requests.push(url);return failBoot?new Response(null,{status:503}):new Response(read(url))}};
+  class Engine{
+    static getMissingFeatures(){return []}
+    static isWebGLAvailable(){return true}
+    constructor(c){this.config=c;assert.deepEqual([...c.persistentPaths],[])}
+    async init(){calls.push('init');this.config.onProgress(10114302)}
+    async preloadFile(buf,key){
+      calls.push(key);
+      if(key==='index.pck'){
+        assert.equal(buf.byteLength,this.config.fileSizes[key]);
+        const actual=Buffer.from(buf);
+        assert.equal(createHash('sha256').update(actual).digest('hex').slice(0,16),spec.revision);
+        if(expected)assert.ok(expected.equals(actual));
+      }
+    }
+    async start({args}){
+      calls.push('start');
+      assert.deepEqual([...args],['--main-pack','index.pck','--','--safe-gpu','--iphone-start','--lab-trace','--lab-campus','--lab-pupils',...arms[arm],...(auto?['--lab-walk']:[])]);
+    }
+    requestQuit(){calls.push('quit')}
+  }
+  const w=fakeWindow;
+  w.window=w;
+  w.Engine=Engine;
+  vm.createContext(w);
+  for(const id of ['lab-graphics','lab-settings','lab-code','gallery-code']){
+    vm.runInContext(code(id),w,{filename:id});
+    await Promise.resolve();
+  }
+  vm.runInContext(bootstrap,w);
+  assert.equal(requests.length,0);
+  if(desktop){
+    assert.ok(byId('lab-controls').hidden);
+    byId('play-now').onclick();
+    assert.equal(w.startEngine.task,undefined);
+    console.log('PASS desktop cannot launch experiment');
+    return;
+  }
+  assert.equal(byId('lab-auto').checked,auto);
+  assert.equal(byId('play-now').textContent,arm==='ALL'?'Start Phase 2  →':'Start test '+arm+'  →');
+  opts[0].onclick();
+  opts.find(t=>t.dataset.arm===arm).onclick();
+  byId('play-now').onclick();byId('play-now').onclick();
+  await w.startEngine.task;
+  if(failBoot){
+    assert.match(byId('status').textContent,/503/);
+    assert.deepEqual(calls,['init']);
+    console.log('PASS bad download stops without repeated init');
+    return;
+  }
+  assert.deepEqual(calls,['init','/userfs/.keep','index.pck','start']);
+  assert.equal(requests.length,3);
+  const loader=w.KadavuLoading,lab=w.KadavuLab;
+  const push=(data)=>lab.sample(JSON.stringify(data));
+  push({event:'boot',sim:0});
+  loader.show(false);loader.progress('Welcome to Kadavu',1);
+  elapsed=2000;loader.hide();
+  gl.compileShader();assert.equal(gl.bufferData(34962,new Uint8Array(65536),35044,12,32),12);
+  for(let t=0;t<=241;t++){
+    elapsed+=250;
+    push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:42,walk:auto?'done':'off',campus:0,pupils:16,vram:410,draws:492});
+  }
+  assert.ok(byId('lab-live').textContent.includes('60s ✓'));
+  byId('lab-live').onclick();
+  assert.equal(byId('graphics-lost').hidden,false);
+  await byId('graphics-copy').onclick();
+  assert.ok(copied.includes('Live results'));
+  byId('lab-close').onclick();
+  assert.ok(byId('graphics-lost').hidden);
+  events.webglcontextlost({stopImmediatePropagation(){}});
+  await byId('graphics-copy').onclick();
+  assert.ok(copied.includes('WebGL context lost'));
+  assert.ok(copied.includes('410'));
+  const report=JSON.parse(copied.split('\n').at(-1));
+  assert.equal(report.variant,arm);
+  assert.equal(report.glTotals.compileShader,1);
+  assert.equal(report.glTotals.bufferData,1);
+  assert.equal(report.lastSamples.length,3);
+  assert.equal(report.play.bufferBytes,32);
+  assert.equal(report.sinceLastSample.bufferBytes,0);
+  assert.equal(report.checkpoints.length,8);
+  assert.ok(copied.length<8500);
+  await byId('lab-raw').onclick();
+  assert.equal(JSON.parse(copied.split('\n').at(-1)).last30s.length,121);
+  assert.equal(report.controlsMs,2000);
+  assert.ok(byId('lab-live').hidden);
+  assert.equal(store.get('kadavu.pendingStart'),'previous normal play');
+  assert.equal(store.get('kadavu.graphicsRetry'),'1');
+  assert.equal(store.get('kadavu.graphics.v1.iphone'),'existing');
+  byId('graphics-retry').onclick();assert.equal(clickReload,1);
+  console.log('PASS',arm,auto?'auto':'manual','PCK, flags, isolated save, 60s report, interruption, storage',denyStorage?'blocked':'available');
+}
+(async()=>{
+  await run('desktop',true);
+  for(const k of Object.keys(arms))await run(k,k!=='D',k==='E');
+  await run('ALL',false);
+  await run('D',false,false,true);
+})().catch(e=>{console.error(e);process.exitCode=1});

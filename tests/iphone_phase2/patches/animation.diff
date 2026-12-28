@@ -1,0 +1,86 @@
+--- a/village_birds.gd
++++ b/village_birds.gd
+@@ -11,6 +11,9 @@
+ var b=preload("res://craft.gd").new()
+ 
+ func setup(g):
++ # Simulation still drives all flight, landing and feeding decisions.
++ # The latest head pose can be applied once the active camera has settled.
++ plumes.lab_defer_gaze=OS.get_cmdline_user_args().has("--lab-animation")
+  b.anatomical=true
+  rng.seed=87315
+  # Open strips beside the shops, south bund, jetty and school.
+--- a/perching_birds.gd
++++ b/perching_birds.gd
+@@ -452,6 +452,8 @@
+   wings.append(w)
+  return {"torso":torso,"legs":legs,"wings":wings,"gaze":skeleton,"neck":null}
+ 
++var lab_defer_gaze=false
++
+ func pose(r,t,dip,fly):
+  var k=r.kind
+  var t0=t*(1.45 if k==DOVE else 1.19)+r.phase
+@@ -463,7 +465,9 @@
+  var basis=Basis.from_euler(Vector3(pitch,yaw,.052*watch*sin(1.64*t0)))
+  var bob=(.009*sin(3.4*t0)*watch if k==DOVE else .0)
+  var offset=F*(bob+.03*fly+.028*dip)-U*(.049*dip+.024*fly)
+- r.gaze.set_bone_pose(1,Transform3D(basis,pivot-basis*pivot+offset))
++ var gaze=Transform3D(basis,pivot-basis*pivot+offset)
++ if lab_defer_gaze:r.lab_gaze=gaze
++ else:r.gaze.set_bone_pose(1,gaze)
+  var body=templates[k][int(fly>.18)]
+  if r.torso.mesh!=body:r.torso.mesh=body
+  # Calibrate the final head-down angle for this bill length. A crow
+--- a/animal_bird_lod.gd
++++ b/animal_bird_lod.gd
+@@ -22,22 +22,46 @@
+ const FOLDED=Transform3D(Basis(X*.001,U*.001,-F*.001),Vector3.ZERO)
+ var shapes={}
+ var far_count=0
++var lab_animation=OS.get_cmdline_user_args().has("--lab-animation")
++var lab_skipped=0
++var lab_gazes=0
++
++# Test the whole bird plus a margin for wingtips, banking and camera motion.
++# Never change a bird's visibility or its simulation in this pass.
++func _outside(planes,point:Vector3)->bool:
++ for plane in planes:
++  if plane.distance_to(point)>1.6:return true
++ return false
+ 
+ func update(g,pixels_per_meter_at_unit_distance:float):
+  far_count=0
++ lab_skipped=0
++ lab_gazes=0
+  if pixels_per_meter_at_unit_distance<=0. or not g or not "cam" in g or not is_instance_valid(g.cam):return
+  if not "wildlife" in g or not g.wildlife or not "village" in g.wildlife:return
+  var birds=g.wildlife.village
+  if not birds or not "flock" in birds:return
+  var camera=g.cam.global_transform
+- _flock(birds.flock,false,camera,pixels_per_meter_at_unit_distance)
+- if "egret_flock" in g:_flock(g.egret_flock,true,camera,pixels_per_meter_at_unit_distance)
++ # The active mirrors can see birds behind the player. Leave every pose
++ # current while those feeds are active and use the stock detail rules.
++ var mirrors="mirrors" in g and g.mirrors and g.mirrors.enabled
++ var planes=g.cam.get_frustum() if lab_animation and not mirrors else []
++ _flock(birds.flock,false,camera,pixels_per_meter_at_unit_distance,planes)
++ if "egret_flock" in g:_flock(g.egret_flock,true,camera,pixels_per_meter_at_unit_distance,planes)
+ 
+-func _flock(flock,pond,camera,pixels_per_meter_at_unit_distance):
++func _flock(flock,pond,camera,pixels_per_meter_at_unit_distance,planes):
+  for r in flock:
+   if not r is Dictionary:continue
+   var body=r.get("body")
+   if not is_instance_valid(body) or not body.visible:continue
++  if not planes.is_empty() and _outside(planes,body.global_position):
++   lab_skipped+=1
++   continue
++  # Keep the latest transform even during a pause. A camera cut back to
++  # the flock must restore the current gaze before its first draw.
++  if r.has("gaze"):
++   lab_gazes+=1
++   if r.has("lab_gaze"):r.gaze.set_bone_pose(1,r.lab_gaze)
+   # Use axial depth so the same animal has the same quality at both edges
+   # of the screen, even on the wide lens. Off-axis Euclidean range would
+   # downshift animals too early. Screen size includes species scale.

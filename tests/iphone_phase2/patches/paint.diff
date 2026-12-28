@@ -1,0 +1,145 @@
+--- a/enamel.gd
++++ b/enamel.gd
+@@ -6,6 +6,11 @@
+ enum Finish { FACTORY, SHELL, FULL }
+ static var lab_paint_changes=0
+ static var lab_repaints=0
++static var lab_staged=0
++static var lab_peak_panels=0
++static var lab_frame=-1
++static var lab_panels=0
++static var lab_last_finish=""
+ static var _index:Dictionary={}
+ static var _response:PackedByteArray
+ 
+@@ -35,6 +40,12 @@
+ 
+ static func _paint(source:ArrayMesh,runs:Array,delta:Dictionary,wear:float)->ArrayMesh:
+  lab_repaints+=1
++ var frame=Engine.get_process_frames()
++ if frame!=lab_frame:
++  lab_frame=frame
++  lab_panels=0
++ lab_panels+=1
++ lab_peak_panels=maxi(lab_peak_panels,lab_panels)
+  var a=source.surface_get_arrays(0)
+  var cs:PackedColorArray=a[Mesh.ARRAY_COLOR]
+  var ids:PackedInt32Array=source.get_meta("source_vertices",PackedInt32Array())
+@@ -75,6 +86,8 @@
+  # geometry. The garage can also replace or reset a parked car's colours.
+  if not changing_detail and (art.is_in_group("stream_vehicle") or art.has_meta(&"paint_tier")):
+   art.set_meta(&"stream_paint",scheme.duplicate())
++ # Discard any partial body from the previous palette.
++ if art.has_meta(&"lab_partial"):cancel_stage(art,key)
+  var tier=art.get_meta(&"paint_tier",Finish.FULL)
+  if tier==Finish.FACTORY:return
+  _apply_meshes(art,key,scheme,not changing_detail and art.has_meta(&"distant_skin"),tier==Finish.FULL)
+@@ -82,9 +95,29 @@
+ # Only traffic with an existing distance shell participates. The shell is
+ # kept through the near/far handoff so its colour never needs to be rebuilt
+ # on a small camera movement. Empty palettes restore shared factory meshes.
++static func cancel_stage(art,key):
++ if art.has_meta(&"lab_partial"):
++  art.remove_meta(&"lab_partial")
++  _apply_meshes(art,key,{},false,true)
++
++# Only work on a body while the painted shell still covers it. Existing
++# per-part deltas are a resume cursor. Never install a half-painted cab.
++static func prepare_body(art,key):
++ var scheme=art.get_meta(&"stream_paint",{})
++ if scheme.is_empty():return true
++ art.set_meta(&"lab_partial",true)
++ var start=lab_repaints
++ var done=_apply_meshes(art,key,scheme,false,true,2)
++ lab_staged+=lab_repaints-start
++ return done
++
+ static func set_tier(art,key,tier):
+  var previous=art.get_meta(&"paint_tier")
+  if previous==tier:return
++ if art.has_meta(&"lab_partial"):
++  if tier==Finish.FULL:art.remove_meta(&"lab_partial")
++  else:cancel_stage(art,key)
++ lab_last_finish=str(key,"/",previous,"-",tier)
+  lab_paint_changes+=1
+  art.set_meta(&"paint_tier",tier)
+  var scheme=art.get_meta(&"stream_paint",{})
+@@ -93,7 +126,7 @@
+  var body=previous==Finish.FULL or tier==Finish.FULL
+  _apply_meshes(art,key,scheme if tier>previous else {},shell,body)
+ 
+-static func _apply_meshes(art,key,scheme,shell,body):
++static func _apply_meshes(art,key,scheme,shell,body,limit=-1):
+  var bare=art.get_meta(&"bare_bed",false)
+  if bare:preload("res://freight.gd").bed(art,key,false)
+  var parts:Dictionary=art.get_meta(&"paint_parts",{})
+@@ -109,10 +142,12 @@
+  # The next preview always starts with the unmodified source mesh. The
+  # cached active colours skip costly rebuilds of completely untouched layers.
+  if shell:_distant(art,key,delta)
+- if body:_panels(entry,parts,wear,delta,key)
++ var done=true
++ if body:done=_panels(entry,parts,wear,delta,key,limit)
+  if bare:preload("res://freight.gd").bed(art,key,true)
++ return done
+ 
+-static func _panels(entry,parts,wear,delta,key):
++static func _panels(entry,parts,wear,delta,key,limit=-1):
+  for path in entry.layers:
+   if not parts.has(path):continue
+   var obj:MeshInstance3D=parts[path]
+@@ -128,6 +163,8 @@
+    obj.remove_meta(&"factory_mesh")
+    obj.remove_meta(&"enamel_delta")
+    continue
++  if limit==0:return false
++  if limit>0:limit-=1
+   var original:ArrayMesh=obj.get_meta(&"factory_mesh",obj.mesh)
+   if not original.has_meta("source_vertices") and original.surface_get_array_len(0)!=int(layer[0]):
+    push_warning("Paint mask mismatch for "+key+" "+path)
+@@ -135,6 +172,7 @@
+   obj.set_meta(&"factory_mesh",original)
+   obj.set_meta(&"enamel_delta",needed)
+   obj.mesh=_paint(original,layer[1],needed,wear)
++ return true
+ 
+ 
+ # Use the corresponding original vertex response to carry the five paint
+--- a/distance_lod.gd
++++ b/distance_lod.gd
+@@ -5,6 +5,8 @@
+ # Use the rendered frame counter: tick() runs at physics frequency, so its
+ # own interval can't distinguish a 30 fps browser from a 60 fps browser.
+ var tier=0
++var lab_paint=OS.get_cmdline_user_args().has("--lab-paint")
++var lab_frame=-1
+ var stable=0
+ var late=0
+ var sample_time=0
+@@ -291,10 +293,25 @@
+     desired=Enamel.Finish.FULL
+    elif item.d2<(reach+5.)*(reach+5.) or (before!=Enamel.Finish.FACTORY and item.d2<(reach+16.)*(reach+16.)):
+     desired=Enamel.Finish.SHELL
++   # Reserve full detail for traffic reaching the near band. A lorry
++   # stopping across the road should keep its existing painted shell.
++   if lab_paint and c.art.has_meta(&"lab_partial") and item.d2>=(radius+7.)*(radius+7.):
++    Enamel.cancel_stage(c.art,c.model)
+    if not preheated and g.ready_to_play:
+-    if item.d2<(radius+5.)*(radius+5.):desired=Enamel.Finish.FULL
++    var warm_radius=radius+(2.5 if lab_paint else 5.)
++    if item.d2<warm_radius*warm_radius:desired=Enamel.Finish.FULL
+     elif item.d2<(reach+10.)*(reach+10.):desired=maxi(desired,Enamel.Finish.SHELL)
+     if desired>before:preheated=true
++   if lab_paint and desired==Enamel.Finish.FULL and before!=desired and not live:
++    # At most two new panels for one optional upgrade per rendered
++    # frame. A close-up, a hail, boarding or driving always takes priority.
++    if before==Enamel.Finish.FACTORY:
++     desired=Enamel.Finish.SHELL
++    elif lab_frame==Engine.get_process_frames():
++     desired=before
++    else:
++     lab_frame=Engine.get_process_frames()
++     if not Enamel.prepare_body(c.art,c.model):desired=before
+    if desired!=before:Enamel.set_tier(c.art,c.model,desired)
+   if live:full_count+=1
+   if live==item.near:continue

@@ -1,0 +1,129 @@
+--- a/scenery.gd
++++ b/scenery.gd
+@@ -126,28 +126,110 @@
+  if not zone.has(key):zone[key]=[]
+  var base=Basis(U,angle).scaled(Vector3.ONE*scale)
+  zone[key].append(Transform3D(base,p-id))
++# The survey and all collisions are still built on the normal path. Keep
++# the six types used by Sightline in the scene before it measures eaves.
++const LAB_SOLIDS=["0","1","2","3","tree","banana"]
++var lab_total=0
++var lab_active=0
++var lab_rows=[]
++var lab_queue=[]
++var lab_eye=Vector3.INF
++var lab_range=-1.
++
+ func _flush():
+  root.set_meta("orchards",orchards)
++ var mobile=OS.get_cmdline_user_args().has("--lab-world") and "lab_scenery" in world
+  for id in batches:
+   for key in batches[id]:
+    var transforms=batches[id][key]
+-   var obj=MultiMeshInstance3D.new()
+-   var mm=MultiMesh.new()
+-   mm.transform_format=MultiMesh.TRANSFORM_3D
+-   mm.mesh=meshes[key]
+-   mm.instance_count=transforms.size()
+-   for i in transforms.size():mm.set_instance_transform(i,transforms[i])
+-   obj.multimesh=mm
+-   obj.position=id
+-   obj.visibility_range_end=208. if key is String and key=="grass" else 302.
+-   obj.visibility_range_end_margin=14.
+-   if key is String and key in ["grass","fern"]:obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+-   if key is String and key=="fern":
+-    obj.visibility_range_end=84.
+-    obj.visibility_range_end_margin=4.
+-   obj.set_meta("scenery_kind",str(key))
+-   root.add_child(obj)
++   if not mobile or str(key) in LAB_SOLIDS:
++    _mount(id,key,transforms)
++    continue
++   # The cell centre can be over 70 m from an instance. Measure the
++   # transformed canopy, roof or tread, including rotation and scale.
++   var source=meshes[key].get_aabb()
++   var box=transforms[0]*source
++   for i in range(1,transforms.size()):box=box.merge(transforms[i]*source)
++   lab_rows.append({"id":id,"key":key,"poses":transforms,"center":id+box.get_center(),
++    "half":box.size*.5,"node":null,"gap":0.})
+  batches.clear()
++ if mobile:
++  lab_total=lab_rows.size()
++  world.lab_scenery=self
++  # Keep only the transforms and reusable assets once the survey ends.
++  occupied.clear()
++  power_lines.clear()
++  compact_yards.clear()
++  c=null
++  malayalam=null
++
++func _mount(id,key,transforms):
++ var obj=MultiMeshInstance3D.new()
++ var mm=MultiMesh.new()
++ mm.transform_format=MultiMesh.TRANSFORM_3D
++ mm.mesh=meshes[key]
++ mm.instance_count=transforms.size()
++ for i in transforms.size():mm.set_instance_transform(i,transforms[i])
++ obj.multimesh=mm
++ obj.position=id
++ obj.visibility_range_end=208. if key is String and key=="grass" else 302.
++ obj.visibility_range_end_margin=14.
++ if key is String and key in ["grass","fern"]:obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++ if key is String and key=="fern":
++  obj.visibility_range_end=84.
++  obj.visibility_range_end_margin=4.
++ obj.set_meta("scenery_kind",str(key))
++ root.add_child(obj)
++ return obj
++
++# Cover every possible turn, including the outer corners of wide screens.
++# Projection also respects camera offsets, view size and keep-aspect mode.
++func _reach(cam):
++ var size=cam.get_viewport().get_visible_rect().size
++ var origin=cam.get_camera_transform().origin
++ var reach=cam.far
++ for corner in [Vector2.ZERO,Vector2(size.x,0),Vector2(0,size.y),size]:
++  reach=maxf(reach,origin.distance_to(cam.project_position(corner,cam.far)))
++ return reach
++
++func _load_row(row):
++ row.node=_mount(row.id,row.key,row.poses)
++ lab_active+=1
++
++func stream(cam):
++ if not is_instance_valid(root) or not is_instance_valid(cam) or not cam.is_inside_tree():return
++ var origin=cam.get_camera_transform().origin
++ var eye=root.to_local(origin)
++ var reach=_reach(cam)
++ var game=root.get_parent()
++ if game and "mirrors" in game and game.mirrors and game.mirrors.enabled:
++  for rear in game.mirrors.cameras:
++   if is_instance_valid(rear) and rear.is_inside_tree():
++    reach=maxf(reach,origin.distance_to(rear.get_camera_transform().origin)+_reach(rear))
++ # A jump or significant view change discards the previous queue. Materialize
++ # the complete visible area before this draw. Hold a margin for wind and
++ # the small movements between scans, then use hysteresis on the way out.
++ if absf(reach-lab_range)>1. or eye.distance_squared_to(lab_eye)>4.:
++  lab_eye=eye
++  lab_range=reach
++  lab_queue.clear()
++  for row in lab_rows:
++   var delta=(eye-row.center).abs()-row.half
++   var gap=delta.max(Vector3.ZERO).length()-reach
++   if row.node:
++    if gap>36.:
++     row.node.hide()
++     row.node.queue_free()
++     row.node=null
++     lab_active-=1
++   elif gap<=6.:
++    _load_row(row)
++   elif gap<=20.:
++    row.gap=gap
++    lab_queue.append(row)
++  lab_queue.sort_custom(func(a,b):return a.gap>b.gap)
++ # Even if the player stops, finish the newly requested outer ring.
++ if not lab_queue.is_empty():_load_row(lab_queue.pop_back())
+ 
+ # Test neighbouring plots before accepting a site. No decorative prop blocks a
+ # traffic lane, the river or the manoeuvring aprons in the original village.
