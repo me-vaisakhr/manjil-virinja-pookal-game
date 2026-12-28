@@ -18,7 +18,7 @@
    if not held.has(code) and Input.is_key_pressed(code):
     _cancel_walk()
     return
-@@ -116,27 +118,83 @@
+@@ -116,9 +118,7 @@
    # movement keys. Steer by position so a long frame cannot skip a turn.
    var p=g.actor.position
    if p.z<=-35.:
@@ -29,10 +29,10 @@
     return
    if g.game_time>51. or absf(p.x)>7.:
     _cancel_walk()
-    return
+@@ -126,17 +126,75 @@
    var right=p.z<=-3. and (p.z>-14.9 or (p.z<=-16.9 and p.z>-30.6) or p.x<=-3.8)
    if right!=held.has(KEY_D):_key(KEY_D,right)
-+
+ 
 + # Keep the original school-road checkpoint. Replay the northern approach
 + # and a camera turn across the fields that used to require manual input.
 + if walk in ["office","bend","fields"]:
@@ -88,7 +88,7 @@
 + for code in held.duplicate():_key(code,false)
 + parked=g.actor.position
 + walk=label
-
++
  func _clear(boundary=-1):
   previous=boundary
   elapsed=0
@@ -98,16 +98,16 @@
   school_us=0
   households_us=0
   peaks.fill(0.)
-
+ 
  func village_ready():
   Paint.lab_peak_panels=0
 + pending_draw=get_tree().paused
   _send("ready")
   _clear()
-
+ 
 @@ -151,7 +209,11 @@
   _send("save-end")
-
+ 
  func _frame():
 - if foreground and output:capture(Time.get_ticks_usec())
 + if not foreground or not output:return
@@ -115,7 +115,7 @@
 +  pending_draw=false
 +  _send("paused-draw")
 + capture(Time.get_ticks_usec())
-
+ 
  func capture(now:int):
   # Godot updates a few monitors less frequently than draws. Report the
 @@ -167,6 +229,7 @@
@@ -126,7 +126,7 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -210,6 +273,45 @@
+@@ -210,6 +273,54 @@
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
   if kind=="window":
@@ -141,6 +141,15 @@
 +    if key>=100:row.laneTemplates+=1
 +   row.laneMs=snappedf(lane.peak_us*.001,.01)
 +   lane.peak_us=0
++  var homes=g.households.cast
++  if homes.phone_staged:
++   row.homeParts=homes.stage_parts
++   row.homeBuilt=homes.stage_builds
++   row.homeSync=homes.stage_sync
++   row.homePending=int(not homes.pending.is_empty())
++   row.homePartMs=snappedf(homes.stage_peak_us*.001,.01)
++   if homes.stage_peak_us:row.homePart=homes.stage_peak_part
++   homes.stage_peak_us=0
 +  var school=g.school.people
 +  row.campusLight=school.lab_light
 +  row.campusFull=school.lab_builds-school.lab_light

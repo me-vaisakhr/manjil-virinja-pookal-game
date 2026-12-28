@@ -1,0 +1,132 @@
+--- a/family_cast.gd
++++ b/family_cast.gd
+@@ -14,8 +14,24 @@
+ const BROOM_GRIP=Vector3(.014,-.052,-.003)
+ var templates={}
+ var tools={}
++# HOME lab only. One hidden, fully isolated template under construction.
++# Completed templates use the original cache and are cloned as before.
++var phone_staged=false
++var pending={}
++var requested={}
++var stage_frame=-1
++var stage_parts=0
++var stage_builds=0
++var stage_sync=0
++var stage_peak_us=0
++var stage_peak_part=""
++const Tailor=preload("res://tailor.gd")
++const Portrait=preload("res://portrait.gd")
+ 
+-func _template(g,a):
++func key_for(a):
++ return a.variant+100 if a.child else (a.preset+30 if a.elder or a.get("senior",false) else a.preset)
++
++func _profile(a):
+  var p
+  if a.child:
+   p=School._profile(a.variant)
+@@ -30,6 +46,10 @@
+    p.hair=0
+    p.hair_color=Color(Identity.HAIR[1])
+   p=Identity.derive(p)
++ return p
++
++func _template(g,a):
++ var p=_profile(a)
+  var state=g.rng.state
+  var batch=g.b
+  g.b=Craft.new()
+@@ -43,9 +63,90 @@
+  m.root.hide()
+  return m
+ 
++# Request only adult household styles from the normal household update.
++# Travel/boarding callers retain their synchronous contract, and are counted.
++func request(a,distance):
++ var key=key_for(a)
++ if templates.has(key):return true
++ if not requested.has(key) or distance<requested[key].distance:
++  requested[key]={"a":a,"distance":distance}
++ return false
++
++func stage_tick(g):
++ if not phone_staged:return
++ if stage_frame==Engine.get_process_frames():
++  requested.clear()
++  return
++ if pending.is_empty():
++  var best=-1
++  var distance=INF
++  for key in requested:
++   if not templates.has(key) and requested[key].distance<distance:
++    best=key
++    distance=requested[key].distance
++  if best>=0:_begin(requested[best].a,best)
++ requested.clear()
++ if pending.is_empty():return
++ stage_frame=Engine.get_process_frames()
++ _step(g)
++
++func _begin(a,key):
++ var p=_profile(a)
++ var rng=RandomNumberGenerator.new()
++ rng.seed=p.seed
++ pending={"key":key,"p":p,"batch":Craft.new(),"state":rng.state,
++  "steps":Tailor.Cut.steps(p)+["face","eyes","mouth","hair","legs","skin"],
++  "part":0,"tailor":Tailor.Cut.new()}
++
++func _step(g):
++ var started=Time.get_ticks_usec()
++ var batch=g.b
++ var state=g.rng.state
++ g.b=pending.batch
++ g.rng.state=pending.state
++ var task=pending.steps[pending.part]
++ match task:
++  "face":Portrait.build_skin(g,pending.m,pending.p)
++  "eyes":Portrait.build_eyes(g,pending.m,pending.p)
++  "mouth":Portrait.build_lips(g,pending.m,pending.p)
++  "hair":g._rig_hair(pending.m)
++  "legs":g._rig_legs(pending.m)
++  "skin":g._rig_skin(pending.m)
++  _:
++   if task=="bodice":
++    pending.m=g._rig_base(Vector3.ZERO,0.,pending.p,g.rr(0,6))
++    pending.m.root.name="Family clothing"
++    pending.m.root.hide()
++   pending.tailor.sew(g,pending.m,pending.p,task)
++   if task=="bodice" and not pending.m.has("cotton_pull"):pending.steps.erase("cotton")
++   if task=="arms":
++    Tailor.bind_watch(g,pending.m,pending.p)
++    g._rig_head(pending.m)
++    pending.erase("tailor")
++ pending.state=g.rng.state
++ g.b=batch
++ g.rng.state=state
++ var elapsed=Time.get_ticks_usec()-started
++ if elapsed>=stage_peak_us:
++  stage_peak_us=elapsed
++  stage_peak_part=task
++ stage_parts+=1
++ pending.part+=1
++ if pending.part>=pending.steps.size():
++  templates[pending.key]=pending.m
++  stage_builds+=1
++  pending={}
++
+ func build(g,a):
+- var key=a.variant+100 if a.child else (a.preset+30 if a.elder or a.get("senior",false) else a.preset)
+- if not templates.has(key):templates[key]=_template(g,a)
++ var key=key_for(a)
++ if not templates.has(key):
++  if phone_staged:
++   stage_sync+=1
++   # A passenger or market visitor may need a body immediately. Complete
++   # an existing job rather than creating a duplicate or breaking boarding.
++   if pending.get("key",-1)==key:
++    while not pending.is_empty():_step(g)
++  if not templates.has(key):templates[key]=_template(g,a)
+  var m=Rig.clone(g,templates[key])
+  if a.pupil>=0:
+   var school=School._profile(a.pupil)

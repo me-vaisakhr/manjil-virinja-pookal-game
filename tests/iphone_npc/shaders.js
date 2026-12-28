@@ -5,14 +5,31 @@ function shaderMeter(now,inPlay){
   // Keep the last few attempts even when the browser interrupts a draw
   // before Godot sends its next sample. Read only the engine's own checks.
   const attempts=new WeakMap(), recent=[], stages=new WeakMap();
+  const fingerprints=new WeakMap(), attachments=new WeakMap();
+  // Only store compact fingerprints of unclassified shader source. No
+  // extra GL queries, shader retention or source strings in reports.
+  function fingerprint(source){
+    let hash=2166136261;
+    for(let i=0;i<source.length;i++)hash=Math.imul(hash^source.charCodeAt(i),16777619);
+    const defines=(source.match(/^#define (?:USE_|MODE_|ENABLE_|DISABLE_)[A-Z0-9_]+/gm)||[])
+      .map(s=>s.slice(8)).filter(s=>/INSTANC|SKIN|SHADOW|LIGHT|FOG|ALPHA|NORMAL|TANGENT|SKELET|BLEND|PARTICLE/.test(s)).slice(0,10);
+    return {key:(hash>>>0).toString(16).padStart(8,'0'),defines};
+  }
+  function signature(obj){
+    const attached=attachments.get(obj);
+    if(!attached)return fingerprints.get(obj);
+    return {key:[attached.vertex?.key||'-',attached.fragment?.key||'-'].join('/'),
+      defines:[...new Set([...(attached.vertex?.defines||[]),...(attached.fragment?.defines||[])])].slice(0,12)};
+  }
   function record(obj,step,family){
     const item={ms:now(),step,family};
+    if(family==='other'){const fp=signature(obj);if(fp)Object.assign(item,{key:fp.key,defines:fp.defines});}
     attempts.set(obj,item);
     recent.push(item);
     if(recent.length>9)recent.shift();
   }
   const fieldLinks={startup:{riceSun:0,bund:0},play:{riceSun:0,bund:0}};
-  let elapsed=0, longest=0, slowest='', links={};
+  let elapsed=0, longest=0, slowest='', links={}, slowFingerprint;
   const families=[
     [/finish_wet|rubber_wear/,'vehicle'],[/river_run/,'water'],[/swell_a/,'lilies'],
     [/roof_flow/,'roof'],[/road_film/,'road'],[/knee_l/,'cycling'],
@@ -44,9 +61,15 @@ function shaderMeter(now,inPlay){
                  /#define DISABLE_LIGHT_OMNI\b/.test(source) && /#define USE_SUN_SCATTER\b/.test(source))family='riceSun';
             }
             shaders.set(obj,family);
+            if(family==='other')fingerprints.set(obj,fingerprint(source));
           }else if(name==='attachShader'){
             const family=shaders.get(args[1]);
             if(family && family!=='other')programs.set(obj,family);
+            const fp=fingerprints.get(args[1]), stage=stages.get(args[1]);
+            if(fp&&stage){
+              const pair=attachments.get(obj)||{};
+              pair[stage]=fp;attachments.set(obj,pair);
+            }
           }
           const label=programs.get(obj)||shaders.get(obj)||'other';
           if(name==='compileShader')record(obj,stages.get(obj)||'compile',label);
@@ -63,7 +86,7 @@ function shaderMeter(now,inPlay){
               item.checkMs=Math.round(dt*10)/10;
             }
           }
-          if(dt>longest){longest=dt;slowest=name+'/'+label;}
+          if(dt>longest){longest=dt;slowest=name+'/'+label;slowFingerprint=label==='other'?signature(obj):undefined;}
           return result;
         };
       }catch{ /* Some browsers expose read-only methods. */ }
@@ -76,8 +99,9 @@ function shaderMeter(now,inPlay){
       row.slowestGL=slowest;
       row.maxShaderMs=Math.round(longest*10)/10;
       row.links=links;
+      if(slowFingerprint){row.shaderKey=slowFingerprint.key;row.shaderDefines=slowFingerprint.defines;}
     }
-    elapsed=longest=0;slowest='';links={};
+    elapsed=longest=0;slowest='';links={};slowFingerprint=undefined;
     return row;
   }
   return {observe,flush,recent,fieldLinks};

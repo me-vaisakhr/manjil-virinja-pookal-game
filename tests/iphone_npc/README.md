@@ -4,11 +4,12 @@
 
 Run in landscape and keep the game visible. The walk stops for traffic and at the school office before heading north. The countdown follows game time and can run slowly under load. Wait for **Done ✓**, then tap **Results → Copy details**. Every automatic test requires a completed walk and 90 seconds in the foreground. In LANE, CUT and NEAR, keep the game visible and leave the controls alone during **Waiting for NPC**. The test waits at the fields for the first district model to finish. If none arrives by 170 game seconds, it shows **No NPC**. Copy the report in either case. Compare runs on the same phone under similar conditions.
 
-The builder checks the Phase 3 All pack against `e54666adab4ce222`. The seven variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
+The builder checks the Phase 3 All pack against `e54666adab4ce222`. The eight variants share the Phase 3 All flags, disposable save, extended walk to the fields and measurements. Only this iPhone test page receives the patch. Desktop and the regular game keep the released pack.
 
 | Variant | Changes |
 | --- | --- |
-| LANE (default) | CUT with jointed walking pupils and at most two close-ups on the street |
+| HOME (default) | LANE plus staged adult household template builds and shader fingerprints |
+| LANE | CUT with jointed walking pupils and at most two close-ups on the street |
 | CUT | NEAR with separate steps for the upper body, including each pair of cloth poses |
 | NEAR | WARM plus a camera-dependent district radius and eight steps for each new district model |
 | WARM | SCHOOL plus a paused draw of sunlit rice and the paddy bank during loading |
@@ -20,7 +21,17 @@ The builder checks the Phase 3 All pack against `e54666adab4ce222`. The seven va
 
 The NEAR phone trace reported 7.7 FPS and a 342,120 ms peak. Two trips away from the page took 372,846 ms. They overlapped two timing windows in the final segment. The automatic route through the turn was unaffected and covered 2,075 frames in 85.246 seconds (24.3 FPS).
 
-All seven variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
+All eight variants now use only complete Godot windows inside an uninterrupted visible interval after controls are enabled. A draw can return while the document is already visible and the foreground event is still pending. The report waits for both signals. A long stall during uninterrupted play still counts. The JSON separates `hiddenMs` from `foregroundMs` and records skipped windows in `excludedWindows`. The run average uses the frame count and duration of accepted windows. Lifetime WebGL counters still include all recorded transfers.
+
+## HOME: adult household construction
+
+LANE reached 242 foreground seconds with the route complete, 23.5 FPS run average and 16 frames over 150 ms. The 708 ms and 627 ms stalls included unclassified shader status checks of 602 ms and 460 ms; several other stalls coincided with 195–256 ms household work. Peak graphics memory was 427.78 MiB (396.89 MiB buffers). This is the reference, not an A/B result for HOME.
+
+HOME adds `--lab-home` to LANE. Only the adult household template cache is changed. It assembles one hidden template across process frames with a separate mesh batch and random stream. It requests a model inside the existing visibility radius, or up to 6 m ahead when the player is actually approaching it. It does not fill the cache when the player is standing still outside the range. Finished templates retain the original cache keys, profiles, clothing, meshes, and clone semantics. An urgent market or boarding request still builds synchronously if needed; that fallback is measured. The partial rig never enters the visible cast. The model may appear later than before if several new styles are needed together. It does not reduce the final geometry budget and is not a memory-leak fix.
+
+Look for `homeBuilt` (completed staged templates), `homeParts` (steps), `homeSync` (synchronous cold cache misses, including child or travel requests), `homePending` (0/1), `homePartMs` and `homePart` (longest stage and its name). The shader monitor now fingerprints unknown programs using their source hashes, retaining no source or extra GL objects. `shaderKey` and `shaderDefines` identify a slow unclassified call in the stall report; `recentShaders` includes keys for recent unknown compile/link attempts. These identifiers help isolate the shader before a targeted warm-up. HOME does not claim to eliminate the two shader stalls.
+
+After the same auto walk, wait for the district NPC (or timeout), then manually return toward the western homes to exercise adult households, as in the LANE reference. Capture the full results after roughly 240 foreground seconds. Compare the same route segments, household work, number of slow frames, and memory trend. The original LANE arm remains selectable. Do not treat the test as a production release until iPhone QA passes.
 
 ## School walkers at the traffic stop
 
@@ -94,6 +105,7 @@ python3 "$lab/build.py" --pack "$work/test.pck"
 node web/check-loader.cjs
 node tests/iphone_phase2/metrics.test.cjs
 node "$lab/browser.cjs" "$work/test.pck"
+node "$lab/shaders.test.cjs"
 check_residents() {
   script="$1"
   shift
@@ -129,6 +141,7 @@ check_residents route --iphone-start --lab-walk --lab-district --lab-school --la
 check_residents route --iphone-start --lab-walk --lab-district --lab-school --lab-field-sun --lab-near --lab-cut --test-school-path
 cut="--iphone-start --lab-district --lab-school --lab-field-sun --lab-near --lab-cut"
 check_residents lane_test $cut --lab-lane
+check_residents home_test $cut --lab-lane --lab-home
 check_residents route $cut --lab-walk --test-traffic-path
 check_residents route $cut --lab-lane --lab-walk --test-traffic-path
 check_residents route $cut --lab-lane --lab-walk --test-school-path

@@ -20,6 +20,7 @@ const arms={BASE:[],NPC:['--lab-district'],SCHOOL:['--lab-district','--lab-schoo
     NEAR:['--lab-district','--lab-school','--lab-field-sun','--lab-near'],
     CUT:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut'],
     LANE:['--lab-district','--lab-school','--lab-field-sun','--lab-near','--lab-cut','--lab-lane']};
+arms.HOME=[...arms.LANE,'--lab-home'];
 assert.equal(spec.baseline,'e54666adab4ce222');
 for(const id of Object.keys(arms))assert.ok(html.includes('data-arm="'+id+'"'));
 async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=false){
@@ -97,7 +98,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     return;
   }
   assert.equal(byId('lab-auto').checked,auto);
-  const names={LANE:'Start school walkers test  →',CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
+  const names={HOME:'Start household steps test  →',LANE:'Start school walkers test  →',CUT:'Start clothing test  →',NEAR:'Start district test  →',WARM:'Start field test  →',SCHOOL:'Start school test  →',NPC:'Start NPC test  →',BASE:'Start Phase 3 All  →'};
   assert.equal(byId('play-now').textContent,names[arm]);
   assert.equal(opts.find(t=>t['aria-pressed']==='true').dataset.arm,arm);
   opts[0].onclick();
@@ -129,7 +130,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   // Tree leaves share the gust tile and the renderer contains base_normal.
   drawField(false,crop.replace('m_lever','base_normal'));
   drawField(true);
-  const lane=arm==='LANE',cut=lane||arm==='CUT',parts=cut?19:8;
+  const lane=arm==='LANE'||arm==='HOME',cut=lane||arm==='CUT',parts=cut?19:8;
   const near=arm==='NEAR'||cut, warm=near||arm==='WARM';
   if(warm)drawField(false);
   elapsed=600;push({event:'paused-draw',sim:0});
@@ -227,6 +228,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     const campusLight=school?13-campusUpgrades:0;
     push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:nearby&&!(near&&t===364)?0:1,districtDeferred:nearby?1:0,
       ...(lane?(t===0?firstWalkers:laterWalkers):{}),
+      ...(arm==='HOME'?{homeParts:15,homeBuilt:1,homeSync:2,homePending:0,homePartMs:28.5,homePart:'eyes'}:{}),
       districtMs:t===0&&arm==='BASE'?121:near&&t===364?220:0,districtRange:t===0&&arm==='BASE'?115:near&&t===364?49.5:undefined,
       ...(near&&t>=362?{districtParts:t===364?parts:4,districtCameraRange:t===364?47.1:undefined,far:24,districtTorsoMs:t===362?21:undefined,districtCancels:0,districtPartMs:t===362?68:20,districtPart:t===362?'eyes':'legs'}:{}),
       campus:13,campusFull:13-campusLight,campusLight,campusUpgrades,campusParts:school?13+campusUpgrades*5:0,campusPartMs:school&&t===0?12.5:0,
@@ -240,6 +242,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.ok(copied.includes('Household builds'));
   assert.ok(!byId('graphics-sample').textContent.includes('Household builds'));
   assert.equal(copied.includes('School walkers ·'),lane);
+  assert.equal(copied.includes('Household steps ·'),arm==='HOME');
   assert.ok(!byId('graphics-sample').textContent.includes('School walkers ·'));
   if(near)assert.ok(byId('graphics-sample').textContent.includes('NPC steps '+parts));
   byId('lab-close').onclick();
@@ -316,6 +319,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(report.stalls[0].shaderMs,118);
   assert.equal(report.stalls[0].slowestGL,'getProgramParameter/vehicle');
   assert.equal(report.peak.maxShaderMs,110);
+  if(arm==='HOME'){assert.equal(report.peak.homePartMs,28.5);assert.equal(report.peak.homeSync,2);assert.equal(report.peak.homePart,'eyes');}
   assert.equal(report.peak.radarReuse,364);
   assert.ok(report.lastSamples.every(sample=>sample.shaderMs===undefined));
   assert.equal(report.glTotals.bufferData,1);
@@ -338,7 +342,8 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   await run('desktop',true);
   for(const test of ['switches','hidden'])await run('NEAR',true,false,false,'NEAR',test);
   for(const k of Object.keys(arms))await run(k,true,k==='NPC');
-  await run('LANE',false,false,false,null);
+  await run('HOME',false,false,false,null);
+  await run('LANE',false);
   await run('CUT',false);
   await run('NEAR',false);
   await run('WARM',false);
