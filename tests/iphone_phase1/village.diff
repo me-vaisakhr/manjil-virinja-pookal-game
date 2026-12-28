@@ -1,0 +1,228 @@
+--- a/game.gd
++++ b/game.gd
+@@ -185,6 +185,7 @@
+ var stream_terrain=false
+ 
+ var road_life=preload("res://road_life.gd").new()
++var lab_trace
+ 
+ func traffic_tick(dt,player,rider,wet):
+  super.traffic_tick(dt,player,rider,wet)
+@@ -195,6 +196,9 @@
+  Engine.max_fps=60
+  village_clock.sync(mins)
+  test=OS.get_cmdline_user_args().has("--test")
++ if OS.get_cmdline_user_args().has("--lab-trace"):
++  lab_trace=preload("res://phase_lab.gd").new()
++  add_child(lab_trace)
+  var staging_web=OS.has_feature("web") and startup_progress.is_valid()
+  if staging_web:get_viewport().disable_3d=true
+  if startup_progress.is_valid():await startup_progress.call("Laying out the village",.11)
+@@ -296,9 +300,14 @@
+  distance_lod.setup(self)
+  livery.setup(self)
+  if not test:
+-  fauna.rng.randomize()
+-  wildlife.village.rng.randomize()
+-  village_dog.rng.randomize()
++  if lab_trace:
++   fauna.rng.seed=127
++   wildlife.village.rng.seed=524
++   village_dog.rng.seed=915
++  else:
++   fauna.rng.randomize()
++   wildlife.village.rng.randomize()
++   village_dog.rng.randomize()
+   if FileAccess.file_exists(SAVE):load_game()
+   elif FileAccess.file_exists("user://monsoon222.json"):load_game("user://monsoon222.json")
+   elif FileAccess.file_exists("user://monsoon221.json"):load_game("user://monsoon221.json")
+@@ -377,6 +386,7 @@
+  intro_pending=not test and startup_progress.is_valid() and get_meta(&"route_motion",true)
+  contact_light.setup(self)
+  ready_to_play=true
++ if lab_trace:lab_trace.village_ready()
+  preload("res://frame_meter.gd").install(self)
+  village_loaded.emit()
+  if test:run_checks()
+@@ -851,13 +861,17 @@
+  # Move the school cast once per displayed frame. Both ball simulations
+  # subdivide long frames internally and actions are queued until consumed.
+  if draw_step or test:
++  var lab_start=Time.get_ticks_usec() if lab_trace else 0
+   school.tick(self,dt if test else visual_dt)
++  if lab_trace:lab_trace.school_us=maxi(lab_trace.school_us,Time.get_ticks_usec()-lab_start)
+   slates.tick(self)
+   sand.tick(self,dt if test else visual_dt)
+   market_beat.tick(self,dt if test else visual_dt)
+   events.tick(self,dt if test else visual_dt)
+   post.tick(self,dt if test else visual_dt)
++  if lab_trace:lab_start=Time.get_ticks_usec()
+   households.tick(self,dt if test else visual_dt)
++  if lab_trace:lab_trace.households_us=maxi(lab_trace.households_us,Time.get_ticks_usec()-lab_start)
+  update_camera(dt)
+  feast.tick(dt)
+  if draw_step or test:
+@@ -2078,6 +2092,7 @@
+ 
+ func save_game(path=SAVE):
+  if (test and path==SAVE) or not ready_to_play:return
++ if lab_trace:lab_trace.begin_save()
+  var saved=actor.position if mode in ["foot","bike","fish","hen"] else START
+  if mode=="cart":saved=market_beat.lift.pickup
+  if mode=="ferry":saved=shuttle.safe_landing()
+@@ -2120,10 +2135,13 @@
+  if roadside.legacy:out["offer_school_recovery"]=true
+  out["orchard"]=groves.snapshot(self)
+  var f=FileAccess.open(path+".tmp",FileAccess.WRITE)
+- if not f:return
++ if not f:
++  if lab_trace:lab_trace.end_save(false)
++  return
+  f.store_string(JSON.stringify(out))
+  f.close()
+- DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".tmp"),ProjectSettings.globalize_path(path))
++ var renamed=DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".tmp"),ProjectSettings.globalize_path(path))
++ if lab_trace:lab_trace.end_save(renamed==OK)
+ 
+ func load_game(path=SAVE):
+  if not FileAccess.file_exists(path):return
+--- a/school_day.gd
++++ b/school_day.gd
+@@ -48,6 +48,8 @@
+ var shelter=false
+ var ready=false
+ var warm_frame=-1
++var web_runtime=OS.has_feature("web")
++var lab_campus=OS.get_cmdline_user_args().has("--lab-campus")
+ var assembling=false
+ var hop_time=0.
+ var close_view=0.
+@@ -577,10 +579,17 @@
+  # Warm one actor per rendered frame on approach. A saved game can
+  # also open directly on the pitch. Hold play until the lineup is ready.
+  if not ready and (near or distance<78.*78.):
++  # Keep the 48 m activation and saved-game paths. In B/D the tea shop
++  # (66.5 m away) no longer creates 45 invisible characters. Allow two
++  # seconds of travel for 45 frames at 24 Hz, even at a full sprint, and
++  # expand back to the original prefetch radius for fast vehicles.
++  if lab_campus and not near:
++   var reach=48.+clampf(absf(g.speed)*2.,9.5,30.)
++   if distance>=reach*reach:return
+   if Hours.at(g.day,g.mins)=="Closed" and Hours.at(g.day,g.mins+1.)=="Closed":
+    if near and (current_day!=g.day or stage!="Closed"):_bell(g,true)
+    return
+-  if OS.has_feature("web") and not g.test:
++  if web_runtime and not g.test:
+    if warm_frame!=Engine.get_process_frames():
+     warm_frame=Engine.get_process_frames()
+     ready=people.warm(g)
+--- a/households.gd
++++ b/households.gd
+@@ -36,6 +36,10 @@
+ var scan_streets=true
+ var last_day=-1
+ var warmed=-1
++var lab_pupils=preload("res://phase_pupils.gd").new() if OS.get_cmdline_user_args().has("--lab-pupils") else null
++var lab_pupil_count=0
++var lab_pupil_builds=0
++var lab_rig_builds=0
+ const PORCH=Vector3(0.,.35,2.565)
+ var houses=[]
+ var map={}
+@@ -126,6 +130,7 @@
+  paths.setup(g)
+  travel.setup(g)
+  commutes.setup(g)
++ if lab_pupils:lab_pupils.setup(commutes)
+ 
+ # Bucket the roads as well as the houses. A walker remains visible when
+ # followed around a bend after their home has streamed out of view.
+@@ -147,6 +152,7 @@
+ 
+ func _release(a):
+  if not a.m:return
++ if a.m.has("lab_pupil"):lab_pupil_count-=1
+  encounters.interrupt(a)
+  a.m.root.hide()
+  a.m.root.queue_free()
+@@ -432,11 +438,30 @@
+   a.task=task
+   a.outdoors=outside
+   return
++ var lite=lab_pupils!=null and lab_pupils.wanted(g,a,task,distance)
++ var old=null
++ if a.m and a.m.has("lab_pupil")!=lite:
++  # Upgrade close walkers before player contact. Retain ordinary per-frame
++  # throttling while they remain safely distant, without dropping a walker.
++  if warmed==Engine.get_process_frames() and distance>36. and task==a.task and not g.test:
++   lite=a.m.has("lab_pupil")
++  else:
++   old=a.m.root
++   _release(a)
+  if not a.m:
+   # One newly animated rig per draw, including when turning into a busy lane.
+-  if warmed==Engine.get_process_frames() and not g.test:return
++  if not old and warmed==Engine.get_process_frames() and not g.test:return
+   warmed=Engine.get_process_frames()
+-  cast.build(g,a)
++  if lite:
++   lab_pupils.build(g,a)
++   lab_pupil_count+=1
++   lab_pupil_builds+=1
++  else:
++   cast.build(g,a)
++   lab_rig_builds+=1
++  if old:
++   for mark in [g.journal.target,g.journal.candidate]:
++    if mark.get("node")==old:mark.node=a.m.root
+  var snap=jump or a.last<0.
+  task=Home.sleep_task(a,task,snap or outside,clock)
+  var changed=a.task!=task or snap
+@@ -456,6 +481,9 @@
+   a.world=h.frame*a.p
+  else:a.speed=(1.23 if a.has("post_run") else a.pace) if a.walking else 0.
+  visible.append(a)
++ if lite:
++  lab_pupils.pose(a,clock,dt)
++  return
+  if on_shift:
+   cast.show_tool(g,a,"")
+   work.hide_tools(a)
+--- a/road_life.gd
++++ b/road_life.gd
+@@ -47,7 +47,7 @@
+   part.mesh=clean
+ 
+ func setup(g):
+- rng.randomize()
++ rng.seed=7351
+  var b=g.traffic_brain
+  b.observe(g,g.actor.position,false)
+  for c in g.traffic:
+--- a/enamel.gd
++++ b/enamel.gd
+@@ -4,6 +4,8 @@
+ # factory resources. Never modify Fleet.cache or the shared grain materials.
+ const ORDER=["body","roof","rims","seat","trim"]
+ enum Finish { FACTORY, SHELL, FULL }
++static var lab_paint_changes=0
++static var lab_repaints=0
+ static var _index:Dictionary={}
+ static var _response:PackedByteArray
+ 
+@@ -32,6 +34,7 @@
+  return _index[key].defaults.duplicate()
+ 
+ static func _paint(source:ArrayMesh,runs:Array,delta:Dictionary,wear:float)->ArrayMesh:
++ lab_repaints+=1
+  var a=source.surface_get_arrays(0)
+  var cs:PackedColorArray=a[Mesh.ARRAY_COLOR]
+  var ids:PackedInt32Array=source.get_meta("source_vertices",PackedInt32Array())
+@@ -82,6 +85,7 @@
+ static func set_tier(art,key,tier):
+  var previous=art.get_meta(&"paint_tier")
+  if previous==tier:return
++ lab_paint_changes+=1
+  art.set_meta(&"paint_tier",tier)
+  var scheme=art.get_meta(&"stream_paint",{})
+  if scheme.is_empty():return
