@@ -355,6 +355,8 @@ window.KadavuLab=(()=>{
       'School · '+number(frame?.campusLight)+' light · '+number(frame?.campusFull)+' full · '+number(frame?.campusUpgrades)+' upgraded · route '+(last?.walk||'—'),
       !screen&&'School steps '+number(peak.campusParts)+' · longest '+number(peak.campusPartMs,' ms')+' · light walkers '+number(last?.pupils),
       !screen&&'Household builds '+number(peak.rigBuilds)+' · boards created '+number(peak.boardCreates)+' · map reuses '+number(peak.radarReuse),
+      !screen&&frame&&(frame.bikeMapDraws||frame.bikeMapDirect||frame.bikeMapReuse)
+        ?'Bicycle map · '+frame.bikeMapDirect+' direct draws · '+frame.bikeMapDraws+' cached draws · '+frame.bikeMapReuse+' reuses':'',
       !screen&&flags[arm].includes('--lab-lane')&&'School walkers · '+number(peak.laneBuilt)+' built · peak '+number(peak.laneActive)+' articulated · '+number(peak.laneFull)+' full · '+number(peak.laneTemplates)+' templates · longest '+number(peak.laneMs,' ms'),
       !screen&&flags[arm].includes('--lab-home')&&'Household steps · '+number(peak.homeBuilt)+' staged templates · '+number(peak.homeSync)+' synchronous misses · '+number(peak.homeParts)+' steps · longest '+number(peak.homePartMs,' ms')+(peak.homePart?' ('+peak.homePart+')':''),
       'District NPCs · '+number(peak.districtBuilds)+' built · '+number(peak.districtDeferred)+' deferred · radius '+number(frame?.districtRadius,' m'),
@@ -374,14 +376,30 @@ window.KadavuLab=(()=>{
   // Reuse the existing log. Only compress a short history when the game
   // stops. A slow final frame can delay the loss notification by seconds.
   function crashWindows(){
-    const fields=['ms','sim','x','z','peak','mode','speed','travelView','mirrors','lastHit','damagePanels','dentGrids','bikeDamage','incident',
-      'radarDraws','radarReuse','buffers','vram','wasmCapacityMiB','bufferBytes','textureBytes','reservedBytes','latticeUploads','shaderMs'];
-    const calls=['createBuffer','deleteBuffer','createVertexArray','deleteVertexArray','createTexture','deleteTexture',
-      'bufferData','texImage2D','linkProgram'];
     const windows=log.filter(row=>row.event==='window'&&row.ms>=readyAt&&row.ms>sampled-5000&&row.ms<=sampled).slice(-20);
+    // Skip unavailable counters instead of repeating nulls for every sample.
+    // Preserve measured zeros, including the absence of damage or reuse.
+    const fields=['ms','sim','x','z','peak','mode','speed','viewDistance','draws','prims','travelView','mirrors','lastHit','damagePanels','dentGrids','bikeDamage','incident',
+      'bikeMapDraws','bikeMapDirect','bikeMapReuse',
+      'radarDraws','radarReuse','buffers','vram','wasmCapacityMiB','bufferBytes','textureBytes','reservedBytes','latticeUploads','shaderMs']
+      .filter(key=>windows.some(row=>row[key]!=null));
+    const calls=['createBuffer','deleteBuffer','createVertexArray','deleteVertexArray','createTexture','deleteTexture',
+      'bufferData','texImage2D','linkProgram','deleteFramebuffer'].filter(key=>observed.includes(key));
     return {columns:[...fields,...calls],rows:windows.map(row=>[
       ...fields.map(key=>row[key]),...calls.map(key=>row.gl[key]||0)
     ])};
+  }
+  function compactCheckpoints(){
+    // Keep constant board and district counts in the first checkpoint.
+    // The complete report still has every field at every stop.
+    const repeated=['boardCreates','districtBuilds','districtDeferred']
+      .filter(key=>checkpoints.every(row=>row[key]===checkpoints[0][key]));
+    return checkpoints.map((row,i)=>{
+      if(!i||!repeated.length)return row;
+      const copy={...row};
+      for(const key of repeated)delete copy[key];
+      return copy;
+    });
   }
   function report(reason,full=false){
     const c=id('canvas');
@@ -391,7 +409,8 @@ window.KadavuLab=(()=>{
     return summary(reason)+'\n'+(window.KadavuLoading?.report?.()||'')+'\n'+
       JSON.stringify({base:spec.base,baseline:spec.baseline,lab:spec.revision,variant:arm,autoWalk:runningRoute,reason,statusMessage,
         ...timing(),canvas:[c.width,c.height],sampleWindows:count,
-        peak,slowFrames,segments,districtEvents,startup:startup(full),stalls,events:full?events:events.filter(e=>e.length>2).slice(-8),checkpoints,
+        peak,slowFrames,segments,districtEvents,startup:startup(full),stalls,events:full?events:events.filter(e=>e.length>2).slice(-8),
+        checkpoints:full?checkpoints:compactCheckpoints(),
         ...(full?{observed,loaded}:{}),glTotals:total.calls,transfers:{...total,calls:undefined},
         play,fieldLinks:shaders.fieldLinks,shaderLinks:shaders.shaderLinks,recentShaders:shaders.recent,sinceLastSample:transfers.pending(),maxSampleGapMs:highGap,
         ...(!full&&halted&&frame?{crashWindows:crashWindows()}:{}),

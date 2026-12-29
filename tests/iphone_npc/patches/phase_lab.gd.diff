@@ -126,12 +126,16 @@
   frames+=1
   if elapsed>=WINDOW_US:
    _send("window")
-@@ -209,7 +272,67 @@
+@@ -209,7 +272,71 @@
    if kind=="window":Paint.lab_peak_panels=0
    row.x=snappedf(g.actor.position.x,.1)
    row.z=snappedf(g.actor.position.z,.1)
 +  # The paint counter tracks fleet work, independent of the player's ride.
 +  row.mode=g.mode
++  row.viewDistance=snappedf(g.view_dist,.01)
++  row.bikeMapDraws=g.hud.atlas.bike_draws
++  row.bikeMapReuse=g.hud.atlas.bike_reuse
++  row.bikeMapDirect=g.hud.atlas.bike_direct
 +  row.speed=snappedf(g.speed,.01)
 +  row.travelView=g.travel_view
 +  row.mirrors=g.mirrors.enabled

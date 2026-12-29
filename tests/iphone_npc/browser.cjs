@@ -40,7 +40,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
       setAttribute(k,v){this[k]=v},getContext(){return gl},focus(){},select(){},animate(){return {pause(){},play(){},cancel(){}}}};
   }
   const gl={COMPILE_STATUS:35713,LINK_STATUS:35714,VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,
-    createBuffer:()=>({}),deleteBuffer(){},texImage2D(){},createShader:()=>({}),getShaderParameter(){elapsed+=178;return false},
+    createBuffer:()=>({}),deleteBuffer(){},deleteFramebuffer(){},texImage2D(){},createShader:()=>({}),getShaderParameter(){elapsed+=178;return false},
     getContextAttributes:()=>({}),isContextLost:()=>false,bufferData(){return 12},compileShader(){elapsed+=3;return 4},
     shaderSource(){},attachShader(){},linkProgram(){elapsed+=5},getProgramParameter(){elapsed+=110;return 12}};
   const byId=id=>ctx[id]??=node(id);
@@ -138,6 +138,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   drawField(true);
   const home=arms[arm].includes('--lab-home'),shaderWarm=arms[arm].includes('--lab-shader');
   const guard=arms[arm].includes('--lab-guard');
+  const bikeMap=arm==='RADAR'?{bikeMapDraws:5,bikeMapDirect:1,bikeMapReuse:27}:{bikeMapDraws:0,bikeMapDirect:33,bikeMapReuse:0};
   const lane=arm==='LANE'||home,cut=lane||arm==='CUT',parts=cut?19:8;
   const near=arm==='NEAR'||cut, warm=near||arm==='WARM';
   if(warm)drawField(false);
@@ -241,6 +242,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     elapsed+=250;
     if(t===350){
       gl.deleteBuffer(gl.createBuffer());
+      gl.deleteFramebuffer({});
       if(!guard)gl.texImage2D(0x0de1,0,0x881a,7,60,0,0x1908,0x140b,new Uint16Array(1680));
     }
     const campusUpgrades=school&&t>=240?2:0;
@@ -248,6 +250,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
     push({event:'window',sim:t/4,ready:true,dt:250,frames:7,fps:28,peak:t===0?165:42,over150:t===0?1:0,districtBuilds:nearby&&!(near&&t===364)?0:1,districtDeferred:nearby?1:0,
       ...(lane?(t===0?firstWalkers:laterWalkers):{}),
       ...(t===350?{mode:'bike',speed:29.1,travelView:true,mirrors:false,lastHit:'taxi',damagePanels:4,dentGrids:guard?0:1,bikeDamage:true,incident:'impact',radarDraws:46}:{}),
+      viewDistance:t===350?7.45:5.05,prims:1161540,...(t>=350?bikeMap:{bikeMapDraws:0,bikeMapDirect:0,bikeMapReuse:0}),
       ...(home?{homeParts:15,homeBuilt:1,homeSync:2,homePending:0,homePartMs:28.5,homePart:'eyes'}:{}),
       districtMs:t===0&&arm==='BASE'?121:near&&t===364?220:0,districtRange:t===0&&arm==='BASE'?115:near&&t===364?49.5:undefined,
       ...(near&&t>=362?{districtParts:t===364?parts:4,districtCameraRange:t===364?47.1:undefined,far:24,districtTorsoMs:t===362?21:undefined,districtCancels:0,districtPartMs:t===362?68:20,districtPart:t===362?'eyes':'legs'}:{}),
@@ -262,6 +265,7 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.ok(!copied.includes('crashWindows'));
   assert.ok(copied.length<14000);
   assert.ok(copied.includes('Household builds'));
+  assert.ok(copied.includes('Bicycle map · '+bikeMap.bikeMapDirect+' direct draws · '+bikeMap.bikeMapDraws+' cached draws · '+bikeMap.bikeMapReuse+' reuses'));
   assert.ok(!byId('graphics-sample').textContent.includes('Household builds'));
   assert.equal(copied.includes('School walkers ·'),lane);
   assert.equal(copied.includes('Household steps ·'),home);
@@ -368,19 +372,22 @@ async function run(arm,auto,denyStorage=false,failBoot=false,variant=arm,replay=
   assert.equal(report.sinceLastSample.latticeUploads,0);
   assert.equal(report.sinceLastSample.bufferBytes,0);
   assert.equal(report.checkpoints.length,20);
+  assert.equal(report.checkpoints[0].boardCreates,0);
+  assert.equal(report.checkpoints.at(-1).boardCreates,undefined);
   assert.equal(report.statusMessage,statusMessage?.slice(0,160));
   const {columns,rows}=report.crashWindows;
   assert.equal(rows.length,20);
   assert.equal(rows[0][columns.indexOf('sim')],345/4);
   assert.equal(rows.at(-1)[columns.indexOf('sim')],364/4);
   const snapshot=Object.fromEntries(columns.map((k,i)=>[k,rows[5][i]]));
-  for(const [k,v] of Object.entries({mode:'bike',speed:29.1,travelView:true,mirrors:false,lastHit:'taxi',damagePanels:4,
+  for(const [k,v] of Object.entries({mode:'bike',speed:29.1,viewDistance:7.45,draws:492,prims:1161540,...bikeMap,deleteFramebuffer:1,travelView:true,mirrors:false,lastHit:'taxi',damagePanels:4,
       dentGrids:guard?0:1,bikeDamage:true,incident:'impact',latticeUploads:guard?0:1,texImage2D:guard?0:1,radarDraws:46,radarReuse:350,createBuffer:1,deleteBuffer:1,linkProgram:0})){
     assert.equal(snapshot[k],v);
   }
   assert.ok(JSON.stringify(report.crashWindows).length<3000);
   assert.ok(copied.length<17300);
   await byId('lab-raw').onclick();
+  assert.equal(JSON.parse(copied.split('\n').at(-1)).checkpoints.at(-1).boardCreates,0);
   assert.equal(JSON.parse(copied.split('\n').at(-1)).statusMessage,report.statusMessage);
   assert.equal(JSON.parse(copied.split('\n').at(-1)).last30s.length,121);
   assert.equal(report.controlsMs,2000);

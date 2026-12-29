@@ -24,15 +24,21 @@ The builder checks the Phase 3 All pack against `e54666adab4ce222`. The eleven v
 
 [Guard](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=GUARD&walk=0) · [Radar](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=RADAR&walk=0) · [Shader control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=SHADER&walk=0) · [Homes control](https://me-vaisakhr.github.io/manjil-virinja-pookal-game/iphone-npc/?variant=HOME&walk=0)
 
-Open one link at a time in landscape. Keep auto walk off. Mount the bicycle by the tea shop, take the same route with similar impacts and camera turns, then stop briefly while still mounted. Copy **Results → Copy details** after a loss or at least 90 foreground seconds. Copy each report before starting the next test. The automatic route stays on foot and misses this sequence.
+Open one link at a time in landscape. Keep auto walk off. Mount the bicycle by the tea shop, leave the controls alone for five seconds, then take the same route and camera turns. Copy **Results → Copy details** after a loss or at least 90 foreground seconds. Copy each report before starting the next test. The automatic route stays on foot and misses this sequence.
 
 Two HOME losses occurred after 77.4 s and 19.8 s of foreground play. The longest shader checks were 877 ms and 19 ms. Both logs show the bicycle spawn followed by new vehicle programs. Peak graphics memory differed by about 53 MiB. The logs alone identify neither a memory limit nor a specific failing draw.
 
+SHADER `85bb773dc6aef984` lost WebGL after 8.3 foreground seconds, about 3.46 seconds after mounting. The longest cycling check took 604 ms during loading. No cycling programs linked during play, and the trace recorded no hits, damage grids or damage uploads. Before the bicycle moved, the reported primitive count rose from 874,364 just before mounting to 1,243,637. The ride camera pulls back and turns during this interval. The report cannot identify the cause of the reset.
+
 * SHADER draws the ride materials with sun and then a local lamp during paused loading. It also primes reeds and lilies outdoors. This can increase load time. Compare startup and play counts in `shaderLinks` against HOME.
 * GUARD skips the deformation texture, dent and paint transfer passes including their warm-up. It keeps the mechanical impact records, rebound, damaged wheels, glass and hinges. Compare `lastHit`, `bikeDamage`, `damagePanels`, `dentGrids` and `play.latticeUploads`. The latter counts uploads matching the 7 × 60 RGBA half-float texture shape. Other textures with that shape would also count.
-* RADAR retains the 46 m map for the bicycle, rebuilding when position, heading or route geometry changes. Existing alert, marker and target exclusions still apply. Compare `radarReuse` and buffer creates/deletes while stopped on the bike. Continual motion may still cause redraws.
+* RADAR retains the 46 m bicycle map. The chase camera keeps turning slightly towards the bicycle heading even at rest. The disc now tolerates less than 0.05 logical pixels of rotation at its rim relative to its last draw. Movement, compass visibility changes and rerouting still invalidate it. Existing alert, marker and target exclusions still apply. Compare `bikeMapDraws` (disc rebuilds), `bikeMapReuse` (cache hits) and `bikeMapDirect` (original drawing path) while stopped on the bike. Continuous riding may still cause redraws. The older `radarReuse` total includes walking.
+
+The 24 Hz camera interpolation test with a 15 Hz HUD produced 270 redraws in 18 seconds with the original RADAR code. With the heading tolerance, the same stationary test produced 25 redraws and 245 reuses. This measures map invalidation in headless Godot. WebGL stability still needs device testing.
 
 GUARD and RADAR branch independently from SHADER. Compare either to SHADER to vary one feature at a time. A single completed ride cannot establish a fix. The short loss report includes up to five seconds of recent windows in `crashWindows` and the browser status message when available. `mode` identifies the player's actual movement. `vehicle` tracks the last fleet repaint.
+
+Read `crashWindows.columns` for the available measurements, including camera distance in metres (`viewDistance`), draws, primitives and framebuffer deletions. In compact checkpoints, constant board and district counts appear only in the first row. Full log retains all sampled fields.
 
 ## Reading foreground results
 

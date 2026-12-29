@@ -1,10 +1,13 @@
 --- a/atlas.gd
 +++ b/atlas.gd
-@@ -13,8 +13,11 @@
+@@ -13,8 +13,14 @@
  var lab_alert
  var lab_retained=0
  var lab_draws=0
 +var lab_bicycle=false
++var bike_draws=0
++var bike_reuse=0
++var bike_direct=0
 
  func install_disc(h):
 + var args=OS.get_cmdline_user_args()
@@ -12,14 +15,47 @@
   lab_disc=Disc.new()
   lab_disc.show_behind_parent=true
   lab_disc.hide()
-@@ -29,7 +32,9 @@
+@@ -24,14 +30,18 @@
+ func _draw_disc():
+  if lab_used:
+   lab_draws+=1
++  if g.mode=="bike":bike_draws+=1
+   super._radar(lab_disc,radar_centre,radar_radius,lab_alert)
+
  func _radar(h,origin,radius,a):
   # Fall back to the original order if another graphic could be underneath
   # the disc, or if the officer/jeep needs to be tracked.
 - if (not lab_disc or not h.touch or not h.compact() or g.mode!="foot" or
-+ # Walking and cycling share the 46 m projection and the same map key.
++ # Walking and cycling share the 46 m projection.
 + var supported=g.mode=="foot" or (lab_bicycle and g.mode=="bike")
 + if (not lab_disc or not h.touch or not h.compact() or not supported or
    a.stars>0 or not g.journal.target.is_empty() or origin.y-radius<160. or
    h.lab_marker.distance_to(origin)<radius+110.):
++  if g.mode=="bike":bike_direct+=1
    super._radar(h,origin,radius,a)
+   return
+  lab_used=true
+@@ -44,12 +54,21 @@
+   # Snapshot just the polyline consumed by shared_atlas._radar.
+   key.append_array([n.destination,n.arrived,n.heading,n.on_road,n.segment,route.route.size(),
+    route.route.slice(maxi(0,n.segment-8),n.segment+33)])
++ # The chase camera eases towards the bicycle heading even at rest.
++ # Measure drift from the last drawn disc so slow turns accumulate.
++ var north=Vector2.UP.rotated(g.yaw)
++ if g.mode=="bike" and lab_disc.visible and not lab_key.is_empty():
++  var old=lab_key[3]
++  if absf(angle_difference(old,g.yaw))*radius<.05 and (north.y<.87)==(Vector2.UP.rotated(old).y<.87):
++   key[3]=old
+  if not lab_disc.visible or key!=lab_key:
++  key[3]=g.yaw
+   lab_key=key
+   lab_disc.show()
+   lab_disc.queue_redraw()
+- else:lab_retained+=1
+- var north=Vector2.UP.rotated(g.yaw)
++ else:
++  lab_retained+=1
++  if g.mode=="bike":bike_reuse+=1
+  if north.y<.87:
+   var compass=origin+north*(radius-5.)
+   h.line_text(compass.x,compass.y+7.,"N",20,CREAM,h.body,true)

@@ -41,6 +41,8 @@ func run():
  g.lab_trace.elapsed=270000
  g.lab_trace._send("window")
  ok=ok and sink.row.mode=="foot" and not sink.row.bikeDamage
+ ok=ok and sink.row.bikeMapDirect==0 and sink.row.bikeMapDraws==0 and sink.row.bikeMapReuse==0
+ ok=ok and absf(sink.row.viewDistance-g.view_dist)<.006
  var bike=g.bicycle.get_node("Bike")
  ok=g.damage.hit(g,"bike","bike",bike,5.,0.,"Obstacle") and ok
  g.damage.tick(g,.05,false)

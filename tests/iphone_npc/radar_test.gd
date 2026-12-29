@@ -55,6 +55,7 @@ func run():
  await draw_disc(enabled)
  check(a.lab_draws==draws and a.lab_retained==hits+int(enabled),"Stationary bike redraw")
  check(h.labels==compass and is_equal_approx(a.extent,46.),"Bicycle compass or projection changed")
+ check(a.bike_reuse==2*int(enabled) and a.bike_direct==2*int(not enabled),"Separate bicycle and walking counters")
  h.g.pos.x+=.1
  await draw_disc(enabled)
  h.g.yaw=.4
@@ -67,8 +68,34 @@ func run():
  a.route.route[1]=Vector2.RIGHT
  await draw_disc(enabled)
  check(a.lab_draws==draws+4*int(enabled),"Position, yaw or reroute did not invalidate map")
+ check(a.bike_draws==4*int(enabled),"Bicycle disc draws")
+ if enabled:
+  # Use the chase camera's actual interpolation at 24 physics ticks/s.
+  # At a standstill the heading keeps changing long after the image settles.
+  a.navigator.visible_hint=false
+  h.g.yaw=.62
+  await draw_disc(true)
+  var kept=a.bike_reuse
+  for tick in range(1,97):
+   h.g.yaw=lerp_angle(h.g.yaw,0.,1.-exp(-3.7/24.))
+   if (tick*15)/24!=((tick-1)*15)/24:await draw_disc(true)
+  check(a.bike_reuse-kept>=30,"Camera settling prevented reuse")
+  var before=a.bike_draws
+  var heading=a.lab_key[3]
+  for i in range(1,5):
+   h.g.yaw=heading+.0002*i
+   await draw_disc(true)
+  check(a.bike_draws==before+1,"Small turns must accumulate from the last draw")
+  h.g.yaw=acos(-.87)-.0001
+  await draw_disc(true)
+  before=a.bike_draws
+  h.g.yaw+=.0002
+  await draw_disc(true)
+  check(a.bike_draws==before+1,"Compass visibility threshold must invalidate the disc")
+ var direct=a.bike_direct
  h.alert.stars=1
  await draw_disc(false)
+ check(a.bike_direct==direct+1,"Direct bicycle map was not counted")
  h.alert.stars=0
  h.g.journal.target="School"
  await draw_disc(false)
